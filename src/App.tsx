@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { BootScreen } from '@/components/BootScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
+import { Toaster } from '@/components/Toaster'
 import { AppProvider } from '@/context/AppContext'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { useBackend } from '@/hooks/useBackend'
@@ -45,6 +46,7 @@ const App: React.FC = () => {
         <SettingsModalProvider>
           <RouterProvider router={router} />
         </SettingsModalProvider>
+        <Toaster />
       </AppProvider>
     )
   }

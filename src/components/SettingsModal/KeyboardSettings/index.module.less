@@ -1,0 +1,221 @@
+@import '../../../styles/variables.less';
+
+.Section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.SectionHead {
+  h3 {
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+}
+
+.SubHead {
+  h4 {
+    font-size: 0.875rem;
+    margin-bottom: 0.125rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}
+
+.KeyboardPreview {
+  pointer-events: none;
+  padding: 0.5rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+
+  svg {
+    max-height: 15rem;
+  }
+}
+
+.KeyboardSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding-top: 0.875rem;
+  border-top: var(--border-width) solid var(--border-color);
+
+  &:first-of-type {
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+.KeyboardSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.KeyboardSwatch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 0.625rem;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    filter: drop-shadow(0 0.125rem 0.125rem rgba(0 0 0 / 0.45));
+  }
+}
+
+.KeyboardSwatchActive {
+  border-color: rgb(var(--color-primary-500));
+  box-shadow: 0 0 0 0.125rem rgba(var(--color-primary-500) / 0.2);
+}
+
+.KeyboardSwatchCustom {
+  border-style: dashed;
+  background-color: var(--background-color);
+  color: var(--text-2);
+}
+
+.KeyboardColorList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.KeyboardColorItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--surface-2);
+  }
+}
+
+.KeyboardColorText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.KeyboardColorTitle {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.KeyboardColorDescription {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+}
+
+.KeyboardColorControl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.KeyboardColorChip {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(0 0 0 / 0.14);
+}
+
+.KeyboardColorValue {
+  width: 4.25rem;
+  color: rgb(var(--color-neutral-500));
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.KeyboardColorInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.KeyboardSwitchRow {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.KeyboardSwitchSelect {
+  flex: 1;
+}
+
+.KeyboardVolumeValue {
+  flex-shrink: 0;
+  width: 2.5rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.RangeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: rgb(var(--color-primary-600));
+}
+
+.Range {
+  flex: 1;
+  accent-color: rgb(var(--color-primary-600));
+}
+
+:global(html.dark) {
+  .SectionHead p,
+  .SubHead p,
+  .KeyboardColorDescription,
+  .KeyboardColorValue,
+  .KeyboardVolumeValue {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .KeyboardColorItem:hover {
+    background-color: rgb(var(--color-neutral-700));
+  }
+}

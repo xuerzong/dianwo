@@ -20,7 +20,7 @@ from .chunker import (
     manual_chunk,
 )
 from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, STANZA_DIR
-from .models import DownloadBusy, downloads
+from .models import DownloadBusy, delete_model, downloads
 from .schemas import (
     ChunkRequest,
     ChunkResponse,
@@ -216,6 +216,16 @@ def download_models(payload: ModelDownloadRequest) -> DownloadStatus:
 @app.get("/models/download/status", response_model=DownloadStatus)
 def download_status() -> DownloadStatus:
     return DownloadStatus(**downloads.snapshot())
+
+
+@app.delete("/models/{kind}", status_code=204)
+def delete_model_files(kind: str) -> Response:
+    if kind not in {"stanza", "kokoro"}:
+        raise HTTPException(status_code=404, detail="未知模型类型。")
+    if downloads.snapshot().get("status") == "running":
+        raise HTTPException(status_code=409, detail="模型下载进行中，暂时不能删除。")
+    delete_model(kind)
+    return Response(status_code=204)
 
 
 # ---------------------------------------------------------------------- #

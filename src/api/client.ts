@@ -103,6 +103,9 @@ export const api = {
 
   modelsStatus: () => request<ModelStatus>('/models/status'),
 
+  deleteModel: (kind: 'stanza' | 'kokoro') =>
+    request<void>(`/models/${kind}`, { method: 'DELETE' }),
+
   voices: () => request<VoicesResponse>('/voices'),
 
   downloadStatus: () => request<DownloadStatus>('/models/download/status'),

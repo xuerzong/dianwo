@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -12,12 +13,13 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from .chunker import download_stanza_models, stanza_models_present
+from .chunker import chunker, download_stanza_models, stanza_models_present
 from .config import (
     KOKORO_DIR,
     KOKORO_MODEL_FILES,
     KOKORO_RELEASE_URL,
     KOKORO_VOICES_FILE,
+    STANZA_DIR,
 )
 from .tts import tts
 
@@ -257,6 +259,24 @@ class DownloadManager:
         if not stanza_models_present():
             raise RuntimeError("Stanza 模型下载后仍未找到模型文件，请检查网络后重试。")
         self._update(stage="Stanza 分词模型已就绪")
+
+
+def delete_model(kind: str) -> None:
+    """Remove a model's files from disk and unload it from memory."""
+
+    if kind == "stanza":
+        chunker.reset()
+        shutil.rmtree(STANZA_DIR, ignore_errors=True)
+        STANZA_DIR.mkdir(parents=True, exist_ok=True)
+        return
+
+    if kind == "kokoro":
+        tts.reset()
+        shutil.rmtree(KOKORO_DIR, ignore_errors=True)
+        KOKORO_DIR.mkdir(parents=True, exist_ok=True)
+        return
+
+    raise ValueError(f"未知模型类型：{kind}")
 
 
 downloads = DownloadManager()
