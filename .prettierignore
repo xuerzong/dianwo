@@ -4,9 +4,9 @@ node_modules
 # Build output
 dist
 dist-ssr
-src-tauri/target
-src-tauri/gen
-src-tauri/binaries
+desktop/target
+desktop/gen
+desktop/binaries
 api/dist
 api/build
 
@@ -27,7 +27,7 @@ api/data
 
 # Lockfiles
 package-lock.json
-src-tauri/Cargo.lock
+desktop/Cargo.lock
 api/uv.lock
 
 # Local editor / OS files
@@ -38,7 +38,7 @@ api/uv.lock
 # Binary assets
 public/audios
 public/imgs
-src-tauri/icons
+desktop/icons
 *.png
 *.jpg
 *.jpeg

@@ -25,8 +25,8 @@ __pycache__
 .ruff_cache
 
 # Packaged Python sidecar binaries
-src-tauri/binaries/*
-!src-tauri/binaries/.gitkeep
+desktop/binaries/*
+!desktop/binaries/.gitkeep
 
 # Editor directories and files
 .vscode/*
