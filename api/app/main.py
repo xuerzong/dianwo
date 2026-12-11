@@ -242,7 +242,7 @@ def create_collection(payload: CollectionCreate) -> CollectionOut:
     if not name:
         raise HTTPException(status_code=422, detail="集合名称不能为空。")
     try:
-        record = storage.create_collection(name)
+        record = storage.create_collection(name, payload.color)
     except storage.CollectionNameTaken as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return CollectionOut(**record)
@@ -254,7 +254,7 @@ def update_collection(collection_id: int, payload: CollectionUpdate) -> Collecti
     if not name:
         raise HTTPException(status_code=422, detail="集合名称不能为空。")
     try:
-        record = storage.update_collection(collection_id, name)
+        record = storage.update_collection(collection_id, name, payload.color)
     except storage.CollectionNameTaken as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if record is None:

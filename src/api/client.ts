@@ -130,10 +130,10 @@ export const api = {
 
   listCollections: () => request<Collection[]>('/collections'),
 
-  createCollection: (name: string) =>
+  createCollection: (name: string, color?: string) =>
     request<Collection>('/collections', {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, color }),
     }),
 
   deleteCollection: (id: number) => request<void>(`/collections/${id}`, { method: 'DELETE' }),

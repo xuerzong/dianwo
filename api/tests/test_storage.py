@@ -62,6 +62,16 @@ def test_initialise_migrates_old_sentence_table(tmp_path, monkeypatch):
     with sqlite3.connect(database) as connection:
         connection.execute(
             """
+            CREATE TABLE collections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
             CREATE TABLE sentences (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 text TEXT NOT NULL,
@@ -86,8 +96,12 @@ def test_initialise_migrates_old_sentence_table(tmp_path, monkeypatch):
 
     with sqlite3.connect(database) as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(sentences)")}
+        collection_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(collections)")
+        }
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
     assert "collection_id" in columns
+    assert "color" in collection_columns
     assert "collections" in tables
 
 
@@ -113,6 +127,7 @@ def test_collection_crud_and_sentence_assignment(tmp_path, monkeypatch):
 
     collection = storage.create_collection("Daily English")
     assert collection["sentence_count"] == 0
+    assert collection["color"] == "#3d8bff"
 
     with pytest.raises(storage.CollectionNameTaken):
         storage.create_collection("daily english")
@@ -134,9 +149,10 @@ def test_collection_crud_and_sentence_assignment(tmp_path, monkeypatch):
     assert moved["collection_id"] is None
 
     storage.update_sentence(created["id"], collection_id=collection["id"], collection_changed=True)
-    renamed = storage.update_collection(collection["id"], "口语")
+    renamed = storage.update_collection(collection["id"], "口语", "#22c55e")
     assert renamed is not None
     assert renamed["name"] == "口语"
+    assert renamed["color"] == "#22c55e"
 
     assert storage.delete_collection(collection["id"]) is True
     assert storage.get_collection(collection["id"]) is None

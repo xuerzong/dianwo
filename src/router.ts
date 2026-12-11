@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { Navigate, createHashRouter } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import CollectionsPage from '@/pages/Collections'
 import HomePage from '@/pages/Home'
 import LibraryPage from '@/pages/Library'
 import PracticePage from '@/pages/Practice'
@@ -13,6 +14,7 @@ export const router = createHashRouter([
     children: [
       { index: true, element: createElement(HomePage) },
       { path: 'library', element: createElement(LibraryPage) },
+      { path: 'collections', element: createElement(CollectionsPage) },
       { path: 'sentences/new', element: createElement(SentenceEditorPage) },
       { path: 'sentences/:id/edit', element: createElement(SentenceEditorPage) },
 

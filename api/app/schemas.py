@@ -44,6 +44,7 @@ class SentenceOut(BaseModel):
 class CollectionOut(BaseModel):
     id: int
     name: str
+    color: str = "#3d8bff"
     sentence_count: int = 0
     created_at: str
     updated_at: str
@@ -51,10 +52,12 @@ class CollectionOut(BaseModel):
 
 class CollectionCreate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
+    color: str = Field(default="#3d8bff", pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class CollectionUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class LLMConfig(BaseModel):

@@ -52,6 +52,7 @@ export interface Sentence {
 export interface Collection {
   id: number
   name: string
+  color: string
   sentence_count: number
   created_at: string
   updated_at: string

@@ -45,11 +45,19 @@ def initialise() -> None:
                 CREATE TABLE IF NOT EXISTS collections (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    color TEXT NOT NULL DEFAULT '#3d8bff',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
                 """
             )
+            collection_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(collections)")
+            }
+            if "color" not in collection_columns:
+                connection.execute(
+                    "ALTER TABLE collections ADD COLUMN color TEXT NOT NULL DEFAULT '#3d8bff'"
+                )
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS sentences (
@@ -111,7 +119,7 @@ def get_sentence(sentence_id: int) -> dict[str, Any] | None:
 
 
 _COLLECTION_SELECT = """
-    SELECT c.id, c.name, c.created_at, c.updated_at,
+    SELECT c.id, c.name, c.color, c.created_at, c.updated_at,
            (SELECT COUNT(*) FROM sentences s WHERE s.collection_id = c.id) AS sentence_count
     FROM collections c
 """
@@ -121,6 +129,7 @@ def _collection_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "id": row["id"],
         "name": row["name"],
+        "color": row["color"],
         "sentence_count": row["sentence_count"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
@@ -143,14 +152,14 @@ def get_collection(collection_id: int) -> dict[str, Any] | None:
     return _collection_row_to_dict(row) if row else None
 
 
-def create_collection(name: str) -> dict[str, Any]:
+def create_collection(name: str, color: str = "#3d8bff") -> dict[str, Any]:
     initialise()
     now = _now()
     try:
         with _connect() as connection:
             cursor = connection.execute(
-                "INSERT INTO collections (name, created_at, updated_at) VALUES (?, ?, ?)",
-                (name, now, now),
+                "INSERT INTO collections (name, color, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                (name, color, now, now),
             )
     except sqlite3.IntegrityError as exc:
         raise CollectionNameTaken(name) from exc
@@ -159,14 +168,17 @@ def create_collection(name: str) -> dict[str, Any]:
     return record
 
 
-def update_collection(collection_id: int, name: str) -> dict[str, Any] | None:
-    if get_collection(collection_id) is None:
+def update_collection(
+    collection_id: int, name: str, color: str | None = None
+) -> dict[str, Any] | None:
+    current = get_collection(collection_id)
+    if current is None:
         return None
     try:
         with _connect() as connection:
             connection.execute(
-                "UPDATE collections SET name = ?, updated_at = ? WHERE id = ?",
-                (name, _now(), collection_id),
+                "UPDATE collections SET name = ?, color = ?, updated_at = ? WHERE id = ?",
+                (name, color or current["color"], _now(), collection_id),
             )
     except sqlite3.IntegrityError as exc:
         raise CollectionNameTaken(name) from exc

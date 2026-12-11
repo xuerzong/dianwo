@@ -6,7 +6,7 @@ import { PanelLeftClose } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { useSettingsModal } from '@/context/SettingsModalContext'
-import { HouseIcon, BookIcon, SettingsAltIcon } from '@coolicons/react/fill'
+import { HouseIcon, BookIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
 
@@ -32,6 +32,11 @@ export const AppShell: React.FC = () => {
       path: '/library',
       label: t('nav.library'),
       icon: BookIcon,
+    },
+    {
+      path: '/collections',
+      label: t('nav.collections'),
+      icon: FolderIcon,
     },
   ]
 

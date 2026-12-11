@@ -1,13 +1,25 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Dialog } from 'radix-ui'
-import { FolderPlus, LoaderCircle, X } from 'lucide-react'
+import { Check, FolderPlus, LoaderCircle, Palette, X } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Input } from '@/components/base/Input'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
+import { cx } from '@/utils'
 import s from './index.module.less'
+
+const COLORS = [
+  '#3d8bff',
+  '#22c55e',
+  '#f97316',
+  '#ef4444',
+  '#a855f7',
+  '#14b8a6',
+  '#eab308',
+  '#ec4899',
+]
 
 interface CollectionDialogProps {
   open: boolean
@@ -22,6 +34,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
 }) => {
   const t = useTranslate()
   const [name, setName] = useState('')
+  const [color, setColor] = useState(COLORS[0])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -29,6 +42,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
     if (busy) return
     if (!next) {
       setName('')
+      setColor(COLORS[0])
       setError(null)
     }
     onOpenChange(next)
@@ -41,9 +55,10 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
     setBusy(true)
     setError(null)
     try {
-      const collection = await api.createCollection(trimmed)
+      const collection = await api.createCollection(trimmed, color)
       onCreated(collection)
       setName('')
+      setColor(COLORS[0])
       onOpenChange(false)
     } catch (nextError) {
       setError(
@@ -89,6 +104,34 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
               aria-label={t('library.collectionName')}
               onChange={(event) => setName(event.target.value)}
             />
+
+            <div className={s.ColorField}>
+              <span className={s.ColorLabel}>{t('library.collectionColor')}</span>
+              <div className={s.ColorRow}>
+                {COLORS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={cx(s.ColorSwatch, color.toLowerCase() === value && s.ColorActive)}
+                    style={{ backgroundColor: value }}
+                    aria-label={value}
+                    onClick={() => setColor(value)}
+                  >
+                    {color.toLowerCase() === value && <Check size={13} />}
+                  </button>
+                ))}
+                <label className={s.ColorCustom} title={t('library.collectionColorCustom')}>
+                  <Palette size={15} />
+                  <input
+                    type="color"
+                    value={color}
+                    aria-label={t('library.collectionColorCustom')}
+                    onChange={(event) => setColor(event.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+
             {error && <p className={s.Error}>{error}</p>}
             <div className={s.Actions}>
               <Button

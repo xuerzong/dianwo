@@ -15,7 +15,7 @@ import {
   Waypoints,
   X,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { CollectionDialog } from '@/components/CollectionDialog'
@@ -30,10 +30,15 @@ import s from './index.module.less'
 const LibraryPage: React.FC = () => {
   const t = useTranslate()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { models, modelsLoading } = useApp()
   const { openSettings } = useSettingsModal()
   const stanzaReady = models?.stanza.available ?? false
   const ttsReady = models?.kokoro.available ?? false
+  const collectionParam = searchParams.get('collection')
+  const parsedCollection = collectionParam ? Number(collectionParam) : null
+  const initialCollectionId =
+    parsedCollection !== null && Number.isFinite(parsedCollection) ? parsedCollection : null
 
   const [sentences, setSentences] = useState<Sentence[]>([])
   const [listLoading, setListLoading] = useState(true)
@@ -41,7 +46,7 @@ const LibraryPage: React.FC = () => {
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Sentence | null>(null)
   const [collections, setCollections] = useState<Collection[]>([])
-  const [activeCollectionId, setActiveCollectionId] = useState<number | null>(null)
+  const [activeCollectionId, setActiveCollectionId] = useState<number | null>(initialCollectionId)
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
   const [collectionDeleteTarget, setCollectionDeleteTarget] = useState<Collection | null>(null)
   const [deletingCollection, setDeletingCollection] = useState(false)
@@ -80,6 +85,13 @@ const LibraryPage: React.FC = () => {
   useEffect(() => {
     loadCollections()
   }, [loadCollections])
+
+  useEffect(() => {
+    if (activeCollectionId === null || collections.length === 0) return
+    if (!collections.some((collection) => collection.id === activeCollectionId)) {
+      setActiveCollectionId(null)
+    }
+  }, [activeCollectionId, collections])
 
   const openCreate = useCallback(() => {
     navigate(
