@@ -18,6 +18,7 @@ import {
   type KeyboardThemeSelection,
 } from '@/lib/keyboard-types'
 import { translate } from '@/services/i18n'
+import { resolveFontStack } from '@/services/fonts'
 import type { AppSettings, BackendInfo, ModelStatus, ThemeMode, VoicesResponse } from '@/types'
 
 const SETTINGS_KEY = 'dianwo.settings.v1'
@@ -149,10 +150,34 @@ export const AppProvider: React.FC<AppProviderProps> = ({ backendUrl, backendInf
   }, [settings.theme])
 
   useEffect(() => {
-    document.documentElement.style.setProperty(
-      '--font-app',
-      settings.fontFamily ? JSON.stringify(settings.fontFamily) : 'var(--font-app-default)'
-    )
+    let cancelled = false
+
+    const applyFont = async () => {
+      if (!settings.fontFamily) {
+        document.documentElement.style.setProperty('--font-app', 'var(--font-app-default)')
+        return
+      }
+
+      try {
+        const stack = await resolveFontStack(settings.fontFamily)
+        if (!cancelled) {
+          document.documentElement.style.setProperty('--font-app', stack)
+        }
+      } catch {
+        if (!cancelled) {
+          document.documentElement.style.setProperty(
+            '--font-app',
+            JSON.stringify(settings.fontFamily)
+          )
+        }
+      }
+    }
+
+    applyFont()
+
+    return () => {
+      cancelled = true
+    }
   }, [settings.fontFamily])
 
   const refreshModels = useCallback(async () => {

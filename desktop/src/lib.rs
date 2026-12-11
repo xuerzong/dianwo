@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::net::TcpListener;
@@ -39,8 +39,15 @@ impl BackendState {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct SystemFont {
+    name: String,
+    aliases: Vec<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct SystemFonts {
-    all: Vec<String>,
+    all: Vec<SystemFont>,
 }
 
 static SYSTEM_FONTS: OnceLock<SystemFonts> = OnceLock::new();
@@ -49,18 +56,37 @@ fn load_system_fonts() -> SystemFonts {
     let mut database = fontdb::Database::new();
     database.load_system_fonts();
 
-    let mut names = BTreeSet::new();
+    // fontdb exposes every localized family name (e.g. "抖音美好体" and
+    // "DouyinSans"). WebKit may only resolve one of them, so group all the
+    // aliases of a family together and let the frontend use them as a stack.
+    let mut groups: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for face in database.faces() {
+        let mut families = BTreeSet::new();
         for (family, _) in &face.families {
             let family = family.trim();
             if !family.is_empty() {
-                names.insert(family.to_string());
+                families.insert(family.to_string());
             }
+        }
+        if families.is_empty() {
+            continue;
+        }
+        for family in &families {
+            groups
+                .entry(family.clone())
+                .or_default()
+                .extend(families.iter().cloned());
         }
     }
 
-    let mut all: Vec<String> = names.into_iter().collect();
-    all.sort_by_key(|name| name.to_lowercase());
+    let mut all: Vec<SystemFont> = groups
+        .into_iter()
+        .map(|(name, aliases)| SystemFont {
+            name,
+            aliases: aliases.into_iter().collect(),
+        })
+        .collect();
+    all.sort_by_key(|font| font.name.to_lowercase());
 
     SystemFonts { all }
 }

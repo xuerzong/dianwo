@@ -4,8 +4,13 @@ import type {
   KeyboardThemeSelection,
 } from '@/lib/keyboard-types'
 
+export interface SystemFont {
+  name: string
+  aliases: string[]
+}
+
 export interface SystemFonts {
-  all: string[]
+  all: SystemFont[]
 }
 
 export interface Chunk {

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { SystemFonts } from '@/types'
+import type { SystemFont, SystemFonts } from '@/types'
 
 const FALLBACK_FONTS = [
   'Lato',
@@ -26,20 +26,57 @@ const FALLBACK_FONTS = [
   'Source Han Sans SC',
 ]
 
+const fallbackFont = (name: string): SystemFont => ({
+  name,
+  aliases: [name],
+})
+
 const fallbackFonts = (): SystemFonts => ({
-  all: Array.from(new Set(FALLBACK_FONTS)).sort((a, b) => a.localeCompare(b)),
+  all: FALLBACK_FONTS.map(fallbackFont).sort((a, b) => a.name.localeCompare(b.name)),
 })
 
-const normalise = (fonts: SystemFonts): SystemFonts => ({
-  all: Array.from(new Set(['Lato', ...fonts.all])).sort((a, b) => a.localeCompare(b)),
-})
+const normalise = (fonts: SystemFonts): SystemFonts => {
+  const byName = new Map<string, SystemFont>()
+  // Also accept the previous flat string[] payload while a dev backend restarts.
+  const entries = fonts.all as Array<SystemFont | string>
 
-export const getSystemFonts = async (): Promise<SystemFonts> => {
-  try {
-    const fonts = await invoke<SystemFonts>('list_system_fonts')
-    if (!fonts.all.length) return fallbackFonts()
-    return normalise(fonts)
-  } catch {
-    return fallbackFonts()
+  for (const item of [fallbackFont('Lato'), ...entries]) {
+    const font = typeof item === 'string' ? fallbackFont(item) : item
+    if (!font?.name) continue
+    byName.set(font.name, {
+      name: font.name,
+      aliases: font.aliases.length > 0 ? font.aliases : [font.name],
+    })
   }
+
+  return {
+    all: Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name)),
+  }
+}
+
+let fontsPromise: Promise<SystemFonts> | null = null
+
+const loadSystemFonts = async (): Promise<SystemFonts> => {
+  const fonts = await invoke<SystemFonts>('list_system_fonts')
+  if (!fonts.all.length) return fallbackFonts()
+  return normalise(fonts)
+}
+
+export const getSystemFonts = (): Promise<SystemFonts> => {
+  if (!fontsPromise) {
+    fontsPromise = loadSystemFonts().catch(() => {
+      fontsPromise = null
+      return fallbackFonts()
+    })
+  }
+  return fontsPromise
+}
+
+const quote = (value: string): string => JSON.stringify(value)
+
+export const resolveFontStack = async (name: string): Promise<string> => {
+  const fonts = await getSystemFonts()
+  const font = fonts.all.find((entry) => entry.name === name)
+  const aliases = font ? [name, ...font.aliases.filter((alias) => alias !== name)] : [name]
+  return aliases.map(quote).join(', ')
 }

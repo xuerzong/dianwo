@@ -393,12 +393,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       >
                         <option value="">{t('settings.fontDefault')}</option>
                         {(fonts?.all ?? []).map((font) => (
-                          <option key={font} value={font}>
-                            {font}
+                          <option key={font.name} value={font.name}>
+                            {font.name}
                           </option>
                         ))}
                         {settings.fontFamily &&
-                          !(fonts?.all ?? []).includes(settings.fontFamily) && (
+                          !(fonts?.all ?? []).some((font) => font.name === settings.fontFamily) && (
                             <option value={settings.fontFamily}>{settings.fontFamily}</option>
                           )}
                       </Select>
