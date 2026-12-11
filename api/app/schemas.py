@@ -31,6 +31,7 @@ class SentenceOut(BaseModel):
     translation: str | None = None
     voice: str | None = None
     speed: float = 1.0
+    collection_id: int | None = None
     chunks: list[ChunkOut]
     units: list[UnitOut]
     practice_count: int = 0
@@ -38,6 +39,22 @@ class SentenceOut(BaseModel):
     best_accuracy: float | None = None
     created_at: str
     updated_at: str
+
+
+class CollectionOut(BaseModel):
+    id: int
+    name: str
+    sentence_count: int = 0
+    created_at: str
+    updated_at: str
+
+
+class CollectionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+
+
+class CollectionUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
 
 
 class LLMConfig(BaseModel):
@@ -51,6 +68,7 @@ class SentenceCreate(BaseModel):
     translation: str | None = Field(default=None, max_length=1000)
     voice: str | None = None
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    collection_id: int | None = None
     llm: LLMConfig | None = None
 
 
@@ -59,6 +77,8 @@ class SentenceUpdate(BaseModel):
     translation: str | None = Field(default=None, max_length=1000)
     voice: str | None = None
     speed: float | None = Field(default=None, ge=0.5, le=2.0)
+    collection_id: int | None = None
+    llm: LLMConfig | None = None
 
 
 class ChunkRequest(BaseModel):

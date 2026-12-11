@@ -6,6 +6,7 @@ import {
   ArrowRight,
   FileText,
   LoaderCircle,
+  Pencil,
   Play,
   Sparkles,
   Waypoints,
@@ -15,10 +16,11 @@ import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Field } from '@/components/base/Field'
 import { Input } from '@/components/base/Input'
+import { Select } from '@/components/base/Select'
 import { Textarea } from '@/components/base/Textarea'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
-import type { ChunkResponse, Sentence } from '@/types'
+import type { ChunkResponse, Collection, Sentence } from '@/types'
 import { unitKindLabel } from '@/utils'
 import s from './index.module.less'
 
@@ -28,20 +30,29 @@ const MAX_PREVIEW_UNITS = 8
 interface CreateSentenceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreated: (sentence: Sentence, startPractice: boolean) => void
+  sentence?: Sentence | null
+  defaultCollectionId?: number | null
+  onCreated?: (sentence: Sentence, startPractice: boolean) => void
+  onUpdated?: (sentence: Sentence) => void
 }
 
 export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
   open,
   onOpenChange,
+  sentence,
+  defaultCollectionId = null,
   onCreated,
+  onUpdated,
 }) => {
   const t = useTranslate()
   const { models, modelsLoading, settings } = useApp()
   const stanzaReady = models?.stanza.available ?? false
+  const isEditing = Boolean(sentence)
 
   const [text, setText] = useState('')
   const [translation, setTranslation] = useState('')
+  const [collections, setCollections] = useState<Collection[]>([])
+  const [collectionId, setCollectionId] = useState('')
   const [preview, setPreview] = useState<ChunkResponse | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -58,14 +69,39 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
 
   useEffect(() => {
     if (!open) return
-    setText('')
-    setTranslation('')
+    setText(sentence?.text ?? '')
+    setTranslation(sentence?.translation ?? '')
+    setCollectionId(
+      sentence
+        ? sentence.collection_id
+          ? String(sentence.collection_id)
+          : ''
+        : defaultCollectionId
+          ? String(defaultCollectionId)
+          : ''
+    )
     setPreview(null)
     setPreviewError(null)
     setCreateError(null)
     setCreating(false)
     setPreviewLoading(false)
     previewSequence.current += 1
+  }, [defaultCollectionId, open, sentence])
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    api
+      .listCollections()
+      .then((items) => {
+        if (!cancelled) setCollections(items)
+      })
+      .catch(() => {
+        if (!cancelled) setCollections([])
+      })
+    return () => {
+      cancelled = true
+    }
   }, [open])
 
   useEffect(() => {
@@ -134,14 +170,27 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
       setCreating(true)
       setCreateError(null)
       try {
-        const created = await api.createSentence({
+        const textChanged = Boolean(sentence) && trimmed !== sentence?.text
+        const translationUntouched =
+          Boolean(sentence) && translation.trim() === (sentence?.translation ?? '').trim()
+        const autoTranslate = textChanged && translationUntouched && llmConfig !== null
+        const payload = {
           text: trimmed,
-          translation: translation.trim() || null,
-          voice: settings.voice,
-          speed: settings.speed,
+          translation: autoTranslate ? null : translation.trim() || null,
+          collection_id: collectionId ? Number(collectionId) : null,
           llm: llmConfig,
-        })
-        onCreated(created, startPractice)
+        }
+        if (sentence) {
+          const updated = await api.updateSentence(sentence.id, payload)
+          onUpdated?.(updated)
+        } else {
+          const created = await api.createSentence({
+            ...payload,
+            voice: settings.voice,
+            speed: settings.speed,
+          })
+          onCreated?.(created, startPractice)
+        }
         onOpenChange(false)
       } catch (error) {
         setCreateError(
@@ -155,7 +204,19 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
         setCreating(false)
       }
     },
-    [llmConfig, onCreated, onOpenChange, settings.speed, settings.voice, t, text, translation]
+    [
+      collectionId,
+      llmConfig,
+      onCreated,
+      onOpenChange,
+      onUpdated,
+      sentence,
+      settings.speed,
+      settings.voice,
+      t,
+      text,
+      translation,
+    ]
   )
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
@@ -171,10 +232,12 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
           <header className={s.Header}>
             <div>
               <Dialog.Title className={s.Title}>
-                <Sparkles size={18} />
-                {t('library.newTitle')}
+                {isEditing ? <Pencil size={18} /> : <Sparkles size={18} />}
+                {isEditing ? t('library.editTitle') : t('library.newTitle')}
               </Dialog.Title>
-              <p className={s.Subtitle}>{t('library.createDesc')}</p>
+              <p className={s.Subtitle}>
+                {isEditing ? t('library.editDesc') : t('library.createDesc')}
+              </p>
             </div>
             <Dialog.Close asChild>
               <Button variant="ghost" icon size="sm" aria-label={t('common.close')}>
@@ -222,6 +285,25 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
                 placeholder={t('library.translationPlaceholder')}
                 onChange={(event) => setTranslation(event.target.value)}
               />
+            </Field>
+
+            <Field
+              label={t('library.collectionLabel')}
+              htmlFor="create-sentence-collection"
+              hint={t('library.collectionHint')}
+            >
+              <Select
+                id="create-sentence-collection"
+                value={collectionId}
+                onChange={(event) => setCollectionId(event.target.value)}
+              >
+                <option value="">{t('library.collectionNone')}</option>
+                {collections.map((collection) => (
+                  <option key={collection.id} value={collection.id}>
+                    {collection.name}
+                  </option>
+                ))}
+              </Select>
             </Field>
 
             <div className={s.Preview}>
@@ -288,23 +370,40 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
                 {t('common.cancel')}
               </Button>
             </Dialog.Close>
-            <Button
-              variant="soft"
-              disabled={creating || !stanzaReady}
-              onClick={() => handleCreate(false)}
-            >
-              {creating ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
-              {creating ? t('library.saving') : t('library.save')}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={creating || !stanzaReady}
-              onClick={() => handleCreate(true)}
-            >
-              <Play size={15} />
-              {t('library.saveAndPractice')}
-              <ArrowRight size={15} />
-            </Button>
+            {isEditing ? (
+              <Button
+                variant="primary"
+                disabled={creating || !stanzaReady}
+                onClick={() => handleCreate(false)}
+              >
+                {creating ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
+                {creating ? t('library.saving') : t('library.saveChanges')}
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="soft"
+                  disabled={creating || !stanzaReady}
+                  onClick={() => handleCreate(false)}
+                >
+                  {creating ? (
+                    <LoaderCircle size={15} className={s.Spin} />
+                  ) : (
+                    <FileText size={15} />
+                  )}
+                  {creating ? t('library.saving') : t('library.save')}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={creating || !stanzaReady}
+                  onClick={() => handleCreate(true)}
+                >
+                  <Play size={15} />
+                  {t('library.saveAndPractice')}
+                  <ArrowRight size={15} />
+                </Button>
+              </>
+            )}
           </footer>
         </Dialog.Content>
       </Dialog.Portal>

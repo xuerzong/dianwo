@@ -1,3 +1,7 @@
+import sqlite3
+
+import pytest
+
 import app.storage as storage
 
 
@@ -51,3 +55,91 @@ def test_sentence_crud_and_practice_stats(tmp_path, monkeypatch):
     assert storage.list_sentences()[0]["id"] == created["id"]
     assert storage.delete_sentence(created["id"]) is True
     assert storage.get_sentence(created["id"]) is None
+
+
+def test_initialise_migrates_old_sentence_table(tmp_path, monkeypatch):
+    database = tmp_path / "dianwo.db"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            CREATE TABLE sentences (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                text TEXT NOT NULL,
+                translation TEXT,
+                voice TEXT,
+                speed REAL NOT NULL DEFAULT 1.0,
+                chunks_json TEXT NOT NULL,
+                units_json TEXT NOT NULL,
+                practice_count INTEGER NOT NULL DEFAULT 0,
+                last_practiced_at TEXT,
+                best_accuracy REAL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+    monkeypatch.setattr(storage, "DATABASE_PATH", database)
+    monkeypatch.setattr(storage, "_INITIALISED", False)
+
+    storage.initialise()
+
+    with sqlite3.connect(database) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(sentences)")}
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
+    assert "collection_id" in columns
+    assert "collections" in tables
+
+
+def test_collection_crud_and_sentence_assignment(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DATABASE_PATH", tmp_path / "dianwo.db")
+    monkeypatch.setattr(storage, "_INITIALISED", False)
+
+    chunk = {
+        "index": 0,
+        "text": "I like",
+        "role": "main",
+        "role_label": "主干",
+        "start_char": 0,
+        "end_char": 6,
+    }
+    unit = {
+        "index": 0,
+        "text": "I like",
+        "kind": "chunk",
+        "sentence_index": 0,
+        "chunk_indexes": [0],
+    }
+
+    collection = storage.create_collection("Daily English")
+    assert collection["sentence_count"] == 0
+
+    with pytest.raises(storage.CollectionNameTaken):
+        storage.create_collection("daily english")
+
+    created = storage.create_sentence(
+        text="I like apples.",
+        translation="我喜欢苹果。",
+        voice="af_heart",
+        speed=1.0,
+        chunks=[chunk],
+        units=[unit],
+        collection_id=collection["id"],
+    )
+    assert created["collection_id"] == collection["id"]
+    assert storage.list_collections()[0]["sentence_count"] == 1
+
+    moved = storage.update_sentence(created["id"], collection_id=None, collection_changed=True)
+    assert moved is not None
+    assert moved["collection_id"] is None
+
+    storage.update_sentence(created["id"], collection_id=collection["id"], collection_changed=True)
+    renamed = storage.update_collection(collection["id"], "口语")
+    assert renamed is not None
+    assert renamed["name"] == "口语"
+
+    assert storage.delete_collection(collection["id"]) is True
+    assert storage.get_collection(collection["id"]) is None
+    current = storage.get_sentence(created["id"])
+    assert current is not None
+    assert current["collection_id"] is None

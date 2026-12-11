@@ -34,11 +34,20 @@ export interface Sentence {
   translation: string | null
   voice: string | null
   speed: number
+  collection_id: number | null
   chunks: Chunk[]
   units: Unit[]
   practice_count: number
   last_practiced_at: string | null
   best_accuracy: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Collection {
+  id: number
+  name: string
+  sentence_count: number
   created_at: string
   updated_at: string
 }
@@ -145,6 +154,7 @@ export interface CreateSentencePayload {
   translation?: string | null
   voice?: string | null
   speed?: number
+  collection_id?: number | null
   llm?: SentenceLLMConfig | null
 }
 

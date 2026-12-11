@@ -3,6 +3,7 @@ import { translate } from '@/services/i18n'
 import type {
   BackendInfo,
   ChunkResponse,
+  Collection,
   CreateSentencePayload,
   DownloadStatus,
   HealthResponse,
@@ -123,6 +124,16 @@ export const api = {
     }),
 
   listSentences: () => request<Sentence[]>('/sentences'),
+
+  listCollections: () => request<Collection[]>('/collections'),
+
+  createCollection: (name: string) =>
+    request<Collection>('/collections', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+
+  deleteCollection: (id: number) => request<void>(`/collections/${id}`, { method: 'DELETE' }),
 
   getSentence: (id: number) => request<Sentence>(`/sentences/${id}`),
 

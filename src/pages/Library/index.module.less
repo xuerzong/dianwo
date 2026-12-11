@@ -36,6 +36,92 @@
   font-size: 0.75rem;
 }
 
+.CollectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0;
+}
+
+.CollectionChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.55rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 999px;
+  background-color: var(--background-color);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    border-color: rgb(var(--color-neutral-400));
+  }
+}
+
+.CollectionChipActive {
+  border-color: var(--primary);
+  background-color: var(--primary-soft);
+  color: var(--primary);
+}
+
+.CollectionSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 14rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: inherit;
+  font: inherit;
+}
+
+.CollectionCount {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+
+.CollectionChipActive .CollectionCount {
+  color: inherit;
+}
+
+.CollectionDelete {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  color: var(--muted);
+
+  &:hover {
+    color: var(--danger);
+    background-color: var(--surface-2);
+  }
+}
+
+.CollectionAdd {
+  border-style: dashed;
+  color: var(--muted);
+
+  &:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+}
+
+:global(html.dark) .CollectionChip:hover {
+  border-color: rgb(var(--color-neutral-500));
+}
+
 .Banner {
   display: flex;
   align-items: center;

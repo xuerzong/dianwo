@@ -23,6 +23,9 @@ from .models import DownloadBusy, downloads
 from .schemas import (
     ChunkRequest,
     ChunkResponse,
+    CollectionCreate,
+    CollectionOut,
+    CollectionUpdate,
     DownloadStatus,
     HealthResponse,
     ModelDownloadRequest,
@@ -54,6 +57,11 @@ def _chunks_and_units(text: str):
         [asdict(chunk) for chunk in chunks],
         [asdict(unit) for unit in units],
     )
+
+
+def _ensure_collection(collection_id: int | None) -> None:
+    if collection_id is not None and storage.get_collection(collection_id) is None:
+        raise HTTPException(status_code=404, detail="集合不存在。")
 
 
 @asynccontextmanager
@@ -137,6 +145,7 @@ def service_info() -> dict[str, object]:
         "endpoints": {
             "health": "GET /health",
             "sentences": "GET /sentences",
+            "collections": "GET /collections",
             "chunk": "POST /chunk",
             "tts": "POST /tts",
             "models": "GET /models/status",
@@ -201,6 +210,47 @@ def download_status() -> DownloadStatus:
 
 
 # ---------------------------------------------------------------------- #
+# Collections
+# ---------------------------------------------------------------------- #
+@app.get("/collections", response_model=list[CollectionOut])
+def list_collections() -> list[CollectionOut]:
+    return [CollectionOut(**record) for record in storage.list_collections()]
+
+
+@app.post("/collections", response_model=CollectionOut, status_code=201)
+def create_collection(payload: CollectionCreate) -> CollectionOut:
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="集合名称不能为空。")
+    try:
+        record = storage.create_collection(name)
+    except storage.CollectionNameTaken as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return CollectionOut(**record)
+
+
+@app.patch("/collections/{collection_id}", response_model=CollectionOut)
+def update_collection(collection_id: int, payload: CollectionUpdate) -> CollectionOut:
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="集合名称不能为空。")
+    try:
+        record = storage.update_collection(collection_id, name)
+    except storage.CollectionNameTaken as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="集合不存在。")
+    return CollectionOut(**record)
+
+
+@app.delete("/collections/{collection_id}", status_code=204)
+def delete_collection(collection_id: int) -> Response:
+    if not storage.delete_collection(collection_id):
+        raise HTTPException(status_code=404, detail="集合不存在。")
+    return Response(status_code=204)
+
+
+# ---------------------------------------------------------------------- #
 # Sentences
 # ---------------------------------------------------------------------- #
 @app.get("/sentences", response_model=list[SentenceOut])
@@ -223,6 +273,7 @@ async def preview_chunks(payload: ChunkRequest) -> ChunkResponse:
 @app.post("/sentences", response_model=SentenceOut, status_code=201)
 async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     text = _normalise_text(payload.text)
+    _ensure_collection(payload.collection_id)
     chunks, units = await run_in_threadpool(_chunks_and_units, text)
     translation = (payload.translation or "").strip() or None
     if payload.llm is not None and chunks:
@@ -242,6 +293,7 @@ async def create_sentence(payload: SentenceCreate) -> SentenceOut:
         speed=payload.speed,
         chunks=chunks,
         units=units,
+        collection_id=payload.collection_id,
     )
     return SentenceOut(**record)
 
@@ -269,8 +321,33 @@ async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> Sentence
         chunks, units = await run_in_threadpool(_chunks_and_units, text)
 
     translation = None
-    if "translation" in fields:
+    translation_changed = "translation" in fields
+    if translation_changed:
         translation = (payload.translation or "").strip() or None
+    elif text is not None:
+        # The old translation no longer matches the new text.
+        translation_changed = True
+
+    collection_changed = "collection_id" in fields
+    if collection_changed:
+        _ensure_collection(payload.collection_id)
+
+    if payload.llm is not None and (
+        chunks is not None or (translation_changed and not translation)
+    ):
+        source_chunks = chunks if chunks is not None else current["chunks"]
+        source_text = text if text is not None else current["text"]
+        translated, chunk_translations = await run_in_threadpool(
+            translate_sentence,
+            source_text,
+            [chunk["text"] for chunk in source_chunks],
+            payload.llm,
+        )
+        translation = translation or translated
+        translation_changed = True
+        if chunks is not None:
+            for chunk, chunk_translation in zip(chunks, chunk_translations, strict=False):
+                chunk["translation"] = chunk_translation
 
     record = storage.update_sentence(
         sentence_id,
@@ -280,7 +357,9 @@ async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> Sentence
         speed=payload.speed,
         chunks=chunks,
         units=units,
-        translation_changed="translation" in fields,
+        translation_changed=translation_changed,
+        collection_id=payload.collection_id,
+        collection_changed=collection_changed,
     )
     if record is None:
         raise HTTPException(status_code=404, detail="句子不存在。")

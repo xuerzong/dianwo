@@ -1,26 +1,30 @@
 import type React from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
+  Folder,
   LoaderCircle,
+  Pencil,
   Play,
   Plus,
   Sparkles,
   Trash2,
   Volume2,
   Waypoints,
+  X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
+import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { CreateSentenceDialog } from '@/components/CreateSentenceDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
-import type { Sentence } from '@/types'
+import type { Collection, Sentence } from '@/types'
 import { cx, formatDate, formatPercent } from '@/utils'
 import s from './index.module.less'
 
@@ -39,6 +43,20 @@ const LibraryPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Sentence | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [savedHint, setSavedHint] = useState(false)
+  const [collections, setCollections] = useState<Collection[]>([])
+  const [activeCollectionId, setActiveCollectionId] = useState<number | null>(null)
+  const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
+  const [collectionDeleteTarget, setCollectionDeleteTarget] = useState<Collection | null>(null)
+  const [deletingCollection, setDeletingCollection] = useState(false)
+  const [editTarget, setEditTarget] = useState<Sentence | null>(null)
+
+  const loadCollections = useCallback(async () => {
+    try {
+      setCollections(await api.listCollections())
+    } catch {
+      // Collection loading is best-effort; the sentence list still works.
+    }
+  }, [])
 
   const loadSentences = useCallback(async () => {
     setListLoading(true)
@@ -64,6 +82,10 @@ const LibraryPage: React.FC = () => {
   }, [loadSentences])
 
   useEffect(() => {
+    loadCollections()
+  }, [loadCollections])
+
+  useEffect(() => {
     if (!savedHint) return
     const timer = window.setTimeout(() => setSavedHint(false), 2200)
     return () => window.clearTimeout(timer)
@@ -75,6 +97,7 @@ const LibraryPage: React.FC = () => {
       await api.deleteSentence(sentence.id)
       setSentences((previous) => previous.filter((item) => item.id !== sentence.id))
       setDeleteTarget(null)
+      loadCollections()
     } catch (error) {
       setDeleteTarget(null)
       setListError(
@@ -92,19 +115,66 @@ const LibraryPage: React.FC = () => {
   const handleCreated = (sentence: Sentence, startPractice: boolean) => {
     setSentences((previous) => [sentence, ...previous])
     setSavedHint(true)
+    loadCollections()
+    if (activeCollectionId !== null && sentence.collection_id !== activeCollectionId) {
+      setActiveCollectionId(sentence.collection_id)
+    }
     if (startPractice) {
       navigate(`/practice/${sentence.id}`)
     }
   }
 
-  const totalPractice = sentences.reduce((sum, item) => sum + item.practice_count, 0)
+  const handleUpdated = (sentence: Sentence) => {
+    setSentences((previous) => previous.map((item) => (item.id === sentence.id ? sentence : item)))
+    setSavedHint(true)
+    setEditTarget(null)
+    loadCollections()
+  }
+
+  const handleDeleteCollection = async (collection: Collection) => {
+    setDeletingCollection(true)
+    try {
+      await api.deleteCollection(collection.id)
+      setCollections((previous) => previous.filter((item) => item.id !== collection.id))
+      setSentences((previous) =>
+        previous.map((item) =>
+          item.collection_id === collection.id ? { ...item, collection_id: null } : item
+        )
+      )
+      if (activeCollectionId === collection.id) setActiveCollectionId(null)
+      setCollectionDeleteTarget(null)
+    } catch (error) {
+      setCollectionDeleteTarget(null)
+      setListError(
+        error instanceof ApiError
+          ? error.message
+          : t('library.collectionDeleteFailed', {
+              message: error instanceof Error ? error.message : t('common.unknown'),
+            })
+      )
+    } finally {
+      setDeletingCollection(false)
+    }
+  }
+
+  const visibleSentences =
+    activeCollectionId === null
+      ? sentences
+      : sentences.filter((item) => item.collection_id === activeCollectionId)
+  const collectionNames = useMemo(
+    () => new Map(collections.map((collection) => [collection.id, collection.name])),
+    [collections]
+  )
+  const totalPractice = visibleSentences.reduce((sum, item) => sum + item.practice_count, 0)
   const showSetupBanner = !modelsLoading && (!stanzaReady || !ttsReady)
 
   return (
     <div className={s.Page}>
       <div className={s.Toolbar}>
         <div className={s.ToolbarMeta}>
-          <span className={s.Count}>{t('library.listCount', { count: sentences.length })}</span>
+          <span className={s.Count}>
+            {t('library.listCount', { count: visibleSentences.length })}
+          </span>
           <span className={s.CountHint}>
             {t('library.practiceCount', { count: totalPractice })}
           </span>
@@ -113,6 +183,56 @@ const LibraryPage: React.FC = () => {
           <Plus size={16} />
           {t('library.newTitle')}
         </Button>
+      </div>
+
+      <div className={s.CollectionBar}>
+        <button
+          type="button"
+          className={cx(s.CollectionChip, activeCollectionId === null && s.CollectionChipActive)}
+          onClick={() => setActiveCollectionId(null)}
+        >
+          <Folder size={12} />
+          {t('library.collectionAll')}
+          <span className={s.CollectionCount}>{sentences.length}</span>
+        </button>
+
+        {collections.map((collection) => (
+          <span
+            key={collection.id}
+            className={cx(
+              s.CollectionChip,
+              activeCollectionId === collection.id && s.CollectionChipActive
+            )}
+          >
+            <button
+              type="button"
+              className={s.CollectionSelect}
+              onClick={() => setActiveCollectionId(collection.id)}
+            >
+              <Folder size={12} />
+              {collection.name}
+              <span className={s.CollectionCount}>{collection.sentence_count}</span>
+            </button>
+            <button
+              type="button"
+              className={s.CollectionDelete}
+              title={t('common.delete')}
+              aria-label={`${t('common.delete')} ${collection.name}`}
+              onClick={() => setCollectionDeleteTarget(collection)}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+
+        <button
+          type="button"
+          className={cx(s.CollectionChip, s.CollectionAdd)}
+          onClick={() => setCollectionDialogOpen(true)}
+        >
+          <Plus size={12} />
+          {t('library.collectionNew')}
+        </button>
       </div>
 
       {showSetupBanner && (
@@ -159,13 +279,21 @@ const LibraryPage: React.FC = () => {
         </div>
       )}
 
-      {!listLoading && sentences.length === 0 && (
+      {!listLoading && visibleSentences.length === 0 && (
         <div className={s.Empty}>
           <div className={s.EmptyIcon}>
             <BookOpen size={26} strokeWidth={1.6} />
           </div>
-          <h3>{t('library.emptyTitle')}</h3>
-          <p>{t('library.emptyDesc')}</p>
+          <h3>
+            {activeCollectionId !== null
+              ? t('library.collectionEmptyTitle')
+              : t('library.emptyTitle')}
+          </h3>
+          <p>
+            {activeCollectionId !== null
+              ? t('library.collectionEmptyDesc')
+              : t('library.emptyDesc')}
+          </p>
           <Button variant="primary" onClick={() => setCreateOpen(true)}>
             <Plus size={16} />
             {t('library.newTitle')}
@@ -173,9 +301,9 @@ const LibraryPage: React.FC = () => {
         </div>
       )}
 
-      {!listLoading && sentences.length > 0 && (
+      {!listLoading && visibleSentences.length > 0 && (
         <div className={s.CardList}>
-          {sentences.map((sentence) => (
+          {visibleSentences.map((sentence) => (
             <article key={sentence.id} className={s.SentenceCard}>
               <div className={s.SentenceTop}>
                 <div className={s.SentenceMain}>
@@ -199,6 +327,13 @@ const LibraryPage: React.FC = () => {
                     )}
                   </div>
                   <div className={s.Stats}>
+                    {sentence.collection_id !== null &&
+                      collectionNames.get(sentence.collection_id) && (
+                        <span>
+                          <Folder size={13} />
+                          {collectionNames.get(sentence.collection_id)}
+                        </span>
+                      )}
                     <span>
                       <Waypoints size={13} />
                       {t('library.chunks', { count: sentence.chunks.length })}
@@ -243,6 +378,15 @@ const LibraryPage: React.FC = () => {
                     variant="ghost"
                     icon
                     size="sm"
+                    title={t('common.edit')}
+                    onClick={() => setEditTarget(sentence)}
+                  >
+                    <Pencil size={15} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    icon
+                    size="sm"
                     title={t('common.delete')}
                     disabled={deletingId === sentence.id}
                     onClick={() => setDeleteTarget(sentence)}
@@ -264,6 +408,22 @@ const LibraryPage: React.FC = () => {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={handleCreated}
+        defaultCollectionId={activeCollectionId}
+      />
+
+      <CreateSentenceDialog
+        open={editTarget !== null}
+        sentence={editTarget}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setEditTarget(null)
+        }}
+        onUpdated={handleUpdated}
+      />
+
+      <CollectionDialog
+        open={collectionDialogOpen}
+        onOpenChange={setCollectionDialogOpen}
+        onCreated={() => loadCollections()}
       />
 
       <ConfirmDialog
@@ -276,6 +436,21 @@ const LibraryPage: React.FC = () => {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) handleDelete(deleteTarget)
+        }}
+      />
+
+      <ConfirmDialog
+        open={collectionDeleteTarget !== null}
+        title={t('library.collectionDeleteTitle')}
+        description={t('library.collectionDeleteConfirm', {
+          name: collectionDeleteTarget?.name ?? '',
+        })}
+        confirmLabel={t('common.delete')}
+        danger
+        busy={deletingCollection}
+        onCancel={() => setCollectionDeleteTarget(null)}
+        onConfirm={() => {
+          if (collectionDeleteTarget) handleDeleteCollection(collectionDeleteTarget)
         }}
       />
     </div>
