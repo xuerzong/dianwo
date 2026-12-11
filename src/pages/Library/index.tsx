@@ -2,7 +2,6 @@ import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   AlertCircle,
-  ArrowLeft,
   BookOpen,
   CheckCircle2,
   LoaderCircle,
@@ -105,10 +104,6 @@ const LibraryPage: React.FC = () => {
     <div className={s.Page}>
       <div className={s.Toolbar}>
         <div className={s.ToolbarMeta}>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
-            <ArrowLeft size={15} />
-            {t('library.backHome')}
-          </Button>
           <span className={s.Count}>{t('library.listCount', { count: sentences.length })}</span>
           <span className={s.CountHint}>
             {t('library.practiceCount', { count: totalPractice })}

@@ -63,7 +63,6 @@ const zh = {
   'library.emptyDesc': '点击「新建句子」，开始拆块练习。',
   'library.listTitle': '我的句子',
   'library.listCount': '{count} 个句子',
-  'library.backHome': '返回首页',
   'library.practice': '开始练习',
   'library.deleteConfirm': '确定删除这句话吗？',
   'library.deleteFailed': '删除失败：{message}',
