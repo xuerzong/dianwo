@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 
-from app.chunker import Chunk, _sentence_chunks, build_units
+import pytest
+
+from app.chunker import Chunk, ChunkingError, _sentence_chunks, build_units, manual_chunk
 
 
 def _word(word_id, text, head, deprel, upos, start, end):
@@ -77,3 +79,29 @@ def test_single_chunk_is_practised_as_full_sentence():
     assert len(units) == 1
     assert units[0].kind == "full"
     assert units[0].text == "She is very happy."
+
+
+def test_manual_chunk_builds_progressive_units():
+    text = "I like to eat apples every morning"
+    chunks, units = manual_chunk(text, ["I like", "to eat apples", "every morning"])
+
+    assert [chunk.text for chunk in chunks] == [
+        "I like",
+        "to eat apples",
+        "every morning",
+    ]
+    assert all(chunk.role == "manual" for chunk in chunks)
+    assert chunks[1].start_char == text.find("to eat apples")
+    assert [unit.kind for unit in units] == [
+        "chunk",
+        "chunk",
+        "cumulative",
+        "chunk",
+        "full",
+    ]
+    assert units[-1].text == text
+
+
+def test_manual_chunk_rejects_text_outside_sentence():
+    with pytest.raises(ChunkingError):
+        manual_chunk("I like apples", ["I like", "bananas"])

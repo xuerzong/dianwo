@@ -1,8 +1,12 @@
 import type React from 'react'
-import { AlertTriangle, LoaderCircle, RefreshCw } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/base/Button'
+import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
+
+const MIN_BOOT_LOADER_MS = 2000
 
 interface BootScreenProps {
   status: 'connecting' | 'error'
@@ -14,40 +18,63 @@ interface BootScreenProps {
 export const BootScreen: React.FC<BootScreenProps> = ({ status, error, logPath, onRetry }) => {
   const t = useTranslate()
   const failed = status === 'error'
+  const startedAtRef = useRef(Date.now())
+  const hideTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    const clearHideTimer = () => {
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current)
+        hideTimerRef.current = null
+      }
+    }
+
+    if (failed) {
+      clearHideTimer()
+      fullscreenLoader.hidden()
+      return
+    }
+
+    clearHideTimer()
+    startedAtRef.current = Date.now()
+    fullscreenLoader.show({ progress: false })
+
+    return () => {
+      const remaining = Math.max(0, MIN_BOOT_LOADER_MS - (Date.now() - startedAtRef.current))
+      if (remaining === 0) {
+        fullscreenLoader.hidden()
+        return
+      }
+
+      // Keep the boot loader visible long enough even when the backend is ready
+      // almost instantly, so the app does not flash the loader for a few ms.
+      hideTimerRef.current = window.setTimeout(() => {
+        hideTimerRef.current = null
+        fullscreenLoader.hidden()
+      }, remaining)
+    }
+  }, [failed])
+
+  if (!failed) {
+    return null
+  }
 
   return (
     <div className={s.Screen}>
       <div className={s.Card}>
-        <div className={s.Icon} data-failed={failed}>
-          {failed ? (
-            <AlertTriangle size={30} strokeWidth={2} />
-          ) : (
-            <LoaderCircle size={30} strokeWidth={2} className={s.Spin} />
-          )}
+        <div className={s.Icon} data-failed="true">
+          <AlertTriangle size={30} strokeWidth={2} />
         </div>
 
-        <h1 className={s.Title}>{failed ? t('boot.errorTitle') : t('boot.connectingTitle')}</h1>
-        <p className={s.Desc}>{failed ? error || t('boot.hint') : t('boot.connectingDesc')}</p>
-
-        {failed && (
-          <>
-            <p className={s.Hint}>{t('boot.hint')}</p>
-            {logPath && <code className={s.LogPath}>{t('boot.logPath', { path: logPath })}</code>}
-            {onRetry && (
-              <Button variant="primary" onClick={onRetry}>
-                <RefreshCw size={16} />
-                {t('boot.retry')}
-              </Button>
-            )}
-          </>
-        )}
-
-        {!failed && (
-          <div className={s.Dots} aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
+        <h1 className={s.Title}>{t('boot.errorTitle')}</h1>
+        {error && <p className={s.Desc}>{error}</p>}
+        <p className={s.Hint}>{t('boot.hint')}</p>
+        {logPath && <code className={s.LogPath}>{t('boot.logPath', { path: logPath })}</code>}
+        {onRetry && (
+          <Button variant="primary" onClick={onRetry}>
+            <RefreshCw size={16} />
+            {t('boot.retry')}
+          </Button>
         )}
       </div>
     </div>

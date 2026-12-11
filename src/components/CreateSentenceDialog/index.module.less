@@ -88,6 +88,58 @@
   }
 }
 
+.PreviewActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ManualToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.45rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 999px;
+  background-color: var(--background-color);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  svg {
+    color: currentColor;
+  }
+}
+
+.ManualToggleActive {
+  border-color: var(--primary);
+  background-color: var(--primary-soft);
+  color: var(--primary);
+}
+
+.ManualEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.ManualHint {
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
 .PreviewEmpty {
   margin-top: 0.5rem;
   color: rgb(var(--color-neutral-500));

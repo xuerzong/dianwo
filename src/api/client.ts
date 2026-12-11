@@ -117,10 +117,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  previewChunks: (text: string) =>
+  previewChunks: (text: string, chunks?: string[] | null) =>
     request<ChunkResponse>('/chunk', {
       method: 'POST',
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, chunks: chunks ?? null }),
     }),
 
   listSentences: () => request<Sentence[]>('/sentences'),

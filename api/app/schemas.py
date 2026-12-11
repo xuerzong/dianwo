@@ -70,6 +70,7 @@ class SentenceCreate(BaseModel):
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     collection_id: int | None = None
     llm: LLMConfig | None = None
+    chunks: list[str] | None = Field(default=None, max_length=100)
 
 
 class SentenceUpdate(BaseModel):
@@ -79,10 +80,12 @@ class SentenceUpdate(BaseModel):
     speed: float | None = Field(default=None, ge=0.5, le=2.0)
     collection_id: int | None = None
     llm: LLMConfig | None = None
+    chunks: list[str] | None = Field(default=None, max_length=100)
 
 
 class ChunkRequest(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    chunks: list[str] | None = Field(default=None, max_length=100)
 
 
 class ChunkResponse(BaseModel):

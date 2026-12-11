@@ -9,6 +9,7 @@ import { Audio } from '@/components/Audio'
 import { Button } from '@/components/base/Button'
 import { Battery } from '@/components/Battery'
 import { Combo } from '@/components/Combo'
+import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
 import { THEMES, createKeyboardTheme } from '@/components/MechanicalKeyboard/constants'
 import { MechanicalKeyboard } from '@/components/MechanicalKeyboard'
@@ -42,7 +43,7 @@ const PracticePage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const sentenceId = Number(id)
-  const { models, settings, updateSettings } = useApp()
+  const { models, modelsLoading, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
@@ -57,6 +58,7 @@ const PracticePage: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
+  const [audioPrepared, setAudioPrepared] = useState(false)
 
   const [index, setIndex] = useState(0)
   const [sessionKey, setSessionKey] = useState(0)
@@ -118,12 +120,59 @@ const PracticePage: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    setAudioPrepared(false)
+    fullscreenLoader.show()
+    return () => {
+      fullscreenLoader.hidden()
+    }
+  }, [sentenceId])
+
+  useEffect(() => {
+    if (audioPrepared) return
+    if (loading) return
+    if (!sentence) {
+      setAudioPrepared(true)
+      fullscreenLoader.hidden()
+      return
+    }
+    if (sentence.id !== sentenceId) return
+    if (modelsLoading) return
+    if (!ttsReady) {
+      setAudioPrepared(true)
+      fullscreenLoader.hidden()
+      return
+    }
+
+    let cancelled = false
+    const texts = Array.from(new Set(sentence.units.map((unit) => unit.text).filter(Boolean)))
+    let completed = 0
+    fullscreenLoader.progress(0, texts.length)
+    const tasks = texts.map((text) =>
+      prefetch(text).finally(() => {
+        if (cancelled) return
+        completed += 1
+        fullscreenLoader.progress(completed, texts.length)
+      })
+    )
+    Promise.all(tasks).finally(() => {
+      if (cancelled) return
+      setAudioPrepared(true)
+      fullscreenLoader.hidden()
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [audioPrepared, loading, modelsLoading, prefetch, sentence, sentenceId, ttsReady])
+
+  useEffect(() => {
     let cancelled = false
     setLoading(true)
     setLoadError(null)
     setNotFound(false)
 
     if (!Number.isFinite(sentenceId)) {
+      setSentence(null)
       setLoading(false)
       setNotFound(true)
       setLoadError(t('practice.notFound'))
@@ -139,6 +188,7 @@ const PracticePage: React.FC = () => {
       })
       .catch((error) => {
         if (cancelled) return
+        setSentence(null)
         const status = error instanceof ApiError ? error.status : 0
         setNotFound(status === 404)
         setLoadError(
@@ -159,16 +209,16 @@ const PracticePage: React.FC = () => {
   }, [resetSession, sentenceId, t])
 
   useEffect(() => {
-    if (!sentence || resultOpen || loading) return
+    if (!audioPrepared || !sentence || resultOpen || loading) return
     const unit = sentence.units[index]
     if (unit && ttsReady) play(unit.text)
-  }, [index, loading, play, resultOpen, sentence, ttsReady])
+  }, [audioPrepared, index, loading, play, resultOpen, sentence, ttsReady])
 
   useEffect(() => {
-    if (!sentence) return
+    if (!audioPrepared || !sentence) return
     const next = sentence.units[index + 1]
     if (next && ttsReady) prefetch(next.text)
-  }, [index, prefetch, sentence, ttsReady])
+  }, [audioPrepared, index, prefetch, sentence, ttsReady])
 
   const markHinted = useCallback((unitIndex: number) => {
     const next = resultsRef.current.map((result, resultIndex) =>

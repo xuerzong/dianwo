@@ -17,6 +17,7 @@ from .chunker import (
     ChunkingError,
     StanzaUnavailable,
     chunker,
+    manual_chunk,
 )
 from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, STANZA_DIR
 from .models import DownloadBusy, downloads
@@ -53,6 +54,14 @@ def _normalise_text(text: str) -> str:
 
 def _chunks_and_units(text: str):
     chunks, units = chunker.chunk(text)
+    return (
+        [asdict(chunk) for chunk in chunks],
+        [asdict(unit) for unit in units],
+    )
+
+
+def _manual_chunks_and_units(text: str, parts: list[str]):
+    chunks, units = manual_chunk(text, parts)
     return (
         [asdict(chunk) for chunk in chunks],
         [asdict(unit) for unit in units],
@@ -261,7 +270,10 @@ def list_sentences() -> list[SentenceOut]:
 @app.post("/chunk", response_model=ChunkResponse)
 async def preview_chunks(payload: ChunkRequest) -> ChunkResponse:
     text = _normalise_text(payload.text)
-    chunks, units = await run_in_threadpool(_chunks_and_units, text)
+    if payload.chunks is not None:
+        chunks, units = await run_in_threadpool(_manual_chunks_and_units, text, payload.chunks)
+    else:
+        chunks, units = await run_in_threadpool(_chunks_and_units, text)
     return ChunkResponse(
         text=text,
         chunks=chunks,
@@ -274,7 +286,10 @@ async def preview_chunks(payload: ChunkRequest) -> ChunkResponse:
 async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     text = _normalise_text(payload.text)
     _ensure_collection(payload.collection_id)
-    chunks, units = await run_in_threadpool(_chunks_and_units, text)
+    if payload.chunks is not None:
+        chunks, units = await run_in_threadpool(_manual_chunks_and_units, text, payload.chunks)
+    else:
+        chunks, units = await run_in_threadpool(_chunks_and_units, text)
     translation = (payload.translation or "").strip() or None
     if payload.llm is not None and chunks:
         translated, chunk_translations = await run_in_threadpool(
@@ -318,6 +333,12 @@ async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> Sentence
     text = None
     if "text" in fields and payload.text is not None:
         text = _normalise_text(payload.text)
+    if payload.chunks is not None:
+        source_text = text if text is not None else current["text"]
+        chunks, units = await run_in_threadpool(
+            _manual_chunks_and_units, source_text, payload.chunks
+        )
+    elif text is not None:
         chunks, units = await run_in_threadpool(_chunks_and_units, text)
 
     translation = None

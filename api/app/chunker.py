@@ -408,6 +408,43 @@ def build_units(
     return deduped
 
 
+def manual_chunk(text: str, parts: list[str]) -> tuple[list[Chunk], list[Unit]]:
+    """Build chunks and practice units from user-defined segment boundaries."""
+
+    cleaned: list[str] = []
+    for part in parts:
+        normalised = " ".join(part.split())
+        if normalised:
+            cleaned.append(normalised)
+
+    if not cleaned:
+        raise ChunkingError("手动分词至少需要一个片段。")
+    if len(cleaned) > 100:
+        raise ChunkingError("手动分词的片段太多了（最多 100 个）。")
+
+    chunks: list[Chunk] = []
+    cursor = 0
+    for index, part in enumerate(cleaned):
+        start = text.find(part, cursor)
+        if start < 0:
+            raise ChunkingError(f"片段「{part}」不在原句中，或顺序不正确。")
+        end = start + len(part)
+        chunks.append(
+            Chunk(
+                index=index,
+                text=part,
+                role="manual",
+                role_label="手动",
+                start_char=start,
+                end_char=end,
+            )
+        )
+        cursor = end
+
+    units = build_units(text, chunks, sentence_index=0, chunk_offset=0)
+    return chunks, units
+
+
 class ChunkerService:
     """Lazy, thread-safe wrapper around a Stanza English pipeline."""
 

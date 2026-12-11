@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   Pencil,
   Play,
+  Scissors,
   Sparkles,
   Waypoints,
   X,
@@ -21,11 +22,17 @@ import { Textarea } from '@/components/base/Textarea'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
 import type { ChunkResponse, Collection, Sentence } from '@/types'
-import { unitKindLabel } from '@/utils'
+import { cx, unitKindLabel } from '@/utils'
 import s from './index.module.less'
 
 const MAX_TEXT_LENGTH = 500
 const MAX_PREVIEW_UNITS = 8
+
+const parseManualParts = (value: string): string[] =>
+  value
+    .split(/[|\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean)
 
 interface CreateSentenceDialogProps {
   open: boolean
@@ -53,6 +60,8 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
   const [translation, setTranslation] = useState('')
   const [collections, setCollections] = useState<Collection[]>([])
   const [collectionId, setCollectionId] = useState('')
+  const [manualMode, setManualMode] = useState(false)
+  const [manualText, setManualText] = useState('')
   const [preview, setPreview] = useState<ChunkResponse | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -80,6 +89,11 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
           ? String(defaultCollectionId)
           : ''
     )
+    const manualChunks = sentence?.chunks ?? []
+    const isManualSentence =
+      manualChunks.length > 0 && manualChunks.every((chunk) => chunk.role === 'manual')
+    setManualMode(isManualSentence)
+    setManualText(isManualSentence ? manualChunks.map((chunk) => chunk.text).join(' | ') : '')
     setPreview(null)
     setPreviewError(null)
     setCreateError(null)
@@ -121,7 +135,14 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
       setPreviewLoading(false)
       return
     }
-    if (!stanzaReady) {
+    const manualParts = manualMode ? parseManualParts(manualText) : null
+    if (manualMode && (manualParts?.length ?? 0) === 0) {
+      setPreview(null)
+      setPreviewError(null)
+      setPreviewLoading(false)
+      return
+    }
+    if (!manualMode && !stanzaReady) {
       setPreview(null)
       setPreviewError(null)
       setPreviewLoading(false)
@@ -131,7 +152,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
     setPreviewLoading(true)
     const timer = window.setTimeout(() => {
       api
-        .previewChunks(trimmed)
+        .previewChunks(trimmed, manualParts)
         .then((result) => {
           if (previewSequence.current !== sequence) return
           setPreview(result)
@@ -154,7 +175,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
     }, 420)
 
     return () => window.clearTimeout(timer)
-  }, [open, stanzaReady, t, text])
+  }, [manualMode, manualText, open, stanzaReady, t, text])
 
   const handleCreate = useCallback(
     async (startPractice: boolean) => {
@@ -165,6 +186,11 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
       }
       if (trimmed.length > MAX_TEXT_LENGTH) {
         setCreateError(t('library.sentenceTooLong'))
+        return
+      }
+      const manualParts = manualMode ? parseManualParts(manualText) : null
+      if (manualMode && (!manualParts || manualParts.length === 0)) {
+        setCreateError(t('library.manualEmpty'))
         return
       }
       setCreating(true)
@@ -179,6 +205,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
           translation: autoTranslate ? null : translation.trim() || null,
           collection_id: collectionId ? Number(collectionId) : null,
           llm: llmConfig,
+          chunks: manualParts && manualParts.length > 0 ? manualParts : null,
         }
         if (sentence) {
           const updated = await api.updateSentence(sentence.id, payload)
@@ -207,6 +234,8 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
     [
       collectionId,
       llmConfig,
+      manualMode,
+      manualText,
       onCreated,
       onOpenChange,
       onUpdated,
@@ -221,6 +250,16 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
   const hiddenUnits = preview ? Math.max(0, preview.units.length - previewUnits.length) : 0
+
+  const toggleManualMode = () => {
+    if (manualMode) {
+      setManualMode(false)
+      setManualText('')
+      return
+    }
+    setManualText(preview?.chunks.map((chunk) => chunk.text).join(' | ') ?? '')
+    setManualMode(true)
+  }
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -260,7 +299,10 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
                 autoCorrect="off"
                 spellCheck={false}
                 placeholder={t('library.textPlaceholder')}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => {
+                  setText(event.target.value)
+                  if (manualMode) setManualText('')
+                }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                     event.preventDefault()
@@ -312,14 +354,40 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
                   <Waypoints size={14} />
                   {t('library.previewTitle')}
                 </span>
-                {previewLoading && <LoaderCircle size={14} className={s.Spin} />}
+                <div className={s.PreviewActions}>
+                  {previewLoading && <LoaderCircle size={14} className={s.Spin} />}
+                  <button
+                    type="button"
+                    className={cx(s.ManualToggle, manualMode && s.ManualToggleActive)}
+                    onClick={toggleManualMode}
+                  >
+                    <Scissors size={13} />
+                    {t('library.manualMode')}
+                  </button>
+                </div>
               </div>
 
+              {manualMode && (
+                <div className={s.ManualEditor}>
+                  <Textarea
+                    value={manualText}
+                    rows={2}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder={t('library.manualPlaceholder')}
+                    aria-label={t('library.manualMode')}
+                    onChange={(event) => setManualText(event.target.value)}
+                  />
+                  <p className={s.ManualHint}>{t('library.manualHint')}</p>
+                </div>
+              )}
+
               {!text.trim() && <p className={s.PreviewEmpty}>{t('library.previewEmpty')}</p>}
-              {text.trim() && !stanzaReady && !modelsLoading && (
+              {text.trim() && !manualMode && !stanzaReady && !modelsLoading && (
                 <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
               )}
-              {text.trim() && stanzaReady && previewLoading && !preview && (
+              {text.trim() && (manualMode || stanzaReady) && previewLoading && !preview && (
                 <p className={s.PreviewEmpty}>{t('library.previewLoading')}</p>
               )}
               {previewError && <p className={s.PreviewError}>{previewError}</p>}
@@ -373,7 +441,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
             {isEditing ? (
               <Button
                 variant="primary"
-                disabled={creating || !stanzaReady}
+                disabled={creating || (!stanzaReady && !manualMode)}
                 onClick={() => handleCreate(false)}
               >
                 {creating ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
@@ -383,7 +451,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
               <>
                 <Button
                   variant="soft"
-                  disabled={creating || !stanzaReady}
+                  disabled={creating || (!stanzaReady && !manualMode)}
                   onClick={() => handleCreate(false)}
                 >
                   {creating ? (
@@ -395,7 +463,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={creating || !stanzaReady}
+                  disabled={creating || (!stanzaReady && !manualMode)}
                   onClick={() => handleCreate(true)}
                 >
                   <Play size={15} />

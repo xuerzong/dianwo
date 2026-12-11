@@ -156,6 +156,7 @@ export interface CreateSentencePayload {
   speed?: number
   collection_id?: number | null
   llm?: SentenceLLMConfig | null
+  chunks?: string[] | null
 }
 
 export interface PracticePayload {

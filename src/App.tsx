@@ -2,6 +2,7 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { BootScreen } from '@/components/BootScreen'
+import { FullscreenLoader } from '@/components/FullscreenLoader'
 import { AppProvider } from '@/context/AppContext'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { useBackend } from '@/hooks/useBackend'
@@ -25,12 +26,12 @@ const App: React.FC = () => {
     return () => document.removeEventListener('keydown', handleBackspace)
   }, [])
 
-  if (state.status === 'connecting') {
-    return <BootScreen status="connecting" />
-  }
+  let content: React.ReactNode
 
-  if (state.status === 'error') {
-    return (
+  if (state.status === 'connecting') {
+    content = <BootScreen status="connecting" />
+  } else if (state.status === 'error') {
+    content = (
       <BootScreen
         status="error"
         error={state.error}
@@ -38,14 +39,21 @@ const App: React.FC = () => {
         onRetry={retry}
       />
     )
+  } else {
+    content = (
+      <AppProvider backendUrl={state.url ?? ''} backendInfo={state.info}>
+        <SettingsModalProvider>
+          <RouterProvider router={router} />
+        </SettingsModalProvider>
+      </AppProvider>
+    )
   }
 
   return (
-    <AppProvider backendUrl={state.url ?? ''} backendInfo={state.info}>
-      <SettingsModalProvider>
-        <RouterProvider router={router} />
-      </SettingsModalProvider>
-    </AppProvider>
+    <>
+      {content}
+      <FullscreenLoader />
+    </>
   )
 }
 
