@@ -1,0 +1,435 @@
+import type React from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useKeyPress } from 'ahooks'
+import confetti from 'canvas-confetti'
+import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { api, ApiError } from '@/api/client'
+import { Audio } from '@/components/Audio'
+import { Button } from '@/components/base/Button'
+import { Battery } from '@/components/Battery'
+import { Combo } from '@/components/Combo'
+import { Keyboard } from '@/components/Keyboard'
+import { THEMES, createKeyboardTheme } from '@/components/MechanicalKeyboard/constants'
+import { MechanicalKeyboard } from '@/components/MechanicalKeyboard'
+import { ProgressBar } from '@/components/ProgressBar'
+import { WordInput } from '@/components/Word'
+import { useApp } from '@/context/AppContext'
+import { useSettingsModal } from '@/context/SettingsModalContext'
+import { usePronunciation } from '@/hooks/usePronunciation'
+import { getCdnUrl } from '@/lib/cdn'
+import { useTranslate } from '@/services/i18n'
+import type { Sentence } from '@/types'
+import { LeaveDialog } from './components/LeaveDialog'
+import { ResultDialog } from './components/ResultDialog'
+import s from './index.module.less'
+
+interface UnitResult {
+  errors: number
+  hinted: boolean
+  completed: boolean
+}
+
+const emptyResults = (count: number): UnitResult[] =>
+  Array.from({ length: count }, () => ({
+    errors: 0,
+    hinted: false,
+    completed: false,
+  }))
+
+const PracticePage: React.FC = () => {
+  const t = useTranslate()
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const sentenceId = Number(id)
+  const { models, settings, updateSettings } = useApp()
+  const { openSettings } = useSettingsModal()
+  const ttsReady = models?.kokoro.available ?? false
+  const keyboardTheme = useMemo(
+    () =>
+      settings.keyboardTheme === 'custom'
+        ? createKeyboardTheme(settings.keyboardColors)
+        : (THEMES[settings.keyboardTheme] ?? THEMES.ocean),
+    [settings.keyboardColors, settings.keyboardTheme]
+  )
+
+  const [sentence, setSentence] = useState<Sentence | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
+
+  const [index, setIndex] = useState(0)
+  const [sessionKey, setSessionKey] = useState(0)
+  const [results, setResults] = useState<UnitResult[]>([])
+  const [hint, setHint] = useState(false)
+  const [combo, setCombo] = useState(0)
+  const [maxCombo, setMaxCombo] = useState(0)
+  const [resultOpen, setResultOpen] = useState(false)
+  const [leaveOpen, setLeaveOpen] = useState(false)
+
+  const resultsRef = useRef<UnitResult[]>([])
+  const startedAtRef = useRef(0)
+  const wordSuccessAudioRef = useRef<HTMLAudioElement>(null)
+  const successAudioRef = useRef<HTMLAudioElement>(null)
+  const failAudioRef = useRef<HTMLAudioElement>(null)
+
+  const { play, prefetch } = usePronunciation({
+    voice: settings.voice,
+    speed: settings.speed,
+  })
+
+  const units = sentence?.units ?? []
+  const currentUnit = units[index] ?? null
+  const currentWord = currentUnit
+    ? currentUnit.chunk_indexes
+        .map((chunkIndex) => sentence?.chunks[chunkIndex]?.text ?? '')
+        .filter(Boolean)
+        .join(' ') || currentUnit.text
+    : ''
+  const translation = sentence?.translation || t('practice.noTranslation')
+  const correctCount = results.filter(
+    (result) => result.completed && result.errors === 0 && !result.hinted
+  ).length
+  const correctRate = results.length
+    ? String(Math.round((correctCount / results.length) * 100))
+    : '0'
+
+  const resetSession = useCallback((next: Sentence) => {
+    const initial = emptyResults(next.units.length)
+    resultsRef.current = initial
+    setResults(initial)
+    setIndex(0)
+    setHint(false)
+    setCombo(0)
+    setMaxCombo(0)
+    setResultOpen(false)
+    setLeaveOpen(false)
+    setSessionKey((previous) => previous + 1)
+    startedAtRef.current = Date.now()
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setLoadError(null)
+    setNotFound(false)
+
+    if (!Number.isFinite(sentenceId)) {
+      setLoading(false)
+      setNotFound(true)
+      setLoadError(t('practice.notFound'))
+      return
+    }
+
+    api
+      .getSentence(sentenceId)
+      .then((next) => {
+        if (cancelled) return
+        setSentence(next)
+        resetSession(next)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        const status = error instanceof ApiError ? error.status : 0
+        setNotFound(status === 404)
+        setLoadError(
+          error instanceof ApiError
+            ? error.message
+            : t('practice.loadFailed', {
+                message: error instanceof Error ? error.message : t('common.unknown'),
+              })
+        )
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [resetSession, sentenceId, t])
+
+  useEffect(() => {
+    if (!sentence || resultOpen || loading) return
+    const unit = sentence.units[index]
+    if (unit && ttsReady) play(unit.text)
+  }, [index, loading, play, resultOpen, sentence, ttsReady])
+
+  useEffect(() => {
+    if (!sentence) return
+    const next = sentence.units[index + 1]
+    if (next && ttsReady) prefetch(next.text)
+  }, [index, prefetch, sentence, ttsReady])
+
+  const markHinted = useCallback((unitIndex: number) => {
+    const next = resultsRef.current.map((result, resultIndex) =>
+      resultIndex === unitIndex ? { ...result, hinted: true } : result
+    )
+    resultsRef.current = next
+    setResults(next)
+  }, [])
+
+  const playWordSuccessAudio = () => {
+    if (!settings.soundEnabled) return
+    const audio = wordSuccessAudioRef.current
+    if (audio) {
+      audio.volume = 1
+      audio.currentTime = 0
+      audio.play().catch(() => {})
+    }
+  }
+
+  const playSuccessAudio = () => {
+    if (!settings.soundEnabled) return
+    const audio = successAudioRef.current
+    if (audio) {
+      audio.volume = 1
+      audio.currentTime = 0
+      audio.play().catch(() => {})
+    }
+  }
+
+  const playFailAudio = () => {
+    if (!settings.soundEnabled) return
+    const audio = failAudioRef.current
+    if (audio) {
+      audio.volume = 1
+      audio.currentTime = 0
+      audio.play().catch(() => {})
+    }
+  }
+
+  const handlePlayCurrentWordAudio = () => {
+    if (!currentUnit || !ttsReady) return
+    play(currentUnit.text)
+  }
+
+  const handleSubmit = (finalResults: UnitResult[], finalMaxCombo: number) => {
+    setResultOpen(true)
+    const seconds = Math.max(0.1, (Date.now() - startedAtRef.current) / 1000)
+    setMaxCombo(finalMaxCombo)
+    playSuccessAudio()
+    confetti({
+      particleCount: 100,
+      spread: 100,
+      origin: { y: 0.6 },
+      zIndex: 1001,
+    })
+
+    if (!sentence) return
+    const passed = finalResults.filter(
+      (result) => result.completed && result.errors === 0 && !result.hinted
+    ).length
+    const accuracy = finalResults.length ? passed / finalResults.length : 0
+    api
+      .recordPractice(sentence.id, {
+        accuracy,
+        duration_seconds: seconds,
+      })
+      .then((updated) => setSentence(updated))
+      .catch(() => {})
+  }
+
+  const handleWordSuccess = () => {
+    if (!currentUnit || resultOpen) return
+    const current = resultsRef.current[index]
+    const firstTry = !hint && !current?.hinted && (current?.errors ?? 0) === 0
+    const nextCombo = firstTry ? combo + 1 : 0
+    const nextMaxCombo = Math.max(maxCombo, nextCombo)
+    setCombo(nextCombo)
+    setMaxCombo(nextMaxCombo)
+
+    const next = resultsRef.current.map((result, resultIndex) =>
+      resultIndex === index ? { ...result, completed: true, hinted: result.hinted || hint } : result
+    )
+    resultsRef.current = next
+    setResults(next)
+    playWordSuccessAudio()
+
+    if (index >= units.length - 1) {
+      handleSubmit(next, nextMaxCombo)
+      return
+    }
+
+    setIndex(index + 1)
+    setHint(false)
+  }
+
+  const handleError = () => {
+    const next = resultsRef.current.map((result, resultIndex) =>
+      resultIndex === index ? { ...result, errors: result.errors + 1 } : result
+    )
+    resultsRef.current = next
+    setResults(next)
+    setCombo(0)
+    playFailAudio()
+    handlePlayCurrentWordAudio()
+  }
+
+  const handleToggleHint = () => {
+    const next = !hint
+    setHint(next)
+    if (next) markHinted(index)
+  }
+
+  const handleContinue = () => {
+    if (!sentence) return
+    resetSession(sentence)
+    if (sentence.units[0] && ttsReady) play(sentence.units[0].text)
+  }
+
+  const handleOk = () => {
+    navigate('/')
+  }
+
+  useKeyPress(['ctrl.singlequote', 'meta.singlequote'], () => {
+    if (resultOpen || leaveOpen) return
+    handlePlayCurrentWordAudio()
+  })
+
+  useKeyPress(['ctrl.semicolon', 'meta.semicolon'], () => {
+    if (resultOpen || leaveOpen) return
+    handleToggleHint()
+  })
+
+  useKeyPress(['enter'], () => {
+    if (resultOpen) handleContinue()
+  })
+
+  const commands = [
+    { key: "CTRL+'", label: t('practice.commandPlay') },
+    { key: 'CTRL+;', label: t('practice.commandHint') },
+    { key: 'ENTER', label: t('practice.commandCheck') },
+  ]
+
+  if (loading) {
+    return (
+      <div className={s.Page}>
+        <div className={s.EmptyWrapper}>
+          <LoaderCircle size={64} className={s.SpinFallback} />
+          <div className={s.EmptyDesc}>{t('practice.loading')}</div>
+        </div>
+      </div>
+    )
+  }
+
+  if (loadError || !sentence) {
+    return (
+      <div className={s.Page}>
+        <div className={s.EmptyWrapper}>
+          <AlertCircle size={64} className={s.EmptyIcon} />
+          <div className={s.EmptyDesc}>{notFound ? t('practice.notFound') : loadError}</div>
+          <div className={s.EmptyActions}>
+            <Button variant="primary" onClick={() => navigate('/')}>
+              {t('practice.back')}
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!units.length) {
+    return (
+      <div className={s.Page}>
+        <div className={s.EmptyWrapper}>
+          <div className={s.EmptyDesc}>{t('practice.noUnits')}</div>
+          <div className={s.EmptyActions}>
+            <Button variant="primary" onClick={() => navigate('/')}>
+              {t('practice.back')}
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={s.Page}>
+      <div className={s.Header}>
+        <XIcon className={s.CloseIcon} onClick={() => setLeaveOpen(true)} />
+        <div className={s.ProgressBarWrapper}>
+          <ProgressBar
+            color="green"
+            current={resultOpen ? units.length : index}
+            total={units.length}
+          />
+        </div>
+        <Battery value={100} />
+        <Settings2Icon className={s.CloseIcon} onClick={() => openSettings('appearance')} />
+      </div>
+
+      <div className={s.WordWrapper}>
+        <div className={s.ComboWrapper}>
+          <Combo value={combo} />
+        </div>
+        <div className={s.WordSpellingTrans}>{translation}</div>
+
+        {currentUnit && (
+          <WordInput
+            key={`${sentence.id}-${sessionKey}-${index}-${currentWord}`}
+            word={currentWord}
+            onSuccess={handleWordSuccess}
+            onError={handleError}
+            showAnswer={hint}
+            disableKeyEvent={resultOpen || leaveOpen}
+          />
+        )}
+
+        {!ttsReady && (
+          <div className={s.Notice}>
+            <AlertCircle size={16} />
+            <span>{t('practice.ttsMissing')}</span>
+            <Button variant="soft" size="sm" onClick={() => openSettings('models')}>
+              {t('library.goModels')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className={s.KeyboardDock}>
+        <div className={s.CommandWrapper}>
+          {commands.map((command) => (
+            <label key={command.key} className={s.CommandLabel}>
+              <Keyboard>{command.key}</Keyboard>
+              <span>{command.label}</span>
+            </label>
+          ))}
+        </div>
+        <MechanicalKeyboard
+          theme={keyboardTheme}
+          volume={settings.keyboardVolume}
+          switchType={settings.keyboardSwitch}
+          onVolumeChange={(volume) => updateSettings({ keyboardVolume: volume })}
+          enableSound={settings.soundEnabled}
+          disabled={resultOpen || leaveOpen}
+          emitKeyEvents
+        />
+      </div>
+
+      <Audio ref={wordSuccessAudioRef} src={getCdnUrl('/audios/success_1.wav')} />
+      <Audio ref={successAudioRef} src={getCdnUrl('/audios/success_4.mp3')} />
+      <Audio ref={failAudioRef} src={getCdnUrl('/audios/error.mp3')} />
+
+      <ResultDialog
+        open={resultOpen}
+        onOpenChange={setResultOpen}
+        onOk={handleOk}
+        onCancel={handleContinue}
+        correctRate={correctRate}
+        newWordCount={sentence.chunks.length}
+        reviewWordCount={Math.max(0, sentence.units.length - sentence.chunks.length)}
+        maxComboCount={maxCombo}
+      />
+
+      <LeaveDialog
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        onOk={handleOk}
+        onCancel={() => setLeaveOpen(false)}
+      />
+    </div>
+  )
+}
+
+export default PracticePage

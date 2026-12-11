@@ -1,0 +1,303 @@
+"""FastAPI application for the Dianwo desktop app."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
+
+from . import __version__, storage
+from .chunker import (
+    ChunkingError,
+    StanzaUnavailable,
+    chunker,
+)
+from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, STANZA_DIR
+from .models import DownloadBusy, downloads
+from .schemas import (
+    ChunkRequest,
+    ChunkResponse,
+    DownloadStatus,
+    HealthResponse,
+    ModelDownloadRequest,
+    ModelStatus,
+    PracticeRequest,
+    SentenceCreate,
+    SentenceOut,
+    SentenceUpdate,
+    TTSRequest,
+    VoicesResponse,
+)
+from .tts import TTSError, TTSUnavailable, tts
+
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+
+def _normalise_text(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _chunks_and_units(text: str):
+    chunks, units = chunker.chunk(text)
+    return (
+        [asdict(chunk) for chunk in chunks],
+        [asdict(unit) for unit in units],
+    )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    storage.initialise()
+    logger.info("Data directory: %s", DATA_DIR)
+    logger.info("Model directory: %s", MODEL_DIR)
+    yield
+
+
+app = FastAPI(
+    title="Dianwo Local Backend",
+    description=(
+        "本机后端：Stanford Stanza 分词/分块 + Kokoro ONNX 语音合成。由 Tauri 桌面端自动启动。"
+    ),
+    version=__version__,
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ---------------------------------------------------------------------- #
+# Exception mapping
+# ---------------------------------------------------------------------- #
+@app.exception_handler(StanzaUnavailable)
+async def stanza_unavailable_handler(_: Request, exc: StanzaUnavailable) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc), "code": "stanza_unavailable"},
+    )
+
+
+@app.exception_handler(ChunkingError)
+async def chunking_error_handler(_: Request, exc: ChunkingError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"detail": str(exc), "code": "chunking_failed"},
+    )
+
+
+@app.exception_handler(TTSUnavailable)
+async def tts_unavailable_handler(_: Request, exc: TTSUnavailable) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc), "code": "tts_unavailable"},
+    )
+
+
+@app.exception_handler(TTSError)
+async def tts_error_handler(_: Request, exc: TTSError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"detail": str(exc), "code": "tts_failed"},
+    )
+
+
+# ---------------------------------------------------------------------- #
+# Meta
+# ---------------------------------------------------------------------- #
+@app.get("/", include_in_schema=False)
+def service_info() -> dict[str, object]:
+    return {
+        "name": "Dianwo Local Backend",
+        "version": __version__,
+        "docs": "/docs",
+        "endpoints": {
+            "health": "GET /health",
+            "sentences": "GET /sentences",
+            "chunk": "POST /chunk",
+            "tts": "POST /tts",
+            "models": "GET /models/status",
+        },
+    }
+
+
+@app.get("/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    return HealthResponse(
+        version=__version__,
+        stanza_available=chunker.available,
+        stanza_loaded=chunker.loaded,
+        tts_available=tts.available(),
+        tts_loaded=tts.loaded,
+    )
+
+
+@app.get("/voices", response_model=VoicesResponse)
+def voices() -> VoicesResponse:
+    return VoicesResponse(
+        voices=tts.list_voices(),
+        default_voice=tts.default_voice,
+        default_speed=tts.default_speed,
+    )
+
+
+# ---------------------------------------------------------------------- #
+# Models
+# ---------------------------------------------------------------------- #
+@app.get("/models/status", response_model=ModelStatus)
+def models_status() -> ModelStatus:
+    return ModelStatus(
+        data_dir=str(DATA_DIR),
+        model_dir=str(MODEL_DIR),
+        stanza={
+            "available": chunker.available,
+            "loaded": chunker.loaded,
+            "language": "en",
+            "model_dir": str(STANZA_DIR),
+        },
+        kokoro=tts.status(),
+    )
+
+
+@app.post("/models/download", response_model=DownloadStatus)
+def download_models(payload: ModelDownloadRequest) -> DownloadStatus:
+    try:
+        job = downloads.start(
+            payload.kind,
+            precision=payload.precision,
+            mirror=payload.mirror,
+        )
+    except DownloadBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return DownloadStatus(**job)
+
+
+@app.get("/models/download/status", response_model=DownloadStatus)
+def download_status() -> DownloadStatus:
+    return DownloadStatus(**downloads.snapshot())
+
+
+# ---------------------------------------------------------------------- #
+# Sentences
+# ---------------------------------------------------------------------- #
+@app.get("/sentences", response_model=list[SentenceOut])
+def list_sentences() -> list[SentenceOut]:
+    return [SentenceOut(**record) for record in storage.list_sentences()]
+
+
+@app.post("/chunk", response_model=ChunkResponse)
+async def preview_chunks(payload: ChunkRequest) -> ChunkResponse:
+    text = _normalise_text(payload.text)
+    chunks, units = await run_in_threadpool(_chunks_and_units, text)
+    return ChunkResponse(
+        text=text,
+        chunks=chunks,
+        units=units,
+        sentence_count=max(1, len({unit["sentence_index"] for unit in units})),
+    )
+
+
+@app.post("/sentences", response_model=SentenceOut, status_code=201)
+async def create_sentence(payload: SentenceCreate) -> SentenceOut:
+    text = _normalise_text(payload.text)
+    chunks, units = await run_in_threadpool(_chunks_and_units, text)
+    record = storage.create_sentence(
+        text=text,
+        translation=(payload.translation or "").strip() or None,
+        voice=payload.voice,
+        speed=payload.speed,
+        chunks=chunks,
+        units=units,
+    )
+    return SentenceOut(**record)
+
+
+@app.get("/sentences/{sentence_id}", response_model=SentenceOut)
+def get_sentence(sentence_id: int) -> SentenceOut:
+    record = storage.get_sentence(sentence_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="句子不存在。")
+    return SentenceOut(**record)
+
+
+@app.patch("/sentences/{sentence_id}", response_model=SentenceOut)
+async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> SentenceOut:
+    current = storage.get_sentence(sentence_id)
+    if current is None:
+        raise HTTPException(status_code=404, detail="句子不存在。")
+
+    fields = payload.model_fields_set
+    chunks = None
+    units = None
+    text = None
+    if "text" in fields and payload.text is not None:
+        text = _normalise_text(payload.text)
+        chunks, units = await run_in_threadpool(_chunks_and_units, text)
+
+    translation = None
+    if "translation" in fields:
+        translation = (payload.translation or "").strip() or None
+
+    record = storage.update_sentence(
+        sentence_id,
+        text=text,
+        translation=translation,
+        voice=payload.voice,
+        speed=payload.speed,
+        chunks=chunks,
+        units=units,
+        translation_changed="translation" in fields,
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="句子不存在。")
+    return SentenceOut(**record)
+
+
+@app.delete("/sentences/{sentence_id}", status_code=204)
+def delete_sentence(sentence_id: int) -> Response:
+    if not storage.delete_sentence(sentence_id):
+        raise HTTPException(status_code=404, detail="句子不存在。")
+    return Response(status_code=204)
+
+
+@app.post("/sentences/{sentence_id}/practice", response_model=SentenceOut)
+def record_practice(sentence_id: int, payload: PracticeRequest) -> SentenceOut:
+    record = storage.record_practice(
+        sentence_id, accuracy=payload.accuracy, duration_seconds=payload.duration_seconds
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="句子不存在。")
+    return SentenceOut(**record)
+
+
+# ---------------------------------------------------------------------- #
+# TTS
+# ---------------------------------------------------------------------- #
+@app.post("/tts")
+async def synthesize(payload: TTSRequest) -> Response:
+    data, sample_rate, cached = await run_in_threadpool(
+        tts.synthesize, payload.text, voice=payload.voice, speed=payload.speed
+    )
+    return Response(
+        content=data,
+        media_type="audio/wav",
+        headers={
+            "X-Sample-Rate": str(sample_rate),
+            "X-Cache": "HIT" if cached else "MISS",
+            "Cache-Control": "no-store",
+        },
+    )

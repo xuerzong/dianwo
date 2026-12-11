@@ -1,0 +1,819 @@
+@import '../../styles/variables.less';
+
+.Overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(var(--color-black) / 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.Dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 201;
+  width: min(780px, calc(100vw - 2rem));
+  height: 80vh;
+  max-height: 80vh;
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background-color);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  box-shadow: 0 24px 80px rgba(var(--color-black) / 0.28);
+}
+
+.Header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0.7rem 0.6rem 1rem;
+  border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.Title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.Body {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+}
+
+.Sider {
+  flex-shrink: 0;
+  width: 170px;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  background-color: rgb(var(--color-neutral-100));
+  border-right: var(--border-width) solid var(--border-color);
+}
+
+.Tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: rgb(var(--color-neutral-600));
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+
+  &:hover {
+    background-color: rgb(var(--color-neutral-200));
+  }
+}
+
+.TabActive {
+  background-color: var(--background-color);
+  border-color: var(--border-color);
+  color: var(--text);
+
+  &:hover {
+    background-color: var(--background-color);
+  }
+}
+
+.Content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.Section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.SectionHead {
+  h3 {
+    font-size: 1rem;
+    margin-bottom: 0.2rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.8125rem;
+    line-height: 1.6;
+  }
+}
+
+.ThemeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.ThemeOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.7rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background: var(--background-color);
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  &:hover {
+    border-color: rgb(var(--color-neutral-400));
+  }
+}
+
+.ThemeActive {
+  border-color: rgb(var(--color-primary-500));
+  background-color: rgba(var(--color-primary-500) / 0.08);
+
+  &:hover {
+    border-color: rgb(var(--color-primary-500));
+  }
+}
+
+.ThemeIcon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-neutral-100));
+  color: rgb(var(--color-neutral-600));
+}
+
+.ThemeActive .ThemeIcon {
+  background-color: rgb(var(--color-primary-100));
+  color: rgb(var(--color-primary-700));
+}
+
+.ThemeText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+
+  strong {
+    font-size: 0.8125rem;
+  }
+
+  small {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.6875rem;
+    line-height: 1.45;
+  }
+}
+
+.ThemeCheck {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: rgb(var(--color-primary-600));
+}
+
+.ErrorBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border: var(--border-width) solid rgb(var(--color-red-200));
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-red-50));
+  color: rgb(var(--color-red-700));
+  font-size: 0.8125rem;
+  line-height: 1.5;
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.DownloadPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+}
+
+.DownloadFailed {
+  border-color: rgb(var(--color-red-200));
+  background-color: rgb(var(--color-red-50));
+}
+
+.DownloadDone {
+  border-color: rgb(var(--color-green-200));
+  background-color: rgb(var(--color-green-50));
+}
+
+.DownloadHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.DownloadTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.DownloadStage {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+}
+
+.DownloadMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.7rem;
+}
+
+.ProgressBar {
+  position: relative;
+  height: 0.625rem;
+  border-radius: 0.3125rem;
+  background-color: rgb(var(--color-neutral-200));
+  overflow: hidden;
+
+  span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    border-radius: inherit;
+    background-color: rgb(var(--color-primary-500));
+    transition: width 0.2s;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: calc(100% - 0.75rem);
+      height: 3px;
+      transform: translate(-50%, -50%);
+      border-radius: 2px;
+      background-color: rgb(var(--color-primary-400));
+    }
+  }
+
+  span[data-indeterminate='true'] {
+    width: 35% !important;
+    animation: indeterminate 1.15s ease-in-out infinite;
+  }
+}
+
+.ModelCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background: var(--background-color);
+}
+
+.ModelHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.ModelIcon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--border-width) solid rgb(var(--color-primary-200));
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-primary-50));
+  color: rgb(var(--color-primary-600));
+}
+
+.ModelIconAudio {
+  border-color: rgb(var(--color-green-200));
+  background-color: rgb(var(--color-green-50));
+  color: rgb(var(--color-green-600));
+}
+
+.ModelTitle {
+  flex: 1;
+  min-width: 0;
+
+  h4 {
+    font-size: 0.9375rem;
+    margin-bottom: 0.1rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}
+
+.Status {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.45rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.StatusReady {
+  border-color: rgb(var(--color-green-200));
+  background-color: rgb(var(--color-green-50));
+  color: rgb(var(--color-green-700));
+}
+
+.StatusMissing {
+  border-color: rgb(var(--color-orange-200));
+  background-color: rgb(var(--color-orange-50));
+  color: rgb(var(--color-orange-700));
+}
+
+.CheckRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem 0.6rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--surface-2);
+  cursor: pointer;
+
+  input {
+    margin-top: 0.18rem;
+    accent-color: rgb(var(--color-primary-600));
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  strong {
+    font-size: 0.75rem;
+  }
+
+  small {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.7rem;
+    line-height: 1.45;
+  }
+}
+
+.MetaRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--border-color);
+  font-size: 0.75rem;
+
+  span {
+    color: rgb(var(--color-neutral-500));
+  }
+
+  strong {
+    color: var(--text-2);
+    text-align: right;
+  }
+}
+
+.SubSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.9rem;
+  border-top: var(--border-width) solid var(--border-color);
+}
+
+.SubHead {
+  h4 {
+    font-size: 0.875rem;
+    margin-bottom: 0.15rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}
+
+.RangeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: rgb(var(--color-primary-600));
+}
+
+.Range {
+  flex: 1;
+  accent-color: rgb(var(--color-primary-600));
+}
+
+.TestRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.ErrorText {
+  color: rgb(var(--color-red-600));
+  font-size: 0.75rem;
+}
+
+.LoadingHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+}
+
+.Spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes indeterminate {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+:global(html.dark) {
+  .Sider {
+    background-color: rgb(var(--color-neutral-900));
+  }
+
+  .Tab {
+    color: rgb(var(--color-neutral-400));
+
+    &:hover {
+      background-color: rgb(var(--color-neutral-800));
+    }
+  }
+
+  .TabActive {
+    background-color: var(--background-color);
+    color: var(--text);
+
+    &:hover {
+      background-color: var(--background-color);
+    }
+  }
+
+  .ThemeIcon {
+    background-color: rgb(var(--color-neutral-700));
+    color: rgb(var(--color-neutral-300));
+  }
+
+  .ThemeActive .ThemeIcon {
+    background-color: rgb(var(--color-primary-900));
+    color: rgb(var(--color-primary-200));
+  }
+
+  .ThemeText small,
+  .SectionHead p,
+  .ModelTitle p,
+  .SubHead p,
+  .MetaRow span,
+  .DownloadStage,
+  .DownloadMeta,
+  .LoadingHint,
+  .CheckRow small {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .ErrorBanner {
+    border-color: rgb(var(--color-red-800));
+    background-color: rgb(var(--color-red-950));
+    color: rgb(var(--color-red-300));
+  }
+
+  .DownloadFailed {
+    border-color: rgb(var(--color-red-800));
+    background-color: rgb(var(--color-red-950));
+  }
+
+  .DownloadDone {
+    border-color: rgb(var(--color-green-800));
+    background-color: rgb(var(--color-green-950));
+  }
+
+  .ProgressBar {
+    background-color: rgb(var(--color-neutral-700));
+  }
+
+  .ModelIcon {
+    border-color: rgb(var(--color-primary-800));
+    background-color: rgb(var(--color-primary-950));
+    color: rgb(var(--color-primary-300));
+  }
+
+  .ModelIconAudio {
+    border-color: rgb(var(--color-green-800));
+    background-color: rgb(var(--color-green-950));
+    color: rgb(var(--color-green-300));
+  }
+
+  .StatusReady {
+    border-color: rgb(var(--color-green-800));
+    background-color: rgb(var(--color-green-950));
+    color: rgb(var(--color-green-300));
+  }
+
+  .StatusMissing {
+    border-color: rgb(var(--color-orange-800));
+    background-color: rgb(var(--color-orange-950));
+    color: rgb(var(--color-orange-300));
+  }
+
+  .ErrorText {
+    color: rgb(var(--color-red-400));
+  }
+}
+
+@media (max-width: @bp-medium) {
+  .Body {
+    flex-direction: column;
+  }
+
+  .Sider {
+    width: 100%;
+    flex-direction: row;
+    border-right: none;
+    border-bottom: var(--border-width) solid var(--border-color);
+  }
+
+  .Tab {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .Content {
+    padding: 1rem;
+  }
+
+  .ThemeGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.KeyboardPreview {
+  pointer-events: none;
+  padding: 0.5rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+
+  svg {
+    max-height: 15rem;
+  }
+}
+
+.KeyboardSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.9rem;
+  border-top: var(--border-width) solid var(--border-color);
+
+  &:first-of-type {
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+.KeyboardSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.KeyboardSwatch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: 0.625rem;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    filter: drop-shadow(0 1px 2px rgba(0 0 0 / 0.45));
+  }
+}
+
+.KeyboardSwatchActive {
+  border-color: rgb(var(--color-primary-500));
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-500) / 0.2);
+}
+
+.KeyboardSwatchCustom {
+  border-style: dashed;
+  background-color: var(--background-color);
+  color: var(--text-2);
+}
+
+.KeyboardColorList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.KeyboardColorItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.7rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--surface-2);
+  }
+}
+
+.KeyboardColorText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.KeyboardColorTitle {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.KeyboardColorDescription {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+}
+
+.KeyboardColorControl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.KeyboardColorChip {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(0 0 0 / 0.14);
+}
+
+.KeyboardColorValue {
+  width: 4.25rem;
+  color: rgb(var(--color-neutral-500));
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.KeyboardColorInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.KeyboardSwitchRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.KeyboardSwitchSelect {
+  flex: 1;
+}
+
+.KeyboardVolumeValue {
+  flex-shrink: 0;
+  width: 2.5rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+:global(html.dark) {
+  .KeyboardColorDescription,
+  .KeyboardColorValue,
+  .KeyboardVolumeValue {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .KeyboardColorItem:hover {
+    background-color: rgb(var(--color-neutral-700));
+  }
+}
+
+.FontsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-top: 0.9rem;
+  border-top: var(--border-width) solid var(--border-color);
+}
+
+.FontPreview {
+  padding: 0.75rem 0.85rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+}
+
+.FontPreviewLabel {
+  margin-bottom: 0.35rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.FontPreviewCn {
+  color: var(--text);
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.FontPreviewEn {
+  margin-top: 0.25rem;
+  color: var(--text-2);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+:global(html.dark) .FontPreviewLabel {
+  color: rgb(var(--color-neutral-400));
+}

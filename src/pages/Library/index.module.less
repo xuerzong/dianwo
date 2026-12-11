@@ -1,0 +1,298 @@
+@import '../../styles/variables.less';
+
+.Page {
+  width: 100%;
+  padding: 1.25rem 1.5rem 5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.Toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.15rem 0;
+}
+
+.ToolbarMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.Count {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.CountHint {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+}
+
+.Banner {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.85rem;
+  border: var(--border-width) solid rgb(var(--color-orange-200));
+  border-radius: var(--border-radius);
+  background-color: rgb(var(--color-orange-50));
+}
+
+.BannerIcon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-orange-100));
+  color: rgb(var(--color-orange-600));
+}
+
+.BannerBody {
+  flex: 1;
+  min-width: 0;
+  color: rgb(var(--color-orange-800));
+  font-size: 0.8125rem;
+  line-height: 1.5;
+
+  p + p {
+    margin-top: 0.15rem;
+  }
+}
+
+.SuccessText {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: rgb(var(--color-green-700));
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.CardList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.SentenceCard {
+  width: 100%;
+  padding: 0.95rem 1rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  background-color: var(--background-color);
+  transition: border-color 0.15s;
+
+  &:hover {
+    border-color: rgb(var(--color-neutral-400));
+  }
+}
+
+.SentenceTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.SentenceMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.SentenceText {
+  color: var(--text);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.Translation {
+  margin-top: 0.2rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.ChunkList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.ChunkPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--surface-2);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.ChunkMore {
+  color: rgb(var(--color-neutral-500));
+  border-style: dashed;
+  background-color: transparent;
+}
+
+.Stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.85rem;
+  margin-top: 0.6rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.7rem;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+  }
+}
+
+.CardActions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.Empty {
+  width: 100%;
+  padding: 3rem 1rem;
+  border: var(--border-width) dashed var(--border-color);
+  border-radius: var(--border-radius-lg);
+  background-color: var(--background-color);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+
+  h3 {
+    font-size: 1rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.8125rem;
+  }
+
+  > button {
+    margin-top: 0.5rem;
+  }
+}
+
+.EmptyIcon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 0.2rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+  color: rgb(var(--color-neutral-500));
+}
+
+.SkeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.SkeletonCard {
+  height: 7rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  background-color: rgb(var(--color-neutral-100));
+  animation: skeleton 1.4s ease-in-out infinite;
+}
+
+.Spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+:global(html.dark) {
+  .CountHint,
+  .Translation,
+  .Stats,
+  .ChunkMore,
+  .Empty p {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .SuccessText {
+    color: rgb(var(--color-green-400));
+  }
+
+  .Banner {
+    border-color: rgb(var(--color-orange-800));
+    background-color: rgb(var(--color-orange-950));
+  }
+
+  .BannerIcon {
+    background-color: rgb(var(--color-orange-900));
+    color: rgb(var(--color-orange-300));
+  }
+
+  .BannerBody {
+    color: rgb(var(--color-orange-200));
+  }
+
+  .SkeletonCard {
+    background-color: rgb(var(--color-neutral-800));
+  }
+
+  .EmptyIcon {
+    color: rgb(var(--color-neutral-400));
+  }
+}
+
+@media (max-width: @bp-medium) {
+  .Page {
+    padding: 1rem 0.9rem 1.5rem;
+  }
+
+  .CardList {
+    grid-template-columns: 1fr;
+  }
+
+  .SentenceTop {
+    flex-direction: column;
+  }
+
+  .CardActions {
+    width: 100%;
+  }
+
+  .CardActions > button:first-child {
+    flex: 1;
+  }
+}

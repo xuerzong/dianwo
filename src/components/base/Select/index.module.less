@@ -1,0 +1,19 @@
+@import '../../../styles/form.less';
+
+.Select {
+  .form-control();
+  appearance: auto;
+  padding-right: 0.75rem;
+  cursor: pointer;
+}
+
+:global(html.dark) .Select {
+  &:focus {
+    border-color: rgb(var(--color-primary-500));
+  }
+
+  &:disabled {
+    background-color: rgb(var(--color-neutral-700));
+    color: rgb(var(--color-neutral-400));
+  }
+}

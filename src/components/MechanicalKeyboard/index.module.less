@@ -1,0 +1,47 @@
+.Keyboard {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 1000px;
+  overflow: visible;
+  font-family: inherit;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.Key {
+  cursor: pointer;
+  outline: none;
+  transition-property: transform;
+}
+
+.Knob {
+  cursor: grab;
+  outline: none;
+}
+
+.Knob:active {
+  cursor: grabbing;
+}
+
+.FocusRing {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.Knob:focus-visible .FocusRing {
+  opacity: 1;
+}
+
+.Disabled {
+  .Key,
+  .Knob {
+    cursor: default;
+  }
+
+  .Key,
+  .Knob {
+    pointer-events: none;
+  }
+}

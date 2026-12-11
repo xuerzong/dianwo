@@ -1,0 +1,33 @@
+.Battery {
+  --size: 2rem;
+  --color: currentColor;
+  --stroke-width: 32;
+  display: inline-flex;
+  gap: 0.125rem;
+  align-items: center;
+  font-size: 0;
+}
+
+.BatteryIcon {
+  width: var(--size);
+  height: var(--size);
+}
+
+.BatteryInfinityIcon {
+  width: calc(var(--size) * 0.75);
+  height: calc(var(--size) * 0.75);
+  stroke-width: var(--stroke-width);
+  color: var(--color);
+}
+
+.BatteryValue {
+  font-size: calc(var(--size) * 0.5);
+  font-weight: bold;
+}
+
+.BatteryButton {
+  span {
+    display: inline-flex;
+    align-items: center;
+  }
+}

@@ -1,0 +1,2 @@
+# PyInstaller sidecar binaries are copied here as
+# dianwo-backend-<rust-target-triple> by `api/build_sidecar.sh`.

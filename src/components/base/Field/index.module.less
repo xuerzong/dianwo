@@ -1,0 +1,29 @@
+.Field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.Label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgb(var(--color-neutral-700));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.Hint {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+:global(html.dark) .Label {
+  color: rgb(var(--color-neutral-300));
+}
+
+:global(html.dark) .Hint {
+  color: rgb(var(--color-neutral-400));
+}

@@ -1,0 +1,77 @@
+.ComboRoot {
+  opacity: 0;
+}
+
+.ComboRootAnimation {
+  animation: comboRootAnimaton 0.75s linear;
+}
+
+@keyframes comboRootAnimaton {
+  0% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+
+  50% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
+
+.Combo {
+  display: flex;
+  align-items: center;
+  font-size: 2rem;
+  font-weight: bold;
+  transition: transform 0.2s;
+  white-space: nowrap;
+
+  svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+.ComboAnimation {
+  animation: comboAnimaton 0.75s linear;
+}
+
+@keyframes comboAnimaton {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.5);
+  }
+
+  60% {
+    transform: scale(0.9);
+  }
+
+  80% {
+    transform: scale(1.1);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.CombowBackdrop {
+  position: fixed;
+  inset: 0;
+  box-shadow: inset 0px 0px 32px;
+  pointer-events: none;
+  z-index: 99;
+  opacity: 0;
+}
+
+.ComboBackdropAnimation {
+  animation: comboBackdropAnimation 0.75s linear;
+}

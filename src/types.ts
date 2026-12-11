@@ -1,0 +1,145 @@
+import type {
+  KeyboardColors,
+  KeyboardSwitchType,
+  KeyboardThemeSelection,
+} from '@/lib/keyboard-types'
+
+export interface SystemFonts {
+  all: string[]
+  chinese: string[]
+  english: string[]
+}
+
+export interface Chunk {
+  index: number
+  text: string
+  role: string
+  role_label: string
+  start_char: number | null
+  end_char: number | null
+}
+
+export type UnitKind = 'chunk' | 'cumulative' | 'full'
+
+export interface Unit {
+  index: number
+  text: string
+  kind: UnitKind
+  sentence_index: number
+  chunk_indexes: number[]
+}
+
+export interface Sentence {
+  id: number
+  text: string
+  translation: string | null
+  voice: string | null
+  speed: number
+  chunks: Chunk[]
+  units: Unit[]
+  practice_count: number
+  last_practiced_at: string | null
+  best_accuracy: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ChunkResponse {
+  text: string
+  chunks: Chunk[]
+  units: Unit[]
+  sentence_count: number
+}
+
+export interface StanzaStatus {
+  available: boolean
+  loaded: boolean
+  language: string
+  model_dir: string
+}
+
+export interface KokoroStatus {
+  available: boolean
+  loaded: boolean
+  model_path: string
+  voices_path: string
+  model_size: number
+  voices_size: number
+  precision: string
+  voices: string[]
+  default_voice: string
+  default_speed: number
+}
+
+export interface ModelStatus {
+  data_dir: string
+  model_dir: string
+  stanza: StanzaStatus
+  kokoro: KokoroStatus
+}
+
+export interface DownloadStatus {
+  status: 'idle' | 'running' | 'done' | 'error'
+  kind: string | null
+  stage: string
+  downloaded: number
+  total: number | null
+  percent: number | null
+  error: string | null
+  started_at: string | null
+  finished_at: string | null
+}
+
+export interface VoicesResponse {
+  voices: string[]
+  default_voice: string
+  default_speed: number
+}
+
+export interface HealthResponse {
+  status: string
+  version: string
+  backend: string
+  stanza_available: boolean
+  stanza_loaded: boolean
+  tts_available: boolean
+  tts_loaded: boolean
+}
+
+export interface BackendInfo {
+  url: string
+  port: number
+  dataDir: string
+  modelDir: string
+  logPath: string
+  mode: string
+  error: string | null
+}
+
+export type ThemeMode = 'light' | 'dark' | 'system'
+
+export type SettingsTab = 'appearance' | 'models' | 'keyboard'
+
+export interface AppSettings {
+  voice: string
+  speed: number
+  theme: ThemeMode
+  soundEnabled: boolean
+  keyboardTheme: KeyboardThemeSelection
+  keyboardColors: KeyboardColors
+  keyboardSwitch: KeyboardSwitchType
+  keyboardVolume: number
+  fontFamily: string
+}
+
+export interface CreateSentencePayload {
+  text: string
+  translation?: string | null
+  voice?: string | null
+  speed?: number
+}
+
+export interface PracticePayload {
+  accuracy?: number
+  duration_seconds?: number
+}

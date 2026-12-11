@@ -1,0 +1,84 @@
+import { hasMessage, translate, type MessageKey } from '@/services/i18n'
+
+export const cx = (...values: Array<string | false | null | undefined>): string =>
+  values.filter(Boolean).join(' ')
+
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => window.setTimeout(resolve, ms))
+
+export interface PracticeWord {
+  target: string
+  display: string
+  trailing: string
+}
+
+/**
+ * Turn a sentence/chunk into the words the typing component asks for.
+ * Leading/trailing punctuation is kept for display but not required to type.
+ */
+export const prepareWords = (text: string): PracticeWord[] => {
+  const rawWords = text.trim().split(/\s+/).filter(Boolean)
+  const words: PracticeWord[] = []
+  for (const raw of rawWords) {
+    const match = raw.match(/^([^A-Za-z0-9]*)([A-Za-z0-9][A-Za-z0-9'’\-]*)([^A-Za-z0-9]*)$/)
+    if (!match) continue
+    const [, leading, target, trailing] = match
+    const normalized = target.replace(/’/g, "'")
+    if (!normalized) continue
+    words.push({
+      target: normalized.toLowerCase(),
+      display: normalized,
+      trailing: `${leading}${trailing}`,
+    })
+  }
+  return words
+}
+
+export const countWords = (text: string): number => prepareWords(text).length
+
+export const formatPercent = (value: number | null | undefined): string => {
+  if (value === null || value === undefined) return '—'
+  return `${Math.round(value * 100)}%`
+}
+
+export const formatDuration = (seconds: number): string => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return translate('time.zeroSeconds')
+  if (seconds < 60) return translate('time.seconds', { value: Math.round(seconds) })
+  const minutes = Math.floor(seconds / 60)
+  const rest = Math.round(seconds % 60)
+  return translate('time.minutesSeconds', { minutes, seconds: rest })
+}
+
+export const formatBytes = (bytes: number | null | undefined): string => {
+  if (!bytes) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index += 1
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+}
+
+export const formatDate = (value: string | null | undefined): string => {
+  if (!value) return translate('library.neverPracticed')
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date)
+}
+
+export const unitKindLabel = (kind: string): string => {
+  const key = `practice.kind.${kind}`
+  return hasMessage(key) ? translate(key as MessageKey) : kind
+}
+
+export const unitKindHint = (kind: string): string => {
+  const key = `practice.hint.${kind}`
+  return hasMessage(key) ? translate(key as MessageKey) : ''
+}

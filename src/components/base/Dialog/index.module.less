@@ -1,0 +1,23 @@
+.Backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background-color: rgba(var(--color-black) / 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: all 0.2s ease-in-out;
+}
+
+.Popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1000;
+  min-width: 20rem;
+  padding: 1rem;
+  transform: translate(-50%, -50%);
+  outline: none;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+}

@@ -1,0 +1,80 @@
+.ResultDialog {
+  font-size: 0;
+  text-align: center;
+  .ResultDialogIcon {
+    height: 5rem;
+    width: auto;
+    margin: 1rem auto;
+    font-size: 0;
+  }
+
+  .ResultDialogTitle {
+    font-size: 1.5rem;
+    font-weight: bold;
+    text-align: center;
+    opacity: 0.8;
+    margin-bottom: 1.5rem;
+  }
+
+  .ResultDialogActions {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+}
+
+.Result {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  font-size: 1rem;
+
+  .ResultNewWord {
+    --color: rgba(var(--color-green-500));
+  }
+
+  .ResultReviewWord {
+    --color: rgba(var(--color-orange-500));
+  }
+
+  .ResultAccuracyRate {
+    --color: rgba(var(--color-blue-500));
+  }
+
+  .ResultComboCount {
+    --color: rgba(var(--color-red-500));
+  }
+
+  .ResultData {
+    flex: 1;
+    background-color: var(--color);
+    border-radius: var(--border-radius);
+    padding: 2px;
+
+    .ResultDataKey {
+      text-align: center;
+      padding: 0.25rem 0;
+      color: #fff;
+      font-weight: bold;
+      font-size: 0.875rem;
+    }
+
+    .ResultDataValue {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      padding: 1rem;
+      background-color: var(--background-color);
+      border-radius: calc(var(--border-radius) - 1.5px);
+      font-weight: bold;
+      color: var(--color);
+    }
+
+    .ResultDataIcon {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+}

@@ -1,0 +1,19 @@
+@import '../../../styles/form.less';
+
+.Textarea {
+  .form-control();
+  min-height: 108px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+:global(html.dark) .Textarea {
+  &:focus {
+    border-color: rgb(var(--color-primary-500));
+  }
+
+  &:disabled {
+    background-color: rgb(var(--color-neutral-700));
+    color: rgb(var(--color-neutral-400));
+  }
+}

@@ -1,0 +1,50 @@
+.ProgressBarRoot {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ProgressBar {
+  flex: 1;
+  width: 100%;
+  position: relative;
+  height: 1rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background-color: rgba(var(--color-neutral-200));
+}
+
+.ProgressBarInner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background-color: rgba(var(--progress-bar-inner-color));
+  transition: all 0.2s ease-in-out;
+  border-radius: 0.5rem;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    height: 3px;
+    border-radius: 1.5px;
+    width: calc(100% - 1rem);
+    background-color: rgba(var(--progress-bar-inner-spline-color));
+  }
+}
+
+.ProgressBarValues {
+  flex-shrink: 0;
+  font-weight: bold;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.ProgressBarValuesDivider {
+  font-size: 0.75em;
+}

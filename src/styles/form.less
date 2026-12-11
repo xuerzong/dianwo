@@ -1,0 +1,24 @@
+.form-control() {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+  color: var(--text);
+  font-size: 0.9375rem;
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &:focus {
+    border-color: rgb(var(--color-primary-500));
+    box-shadow: 0 0 0 3px rgba(var(--color-primary-500) / 0.15);
+  }
+
+  &:disabled {
+    background-color: rgb(var(--color-neutral-100));
+    color: rgb(var(--color-neutral-500));
+    cursor: not-allowed;
+  }
+}

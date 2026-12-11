@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dianwo 英语 · 句子拆块练习</title>
+    <script>
+      ;(() => {
+        let theme = 'system'
+        try {
+          const raw = localStorage.getItem('dianwo.settings.v1')
+          if (raw) theme = JSON.parse(raw).theme || 'system'
+        } catch {}
+
+        const dark =
+          theme === 'dark' ||
+          (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+
+        document.documentElement.classList.toggle('dark', dark)
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      })()
+    </script>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
