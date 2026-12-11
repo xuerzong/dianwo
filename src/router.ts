@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell'
 import HomePage from '@/pages/Home'
 import LibraryPage from '@/pages/Library'
 import PracticePage from '@/pages/Practice'
+import SentenceEditorPage from '@/pages/SentenceEditor'
 
 export const router = createHashRouter([
   {
@@ -12,6 +13,8 @@ export const router = createHashRouter([
     children: [
       { index: true, element: createElement(HomePage) },
       { path: 'library', element: createElement(LibraryPage) },
+      { path: 'sentences/new', element: createElement(SentenceEditorPage) },
+      { path: 'sentences/:id/edit', element: createElement(SentenceEditorPage) },
 
       {
         path: '*',

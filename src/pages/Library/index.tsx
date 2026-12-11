@@ -20,7 +20,6 @@ import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { CreateSentenceDialog } from '@/components/CreateSentenceDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
@@ -41,14 +40,11 @@ const LibraryPage: React.FC = () => {
   const [listError, setListError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Sentence | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [savedHint, setSavedHint] = useState(false)
   const [collections, setCollections] = useState<Collection[]>([])
   const [activeCollectionId, setActiveCollectionId] = useState<number | null>(null)
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
   const [collectionDeleteTarget, setCollectionDeleteTarget] = useState<Collection | null>(null)
   const [deletingCollection, setDeletingCollection] = useState(false)
-  const [editTarget, setEditTarget] = useState<Sentence | null>(null)
 
   const loadCollections = useCallback(async () => {
     try {
@@ -85,11 +81,13 @@ const LibraryPage: React.FC = () => {
     loadCollections()
   }, [loadCollections])
 
-  useEffect(() => {
-    if (!savedHint) return
-    const timer = window.setTimeout(() => setSavedHint(false), 2200)
-    return () => window.clearTimeout(timer)
-  }, [savedHint])
+  const openCreate = useCallback(() => {
+    navigate(
+      activeCollectionId !== null
+        ? `/sentences/new?collection=${activeCollectionId}`
+        : '/sentences/new'
+    )
+  }, [activeCollectionId, navigate])
 
   const handleDelete = async (sentence: Sentence) => {
     setDeletingId(sentence.id)
@@ -110,25 +108,6 @@ const LibraryPage: React.FC = () => {
     } finally {
       setDeletingId(null)
     }
-  }
-
-  const handleCreated = (sentence: Sentence, startPractice: boolean) => {
-    setSentences((previous) => [sentence, ...previous])
-    setSavedHint(true)
-    loadCollections()
-    if (activeCollectionId !== null && sentence.collection_id !== activeCollectionId) {
-      setActiveCollectionId(sentence.collection_id)
-    }
-    if (startPractice) {
-      navigate(`/practice/${sentence.id}`)
-    }
-  }
-
-  const handleUpdated = (sentence: Sentence) => {
-    setSentences((previous) => previous.map((item) => (item.id === sentence.id ? sentence : item)))
-    setSavedHint(true)
-    setEditTarget(null)
-    loadCollections()
   }
 
   const handleDeleteCollection = async (collection: Collection) => {
@@ -179,7 +158,7 @@ const LibraryPage: React.FC = () => {
             {t('library.practiceCount', { count: totalPractice })}
           </span>
         </div>
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
+        <Button variant="primary" onClick={openCreate}>
           <Plus size={16} />
           {t('library.newTitle')}
         </Button>
@@ -264,13 +243,6 @@ const LibraryPage: React.FC = () => {
         </div>
       )}
 
-      {savedHint && (
-        <p className={s.SuccessText}>
-          <CheckCircle2 size={14} />
-          {t('library.savedHint')}
-        </p>
-      )}
-
       {listLoading && (
         <div className={s.SkeletonList}>
           {[0, 1, 2].map((item) => (
@@ -294,7 +266,7 @@ const LibraryPage: React.FC = () => {
               ? t('library.collectionEmptyDesc')
               : t('library.emptyDesc')}
           </p>
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" onClick={openCreate}>
             <Plus size={16} />
             {t('library.newTitle')}
           </Button>
@@ -379,7 +351,7 @@ const LibraryPage: React.FC = () => {
                     icon
                     size="sm"
                     title={t('common.edit')}
-                    onClick={() => setEditTarget(sentence)}
+                    onClick={() => navigate(`/sentences/${sentence.id}/edit`)}
                   >
                     <Pencil size={15} />
                   </Button>
@@ -403,22 +375,6 @@ const LibraryPage: React.FC = () => {
           ))}
         </div>
       )}
-
-      <CreateSentenceDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={handleCreated}
-        defaultCollectionId={activeCollectionId}
-      />
-
-      <CreateSentenceDialog
-        open={editTarget !== null}
-        sentence={editTarget}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setEditTarget(null)
-        }}
-        onUpdated={handleUpdated}
-      />
 
       <CollectionDialog
         open={collectionDialogOpen}
