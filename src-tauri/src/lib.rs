@@ -41,62 +41,9 @@ impl BackendState {
 #[serde(rename_all = "camelCase")]
 struct SystemFonts {
     all: Vec<String>,
-    chinese: Vec<String>,
-    english: Vec<String>,
 }
 
 static SYSTEM_FONTS: OnceLock<SystemFonts> = OnceLock::new();
-
-fn is_cjk_font(family: &str) -> bool {
-    let lower = family.to_lowercase();
-    const KEYWORDS: &[&str] = &[
-        "pingfang",
-        "hiragino sans gb",
-        "hiragino sans cjk",
-        "heiti",
-        "songti",
-        "kaiti",
-        "fangsong",
-        "yuanti",
-        "stheiti",
-        "stsong",
-        "stkaiti",
-        "stfangsong",
-        "noto sans cjk",
-        "noto serif cjk",
-        "source han",
-        "microsoft yahei",
-        "microsoft jhenghei",
-        "simsun",
-        "simhei",
-        "simkai",
-        "simfang",
-        "nsimsun",
-        "dengxian",
-        "wenquanyi",
-        "sarasa",
-        "lxgw",
-        "alibaba pu hui ti",
-        "harmonyos sans sc",
-        "unicode ms",
-        "cjk",
-        "chinese",
-    ];
-    if KEYWORDS.iter().any(|keyword| lower.contains(keyword)) {
-        return true;
-    }
-    family.chars().any(|character| {
-        matches!(
-            character as u32,
-            0x2E80..=0x2FDF
-                | 0x3040..=0x30FF
-                | 0x3400..=0x4DBF
-                | 0x4E00..=0x9FFF
-                | 0xAC00..=0xD7AF
-                | 0xF900..=0xFAFF
-        )
-    })
-}
 
 fn load_system_fonts() -> SystemFonts {
     let mut database = fontdb::Database::new();
@@ -115,21 +62,7 @@ fn load_system_fonts() -> SystemFonts {
     let mut all: Vec<String> = names.into_iter().collect();
     all.sort_by_key(|name| name.to_lowercase());
 
-    let mut chinese = Vec::new();
-    let mut english = Vec::new();
-    for name in &all {
-        if is_cjk_font(name) {
-            chinese.push(name.clone());
-        } else {
-            english.push(name.clone());
-        }
-    }
-
-    SystemFonts {
-        all,
-        chinese,
-        english,
-    }
+    SystemFonts { all }
 }
 
 #[tauri::command]

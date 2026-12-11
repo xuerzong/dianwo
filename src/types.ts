@@ -6,8 +6,6 @@ import type {
 
 export interface SystemFonts {
   all: string[]
-  chinese: string[]
-  english: string[]
 }
 
 export interface Chunk {
