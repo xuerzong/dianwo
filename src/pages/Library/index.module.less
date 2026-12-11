@@ -134,8 +134,9 @@
 
 .ChunkPill {
   display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
   padding: 0.2rem 0.5rem;
   border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius-sm);
@@ -144,6 +145,12 @@
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.35;
+}
+
+.ChunkTrans {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 400;
 }
 
 .ChunkMore {

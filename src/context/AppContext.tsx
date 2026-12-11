@@ -32,6 +32,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   keyboardSwitch: 'linear',
   keyboardVolume: 0.5,
   fontFamily: '',
+  llmBaseUrl: '',
+  llmApiKey: '',
+  llmModel: '',
 }
 
 const isThemeMode = (value: unknown): value is ThemeMode =>
@@ -85,6 +88,9 @@ const loadSettings = (): AppSettings => {
           ? Math.min(1, Math.max(0, parsed.keyboardVolume))
           : DEFAULT_SETTINGS.keyboardVolume,
       fontFamily: typeof parsed.fontFamily === 'string' ? parsed.fontFamily : '',
+      llmBaseUrl: typeof parsed.llmBaseUrl === 'string' ? parsed.llmBaseUrl : '',
+      llmApiKey: typeof parsed.llmApiKey === 'string' ? parsed.llmApiKey : '',
+      llmModel: typeof parsed.llmModel === 'string' ? parsed.llmModel : '',
     }
   } catch {
     return DEFAULT_SETTINGS
@@ -145,7 +151,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ backendUrl, backendInf
   useEffect(() => {
     document.documentElement.style.setProperty(
       '--font-app',
-      settings.fontFamily ? JSON.stringify(settings.fontFamily) : 'var(--font-app-default)',
+      settings.fontFamily ? JSON.stringify(settings.fontFamily) : 'var(--font-app-default)'
     )
   }, [settings.fontFamily])
 

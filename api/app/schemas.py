@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 class ChunkOut(BaseModel):
     index: int
     text: str
+    translation: str | None = None
     role: str
     role_label: str
     start_char: int | None = None
@@ -39,11 +40,18 @@ class SentenceOut(BaseModel):
     updated_at: str
 
 
+class LLMConfig(BaseModel):
+    base_url: str = Field(min_length=1, max_length=500)
+    api_key: str = Field(min_length=1, max_length=500)
+    model: str = Field(min_length=1, max_length=200)
+
+
 class SentenceCreate(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     translation: str | None = Field(default=None, max_length=1000)
     voice: str | None = None
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    llm: LLMConfig | None = None
 
 
 class SentenceUpdate(BaseModel):

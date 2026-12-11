@@ -184,7 +184,10 @@ const LibraryPage: React.FC = () => {
                   <div className={s.ChunkList}>
                     {sentence.chunks.slice(0, 4).map((chunk) => (
                       <span key={chunk.index} className={s.ChunkPill}>
-                        {chunk.text}
+                        <span>{chunk.text}</span>
+                        {chunk.translation && (
+                          <span className={s.ChunkTrans}>{chunk.translation}</span>
+                        )}
                       </span>
                     ))}
                     {sentence.chunks.length > 4 && (

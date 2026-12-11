@@ -11,6 +11,7 @@ export interface SystemFonts {
 export interface Chunk {
   index: number
   text: string
+  translation: string | null
   role: string
   role_label: string
   start_char: number | null
@@ -128,6 +129,15 @@ export interface AppSettings {
   keyboardSwitch: KeyboardSwitchType
   keyboardVolume: number
   fontFamily: string
+  llmBaseUrl: string
+  llmApiKey: string
+  llmModel: string
+}
+
+export interface SentenceLLMConfig {
+  base_url: string
+  api_key: string
+  model: string
 }
 
 export interface CreateSentencePayload {
@@ -135,6 +145,7 @@ export interface CreateSentencePayload {
   translation?: string | null
   voice?: string | null
   speed?: number
+  llm?: SentenceLLMConfig | null
 }
 
 export interface PracticePayload {

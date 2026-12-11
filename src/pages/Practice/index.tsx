@@ -86,7 +86,16 @@ const PracticePage: React.FC = () => {
         .filter(Boolean)
         .join(' ') || currentUnit.text
     : ''
-  const translation = sentence?.translation || t('practice.noTranslation')
+  const unitTranslation = currentUnit
+    ? currentUnit.chunk_indexes
+        .map((chunkIndex) => sentence?.chunks[chunkIndex]?.translation)
+        .filter((value): value is string => Boolean(value))
+        .join('')
+    : ''
+  const translation =
+    (currentUnit?.kind === 'full' ? sentence?.translation : unitTranslation) ||
+    sentence?.translation ||
+    t('practice.noTranslation')
   const correctCount = results.filter(
     (result) => result.completed && result.errors === 0 && !result.hinted
   ).length

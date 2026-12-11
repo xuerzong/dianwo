@@ -34,6 +34,7 @@ from .schemas import (
     TTSRequest,
     VoicesResponse,
 )
+from .translation import TranslationError, translate_sentence
 from .tts import TTSError, TTSUnavailable, tts
 
 logging.basicConfig(
@@ -113,6 +114,14 @@ async def tts_error_handler(_: Request, exc: TTSError) -> JSONResponse:
     return JSONResponse(
         status_code=422,
         content={"detail": str(exc), "code": "tts_failed"},
+    )
+
+
+@app.exception_handler(TranslationError)
+async def translation_error_handler(_: Request, exc: TranslationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=502,
+        content={"detail": str(exc), "code": "translation_failed"},
     )
 
 
@@ -215,9 +224,20 @@ async def preview_chunks(payload: ChunkRequest) -> ChunkResponse:
 async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     text = _normalise_text(payload.text)
     chunks, units = await run_in_threadpool(_chunks_and_units, text)
+    translation = (payload.translation or "").strip() or None
+    if payload.llm is not None and chunks:
+        translated, chunk_translations = await run_in_threadpool(
+            translate_sentence,
+            text,
+            [chunk["text"] for chunk in chunks],
+            payload.llm,
+        )
+        translation = translation or translated
+        for chunk, chunk_translation in zip(chunks, chunk_translations, strict=False):
+            chunk["translation"] = chunk_translation
     record = storage.create_sentence(
         text=text,
-        translation=(payload.translation or "").strip() or None,
+        translation=translation,
         voice=payload.voice,
         speed=payload.speed,
         chunks=chunks,

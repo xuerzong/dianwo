@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from 'radix-ui'
 import {
   AlertCircle,
@@ -48,6 +48,13 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const previewSequence = useRef(0)
+
+  const llmConfig = useMemo(() => {
+    const base_url = settings.llmBaseUrl.trim()
+    const api_key = settings.llmApiKey.trim()
+    const model = settings.llmModel.trim()
+    return base_url && api_key && model ? { base_url, api_key, model } : null
+  }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
 
   useEffect(() => {
     if (!open) return
@@ -132,6 +139,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
           translation: translation.trim() || null,
           voice: settings.voice,
           speed: settings.speed,
+          llm: llmConfig,
         })
         onCreated(created, startPractice)
         onOpenChange(false)
@@ -147,7 +155,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
         setCreating(false)
       }
     },
-    [onCreated, onOpenChange, settings.speed, settings.voice, t, text, translation]
+    [llmConfig, onCreated, onOpenChange, settings.speed, settings.voice, t, text, translation]
   )
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
@@ -202,6 +210,7 @@ export const CreateSentenceDialog: React.FC<CreateSentenceDialogProps> = ({
             <Field
               label={t('library.translationLabel')}
               labelExtra={t('common.optional')}
+              hint={llmConfig ? t('library.translationAutoHint') : undefined}
               htmlFor="create-sentence-translation"
             >
               <Input

@@ -21,6 +21,7 @@ import { Dialog } from 'radix-ui'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Field } from '@/components/base/Field'
+import { Input } from '@/components/base/Input'
 import { Select } from '@/components/base/Select'
 import {
   DEFAULT_KEYBOARD_COLORS,
@@ -388,9 +389,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <Select
                         id="font-family-select"
                         value={settings.fontFamily}
-                        onChange={(event) =>
-                          updateSettings({ fontFamily: event.target.value })
-                        }
+                        onChange={(event) => updateSettings({ fontFamily: event.target.value })}
                       >
                         <option value="">{t('settings.fontDefault')}</option>
                         {(fonts?.all ?? []).map((font) => (
@@ -503,11 +502,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       )}
 
                       {(downloadStatus.status === 'done' || downloadStatus.status === 'error') && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDownloadStatus(null)}
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => setDownloadStatus(null)}>
                           {t('models.close')}
                         </Button>
                       )}
@@ -699,6 +694,63 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </Button>
                       {testError && <span className={s.ErrorText}>{testError}</span>}
                     </div>
+                  </div>
+
+                  <div className={s.SubSection}>
+                    <div className={s.SubHead}>
+                      <h4>{t('models.llmTitle')}</h4>
+                      <p>{t('models.llmDesc')}</p>
+                    </div>
+
+                    <Field
+                      label={t('models.llmBaseUrl')}
+                      htmlFor="llm-base-url"
+                      hint={t('models.llmBaseUrlHint')}
+                    >
+                      <Input
+                        id="llm-base-url"
+                        value={settings.llmBaseUrl}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder="https://api.openai.com/v1"
+                        onChange={(event) => updateSettings({ llmBaseUrl: event.target.value })}
+                      />
+                    </Field>
+
+                    <Field
+                      label={t('models.llmApiKey')}
+                      htmlFor="llm-api-key"
+                      hint={t('models.llmApiKeyHint')}
+                    >
+                      <Input
+                        id="llm-api-key"
+                        type="password"
+                        value={settings.llmApiKey}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder="sk-..."
+                        onChange={(event) => updateSettings({ llmApiKey: event.target.value })}
+                      />
+                    </Field>
+
+                    <Field
+                      label={t('models.llmModel')}
+                      htmlFor="llm-model"
+                      hint={t('models.llmModelHint')}
+                    >
+                      <Input
+                        id="llm-model"
+                        value={settings.llmModel}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder="gpt-4o-mini"
+                        onChange={(event) => updateSettings({ llmModel: event.target.value })}
+                      />
+                    </Field>
                   </div>
 
                   {modelsLoading && (
