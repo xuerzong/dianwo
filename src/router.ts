@@ -12,11 +12,12 @@ export const router = createHashRouter([
     children: [
       { index: true, element: createElement(HomePage) },
       { path: 'library', element: createElement(LibraryPage) },
-      { path: 'practice/:id', element: createElement(PracticePage) },
+
       {
         path: '*',
         element: createElement(Navigate, { to: '/', replace: true }),
       },
     ],
   },
+  { path: 'practice/:id', element: createElement(PracticePage) },
 ])

@@ -1,10 +1,12 @@
-import type React from 'react'
+import React from 'react'
 import { useEffect } from 'react'
+import { Slot } from 'radix-ui'
 import { useLocalStorageState } from 'ahooks'
-import { BookOpen, Home, PanelLeftClose, Settings2 } from 'lucide-react'
+import { PanelLeftClose } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { HouseIcon, BookIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
 
@@ -12,7 +14,6 @@ export const AppShell: React.FC = () => {
   const t = useTranslate()
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
-  const isPractice = pathname.startsWith('/practice/')
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
     defaultValue: false,
   })
@@ -21,68 +22,73 @@ export const AppShell: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
 
+  const menus = [
+    {
+      path: '/',
+      label: t('nav.home'),
+      icon: HouseIcon,
+    },
+    {
+      path: '/library',
+      label: t('nav.library'),
+      icon: BookIcon,
+    },
+  ]
+
   return (
-    <div
-      className={s.Shell}
-      data-practice={isPractice ? '' : undefined}
-      data-collapse={collapsed ? '' : undefined}
-    >
-      {!isPractice && (
-        <aside className={s.Sidebar}>
-          <div className={s.SidebarHeader}>
-            <Link
-              to="/"
-              className={s.Brand}
-              onClick={(event) => {
-                if (collapsed) {
-                  event.preventDefault()
-                  setCollapsed(false)
-                }
-              }}
-              title={collapsed ? t('nav.expand') : t('nav.home')}
-              aria-label={collapsed ? t('nav.expand') : t('nav.home')}
-            >
-              {collapsed ? <LogoIcon size={2.5} /> : <Logo size={2.5} />}
-            </Link>
+    <div className={s.Shell} data-collapse={collapsed ? '' : undefined}>
+      <aside className={s.Sidebar}>
+        <div className={s.SidebarHeader}>
+          <Link
+            to="/"
+            className={s.Brand}
+            onClick={(event) => {
+              if (collapsed) {
+                event.preventDefault()
+                setCollapsed(false)
+              }
+            }}
+            title={collapsed ? t('nav.expand') : t('nav.home')}
+            aria-label={collapsed ? t('nav.expand') : t('nav.home')}
+          >
+            {collapsed ? <LogoIcon size={2.5} /> : <Logo size={2.5} />}
+          </Link>
 
-            {!collapsed && (
-              <button
-                type="button"
-                className={s.Toggle}
-                onClick={() => setCollapsed(true)}
-                title={t('nav.collapse')}
-                aria-label={t('nav.collapse')}
-              >
-                <PanelLeftClose size={18} />
-              </button>
-            )}
-          </div>
-
-          <nav className={s.Nav} aria-label={t('nav.ariaLabel')}>
-            <NavLink to="/" end className={s.NavItem} title={t('nav.home')}>
-              <Home size={19} className={s.NavIcon} />
-              <span className={s.NavLabel}>{t('nav.home')}</span>
-            </NavLink>
-            <NavLink to="/library" className={s.NavItem} title={t('nav.library')}>
-              <BookOpen size={19} className={s.NavIcon} />
-              <span className={s.NavLabel}>{t('nav.library')}</span>
-            </NavLink>
-          </nav>
-
-          <div className={s.Footer}>
+          {!collapsed && (
             <button
               type="button"
-              className={s.NavItem}
-              onClick={() => openSettings('appearance')}
-              title={t('nav.settings')}
-              aria-label={t('nav.settings')}
+              className={s.Toggle}
+              onClick={() => setCollapsed(true)}
+              title={t('nav.collapse')}
+              aria-label={t('nav.collapse')}
             >
-              <Settings2 size={19} className={s.NavIcon} />
-              <span className={s.NavLabel}>{t('nav.settings')}</span>
+              <PanelLeftClose size={18} />
             </button>
-          </div>
-        </aside>
-      )}
+          )}
+        </div>
+
+        <nav className={s.Nav} aria-label={t('nav.ariaLabel')}>
+          {menus.map((menu) => (
+            <NavLink key={menu.path} to={menu.path} end className={s.NavItem} title={menu.label}>
+              <Slot.Root className={s.NavIcon}>{React.createElement(menu.icon)}</Slot.Root>
+              <span className={s.NavLabel}>{menu.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className={s.Footer}>
+          <button
+            type="button"
+            className={s.NavItem}
+            onClick={() => openSettings('appearance')}
+            title={t('nav.settings')}
+            aria-label={t('nav.settings')}
+          >
+            <SettingsAltIcon className={s.NavIcon} />
+            <span className={s.NavLabel}>{t('nav.settings')}</span>
+          </button>
+        </div>
+      </aside>
 
       <main className={s.Main}>
         <Outlet />

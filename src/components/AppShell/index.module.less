@@ -9,10 +9,6 @@
   &[data-collapse] {
     --sidebar-width: var(--sider-collapsed-width);
   }
-
-  &[data-practice] {
-    --sidebar-width: 0rem;
-  }
 }
 
 .Sidebar {
@@ -111,6 +107,8 @@
 }
 
 .NavIcon {
+  width: 1.5rem;
+  height: 1.5rem;
   flex-shrink: 0;
 }
 
@@ -125,8 +123,6 @@
   flex-direction: column;
   gap: 0.4rem;
   margin-top: auto;
-  padding-top: 0.85rem;
-  border-top: var(--border-width) solid var(--border-color);
 }
 
 :global(html.dark) .NavItem:hover {
