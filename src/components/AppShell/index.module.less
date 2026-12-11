@@ -1,59 +1,139 @@
 @import '../../styles/variables.less';
 
 .Shell {
+  --sidebar-width: 18rem;
+  --sider-collapsed-width: calc(2rem + 1.5rem + 2rem + 4px);
   min-height: 100vh;
   display: flex;
+
+  &[data-collapse] {
+    --sidebar-width: var(--sider-collapsed-width);
+  }
+
+  &[data-practice] {
+    --sidebar-width: 0rem;
+  }
+}
+
+.Sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
   flex-direction: column;
+  width: var(--sidebar-width);
+  padding: 1rem;
+  border-right: var(--border-width) solid var(--border-color);
+  background-color: var(--background-color);
+  overflow-y: auto;
 }
 
 .Main {
   flex: 1;
-  width: 100%;
+  min-width: 0;
+  margin-left: var(--sidebar-width);
 }
 
-.SettingsButton {
-  position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 40;
+.SidebarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.Toggle {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: var(--border-width) solid var(--border-color);
-  border-radius: 50%;
-  background-color: var(--background-color);
-  color: rgb(var(--color-neutral-600));
-  box-shadow: 0 3px 0 var(--border-color);
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--border-radius-sm);
+  color: var(--muted);
   transition:
-    color 0.15s,
-    border-color 0.15s,
-    transform 0.1s,
-    box-shadow 0.1s;
+    background-color 0.15s,
+    color 0.15s;
 
   &:hover {
-    border-color: rgb(var(--color-primary-500));
-    color: rgb(var(--color-primary-600));
-  }
-
-  &:active {
-    transform: translateY(2px);
-    box-shadow: none;
+    background-color: rgb(var(--color-neutral-100));
+    color: var(--text);
   }
 }
 
-:global(html.dark) .SettingsButton {
-  color: rgb(var(--color-neutral-300));
-}
+.Brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0rem calc((var(--sider-collapsed-width) - 4.5rem) / 2);
+  border-radius: var(--border-radius);
+  color: var(--text);
 
-:global(html.dark) .SettingsButton:hover {
-  border-color: rgb(var(--color-primary-500));
-  color: rgb(var(--color-primary-300));
-}
-
-@media (max-width: @bp-medium) {
-  .SettingsButton {
-    right: 1rem;
-    bottom: 1rem;
+  &:hover {
+    color: var(--text);
   }
+}
+
+.Nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 1.5rem;
+}
+
+.NavItem {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--border-radius);
+  color: var(--text-2);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    border-color: rgb(var(--color-neutral-100));
+    background-color: rgb(var(--color-neutral-100));
+    color: var(--text);
+  }
+
+  &[aria-current='page'] {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+}
+
+.NavIcon {
+  flex-shrink: 0;
+}
+
+.NavLabel {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.Footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: var(--border-width) solid var(--border-color);
+}
+
+:global(html.dark) .NavItem:hover {
+  border-color: rgb(var(--color-neutral-700));
+  background-color: rgb(var(--color-neutral-700));
+}
+
+:global(html.dark) .Toggle:hover {
+  background-color: rgb(var(--color-neutral-700));
 }

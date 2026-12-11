@@ -25,15 +25,15 @@ const zh = {
   'time.minutesSeconds': '{minutes} 分 {seconds} 秒',
 
   'nav.ariaLabel': '主导航',
+  'nav.home': '首页',
+  'nav.collapse': '收起侧边栏',
+  'nav.expand': '展开侧边栏',
   'nav.library': '句子库',
   'home.library': '句子库',
   'nav.settings': '设置',
   'nav.models': '模型设置',
   'nav.stanza': '分词',
   'nav.tts': '语音',
-  'nav.footerLocal': '本机离线运行',
-  'nav.footerStack': 'Python + Stanza + Kokoro ONNX',
-  'nav.footerExternal': '外部后端',
   'nav.checking': '检查中',
 
   'boot.connectingTitle': '正在启动本地服务',
