@@ -28,7 +28,7 @@ const MAX_PREVIEW_UNITS = 8
 
 const parseManualParts = (value: string): string[] =>
   value
-    .split(/[|\n]/)
+    .split(/\r?\n/)
     .map((part) => part.trim())
     .filter(Boolean)
 
@@ -158,7 +158,7 @@ const SentenceEditorPage: React.FC = () => {
           : ''
     )
     setManualMode(isManualSentence)
-    setManualText(isManualSentence ? manualChunks.map((chunk) => chunk.text).join(' | ') : '')
+    setManualText(isManualSentence ? manualChunks.map((chunk) => chunk.text).join('\n') : '')
     setPreview(null)
     setPreviewError(null)
     setSaveError(null)
@@ -308,7 +308,7 @@ const SentenceEditorPage: React.FC = () => {
       setManualText('')
       return
     }
-    setManualText(preview?.chunks.map((chunk) => chunk.text).join(' | ') ?? '')
+    setManualText(preview?.chunks.map((chunk) => chunk.text).join('\n') ?? '')
     setManualMode(true)
   }
 
@@ -439,7 +439,7 @@ const SentenceEditorPage: React.FC = () => {
                   <div className={s.ManualEditor}>
                     <Textarea
                       value={manualText}
-                      rows={2}
+                      rows={3}
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
