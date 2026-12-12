@@ -13,7 +13,8 @@ interface ResultDialogProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   onOk?: () => void
-  onCancel?: () => void
+  onContinue?: () => void
+  continueLabel?: string
   correctRate?: string
   newWordCount?: number
   reviewWordCount?: number
@@ -24,7 +25,8 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   open,
   onOpenChange,
   onOk,
-  onCancel,
+  onContinue,
+  continueLabel,
   correctRate = '0',
   newWordCount = 0,
   reviewWordCount = 0,
@@ -76,8 +78,8 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
           </div>
 
           <div className={s.ResultDialogActions}>
-            <Button variant="primary" onClick={onCancel}>
-              {t('practice.resultContinue')}
+            <Button variant="primary" onClick={onContinue}>
+              {continueLabel ?? t('practice.resultContinue')}
             </Button>
             <Button variant="secondary" onClick={onOk}>
               {t('practice.resultHome')}

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
 import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '@/api/client'
 import { Audio } from '@/components/Audio'
 import { Button } from '@/components/base/Button'
@@ -42,7 +42,12 @@ const PracticePage: React.FC = () => {
   const t = useTranslate()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const sentenceId = Number(id)
+  const collectionParam = searchParams.get('collection')
+  const parsedCollectionId = collectionParam ? Number(collectionParam) : null
+  const collectionId =
+    parsedCollectionId !== null && Number.isFinite(parsedCollectionId) ? parsedCollectionId : null
   const { models, modelsLoading, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
   const ttsReady = models?.kokoro.available ?? false
@@ -59,6 +64,7 @@ const PracticePage: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [audioPrepared, setAudioPrepared] = useState(false)
+  const [collectionSentenceIds, setCollectionSentenceIds] = useState<number[] | null>(null)
 
   const [index, setIndex] = useState(0)
   const [sessionKey, setSessionKey] = useState(0)
@@ -104,6 +110,18 @@ const PracticePage: React.FC = () => {
   const correctRate = results.length
     ? String(Math.round((correctCount / results.length) * 100))
     : '0'
+  const collectionSentenceIndex =
+    collectionSentenceIds && sentence ? collectionSentenceIds.indexOf(sentence.id) : -1
+  const hasNextCollectionSentence =
+    collectionSentenceIds === null
+      ? true
+      : collectionSentenceIndex >= 0 && collectionSentenceIndex < collectionSentenceIds.length - 1
+  const continueLabel =
+    collectionId !== null
+      ? hasNextCollectionSentence
+        ? t('practice.resultNext')
+        : t('practice.resultFinishCollection')
+      : t('practice.resultContinue')
 
   const resetSession = useCallback((next: Sentence) => {
     const initial = emptyResults(next.units.length)
@@ -164,6 +182,30 @@ const PracticePage: React.FC = () => {
       cancelled = true
     }
   }, [audioPrepared, loading, modelsLoading, prefetch, sentence, sentenceId, ttsReady])
+
+  useEffect(() => {
+    if (collectionId === null) {
+      setCollectionSentenceIds(null)
+      return
+    }
+
+    let cancelled = false
+    api
+      .listSentences()
+      .then((list) => {
+        if (cancelled) return
+        setCollectionSentenceIds(
+          list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
+        )
+      })
+      .catch(() => {
+        if (!cancelled) setCollectionSentenceIds([])
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [collectionId])
 
   useEffect(() => {
     let cancelled = false
@@ -337,6 +379,33 @@ const PracticePage: React.FC = () => {
     if (sentence.units[0] && ttsReady) play(sentence.units[0].text)
   }
 
+  const handleResultContinue = async () => {
+    if (collectionId === null) {
+      handleContinue()
+      return
+    }
+    if (!sentence) return
+
+    let ids = collectionSentenceIds
+    if (ids === null) {
+      try {
+        const list = await api.listSentences()
+        ids = list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
+        setCollectionSentenceIds(ids)
+      } catch {
+        ids = []
+      }
+    }
+
+    const currentIndex = ids.indexOf(sentence.id)
+    const nextId = currentIndex >= 0 ? ids[currentIndex + 1] : undefined
+    navigate(
+      nextId
+        ? `/practice/${nextId}?collection=${collectionId}`
+        : `/library?collection=${collectionId}`
+    )
+  }
+
   const handleOk = () => {
     navigate('/')
   }
@@ -352,7 +421,7 @@ const PracticePage: React.FC = () => {
   })
 
   useKeyPress(['enter'], () => {
-    if (resultOpen) handleContinue()
+    if (resultOpen) handleResultContinue()
   })
 
   const commands = [
@@ -474,7 +543,8 @@ const PracticePage: React.FC = () => {
         open={resultOpen}
         onOpenChange={setResultOpen}
         onOk={handleOk}
-        onCancel={handleContinue}
+        onContinue={handleResultContinue}
+        continueLabel={continueLabel}
         correctRate={correctRate}
         newWordCount={sentence.chunks.length}
         reviewWordCount={Math.max(0, sentence.units.length - sentence.chunks.length)}

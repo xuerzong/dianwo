@@ -20,6 +20,7 @@ const CollectionsPage: React.FC = () => {
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [practicingId, setPracticingId] = useState<number | null>(null)
 
   const loadCollections = useCallback(async () => {
     setLoading(true)
@@ -47,6 +48,34 @@ const CollectionsPage: React.FC = () => {
     setCreateOpen(false)
     toast.success(t('collections.created'), { description: collection.name })
     loadCollections()
+  }
+
+  const handlePractice = async (collection: Collection) => {
+    if (collection.sentence_count === 0) {
+      toast.error(t('collections.practiceEmpty'), { description: collection.name })
+      return
+    }
+
+    setPracticingId(collection.id)
+    try {
+      const list = await api.listSentences()
+      const first = list.find((sentence) => sentence.collection_id === collection.id)
+      if (!first) {
+        toast.error(t('collections.practiceEmpty'), { description: collection.name })
+        return
+      }
+      navigate(`/practice/${first.id}?collection=${collection.id}`)
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : t('collections.practiceFailed', {
+              message: error instanceof Error ? error.message : t('common.unknown'),
+            })
+      )
+    } finally {
+      setPracticingId(null)
+    }
   }
 
   const handleDelete = async () => {
@@ -111,6 +140,8 @@ const CollectionsPage: React.FC = () => {
               key={collection.id}
               collection={collection}
               onOpen={() => navigate(`/library?collection=${collection.id}`)}
+              onPractice={() => handlePractice(collection)}
+              practicing={practicingId === collection.id}
               onDelete={() => setDeleteTarget(collection)}
             />
           ))}

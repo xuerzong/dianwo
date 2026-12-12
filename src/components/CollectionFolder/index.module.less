@@ -10,7 +10,7 @@
 
 .Meta {
   display: flex;
-  width: 11.5rem;
+  width: 14rem;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -30,4 +30,14 @@
   flex-shrink: 0;
   align-items: center;
   gap: 0.25rem;
+}
+
+.Spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

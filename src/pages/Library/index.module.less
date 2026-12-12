@@ -18,6 +18,14 @@
   padding: 0.15rem 0;
 }
 
+.ToolbarActions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .ToolbarMeta {
   display: flex;
   align-items: center;
@@ -202,40 +210,6 @@
   line-height: 1.5;
 }
 
-.ChunkList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.55rem;
-}
-
-.ChunkPill {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  padding: 0.2rem 0.5rem;
-  border: var(--border-width) solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--surface-2);
-  color: var(--text-2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.ChunkTrans {
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 400;
-}
-
-.ChunkMore {
-  color: rgb(var(--color-neutral-500));
-  border-style: dashed;
-  background-color: transparent;
-}
-
 .Stats {
   display: flex;
   flex-wrap: wrap;
@@ -257,6 +231,47 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.MenuContent {
+  z-index: 1001;
+  min-width: 8.5rem;
+  padding: 0.25rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12);
+}
+
+.MenuItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: calc(var(--border-radius) - 4px);
+  color: var(--text);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+
+  &[data-highlighted] {
+    background-color: var(--surface-2);
+  }
+}
+
+.MenuItemDanger {
+  color: rgb(var(--color-red-500));
+
+  &[data-highlighted] {
+    background-color: rgba(var(--color-red-500), 0.08);
+  }
+}
+
+.MenuSeparator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background-color: var(--border-color);
 }
 
 .Empty {
@@ -329,7 +344,6 @@
   .CountHint,
   .Translation,
   .Stats,
-  .ChunkMore,
   .Empty p {
     color: rgb(var(--color-neutral-400));
   }

@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Folder,
+  Ellipsis,
   LoaderCircle,
   Pencil,
   Play,
@@ -15,6 +16,7 @@ import {
   Waypoints,
   X,
 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
@@ -170,10 +172,23 @@ const LibraryPage: React.FC = () => {
             {t('library.practiceCount', { count: totalPractice })}
           </span>
         </div>
-        <Button variant="primary" onClick={openCreate}>
-          <Plus size={16} />
-          {t('library.newTitle')}
-        </Button>
+        <div className={s.ToolbarActions}>
+          {activeCollectionId !== null && visibleSentences.length > 0 && (
+            <Button
+              variant="soft"
+              onClick={() =>
+                navigate(`/practice/${visibleSentences[0].id}?collection=${activeCollectionId}`)
+              }
+            >
+              <Play size={16} />
+              {t('collections.practice')}
+            </Button>
+          )}
+          <Button variant="primary" onClick={openCreate}>
+            <Plus size={16} />
+            {t('library.newTitle')}
+          </Button>
+        </div>
       </div>
 
       <div className={s.CollectionBar}>
@@ -293,23 +308,6 @@ const LibraryPage: React.FC = () => {
                 <div className={s.SentenceMain}>
                   <p className={s.SentenceText}>{sentence.text}</p>
                   {sentence.translation && <p className={s.Translation}>{sentence.translation}</p>}
-                  <div className={s.ChunkList}>
-                    {sentence.chunks.slice(0, 4).map((chunk) => (
-                      <span key={chunk.index} className={s.ChunkPill}>
-                        <span>{chunk.text}</span>
-                        {chunk.translation && (
-                          <span className={s.ChunkTrans}>{chunk.translation}</span>
-                        )}
-                      </span>
-                    ))}
-                    {sentence.chunks.length > 4 && (
-                      <span className={cx(s.ChunkPill, s.ChunkMore)}>
-                        {t('library.moreChunks', {
-                          count: sentence.chunks.length - 4,
-                        })}
-                      </span>
-                    )}
-                  </div>
                   <div className={s.Stats}>
                     {sentence.collection_id !== null &&
                       collectionNames.get(sentence.collection_id) && (
@@ -358,29 +356,43 @@ const LibraryPage: React.FC = () => {
                     <Play size={14} />
                     {t('library.practice')}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    icon
-                    size="sm"
-                    title={t('common.edit')}
-                    onClick={() => navigate(`/sentences/${sentence.id}/edit`)}
-                  >
-                    <Pencil size={15} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    icon
-                    size="sm"
-                    title={t('common.delete')}
-                    disabled={deletingId === sentence.id}
-                    onClick={() => setDeleteTarget(sentence)}
-                  >
-                    {deletingId === sentence.id ? (
-                      <LoaderCircle size={15} className={s.Spin} />
-                    ) : (
-                      <Trash2 size={15} />
-                    )}
-                  </Button>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                      <Button
+                        variant="ghost"
+                        icon
+                        size="sm"
+                        title={t('common.more')}
+                        aria-label={`${t('common.more')} ${sentence.text}`}
+                        disabled={deletingId === sentence.id}
+                      >
+                        {deletingId === sentence.id ? (
+                          <LoaderCircle size={15} className={s.Spin} />
+                        ) : (
+                          <Ellipsis size={16} />
+                        )}
+                      </Button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content className={s.MenuContent} align="end" sideOffset={6}>
+                        <DropdownMenu.Item
+                          className={s.MenuItem}
+                          onSelect={() => navigate(`/sentences/${sentence.id}/edit`)}
+                        >
+                          <Pencil size={14} />
+                          {t('common.edit')}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Separator className={s.MenuSeparator} />
+                        <DropdownMenu.Item
+                          className={`${s.MenuItem} ${s.MenuItemDanger}`}
+                          onSelect={() => setDeleteTarget(sentence)}
+                        >
+                          <Trash2 size={14} />
+                          {t('common.delete')}
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
                 </div>
               </div>
             </article>
