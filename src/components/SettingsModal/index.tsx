@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect } from 'react'
-import { BoxIcon, Keyboard as KeyboardIcon, Palette, Volume2, X } from 'lucide-react'
+import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, Volume2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/base/Button'
 import { useTranslate } from '@/services/i18n'
@@ -10,6 +10,7 @@ import { AppearanceSettings } from './AppearanceSettings'
 import { KeyboardSettings } from './KeyboardSettings'
 import { ModelsSettings } from './ModelsSettings'
 import { SoundSettings } from './SoundSettings'
+import { UpdateSettings } from './UpdateSettings'
 import s from './index.module.less'
 
 interface SettingsModalProps {
@@ -80,6 +81,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <KeyboardIcon size={16} />
                 {t('settings.tabKeyboard')}
               </button>
+              <button
+                className={cx(s.Tab, tab === 'updates' && s.TabActive)}
+                onClick={() => onTabChange('updates')}
+              >
+                <RefreshCw size={16} />
+                {t('settings.tabUpdates')}
+              </button>
             </nav>
 
             <div className={s.Content}>
@@ -87,6 +95,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {tab === 'sound' && <SoundSettings />}
               {tab === 'models' && <ModelsSettings />}
               {tab === 'keyboard' && <KeyboardSettings />}
+              {tab === 'updates' && <UpdateSettings />}
             </div>
           </div>
         </Dialog.Content>

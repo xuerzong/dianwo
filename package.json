@@ -22,6 +22,8 @@
     "@number-flow/react": "^0.6.2",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "ahooks": "^3.11.0",
     "canvas-confetti": "^1.9.4",
     "classnames": "^2.5.1",

@@ -132,7 +132,7 @@ export interface BackendInfo {
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard'
+export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates'
 
 export interface AppSettings {
   voice: string
@@ -150,6 +150,7 @@ export interface AppSettings {
   llmBaseUrl: string
   llmApiKey: string
   llmModel: string
+  autoCheckUpdates: boolean
 }
 
 export interface SentenceLLMConfig {

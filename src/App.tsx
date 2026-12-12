@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router-dom'
 import { BootScreen } from '@/components/BootScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
 import { Toaster } from '@/components/Toaster'
+import { UpdateChecker } from '@/components/UpdateChecker'
 import { AppProvider } from '@/context/AppContext'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { useBackend } from '@/hooks/useBackend'
@@ -44,6 +45,7 @@ const App: React.FC = () => {
     content = (
       <AppProvider backendUrl={state.url ?? ''} backendInfo={state.info}>
         <SettingsModalProvider>
+          <UpdateChecker />
           <RouterProvider router={router} />
         </SettingsModalProvider>
         <Toaster />

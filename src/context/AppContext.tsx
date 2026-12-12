@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   llmBaseUrl: '',
   llmApiKey: '',
   llmModel: '',
+  autoCheckUpdates: true,
 }
 
 const isThemeMode = (value: unknown): value is ThemeMode =>
@@ -98,6 +99,10 @@ const loadSettings = (): AppSettings => {
       llmBaseUrl: typeof parsed.llmBaseUrl === 'string' ? parsed.llmBaseUrl : '',
       llmApiKey: typeof parsed.llmApiKey === 'string' ? parsed.llmApiKey : '',
       llmModel: typeof parsed.llmModel === 'string' ? parsed.llmModel : '',
+      autoCheckUpdates:
+        typeof parsed.autoCheckUpdates === 'boolean'
+          ? parsed.autoCheckUpdates
+          : DEFAULT_SETTINGS.autoCheckUpdates,
     }
   } catch {
     return DEFAULT_SETTINGS
