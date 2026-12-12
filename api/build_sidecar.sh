@@ -20,5 +20,13 @@ uv run pyinstaller \
 TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
 TARGET_DIR="../desktop/binaries"
 mkdir -p "$TARGET_DIR"
-cp "dist/dianwo-backend" "$TARGET_DIR/dianwo-backend-$TRIPLE"
-echo "==> Wrote $TARGET_DIR/dianwo-backend-$TRIPLE"
+
+SOURCE="dist/dianwo-backend"
+DEST="$TARGET_DIR/dianwo-backend-$TRIPLE"
+if [ -f "$SOURCE.exe" ]; then
+  SOURCE="$SOURCE.exe"
+  DEST="$DEST.exe"
+fi
+
+cp "$SOURCE" "$DEST"
+echo "==> Wrote $DEST"
