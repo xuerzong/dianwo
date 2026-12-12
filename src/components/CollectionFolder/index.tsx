@@ -1,5 +1,6 @@
 import type React from 'react'
-import { LoaderCircle, Pencil, Play, Trash2 } from 'lucide-react'
+import { Ellipsis, LoaderCircle, Pencil, Play, Trash2 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { Button } from '@/components/base/Button'
 import Folder from '@/components/Folder'
 import { useTranslate } from '@/services/i18n'
@@ -45,26 +46,35 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
             {practicing ? <LoaderCircle size={15} className={s.Spin} /> : <Play size={15} />}
             {t('collections.practiceShort')}
           </Button>
-          <Button
-            variant="ghost"
-            icon
-            size="sm"
-            title={t('common.edit')}
-            aria-label={`${t('common.edit')} ${collection.name}`}
-            onClick={onEdit}
-          >
-            <Pencil size={15} />
-          </Button>
-          <Button
-            variant="ghost"
-            icon
-            size="sm"
-            title={t('common.delete')}
-            aria-label={`${t('common.delete')} ${collection.name}`}
-            onClick={onDelete}
-          >
-            <Trash2 size={15} />
-          </Button>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button
+                variant="ghost"
+                icon
+                size="sm"
+                title={t('common.more')}
+                aria-label={`${t('common.more')} ${collection.name}`}
+              >
+                <Ellipsis size={16} />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className={s.MenuContent} align="end" sideOffset={6}>
+                <DropdownMenu.Item className={s.MenuItem} onSelect={onEdit}>
+                  <Pencil size={14} />
+                  {t('common.edit')}
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className={s.MenuSeparator} />
+                <DropdownMenu.Item
+                  className={`${s.MenuItem} ${s.MenuItemDanger}`}
+                  onSelect={onDelete}
+                >
+                  <Trash2 size={14} />
+                  {t('common.delete')}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
       </div>
     </div>

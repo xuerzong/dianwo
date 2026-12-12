@@ -41,3 +41,46 @@
     transform: rotate(360deg);
   }
 }
+
+.MenuContent {
+  z-index: 1001;
+  min-width: 8.5rem;
+  padding: 0.25rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12);
+}
+
+.MenuItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: calc(var(--border-radius) - 4px);
+  color: var(--text);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+
+  &[data-highlighted],
+  &:hover {
+    background-color: var(--surface-2);
+  }
+}
+
+.MenuItemDanger {
+  color: rgb(var(--color-red-500));
+
+  &[data-highlighted],
+  &:hover {
+    background-color: rgba(var(--color-red-500) / 0.14);
+  }
+}
+
+.MenuSeparator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background-color: var(--border-color);
+}
