@@ -1,5 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2563eb"/>
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#1e40af" stroke-width="4"/>
-  <text x="32" y="44" font-family="-apple-system, PingFang SC, sans-serif" font-size="34" font-weight="700" fill="#ffffff" text-anchor="middle">点</text>
+<svg width="240" height="240" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="240" height="240" rx="48" fill="url(#paint0_linear_5781_456)"/>
+<path d="M49.912 165V74.12H74.488C83.448 74.12 91 75.8693 97.144 79.368C103.373 82.8667 108.109 88.0293 111.352 94.856C114.595 101.597 116.216 109.832 116.216 119.56C116.216 129.288 114.595 137.523 111.352 144.264C108.109 151.005 103.373 156.168 97.144 159.752C91 163.251 83.448 165 74.488 165H49.912ZM72.952 144.776H75.256C81.0587 144.776 85.4107 142.685 88.312 138.504C91.2133 134.323 92.664 128.008 92.664 119.56C92.664 111.112 91.2133 104.797 88.312 100.616C85.4107 96.4347 81.0587 94.344 75.256 94.344H72.952V144.776ZM127.43 184.2V165H188.87V184.2H127.43Z" fill="white"/>
+<defs>
+<linearGradient id="paint0_linear_5781_456" x1="120" y1="0" x2="120" y2="240" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3B82F6"/>
+<stop offset="0.5" stop-color="#1D4ED8"/>
+<stop offset="1" stop-color="#1E3A8A"/>
+</linearGradient>
+</defs>
 </svg>

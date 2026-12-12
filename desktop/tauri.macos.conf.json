@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBundleCommand": "node scripts/build-macos-icon.mjs"
+  },
+  "bundle": {
+    "resources": {
+      "icons/Assets.car": "Assets.car"
+    },
+    "macOS": {
+      "infoPlist": "Info.plist"
+    }
+  }
+}

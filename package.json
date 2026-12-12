@@ -13,7 +13,8 @@
     "models:stanza": "cd api && uv run dianwo-download stanza",
     "models:kokoro": "cd api && uv run dianwo-download kokoro --precision int8",
     "sidecar": "cd api && ./build_sidecar.sh",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "icons:macos": "node scripts/build-macos-icon.mjs"
   },
   "dependencies": {
     "@coolicons/react": "^5.5.0",
