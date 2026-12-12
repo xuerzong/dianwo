@@ -77,16 +77,6 @@ jobs:
             exit 1
           fi
 
-      - name: Check release version
-        shell: bash
-        run: |
-          version="${RELEASE_TAG#v}"
-          config="$(node -p "require('./desktop/tauri.conf.json').version")"
-          if [ "$version" != "$config" ]; then
-            echo "::error::Tag $RELEASE_TAG does not match desktop/tauri.conf.json version $config"
-            exit 1
-          fi
-
       - name: Install JavaScript dependencies
         run: npm ci
 

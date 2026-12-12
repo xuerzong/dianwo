@@ -17,9 +17,23 @@ if (!pubkey) {
   process.exit(1)
 }
 
+const tag = process.env.RELEASE_TAG?.trim().replace(/^refs\/tags\//, '')
+const version = tag?.replace(/^v/, '')
+if (version && !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) {
+  console.error(`RELEASE_TAG must contain a semver version, got: ${tag}`)
+  process.exit(1)
+}
+
 const output = join(root, 'desktop', 'tauri.updater.conf.json')
 writeFileSync(
   output,
-  `${JSON.stringify({ plugins: { updater: { pubkey } } }, null, 2)}\n`
+  `${JSON.stringify(
+    {
+      ...(version ? { version } : {}),
+      plugins: { updater: { pubkey } },
+    },
+    null,
+    2
+  )}\n`
 )
-console.log(`Wrote ${output}`)
+console.log(`Wrote ${output}${version ? ` (version ${version})` : ''}`)
