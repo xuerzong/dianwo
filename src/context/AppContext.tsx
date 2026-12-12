@@ -32,6 +32,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   keyboardColors: DEFAULT_KEYBOARD_COLORS,
   keyboardSwitch: 'linear',
   keyboardVolume: 0.5,
+  successVolume: 0.8,
+  failureVolume: 0.8,
+  completeVolume: 1,
   fontFamily: '',
   llmBaseUrl: '',
   llmApiKey: '',
@@ -49,6 +52,9 @@ const isKeyboardSwitchType = (value: unknown): value is KeyboardSwitchType =>
 
 const isHexColor = (value: unknown): value is string =>
   typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+
+const normalizeVolume = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback
 
 const normalizeKeyboardColors = (value: unknown): KeyboardColors => {
   const colors = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
@@ -84,10 +90,10 @@ const loadSettings = (): AppSettings => {
       keyboardSwitch: isKeyboardSwitchType(parsed.keyboardSwitch)
         ? parsed.keyboardSwitch
         : DEFAULT_SETTINGS.keyboardSwitch,
-      keyboardVolume:
-        typeof parsed.keyboardVolume === 'number'
-          ? Math.min(1, Math.max(0, parsed.keyboardVolume))
-          : DEFAULT_SETTINGS.keyboardVolume,
+      keyboardVolume: normalizeVolume(parsed.keyboardVolume, DEFAULT_SETTINGS.keyboardVolume),
+      successVolume: normalizeVolume(parsed.successVolume, DEFAULT_SETTINGS.successVolume),
+      failureVolume: normalizeVolume(parsed.failureVolume, DEFAULT_SETTINGS.failureVolume),
+      completeVolume: normalizeVolume(parsed.completeVolume, DEFAULT_SETTINGS.completeVolume),
       fontFamily: typeof parsed.fontFamily === 'string' ? parsed.fontFamily : '',
       llmBaseUrl: typeof parsed.llmBaseUrl === 'string' ? parsed.llmBaseUrl : '',
       llmApiKey: typeof parsed.llmApiKey === 'string' ? parsed.llmApiKey : '',

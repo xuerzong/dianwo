@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useMemo } from 'react'
-import { Check, Gauge, Palette, Volume2 } from 'lucide-react'
+import { Check, Palette, Volume2 } from 'lucide-react'
 import { Button } from '@/components/base/Button'
 import { Select } from '@/components/base/Select'
 import {
@@ -212,32 +212,6 @@ export const KeyboardSettings: React.FC = () => {
             <Volume2 size={15} />
             {t('settings.keyboardTest')}
           </Button>
-        </div>
-      </div>
-
-      <div className={s.KeyboardSection}>
-        <div className={s.SubHead}>
-          <h4>{t('settings.keyboardVolume')}</h4>
-          <p>{t('settings.keyboardVolumeDesc')}</p>
-        </div>
-        <div className={s.RangeRow}>
-          <Gauge size={15} />
-          <input
-            className={s.Range}
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={Math.round(settings.keyboardVolume * 100)}
-            onChange={(event) =>
-              updateSettings({
-                keyboardVolume: Number(event.target.value) / 100,
-              })
-            }
-          />
-          <span className={s.KeyboardVolumeValue}>
-            {Math.round(settings.keyboardVolume * 100)}%
-          </span>
         </div>
       </div>
     </section>

@@ -274,7 +274,7 @@ const PracticePage: React.FC = () => {
     if (!settings.soundEnabled) return
     const audio = wordSuccessAudioRef.current
     if (audio) {
-      audio.volume = 1
+      audio.volume = Math.min(1, Math.max(0, settings.successVolume))
       audio.currentTime = 0
       audio.play().catch(() => {})
     }
@@ -284,7 +284,7 @@ const PracticePage: React.FC = () => {
     if (!settings.soundEnabled) return
     const audio = successAudioRef.current
     if (audio) {
-      audio.volume = 1
+      audio.volume = Math.min(1, Math.max(0, settings.completeVolume))
       audio.currentTime = 0
       audio.play().catch(() => {})
     }
@@ -294,7 +294,7 @@ const PracticePage: React.FC = () => {
     if (!settings.soundEnabled) return
     const audio = failAudioRef.current
     if (audio) {
-      audio.volume = 1
+      audio.volume = Math.min(1, Math.max(0, settings.failureVolume))
       audio.currentTime = 0
       audio.play().catch(() => {})
     }

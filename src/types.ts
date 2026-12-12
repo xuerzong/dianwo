@@ -132,7 +132,7 @@ export interface BackendInfo {
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-export type SettingsTab = 'appearance' | 'models' | 'keyboard'
+export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard'
 
 export interface AppSettings {
   voice: string
@@ -143,6 +143,9 @@ export interface AppSettings {
   keyboardColors: KeyboardColors
   keyboardSwitch: KeyboardSwitchType
   keyboardVolume: number
+  successVolume: number
+  failureVolume: number
+  completeVolume: number
   fontFamily: string
   llmBaseUrl: string
   llmApiKey: string

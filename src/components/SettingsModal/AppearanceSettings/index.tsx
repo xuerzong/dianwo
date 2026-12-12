@@ -84,18 +84,6 @@ export const AppearanceSettings: React.FC = () => {
         })}
       </div>
 
-      <label className={s.CheckRow}>
-        <input
-          type="checkbox"
-          checked={settings.soundEnabled}
-          onChange={(event) => updateSettings({ soundEnabled: event.target.checked })}
-        />
-        <span>
-          <strong>{t('settings.soundTitle')}</strong>
-          <small>{t('settings.soundDesc')}</small>
-        </span>
-      </label>
-
       <div className={s.FontsSection}>
         <div className={s.SubHead}>
           <h4>{t('settings.fonts')}</h4>

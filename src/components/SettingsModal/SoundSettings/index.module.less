@@ -1,0 +1,131 @@
+@import '../../../styles/variables.less';
+
+.Section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.SectionHead {
+  h3 {
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+}
+
+.ToggleRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--surface-2);
+  cursor: pointer;
+
+  input {
+    margin-top: 0.125rem;
+    accent-color: rgb(var(--color-primary-600));
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  strong {
+    font-size: 0.875rem;
+  }
+
+  small {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+}
+
+.VolumeList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.VolumeRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+}
+
+.Disabled {
+  opacity: 0.55;
+}
+
+.VolumeHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.VolumeIcon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--border-radius-sm);
+  background-color: var(--background-color);
+  color: rgb(var(--color-primary-600));
+}
+
+.VolumeText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+
+  strong {
+    font-size: 0.875rem;
+  }
+
+  small {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+}
+
+.VolumeValue {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.Range {
+  width: 100%;
+  accent-color: rgb(var(--color-primary-600));
+}
+
+:global(html.dark) {
+  .ToggleRow small,
+  .VolumeText small,
+  .VolumeValue {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .VolumeIcon {
+    background-color: rgb(var(--color-neutral-800));
+  }
+}
