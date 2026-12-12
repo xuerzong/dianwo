@@ -1,5 +1,5 @@
 import type React from 'react'
-import { FolderOpen, LoaderCircle, Play, Trash2 } from 'lucide-react'
+import { LoaderCircle, Pencil, Play, Trash2 } from 'lucide-react'
 import { Button } from '@/components/base/Button'
 import Folder from '@/components/Folder'
 import { useTranslate } from '@/services/i18n'
@@ -10,6 +10,7 @@ interface CollectionFolderProps {
   collection: Collection
   onOpen: () => void
   onPractice: () => void
+  onEdit: () => void
   onDelete: () => void
   practicing?: boolean
 }
@@ -18,6 +19,7 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
   collection,
   onOpen,
   onPractice,
+  onEdit,
   onDelete,
   practicing = false,
 }) => {
@@ -47,11 +49,11 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
             variant="ghost"
             icon
             size="sm"
-            title={t('collections.open')}
-            aria-label={`${t('collections.open')} ${collection.name}`}
-            onClick={onOpen}
+            title={t('common.edit')}
+            aria-label={`${t('common.edit')} ${collection.name}`}
+            onClick={onEdit}
           >
-            <FolderOpen size={15} />
+            <Pencil size={15} />
           </Button>
           <Button
             variant="ghost"

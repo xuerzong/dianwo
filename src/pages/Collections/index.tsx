@@ -19,6 +19,7 @@ const CollectionsPage: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null)
+  const [editTarget, setEditTarget] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [practicingId, setPracticingId] = useState<number | null>(null)
 
@@ -47,6 +48,12 @@ const CollectionsPage: React.FC = () => {
   const handleCreated = (collection: Collection) => {
     setCreateOpen(false)
     toast.success(t('collections.created'), { description: collection.name })
+    loadCollections()
+  }
+
+  const handleUpdated = (collection: Collection) => {
+    setEditTarget(null)
+    toast.success(t('collections.updated'), { description: collection.name })
     loadCollections()
   }
 
@@ -141,6 +148,7 @@ const CollectionsPage: React.FC = () => {
               collection={collection}
               onOpen={() => navigate(`/library?collection=${collection.id}`)}
               onPractice={() => handlePractice(collection)}
+              onEdit={() => setEditTarget(collection)}
               practicing={practicingId === collection.id}
               onDelete={() => setDeleteTarget(collection)}
             />
@@ -148,7 +156,16 @@ const CollectionsPage: React.FC = () => {
         </div>
       )}
 
-      <CollectionDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={handleCreated} />
+      <CollectionDialog open={createOpen} onOpenChange={setCreateOpen} onSaved={handleCreated} />
+
+      <CollectionDialog
+        open={editTarget !== null}
+        collection={editTarget}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null)
+        }}
+        onSaved={handleUpdated}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

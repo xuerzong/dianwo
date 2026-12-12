@@ -1,7 +1,7 @@
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dialog } from 'radix-ui'
-import { Check, FolderPlus, LoaderCircle, Palette, X } from 'lucide-react'
+import { Check, FolderPlus, LoaderCircle, Palette, Pencil, X } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Input } from '@/components/base/Input'
@@ -24,19 +24,29 @@ const COLORS = [
 interface CollectionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreated: (collection: Collection) => void
+  collection?: Collection | null
+  onSaved: (collection: Collection) => void
 }
 
 export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   open,
   onOpenChange,
-  onCreated,
+  collection,
+  onSaved,
 }) => {
   const t = useTranslate()
+  const editing = Boolean(collection)
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setName(collection?.name ?? '')
+    setColor(collection?.color?.toLowerCase() ?? COLORS[0])
+    setError(null)
+  }, [collection, open])
 
   const handleOpenChange = (next: boolean) => {
     if (busy) return
@@ -55,8 +65,10 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
     setBusy(true)
     setError(null)
     try {
-      const collection = await api.createCollection(trimmed, color)
-      onCreated(collection)
+      const saved = collection
+        ? await api.updateCollection(collection.id, { name: trimmed, color })
+        : await api.createCollection(trimmed, color)
+      onSaved(saved)
       setName('')
       setColor(COLORS[0])
       onOpenChange(false)
@@ -64,7 +76,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
       setError(
         nextError instanceof ApiError
           ? nextError.message
-          : t('library.collectionCreateFailed', {
+          : t(editing ? 'library.collectionUpdateFailed' : 'library.collectionCreateFailed', {
               message: nextError instanceof Error ? nextError.message : t('common.unknown'),
             })
       )
@@ -72,6 +84,8 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
       setBusy(false)
     }
   }
+
+  const isCustom = !COLORS.some((value) => value.toLowerCase() === color.toLowerCase())
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
@@ -81,11 +95,11 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
           <header className={s.Header}>
             <div>
               <Dialog.Title className={s.Title}>
-                <FolderPlus size={18} />
-                {t('library.collectionNew')}
+                {editing ? <Pencil size={18} /> : <FolderPlus size={18} />}
+                {editing ? t('library.collectionEdit') : t('library.collectionNew')}
               </Dialog.Title>
               <Dialog.Description className={s.Description}>
-                {t('library.collectionNewDesc')}
+                {editing ? t('library.collectionEditDesc') : t('library.collectionNewDesc')}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -106,7 +120,10 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
             />
 
             <div className={s.ColorField}>
-              <span className={s.ColorLabel}>{t('library.collectionColor')}</span>
+              <span className={s.ColorLabel}>
+                {t('library.collectionColor')}
+                <span className={s.ColorValue}>{color.toUpperCase()}</span>
+              </span>
               <div className={s.ColorRow}>
                 {COLORS.map((value) => (
                   <button
@@ -120,13 +137,17 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
                     {color.toLowerCase() === value && <Check size={13} />}
                   </button>
                 ))}
-                <label className={s.ColorCustom} title={t('library.collectionColorCustom')}>
-                  <Palette size={15} />
+                <label
+                  className={cx(s.ColorCustom, isCustom && s.ColorActive)}
+                  style={isCustom ? { backgroundColor: color } : undefined}
+                  title={t('library.collectionColorCustom')}
+                >
+                  {isCustom ? <Check size={13} /> : <Palette size={15} />}
                   <input
                     type="color"
                     value={color}
                     aria-label={t('library.collectionColorCustom')}
-                    onChange={(event) => setColor(event.target.value)}
+                    onChange={(event) => setColor(event.target.value.toLowerCase())}
                   />
                 </label>
               </div>
@@ -144,7 +165,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
               </Button>
               <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
                 {busy && <LoaderCircle size={15} className={s.Spin} />}
-                {t('common.create')}
+                {editing ? t('common.save') : t('common.create')}
               </Button>
             </div>
           </form>

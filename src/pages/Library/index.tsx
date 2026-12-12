@@ -403,7 +403,7 @@ const LibraryPage: React.FC = () => {
       <CollectionDialog
         open={collectionDialogOpen}
         onOpenChange={setCollectionDialogOpen}
-        onCreated={() => loadCollections()}
+        onSaved={() => loadCollections()}
       />
 
       <ConfirmDialog

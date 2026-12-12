@@ -136,6 +136,12 @@ export const api = {
       body: JSON.stringify({ name, color }),
     }),
 
+  updateCollection: (id: number, payload: { name: string; color?: string }) =>
+    request<Collection>(`/collections/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
   deleteCollection: (id: number) => request<void>(`/collections/${id}`, { method: 'DELETE' }),
 
   getSentence: (id: number) => request<Sentence>(`/sentences/${id}`),
