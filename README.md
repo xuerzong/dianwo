@@ -29,3 +29,9 @@ npm run models:kokoro          # int8，约 114 MB + 27 MB voices
 # 4. 启动桌面应用
 npm run tauri dev
 ```
+
+## 打包
+
+```bash
+npm run release
+```
