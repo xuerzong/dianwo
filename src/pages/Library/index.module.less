@@ -203,7 +203,8 @@
   outline: none;
   user-select: none;
 
-  &[data-highlighted] {
+  &[data-highlighted],
+  &:hover {
     background-color: var(--surface-2);
   }
 }
@@ -211,9 +212,14 @@
 .MenuItemDanger {
   color: rgb(var(--color-red-500));
 
-  &[data-highlighted] {
-    background-color: rgba(var(--color-red-500), 0.08);
+  &[data-highlighted],
+  &:hover {
+    background-color: rgba(var(--color-red-500) / 0.14);
   }
+}
+
+.MenuItemDangerHover {
+  background-color: rgba(var(--color-red-500) / 0.14);
 }
 
 .MenuSeparator {

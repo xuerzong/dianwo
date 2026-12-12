@@ -50,6 +50,7 @@ const LibraryPage: React.FC = () => {
   const [collections, setCollections] = useState<Collection[]>([])
   const [activeCollectionId, setActiveCollectionId] = useState<number | null>(initialCollectionId)
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
+  const [dangerHovered, setDangerHovered] = useState(false)
 
   const loadCollections = useCallback(async () => {
     try {
@@ -309,7 +310,11 @@ const LibraryPage: React.FC = () => {
                     <Play size={14} />
                     {t('library.practice')}
                   </Button>
-                  <DropdownMenu.Root>
+                  <DropdownMenu.Root
+                    onOpenChange={(open) => {
+                      if (open) setDangerHovered(false)
+                    }}
+                  >
                     <DropdownMenu.Trigger asChild>
                       <Button
                         variant="ghost"
@@ -337,7 +342,12 @@ const LibraryPage: React.FC = () => {
                         </DropdownMenu.Item>
                         <DropdownMenu.Separator className={s.MenuSeparator} />
                         <DropdownMenu.Item
-                          className={`${s.MenuItem} ${s.MenuItemDanger}`}
+                          className={`${s.MenuItem} ${s.MenuItemDanger} ${dangerHovered ? s.MenuItemDangerHover : ''}`}
+                          onPointerEnter={() => setDangerHovered(true)}
+                          onPointerMove={() => setDangerHovered(true)}
+                          onPointerLeave={() => setDangerHovered(false)}
+                          onFocus={() => setDangerHovered(true)}
+                          onBlur={() => setDangerHovered(false)}
                           onSelect={() => setDeleteTarget(sentence)}
                         >
                           <Trash2 size={14} />
