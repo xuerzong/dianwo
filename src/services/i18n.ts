@@ -17,9 +17,3 @@ export const translate = (key: MessageKey, params?: MessageParams): string => {
 export const hasMessage = (key: string): key is MessageKey => key in zh
 
 export const useTranslate = () => useCallback(translate, [])
-
-export const voiceLabel = (name: string): string => {
-  const key = `models.voice.${name}`
-  if (hasMessage(key)) return translate(key)
-  return translate('models.voiceOther', { name })
-}

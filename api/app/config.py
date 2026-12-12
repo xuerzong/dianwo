@@ -61,7 +61,7 @@ KOKORO_MODEL_FILES: dict[str, str] = {
     "fp16": "kokoro-v1.0.fp16.onnx",
 }
 KOKORO_VOICES_FILE = "voices-v1.0.bin"
-KOKORO_DEFAULT_PRECISION = os.environ.get("DIANWO_KOKORO_PRECISION", "int8")
+KOKORO_DEFAULT_PRECISION = os.environ.get("DIANWO_KOKORO_PRECISION", "full")
 KOKORO_DEFAULT_VOICE = os.environ.get("DIANWO_KOKORO_VOICE", "af_heart")
 KOKORO_DEFAULT_SPEED = _env_float("DIANWO_KOKORO_SPEED", 1.0)
 KOKORO_MAX_TEXT_CHARS = 2000
@@ -85,12 +85,12 @@ def kokoro_paths(precision: str | None = None) -> tuple[Path, Path]:
         if env_precision in KOKORO_MODEL_FILES:
             precision = env_precision
         else:
-            for candidate in ("int8", "full", "fp16"):
+            for candidate in ("full", "int8", "fp16"):
                 path = KOKORO_DIR / KOKORO_MODEL_FILES[candidate]
                 if path.exists():
                     precision = candidate
                     break
-    precision = precision if precision in KOKORO_MODEL_FILES else "int8"
+    precision = precision if precision in KOKORO_MODEL_FILES else "full"
     return KOKORO_DIR / KOKORO_MODEL_FILES[precision], KOKORO_DIR / KOKORO_VOICES_FILE
 
 

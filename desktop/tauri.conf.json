@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Dianwo Desktop",
+  "productName": "Dianwo",
   "version": "0.1.0",
-  "identifier": "com.dianwo.desktop",
+  "identifier": "co.dianwo.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Dianwo 英语 · 句子练习",
+        "title": "Dianwo 英语",
         "width": 1180,
         "height": 900,
         "minWidth": 960,

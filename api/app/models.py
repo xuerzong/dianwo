@@ -198,7 +198,7 @@ class DownloadManager:
     # Kokoro
     # ------------------------------------------------------------------ #
     def _download_kokoro(self, precision: str | None) -> None:
-        precision = precision if precision in KOKORO_MODEL_FILES else "int8"
+        precision = precision if precision in KOKORO_MODEL_FILES else "full"
         model_name = KOKORO_MODEL_FILES[precision]
         model_url = f"{KOKORO_RELEASE_URL}/{model_name}"
         voices_url = f"{KOKORO_RELEASE_URL}/{KOKORO_VOICES_FILE}"
@@ -233,6 +233,15 @@ class DownloadManager:
             ),
         )
         _download_file(voices_url, voices_path, voices_progress)
+
+        # Only the selected precision is supported by the UI. Remove any older
+        # variant so a restart cannot accidentally pick it up.
+        for other_precision, other_name in KOKORO_MODEL_FILES.items():
+            if other_precision == precision:
+                continue
+            other_path = KOKORO_DIR / other_name
+            if other_path.is_file():
+                other_path.unlink()
 
         # The selected precision for the next synthesis call.
         os.environ["DIANWO_KOKORO_PRECISION"] = precision

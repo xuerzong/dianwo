@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
   CheckCircle2,
@@ -15,23 +15,20 @@ import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Field } from '@/components/base/Field'
 import { Input } from '@/components/base/Input'
-import { Select } from '@/components/base/Select'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
-import { useTranslate, voiceLabel } from '@/services/i18n'
+import { useTranslate } from '@/services/i18n'
 import type { DownloadStatus } from '@/types'
 import { cx, formatBytes, formatPercent } from '@/utils'
 import s from './index.module.less'
 
-type Precision = 'int8' | 'full' | 'fp16'
+const DEFAULT_VOICE = 'af_heart'
 
 export const ModelsSettings: React.FC = () => {
   const t = useTranslate()
-  const { models, modelsError, modelsLoading, refreshAll, settings, updateSettings, voices } =
-    useApp()
+  const { models, modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
 
-  const [precision, setPrecision] = useState<Precision>('int8')
   const [mirror, setMirror] = useState(false)
   const [downloadStatus, setDownloadStatus] = useState<DownloadStatus | null>(null)
   const [starting, setStarting] = useState<'kokoro' | 'stanza' | null>(null)
@@ -43,7 +40,7 @@ export const ModelsSettings: React.FC = () => {
     loading: testing,
     error: testError,
   } = usePronunciation({
-    voice: settings.voice,
+    voice: DEFAULT_VOICE,
     speed: settings.speed,
   })
 
@@ -51,15 +48,6 @@ export const ModelsSettings: React.FC = () => {
   const kokoroReady = models?.kokoro.available ?? false
   const running = downloadStatus?.status === 'running'
   const runningKind = running ? downloadStatus?.kind : null
-
-  useEffect(() => {
-    if (models?.kokoro.precision) {
-      const value = models.kokoro.precision
-      if (value === 'int8' || value === 'full' || value === 'fp16') {
-        setPrecision(value)
-      }
-    }
-  }, [models?.kokoro.precision])
 
   useEffect(() => {
     if (!modelsError) return
@@ -203,7 +191,7 @@ export const ModelsSettings: React.FC = () => {
       try {
         const job = await api.startDownload({
           kind,
-          precision: kind === 'kokoro' ? precision : undefined,
+          precision: kind === 'kokoro' ? 'full' : undefined,
           mirror: kind === 'stanza' ? mirror : undefined,
         })
         if (job.status === 'running') {
@@ -226,7 +214,7 @@ export const ModelsSettings: React.FC = () => {
         setStarting(null)
       }
     },
-    [handleDownloadFinished, mirror, precision, refreshAll, showDownloadProgress, t]
+    [handleDownloadFinished, mirror, refreshAll, showDownloadProgress, t]
   )
 
   const handleDeleteModel = useCallback(async () => {
@@ -255,31 +243,6 @@ export const ModelsSettings: React.FC = () => {
       setDeleting(null)
     }
   }, [deleteTarget, refreshAll, t])
-
-  const voiceGroups = useMemo(() => {
-    const all = voices?.voices ?? models?.kokoro.voices ?? []
-    const groups = [
-      { label: t('models.voiceGroupAmericanFemale'), prefix: 'af_' },
-      { label: t('models.voiceGroupAmericanMale'), prefix: 'am_' },
-      { label: t('models.voiceGroupBritishFemale'), prefix: 'bf_' },
-      { label: t('models.voiceGroupBritishMale'), prefix: 'bm_' },
-    ]
-    const prefixes = new Set(groups.map((group) => group.prefix))
-    return [
-      ...groups.map((group) => ({
-        label: group.label,
-        voices: all.filter((voice) => voice.startsWith(group.prefix)),
-      })),
-      {
-        label: t('models.voiceGroupOther'),
-        voices: all.filter(
-          (voice) => !Array.from(prefixes).some((prefix) => voice.startsWith(prefix))
-        ),
-      },
-    ].filter((group) => group.voices.length > 0)
-  }, [models?.kokoro.voices, t, voices?.voices])
-
-  const defaultVoice = voices?.default_voice ?? models?.kokoro.default_voice ?? 'af_heart'
 
   return (
     <section className={s.Section}>
@@ -368,44 +331,6 @@ export const ModelsSettings: React.FC = () => {
           </span>
         </div>
 
-        <div className={s.MetaRow}>
-          <span>{t('settings.modelSize')}</span>
-          <strong>
-            {running && runningKind === 'kokoro'
-              ? t('models.downloading')
-              : `${formatBytes(models?.kokoro.model_size)} · ${formatBytes(models?.kokoro.voices_size)}`}
-          </strong>
-        </div>
-        <div className={s.MetaRow}>
-          <span>{t('models.voices')}</span>
-          <strong>
-            {models?.kokoro.voices.length
-              ? t('models.voicesCount', {
-                  count: models.kokoro.voices.length,
-                })
-              : t('models.noVoices')}
-          </strong>
-        </div>
-
-        <Field
-          label={t('models.precision')}
-          hint={t('models.currentPrecision', {
-            precision: models?.kokoro.precision ?? '—',
-          })}
-          htmlFor="precision-select"
-        >
-          <Select
-            id="precision-select"
-            value={precision}
-            disabled={running}
-            onChange={(event) => setPrecision(event.target.value as Precision)}
-          >
-            <option value="int8">{t('models.precisionInt8')}</option>
-            <option value="full">{t('models.precisionFull')}</option>
-            <option value="fp16">{t('models.precisionFp16')}</option>
-          </Select>
-        </Field>
-
         <div className={s.ModelActions}>
           <Button
             variant="primary"
@@ -447,30 +372,7 @@ export const ModelsSettings: React.FC = () => {
       <div className={s.SubSection}>
         <div className={s.SubHead}>
           <h4>{t('settings.kokoroSettings')}</h4>
-          <p>{t('models.voiceDesc')}</p>
         </div>
-
-        <Field label={t('models.voiceTitle')} htmlFor="voice-select">
-          <Select
-            id="voice-select"
-            value={settings.voice}
-            onChange={(event) => updateSettings({ voice: event.target.value })}
-          >
-            {voiceGroups.length === 0 && (
-              <option value={settings.voice}>{voiceLabel(settings.voice)}</option>
-            )}
-            {voiceGroups.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.voices.map((voice) => (
-                  <option key={voice} value={voice}>
-                    {voiceLabel(voice)}
-                    {voice === defaultVoice ? ` · ${t('models.voiceDefault')}` : ''}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-        </Field>
 
         <Field
           label={t('models.speedTitle')}

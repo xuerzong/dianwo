@@ -67,7 +67,7 @@ const loadSettings = (): AppSettings => {
     if (!raw) return DEFAULT_SETTINGS
     const parsed = JSON.parse(raw) as Partial<AppSettings>
     return {
-      voice: typeof parsed.voice === 'string' ? parsed.voice : DEFAULT_SETTINGS.voice,
+      voice: DEFAULT_SETTINGS.voice,
       speed:
         typeof parsed.speed === 'number' && parsed.speed >= 0.5 && parsed.speed <= 2
           ? parsed.speed

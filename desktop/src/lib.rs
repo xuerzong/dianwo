@@ -130,19 +130,24 @@ fn backend_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
         }
     }
 
-    // `tauri dev` runs with the project root as the manifest's parent folder.
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if let Some(project_root) = manifest_dir.parent() {
-        let candidate = project_root.join("api");
-        if candidate.is_dir() {
-            return Some(candidate);
+    // Development-only fallbacks. A release build must not probe the project
+    // directory, otherwise macOS asks for Documents access on every launch.
+    #[cfg(debug_assertions)]
+    {
+        // `tauri dev` runs with the project root as the manifest's parent folder.
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        if let Some(project_root) = manifest_dir.parent() {
+            let candidate = project_root.join("api");
+            if candidate.is_dir() {
+                return Some(candidate);
+            }
         }
-    }
 
-    if let Ok(current_dir) = env::current_dir() {
-        let candidate = current_dir.join("api");
-        if candidate.is_dir() {
-            return Some(candidate);
+        if let Ok(current_dir) = env::current_dir() {
+            let candidate = current_dir.join("api");
+            if candidate.is_dir() {
+                return Some(candidate);
+            }
         }
     }
     None
