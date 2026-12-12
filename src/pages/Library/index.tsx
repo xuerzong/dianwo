@@ -14,19 +14,19 @@ import {
   Trash2,
   Volume2,
   Waypoints,
-  X,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
+import { CommandSelect, type CommandSelectOption } from '@/components/base/CommandSelect'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Sentence } from '@/types'
-import { cx, formatDate, formatPercent } from '@/utils'
+import { formatDate, formatPercent } from '@/utils'
 import s from './index.module.less'
 
 const LibraryPage: React.FC = () => {
@@ -50,8 +50,6 @@ const LibraryPage: React.FC = () => {
   const [collections, setCollections] = useState<Collection[]>([])
   const [activeCollectionId, setActiveCollectionId] = useState<number | null>(initialCollectionId)
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
-  const [collectionDeleteTarget, setCollectionDeleteTarget] = useState<Collection | null>(null)
-  const [deletingCollection, setDeletingCollection] = useState(false)
 
   const loadCollections = useCallback(async () => {
     try {
@@ -124,36 +122,27 @@ const LibraryPage: React.FC = () => {
     }
   }
 
-  const handleDeleteCollection = async (collection: Collection) => {
-    setDeletingCollection(true)
-    try {
-      await api.deleteCollection(collection.id)
-      setCollections((previous) => previous.filter((item) => item.id !== collection.id))
-      setSentences((previous) =>
-        previous.map((item) =>
-          item.collection_id === collection.id ? { ...item, collection_id: null } : item
-        )
-      )
-      if (activeCollectionId === collection.id) setActiveCollectionId(null)
-      setCollectionDeleteTarget(null)
-    } catch (error) {
-      setCollectionDeleteTarget(null)
-      setListError(
-        error instanceof ApiError
-          ? error.message
-          : t('library.collectionDeleteFailed', {
-              message: error instanceof Error ? error.message : t('common.unknown'),
-            })
-      )
-    } finally {
-      setDeletingCollection(false)
-    }
-  }
-
   const visibleSentences =
     activeCollectionId === null
       ? sentences
       : sentences.filter((item) => item.collection_id === activeCollectionId)
+  const collectionOptions = useMemo<CommandSelectOption[]>(
+    () => [
+      { value: 'all', label: `${t('library.collectionAll')} (${sentences.length})` },
+      ...collections.map((collection) => ({
+        value: String(collection.id),
+        label: (
+          <span className={s.CollectionOption}>
+            <span className={s.CollectionColor} style={{ backgroundColor: collection.color }} />
+            <span className={s.CollectionName}>
+              {collection.name} ({collection.sentence_count})
+            </span>
+          </span>
+        ),
+      })),
+    ],
+    [collections, sentences.length, t]
+  )
   const collectionNames = useMemo(
     () => new Map(collections.map((collection) => [collection.id, collection.name])),
     [collections]
@@ -192,53 +181,17 @@ const LibraryPage: React.FC = () => {
       </div>
 
       <div className={s.CollectionBar}>
-        <button
-          type="button"
-          className={cx(s.CollectionChip, activeCollectionId === null && s.CollectionChipActive)}
-          onClick={() => setActiveCollectionId(null)}
-        >
-          <Folder size={12} />
-          {t('library.collectionAll')}
-          <span className={s.CollectionCount}>{sentences.length}</span>
-        </button>
-
-        {collections.map((collection) => (
-          <span
-            key={collection.id}
-            className={cx(
-              s.CollectionChip,
-              activeCollectionId === collection.id && s.CollectionChipActive
-            )}
-          >
-            <button
-              type="button"
-              className={s.CollectionSelect}
-              onClick={() => setActiveCollectionId(collection.id)}
-            >
-              <Folder size={12} />
-              {collection.name}
-              <span className={s.CollectionCount}>{collection.sentence_count}</span>
-            </button>
-            <button
-              type="button"
-              className={s.CollectionDelete}
-              title={t('common.delete')}
-              aria-label={`${t('common.delete')} ${collection.name}`}
-              onClick={() => setCollectionDeleteTarget(collection)}
-            >
-              <X size={12} />
-            </button>
-          </span>
-        ))}
-
-        <button
-          type="button"
-          className={cx(s.CollectionChip, s.CollectionAdd)}
-          onClick={() => setCollectionDialogOpen(true)}
-        >
-          <Plus size={12} />
+        <CommandSelect
+          className={s.CollectionFilter}
+          value={activeCollectionId === null ? 'all' : String(activeCollectionId)}
+          options={collectionOptions}
+          onValueChange={(value) => setActiveCollectionId(value === 'all' ? null : Number(value))}
+          ariaLabel={t('library.collectionFilter')}
+        />
+        <Button variant="soft" onClick={() => setCollectionDialogOpen(true)}>
+          <Plus size={14} />
           {t('library.collectionNew')}
-        </button>
+        </Button>
       </div>
 
       {showSetupBanner && (
@@ -416,21 +369,6 @@ const LibraryPage: React.FC = () => {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) handleDelete(deleteTarget)
-        }}
-      />
-
-      <ConfirmDialog
-        open={collectionDeleteTarget !== null}
-        title={t('library.collectionDeleteTitle')}
-        description={t('library.collectionDeleteConfirm', {
-          name: collectionDeleteTarget?.name ?? '',
-        })}
-        confirmLabel={t('common.delete')}
-        danger
-        busy={deletingCollection}
-        onCancel={() => setCollectionDeleteTarget(null)}
-        onConfirm={() => {
-          if (collectionDeleteTarget) handleDeleteCollection(collectionDeleteTarget)
         }}
       />
     </div>

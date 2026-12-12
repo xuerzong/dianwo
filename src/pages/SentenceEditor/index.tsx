@@ -15,7 +15,7 @@ import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Field } from '@/components/base/Field'
 import { Input } from '@/components/base/Input'
-import { Select } from '@/components/base/Select'
+import { CommandSelect } from '@/components/base/CommandSelect'
 import { Textarea } from '@/components/base/Textarea'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
@@ -393,18 +393,27 @@ const SentenceEditorPage: React.FC = () => {
                 htmlFor="sentence-editor-collection"
                 hint={t('library.collectionHint')}
               >
-                <Select
+                <CommandSelect
                   id="sentence-editor-collection"
                   value={collectionId}
-                  onChange={(event) => setCollectionId(event.target.value)}
-                >
-                  <option value="">{t('library.collectionNone')}</option>
-                  {collections.map((collection) => (
-                    <option key={collection.id} value={collection.id}>
-                      {collection.name}
-                    </option>
-                  ))}
-                </Select>
+                  options={[
+                    { value: '', label: t('library.collectionNone') },
+                    ...collections.map((collection) => ({
+                      value: String(collection.id),
+                      label: (
+                        <span className={s.CollectionOption}>
+                          <span
+                            className={s.CollectionColor}
+                            style={{ backgroundColor: collection.color }}
+                          />
+                          <span className={s.CollectionName}>{collection.name}</span>
+                        </span>
+                      ),
+                    })),
+                  ]}
+                  onValueChange={setCollectionId}
+                  ariaLabel={t('library.collectionLabel')}
+                />
               </Field>
 
               <div className={s.Preview}>
