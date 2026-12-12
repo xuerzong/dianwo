@@ -59,14 +59,21 @@ jobs:
           enable-cache: true
           cache-dependency-glob: api/uv.lock
 
-      - name: Check updater signing key
+      - name: Check updater signing keys
         shell: bash
         env:
-          # Paste the contents of ~/.tauri/dianwo.key into this secret.
+          # Private key: paste the contents of ~/.tauri/dianwo.key.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          # Public key: repository variable (or secret) with the contents of
+          # ~/.tauri/dianwo.key.pub.
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY || secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: |
           if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
             echo "::error::Add TAURI_SIGNING_PRIVATE_KEY to the repository secrets."
+            exit 1
+          fi
+          if [ -z "${TAURI_SIGNING_PUBLIC_KEY:-}" ]; then
+            echo "::error::Add TAURI_SIGNING_PUBLIC_KEY as a repository variable or secret."
             exit 1
           fi
 
@@ -82,6 +89,12 @@ jobs:
 
       - name: Install JavaScript dependencies
         run: npm ci
+
+      - name: Write updater config
+        shell: bash
+        env:
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY || secrets.TAURI_SIGNING_PUBLIC_KEY }}
+        run: node scripts/updater-config.mjs
 
       - name: Build Python sidecar
         shell: bash
@@ -114,4 +127,4 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           uploadWorkflowArtifacts: true
-          args: --target ${{ matrix.target }} --config desktop/tauri.bundle.conf.json
+          args: --target ${{ matrix.target }} --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json

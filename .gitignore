@@ -38,3 +38,6 @@ desktop/binaries/*
 *.njsproj
 *.sln
 *.sw?
+
+# Generated updater config
+desktop/tauri.updater.conf.json
