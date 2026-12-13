@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { PanelLeftClose } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
+import { Tooltip, TooltipProvider } from '@/components/base/Tooltip'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { HouseIcon, BookIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
@@ -13,6 +14,13 @@ import s from './index.module.less'
 import { GithubIcon } from '../GithubIcon'
 
 const GITHUB_URL = 'https://github.com/xuerzong/dianwo-desktop'
+
+const SidebarTooltip: React.FC<{
+  label: string
+  collapsed: boolean
+  children: React.ReactNode
+}> = ({ label, collapsed, children }) =>
+  collapsed ? <Tooltip content={label}>{children}</Tooltip> : <>{children}</>
 
 export const AppShell: React.FC = () => {
   const t = useTranslate()
@@ -47,70 +55,85 @@ export const AppShell: React.FC = () => {
   return (
     <div className={s.Shell} data-collapse={collapsed ? '' : undefined}>
       <aside className={s.Sidebar}>
-        <div className={s.SidebarHeader}>
-          <Link
-            to="/"
-            className={s.Brand}
-            onClick={(event) => {
-              if (collapsed) {
-                event.preventDefault()
-                setCollapsed(false)
-              }
-            }}
-            title={collapsed ? t('nav.expand') : t('nav.home')}
-            aria-label={collapsed ? t('nav.expand') : t('nav.home')}
-          >
-            {collapsed ? <LogoIcon size={2.5} /> : <Logo size={2.5} />}
-          </Link>
+        <TooltipProvider delayDuration={250}>
+          <div className={s.SidebarHeader}>
+            <SidebarTooltip label={t('nav.expand')} collapsed={collapsed}>
+              <Link
+                to="/"
+                className={s.Brand}
+                onClick={(event) => {
+                  if (collapsed) {
+                    event.preventDefault()
+                    setCollapsed(false)
+                  }
+                }}
+                title={collapsed ? undefined : t('nav.home')}
+                aria-label={collapsed ? t('nav.expand') : t('nav.home')}
+              >
+                {collapsed ? <LogoIcon size={2.5} /> : <Logo size={2.5} />}
+              </Link>
+            </SidebarTooltip>
 
-          {!collapsed && (
-            <button
-              type="button"
-              className={s.Toggle}
-              onClick={() => setCollapsed(true)}
-              title={t('nav.collapse')}
-              aria-label={t('nav.collapse')}
-            >
-              <PanelLeftClose size={18} />
-            </button>
-          )}
-        </div>
+            {!collapsed && (
+              <button
+                type="button"
+                className={s.Toggle}
+                onClick={() => setCollapsed(true)}
+                title={t('nav.collapse')}
+                aria-label={t('nav.collapse')}
+              >
+                <PanelLeftClose size={18} />
+              </button>
+            )}
+          </div>
 
-        <nav className={s.Nav} aria-label={t('nav.ariaLabel')}>
-          {menus.map((menu) => (
-            <NavLink key={menu.path} to={menu.path} end className={s.NavItem} title={menu.label}>
-              <Slot.Root className={s.NavIcon}>{React.createElement(menu.icon)}</Slot.Root>
-              <span className={s.NavLabel}>{menu.label}</span>
-            </NavLink>
-          ))}
-        </nav>
+          <nav className={s.Nav} aria-label={t('nav.ariaLabel')}>
+            {menus.map((menu) => (
+              <SidebarTooltip key={menu.path} label={menu.label} collapsed={collapsed}>
+                <NavLink
+                  to={menu.path}
+                  end
+                  className={s.NavItem}
+                  title={collapsed ? undefined : menu.label}
+                >
+                  <Slot.Root className={s.NavIcon}>{React.createElement(menu.icon)}</Slot.Root>
+                  <span className={s.NavLabel}>{menu.label}</span>
+                </NavLink>
+              </SidebarTooltip>
+            ))}
+          </nav>
 
-        <div className={s.Footer}>
-          <button
-            type="button"
-            className={s.NavItem}
-            onClick={() => {
-              openUrl(GITHUB_URL).catch(() => {
-                window.open(GITHUB_URL, '_blank', 'noopener,noreferrer')
-              })
-            }}
-            title="GitHub"
-            aria-label="GitHub"
-          >
-            <GithubIcon className={s.NavIcon} />
-            <span className={s.NavLabel}>GitHub</span>
-          </button>
-          <button
-            type="button"
-            className={s.NavItem}
-            onClick={() => openSettings('appearance')}
-            title={t('nav.settings')}
-            aria-label={t('nav.settings')}
-          >
-            <SettingsAltIcon className={s.NavIcon} />
-            <span className={s.NavLabel}>{t('nav.settings')}</span>
-          </button>
-        </div>
+          <div className={s.Footer}>
+            <SidebarTooltip label="GitHub" collapsed={collapsed}>
+              <button
+                type="button"
+                className={s.NavItem}
+                onClick={() => {
+                  openUrl(GITHUB_URL).catch(() => {
+                    window.open(GITHUB_URL, '_blank', 'noopener,noreferrer')
+                  })
+                }}
+                title={collapsed ? undefined : 'GitHub'}
+                aria-label="GitHub"
+              >
+                <GithubIcon className={s.NavIcon} />
+                <span className={s.NavLabel}>GitHub</span>
+              </button>
+            </SidebarTooltip>
+            <SidebarTooltip label={t('nav.settings')} collapsed={collapsed}>
+              <button
+                type="button"
+                className={s.NavItem}
+                onClick={() => openSettings('appearance')}
+                title={collapsed ? undefined : t('nav.settings')}
+                aria-label={t('nav.settings')}
+              >
+                <SettingsAltIcon className={s.NavIcon} />
+                <span className={s.NavLabel}>{t('nav.settings')}</span>
+              </button>
+            </SidebarTooltip>
+          </div>
+        </TooltipProvider>
       </aside>
 
       <main className={s.Main}>
