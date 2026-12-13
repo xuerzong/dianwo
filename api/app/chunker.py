@@ -520,13 +520,13 @@ class ChunkerService:
         units: list[Unit] = []
         for sentence_index, sentence in enumerate(document.sentences):
             local_chunks = _sentence_chunks(sentence, text)
-            if not local_chunks:
-                continue
             sentence_text, _start, _end = _sentence_bounds(sentence, text)
             offset = len(chunks)
             for local_index, chunk in enumerate(local_chunks):
                 chunk.index = offset + local_index
                 chunks.append(chunk)
+            if not local_chunks:
+                continue
             units.extend(
                 build_units(
                     sentence_text,

@@ -8,10 +8,9 @@ export interface FieldProps {
   hint?: React.ReactNode
   htmlFor?: string
   className?: string
-  children: React.ReactNode
 }
 
-export const Field: React.FC<FieldProps> = ({
+export const Field: React.FC<React.PropsWithChildren<FieldProps>> = ({
   label,
   labelExtra,
   hint,

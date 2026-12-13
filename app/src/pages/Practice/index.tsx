@@ -546,8 +546,6 @@ const PracticePage: React.FC = () => {
         onContinue={handleResultContinue}
         continueLabel={continueLabel}
         correctRate={correctRate}
-        newWordCount={sentence.chunks.length}
-        reviewWordCount={Math.max(0, sentence.units.length - sentence.chunks.length)}
         maxComboCount={maxCombo}
       />
 

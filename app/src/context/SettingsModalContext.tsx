@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { SettingsModal } from '@/components/SettingsModal'
 import type { SettingsTab } from '@/types'
 
@@ -9,11 +9,11 @@ interface SettingsModalContextValue {
 
 const SettingsModalContext = createContext<SettingsModalContextValue | null>(null)
 
-interface SettingsModalProviderProps {
-  children: ReactNode
-}
+interface SettingsModalProviderProps {}
 
-export const SettingsModalProvider: React.FC<SettingsModalProviderProps> = ({ children }) => {
+export const SettingsModalProvider: React.FC<
+  React.PropsWithChildren<SettingsModalProviderProps>
+> = ({ children }) => {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<SettingsTab>('appearance')
 

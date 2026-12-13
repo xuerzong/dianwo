@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import { ApiError, getBackendInfo, resetBackendResolution, resolveBackendUrl } from '@/api/client'
+import {
+  ApiError,
+  getBackendInfo,
+  resetBackendResolution,
+  resolveBackendUrl,
+  setBackendUnreachableHandler,
+} from '@/api/client'
 import { translate } from '@/services/i18n'
-import type { BackendInfo } from '@/types'
+import type { BackendInfo, HealthResponse } from '@/types'
 import { sleep } from '@/utils'
 
 export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
@@ -23,10 +30,18 @@ const INITIAL_STATE: BackendRuntimeState = {
   error: null,
 }
 
+const HEALTH_POLL_INTERVAL = 5000
+const HEALTH_RESTART_COOLDOWN = 10_000
+const HEALTH_FAILURES_BEFORE_RESTART = 2
+
+const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
 export const useBackend = () => {
   const [state, setState] = useState<BackendRuntimeState>(INITIAL_STATE)
   const stateRef = useRef(state)
   const connectId = useRef(0)
+  const restarting = useRef(false)
+  const lastRestartAt = useRef(0)
 
   useEffect(() => {
     stateRef.current = state
@@ -101,11 +116,89 @@ export const useBackend = () => {
     })
   }, [])
 
-  const retry = useCallback(async () => {
+  const probeHealth = useCallback(async (): Promise<boolean> => {
+    const url = stateRef.current.url
+    if (!url) return false
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 1500)
     try {
-      await invoke('restart_backend')
+      const response = await fetch(`${url}/health`, {
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+      return response.ok
     } catch {
-      // Not running inside Tauri (for example `npm run dev` in a browser).
+      return false
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  const requestRestart = useCallback(
+    async (force = false) => {
+      if (!isTauri() || restarting.current) return
+      if (Date.now() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) return
+      if (!force && (await probeHealth())) return
+
+      restarting.current = true
+      lastRestartAt.current = Date.now()
+      try {
+        await invoke('restart_backend')
+      } catch {
+        // The command is unavailable outside the desktop shell.
+      } finally {
+        resetBackendResolution()
+        await connect(true)
+        restarting.current = false
+      }
+    },
+    [connect, probeHealth]
+  )
+
+  const healthQuery = useQuery({
+    queryKey: ['backend-health', state.url],
+    queryFn: async () => {
+      if (!state.url) throw new Error('missing backend url')
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 4000)
+      try {
+        const response = await fetch(`${state.url}/health`, {
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return (await response.json()) as HealthResponse
+      } finally {
+        window.clearTimeout(timer)
+      }
+    },
+    enabled: state.status === 'ready' && Boolean(state.url),
+    refetchInterval: HEALTH_POLL_INTERVAL,
+    refetchIntervalInBackground: true,
+    retry: false,
+    staleTime: 0,
+  })
+
+  useEffect(() => {
+    if (healthQuery.isError && healthQuery.failureCount >= HEALTH_FAILURES_BEFORE_RESTART) {
+      void requestRestart(true)
+    }
+  }, [healthQuery.failureCount, healthQuery.isError, requestRestart])
+
+  useEffect(() => {
+    setBackendUnreachableHandler(() => {
+      void requestRestart()
+    })
+    return () => setBackendUnreachableHandler(null)
+  }, [requestRestart])
+
+  const retry = useCallback(async () => {
+    if (isTauri()) {
+      try {
+        await invoke('restart_backend')
+      } catch {
+        // Not running inside Tauri (for example `npm run dev` in a browser).
+      }
     }
     await connect()
   }, [connect])

@@ -1,10 +1,11 @@
 import type React from 'react'
 import { Dialog } from 'radix-ui'
-import { FaBoltLightning, FaLightbulb, FaRegLightbulb } from 'react-icons/fa6'
+import { FaBoltLightning } from 'react-icons/fa6'
 import { TargetIcon } from 'lucide-react'
 import { Button } from '@/components/base/Button'
 import { DialogContent, DialogOverlay } from '@/components/base/Dialog'
 import { getCdnUrl } from '@/lib/cdn'
+import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'
@@ -16,8 +17,6 @@ interface ResultDialogProps {
   onContinue?: () => void
   continueLabel?: string
   correctRate?: string
-  newWordCount?: number
-  reviewWordCount?: number
   maxComboCount?: number
 }
 
@@ -28,18 +27,18 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   onContinue,
   continueLabel,
   correctRate = '0',
-  newWordCount = 0,
-  reviewWordCount = 0,
   maxComboCount = 0,
 }) => {
   const t = useTranslate()
+  const zIndex = useDialogZIndex(Boolean(open))
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <DialogOverlay />
+        <DialogOverlay zIndex={zIndex} />
         <DialogContent
           className={s.ResultDialog}
+          zIndex={zIndex + 1}
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => event.preventDefault()}
         >
@@ -47,20 +46,6 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
           <img src={getCdnUrl('/imgs/partying-face.png')} className={s.ResultDialogIcon} alt="" />
           <Dialog.Title className={s.ResultDialogTitle}>{t('practice.resultTitle')}</Dialog.Title>
           <div className={s.Result}>
-            <div className={cx(s.ResultNewWord, s.ResultData)}>
-              <div className={s.ResultDataKey}>{t('practice.resultNewWord')}</div>
-              <div className={s.ResultDataValue}>
-                <FaRegLightbulb className={s.ResultDataIcon} />
-                <span>{newWordCount}</span>
-              </div>
-            </div>
-            <div className={cx(s.ResultReviewWord, s.ResultData)}>
-              <div className={s.ResultDataKey}>{t('practice.resultReviewWord')}</div>
-              <div className={s.ResultDataValue}>
-                <FaLightbulb className={s.ResultDataIcon} />
-                <span>{reviewWordCount}</span>
-              </div>
-            </div>
             <div className={cx(s.ResultAccuracyRate, s.ResultData)}>
               <div className={s.ResultDataKey}>{t('practice.resultAccuracy')}</div>
               <div className={s.ResultDataValue}>

@@ -45,6 +45,11 @@ export interface Sentence {
   practice_count: number
   last_practiced_at: string | null
   best_accuracy: number | null
+  state: WordState
+  due: string | null
+  reps: number
+  lapses: number
+  last_review: string | null
   created_at: string
   updated_at: string
 }
@@ -54,6 +59,7 @@ export interface Collection {
   name: string
   color: string
   sentence_count: number
+  word_count: number
   created_at: string
   updated_at: string
 }
@@ -173,3 +179,105 @@ export interface PracticePayload {
   accuracy?: number
   duration_seconds?: number
 }
+
+export type WordState = 'unadded' | 'learning' | 'review' | 'relearning'
+export type WordKind = 'word' | 'phrase'
+
+export interface WordInflection {
+  label: string
+  form: string
+}
+
+export interface WordCollocation {
+  phrase: string
+  meaning: string | null
+  example: string | null
+  example_translation: string | null
+  examples: WordExample[]
+}
+
+export interface WordExample {
+  sentence: string
+  translation: string | null
+}
+
+export interface WordGenerateOptions {
+  phonetic: boolean
+  meaning: boolean
+  inflections: boolean
+  collocations: boolean
+  collocation_examples: boolean
+  collocation_limit: number
+  examples_per_collocation: number
+  examples: boolean
+  example_limit: number
+}
+
+export interface WordDetails {
+  phonetic: string | null
+  meaning: string | null
+  inflections: WordInflection[]
+  collocations: WordCollocation[]
+  examples: WordExample[]
+}
+
+export interface Word {
+  id: number
+  lemma: string
+  display: string
+  upos: string | null
+  phonetic: string | null
+  meaning: string | null
+  inflections: WordInflection[]
+  collocations: WordCollocation[]
+  examples: WordExample[]
+  generated_at: string | null
+  kind: WordKind
+  collection_id: number | null
+  collection_name: string | null
+  state: WordState
+  due: string | null
+  reps: number
+  lapses: number
+  last_review: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface WordReview {
+  rating: number
+  reviewed_at: string
+}
+
+export interface WordDetail extends Word {
+  reviews: WordReview[]
+}
+
+export type WordReviewQueueItem = Word
+
+export interface WordStats {
+  total: number
+  unadded: number
+  due: number
+  learning: number
+  review: number
+}
+
+export interface ActivityDay {
+  date: string
+  count: number
+}
+
+export interface DashboardStats {
+  words: number
+  sentences: number
+  collections: number
+  due_words: number
+  due_sentences: number
+  new_words: number
+  new_sentences: number
+  reviews_today: number
+  activity: ActivityDay[]
+}
+
+export type ReviewItem = { type: 'word'; word: Word } | { type: 'sentence'; sentence: Sentence }

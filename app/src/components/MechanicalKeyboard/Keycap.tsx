@@ -16,7 +16,7 @@ import s from './index.module.less'
 
 const legendStyle: React.CSSProperties = {
   fontFamily: 'inherit',
-  fontWeight: 500,
+  fontWeight: 'bold',
   letterSpacing: '0.01em',
 }
 
@@ -140,7 +140,11 @@ const KeyLegend = ({
   }
 }
 
-export const KeyShadow = memo(({ placed }: { placed: PlacedKey }) => {
+interface KeyShadowProps {
+  placed: PlacedKey
+}
+
+export const KeyShadow: React.FC<KeyShadowProps> = memo(({ placed }) => {
   const { store, theme } = useMechanicalKeyboard()
   const pressed = useKeyState(store, placed.spec.code)
   const { ox, oy, ow, oh } = getKeyGeometry(placed)
@@ -162,7 +166,11 @@ export const KeyShadow = memo(({ placed }: { placed: PlacedKey }) => {
 
 KeyShadow.displayName = 'KeyShadow'
 
-export const Keycap = memo(({ placed }: { placed: PlacedKey }) => {
+interface KeycapProps {
+  placed: PlacedKey
+}
+
+export const Keycap: React.FC<KeycapProps> = memo(({ placed }) => {
   const { ids, press, release, store, theme, disabled } = useMechanicalKeyboard()
   const { spec } = placed
   const pressed = useKeyState(store, spec.code)

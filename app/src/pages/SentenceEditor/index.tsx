@@ -11,15 +11,17 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, ApiError } from '@/api/client'
+import { toast } from 'sonner'
+import { api, ApiError, wordsApi } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Field } from '@/components/base/Field'
 import { Input } from '@/components/base/Input'
 import { CommandSelect } from '@/components/base/CommandSelect'
+import { HoverPopover } from '@/components/HoverPopover'
 import { Textarea } from '@/components/base/Textarea'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
-import type { ChunkResponse, Collection, Sentence } from '@/types'
+import type { Chunk, ChunkResponse, Collection, Sentence } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
 import s from './index.module.less'
 
@@ -62,6 +64,8 @@ const SentenceEditorPage: React.FC = () => {
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [addedChunks, setAddedChunks] = useState<Set<string>>(new Set())
+  const [busyChunk, setBusyChunk] = useState<string | null>(null)
   const previewSequence = useRef(0)
 
   const llmConfig = useMemo(() => {
@@ -71,13 +75,11 @@ const SentenceEditorPage: React.FC = () => {
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
 
+  const backTarget = sentence?.collection_id ?? defaultCollectionId
+  const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'
   const goBack = useCallback(() => {
-    if (window.history.length > 1) {
-      navigate(-1)
-      return
-    }
-    navigate('/library')
-  }, [navigate])
+    navigate(collectionPath)
+  }, [collectionPath, navigate])
 
   useEffect(() => {
     if (!isEditing) {
@@ -226,6 +228,37 @@ const SentenceEditorPage: React.FC = () => {
     return () => window.clearTimeout(timer)
   }, [loading, manualMode, manualText, stanzaReady, t, text])
 
+  const addChunkCard = async (chunk: Chunk) => {
+    if (!sentence) return
+    const text = chunk.text.trim()
+    if (!text) return
+    setBusyChunk(text)
+    try {
+      const candidates = await wordsApi.list({ query: text })
+      let word =
+        candidates.find((item) => item.display.toLowerCase() === text.toLowerCase()) ?? null
+      if (!word) {
+        word = await wordsApi.create({
+          word: text,
+          kind: 'phrase',
+          meaning: chunk.translation ?? null,
+          collection_id: sentence.collection_id ?? defaultCollectionId,
+        })
+      }
+      await wordsApi.addCard(word.id)
+      setAddedChunks((previous) => new Set(previous).add(text))
+      toast.success(t('card.addedToast'))
+    } catch (error) {
+      toast.error(
+        t('card.addFailed', {
+          message: error instanceof Error ? error.message : t('common.unknown'),
+        })
+      )
+    } finally {
+      setBusyChunk(null)
+    }
+  }
+
   const handleSave = useCallback(
     async (startPractice: boolean) => {
       const trimmed = text.trim()
@@ -261,7 +294,7 @@ const SentenceEditorPage: React.FC = () => {
 
         if (isEditing && sentence) {
           await api.updateSentence(sentence.id, payload)
-          navigate('/library')
+          navigate(collectionPath)
           return
         }
 
@@ -270,7 +303,7 @@ const SentenceEditorPage: React.FC = () => {
           voice: settings.voice,
           speed: settings.speed,
         })
-        navigate(startPractice ? `/practice/${created.id}` : '/library')
+        navigate(startPractice ? `/practice/${created.id}` : collectionPath)
       } catch (error) {
         setSaveError(
           error instanceof ApiError
@@ -289,6 +322,7 @@ const SentenceEditorPage: React.FC = () => {
       llmConfig,
       manualMode,
       manualText,
+      collectionPath,
       navigate,
       sentence,
       settings.speed,
@@ -463,12 +497,30 @@ const SentenceEditorPage: React.FC = () => {
                 {preview && (
                   <>
                     <div className={s.ChunkList}>
-                      {preview.chunks.map((chunk) => (
-                        <span key={chunk.index} className={s.ChunkPill}>
-                          <span className={s.ChunkRole}>{chunk.role_label}</span>
-                          {chunk.text}
-                        </span>
-                      ))}
+                      {preview.chunks.map((chunk) => {
+                        const text = chunk.text.trim()
+                        const pill = (
+                          <span className={s.ChunkPill}>
+                            <span className={s.ChunkRole}>{chunk.role_label}</span>
+                            {chunk.text}
+                          </span>
+                        )
+                        if (!isEditing || !sentence || !text) {
+                          return <span key={chunk.index}>{pill}</span>
+                        }
+                        const added = addedChunks.has(text)
+                        return (
+                          <HoverPopover
+                            key={chunk.index}
+                            actionLabel={added ? t('card.added') : t('card.addToCard')}
+                            done={added}
+                            busy={busyChunk === text}
+                            onAction={() => void addChunkCard(chunk)}
+                          >
+                            {pill}
+                          </HoverPopover>
+                        )
+                      })}
                     </div>
                     <div className={s.UnitHead}>
                       <span>{t('library.unitPreview')}</span>

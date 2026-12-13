@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Command } from 'cmdk'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { Dialog } from 'radix-ui'
+import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'
@@ -35,6 +36,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
 }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  const zIndex = useDialogZIndex(open)
   const selected = options.find((option) => option.value === value)
 
   return (
@@ -57,8 +59,12 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
 
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className={s.Overlay} />
-          <Dialog.Content className={s.Dialog} aria-describedby={undefined}>
+          <Dialog.Overlay className={s.Overlay} style={{ zIndex }} />
+          <Dialog.Content
+            className={s.Dialog}
+            style={{ zIndex: zIndex + 1 }}
+            aria-describedby={undefined}
+          >
             <Dialog.Title className="sr-only">
               {ariaLabel ?? placeholder ?? t('common.select')}
             </Dialog.Title>

@@ -3,16 +3,26 @@ import { Dialog } from 'radix-ui'
 import { cx } from '@/utils'
 import s from './index.module.less'
 
-export const DialogOverlay: React.FC = () => <Dialog.Overlay className={s.Backdrop} />
+export const DialogOverlay: React.FC<{ zIndex?: number }> = ({ zIndex }) => (
+  <Dialog.Overlay className={s.Backdrop} style={zIndex === undefined ? undefined : { zIndex }} />
+)
 
-export type DialogContentProps = React.ComponentPropsWithoutRef<typeof Dialog.Content>
+export type DialogContentProps = React.ComponentPropsWithoutRef<typeof Dialog.Content> & {
+  zIndex?: number
+}
 
 export const DialogContent: React.FC<DialogContentProps> = ({
   className,
   children,
+  zIndex,
+  style,
   ...props
 }) => (
-  <Dialog.Content className={cx(s.Popup, className)} {...props}>
+  <Dialog.Content
+    className={cx(s.Popup, className)}
+    style={zIndex === undefined ? style : { ...style, zIndex }}
+    {...props}
+  >
     {children}
   </Dialog.Content>
 )

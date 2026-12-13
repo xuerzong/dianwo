@@ -23,7 +23,7 @@ const KNOB_TOP_OFFSET = KEY_HEIGHT / 2 - 2.5
 const KNOB_RADIUS = KNOB_RECT.w / 2 - 4
 const KNOB_LIFT = 3.2
 
-export const Knob = memo(({ value, onChange, disabled }: KnobProps) => {
+export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) => {
   const { ids, theme } = useMechanicalKeyboard()
   const ref = useRef<SVGGElement>(null)
   const topRef = useRef<SVGCircleElement>(null)

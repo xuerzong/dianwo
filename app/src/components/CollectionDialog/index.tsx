@@ -5,6 +5,7 @@ import { Check, FolderPlus, LoaderCircle, Palette, Pencil, X } from 'lucide-reac
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { Input } from '@/components/base/Input'
+import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import { cx } from '@/utils'
@@ -35,6 +36,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   onSaved,
 }) => {
   const t = useTranslate()
+  const zIndex = useDialogZIndex(open)
   const editing = Boolean(collection)
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
@@ -90,8 +92,8 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className={s.Overlay} />
-        <Dialog.Content className={s.Dialog}>
+        <Dialog.Overlay className={s.Overlay} style={{ zIndex }} />
+        <Dialog.Content className={s.Dialog} style={{ zIndex: zIndex + 1 }}>
           <header className={s.Header}>
             <div>
               <Dialog.Title className={s.Title}>

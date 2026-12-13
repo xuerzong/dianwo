@@ -1,0 +1,310 @@
+import type React from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, BookOpen, Check, LoaderCircle, RotateCcw, Sparkles } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { reviewApi } from '@/api/client'
+import { Button } from '@/components/base/Button'
+import { ProgressBar } from '@/components/ProgressBar'
+import { useTranslate } from '@/services/i18n'
+import type { ReviewItem } from '@/types'
+import s from './index.module.less'
+
+type RatingValue = 1 | 2 | 3 | 4
+
+const ReviewPage: React.FC = () => {
+  const t = useTranslate()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const collectionParam = Number(searchParams.get('collection'))
+  const collectionId =
+    Number.isFinite(collectionParam) && collectionParam > 0 ? collectionParam : null
+  const limitParam = Number(searchParams.get('limit'))
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
+
+  const [items, setItems] = useState<ReviewItem[]>([])
+  const [index, setIndex] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [done, setDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [reviewed, setReviewed] = useState(0)
+
+  const loadQueue = useCallback(async () => {
+    setLoading(true)
+    setDone(false)
+    setIndex(0)
+    setReviewed(0)
+    setRevealed(false)
+    try {
+      setItems(await reviewApi.queue({ collection_id: collectionId, limit }))
+      setError(null)
+    } catch (nextError) {
+      setError(
+        t('review.loadFailed', {
+          message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+        })
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [collectionId, limit, t])
+
+  useEffect(() => {
+    void loadQueue()
+  }, [loadQueue])
+
+  const exit = useCallback(() => {
+    navigate(collectionId ? `/collections/${collectionId}` : '/')
+  }, [collectionId, navigate])
+
+  const current = items[index] ?? null
+  const currentId =
+    current?.type === 'word'
+      ? current.word.id
+      : current?.type === 'sentence'
+        ? current.sentence.id
+        : null
+
+  const rate = useCallback(
+    async (rating: RatingValue) => {
+      if (!current || submitting) return
+      setSubmitting(true)
+      try {
+        if (current.type === 'word') {
+          await reviewApi.rateWord(current.word.id, rating)
+        } else {
+          await reviewApi.rateSentence(current.sentence.id, rating)
+        }
+        setReviewed((value) => value + 1)
+        if (index + 1 >= items.length) {
+          setDone(true)
+        } else {
+          setIndex(index + 1)
+          setRevealed(false)
+        }
+        setError(null)
+      } catch (nextError) {
+        setError(
+          t('review.reviewFailed', {
+            message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+          })
+        )
+      } finally {
+        setSubmitting(false)
+      }
+    },
+    [current, index, items.length, submitting, t]
+  )
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (loading || done || !current || submitting) return
+      const target = event.target as HTMLElement | null
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
+      if (!revealed && (event.code === 'Space' || event.key === 'Enter')) {
+        event.preventDefault()
+        setRevealed(true)
+        return
+      }
+      if (revealed && ['1', '2', '3', '4'].includes(event.key)) {
+        event.preventDefault()
+        void rate(Number(event.key) as RatingValue)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [current, done, loading, rate, revealed, submitting])
+
+  const ratings: Array<{ value: RatingValue; label: string; className: string }> = [
+    { value: 1, label: t('words.again'), className: s.Again },
+    { value: 2, label: t('words.hard'), className: s.Hard },
+    { value: 3, label: t('words.good'), className: s.Good },
+    { value: 4, label: t('words.easy'), className: s.Easy },
+  ]
+
+  if (loading) {
+    return (
+      <div className={s.Loading}>
+        <LoaderCircle size={18} className={s.Spin} />
+      </div>
+    )
+  }
+
+  return (
+    <div className={s.Page}>
+      {items.length > 0 && (
+        <header className={s.Header}>
+          <Button variant="ghost" size="sm" onClick={exit}>
+            <ArrowLeft size={15} />
+            {t('common.back')}
+          </Button>
+          <div className={s.Progress}>
+            <ProgressBar total={items.length} current={done ? items.length : index} color="green" />
+          </div>
+        </header>
+      )}
+
+      {error && <p className={s.Error}>{error}</p>}
+
+      {items.length === 0 ? (
+        <div className={s.Empty}>
+          <Sparkles size={30} />
+          <h1>{t('review.noItems')}</h1>
+          <p>{t('review.noItemsDesc')}</p>
+          <Button variant="primary" onClick={exit}>
+            {t('common.back')}
+          </Button>
+        </div>
+      ) : done ? (
+        <div className={s.Empty}>
+          <Check size={34} />
+          <h1>{t('review.completeTitle')}</h1>
+          <p>{t('review.completeDesc', { count: reviewed })}</p>
+          <div className={s.CompleteActions}>
+            <Button variant="primary" onClick={exit}>
+              {t('common.back')}
+            </Button>
+            <Button variant="secondary" onClick={() => void loadQueue()}>
+              <RotateCcw size={15} />
+              {t('review.restart')}
+            </Button>
+          </div>
+        </div>
+      ) : current ? (
+        <div className={s.Body} key={currentId}>
+          <section className={s.Card}>
+            <div className={s.CardTop}>
+              <span className={s.Type}>{t(`review.${current.type}`)}</span>
+              <span className={s.FrontHint}>
+                {t(current.type === 'word' ? 'review.frontWord' : 'review.frontSentence')}
+              </span>
+              <span className={current.type === 'word' ? s.Word : s.Sentence}>
+                {current.type === 'word' ? current.word.display : current.sentence.text}
+              </span>
+            </div>
+
+            {revealed && (
+              <div className={s.Answer}>
+                {current.type === 'word' ? (
+                  <>
+                    {current.word.phonetic && <p className={s.Phonetic}>{current.word.phonetic}</p>}
+                    <div className={s.Meaning}>{current.word.meaning || t('words.noMeaning')}</div>
+
+                    {current.word.kind === 'word' ? (
+                      <>
+                        {current.word.inflections.length > 0 && (
+                          <div className={s.Inflections}>
+                            {current.word.inflections.map((inflection) => (
+                              <span key={`${inflection.label}-${inflection.form}`}>
+                                <small>{inflection.label}</small>
+                                <strong>{inflection.form}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {current.word.collocations.length > 0 && (
+                          <div className={s.Collocations}>
+                            {current.word.collocations.slice(0, 2).map((collocation) => (
+                              <div key={collocation.phrase} className={s.Collocation}>
+                                <div className={s.CollocationHead}>
+                                  <BookOpen size={14} />
+                                  <strong>{collocation.phrase}</strong>
+                                  {collocation.meaning && (
+                                    <span className={s.CollocationMeaning}>
+                                      {collocation.meaning}
+                                    </span>
+                                  )}
+                                </div>
+                                {(collocation.examples.length > 0
+                                  ? collocation.examples
+                                  : collocation.example
+                                    ? [
+                                        {
+                                          sentence: collocation.example,
+                                          translation: collocation.example_translation,
+                                        },
+                                      ]
+                                    : []
+                                )
+                                  .slice(0, 2)
+                                  .map((example, exampleIndex) => (
+                                    <div key={`${example.sentence}-${exampleIndex}`}>
+                                      <p className={s.Example}>{example.sentence}</p>
+                                      {example.translation && (
+                                        <p className={s.ExampleTranslation}>
+                                          {example.translation}
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      current.word.examples.length > 0 && (
+                        <div className={s.Collocations}>
+                          {current.word.examples.slice(0, 3).map((example) => (
+                            <div key={example.sentence} className={s.Collocation}>
+                              <p className={s.Example}>{example.sentence}</p>
+                              {example.translation && (
+                                <p className={s.ExampleTranslation}>{example.translation}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className={s.Meaning}>
+                      {current.sentence.translation || t('review.noTranslation')}
+                    </div>
+                    {current.sentence.chunks.length > 0 && (
+                      <div className={s.Chunks}>
+                        {current.sentence.chunks.map((chunk) => (
+                          <span key={chunk.index} className={s.Chunk}>
+                            <small>{chunk.role_label}</small>
+                            {chunk.text}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+
+          {!revealed ? (
+            <Button variant="primary" size="lg" block onClick={() => setRevealed(true)}>
+              {t('words.showAnswer')}
+              <span className={s.KeyHint}>Space</span>
+            </Button>
+          ) : (
+            <div className={s.Ratings}>
+              {ratings.map((rating) => (
+                <Button
+                  key={rating.value}
+                  variant="secondary"
+                  className={rating.className}
+                  loading={submitting}
+                  onClick={() => void rate(rating.value)}
+                >
+                  {rating.label}
+                  <span className={s.KeyHint}>{rating.value}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export default ReviewPage

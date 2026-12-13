@@ -1,11 +1,15 @@
 import { createElement } from 'react'
 import { Navigate, createHashRouter } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import CollectionDetailPage from '@/pages/CollectionDetail'
 import CollectionsPage from '@/pages/Collections'
 import HomePage from '@/pages/Home'
-import LibraryPage from '@/pages/Library'
 import PracticePage from '@/pages/Practice'
+import ReviewPage from '@/pages/Review'
 import SentenceEditorPage from '@/pages/SentenceEditor'
+import SpellingPage from '@/pages/Spelling'
+import WordDetailPage from '@/pages/Words/Detail'
+import WordEditorPage from '@/pages/Words/Editor'
 
 export const router = createHashRouter([
   {
@@ -13,8 +17,11 @@ export const router = createHashRouter([
     element: createElement(AppShell),
     children: [
       { index: true, element: createElement(HomePage) },
-      { path: 'library', element: createElement(LibraryPage) },
       { path: 'collections', element: createElement(CollectionsPage) },
+      { path: 'collections/:id', element: createElement(CollectionDetailPage) },
+      { path: 'words/new', element: createElement(WordEditorPage) },
+      { path: 'words/:id/edit', element: createElement(WordEditorPage) },
+      { path: 'words/:id', element: createElement(WordDetailPage) },
       { path: 'sentences/new', element: createElement(SentenceEditorPage) },
       { path: 'sentences/:id/edit', element: createElement(SentenceEditorPage) },
 
@@ -25,4 +32,6 @@ export const router = createHashRouter([
     ],
   },
   { path: 'practice/:id', element: createElement(PracticePage) },
+  { path: 'review', element: createElement(ReviewPage) },
+  { path: 'spell', element: createElement(SpellingPage) },
 ])

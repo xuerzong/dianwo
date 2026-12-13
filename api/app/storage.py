@@ -5,13 +5,16 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
+
+from fsrs import Card, Rating, Scheduler
 
 from .config import DATABASE_PATH
 
 _INIT_LOCK = threading.Lock()
 _INITIALISED = False
+_SCHEDULER = Scheduler()
 
 
 class CollectionNameTaken(RuntimeError):
@@ -26,10 +29,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+_CARD_STATES = {1: "learning", 2: "review", 3: "relearning"}
+
+
 def _connect() -> sqlite3.Connection:
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DATABASE_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys=ON")
     return connection
 
 
@@ -83,10 +90,120 @@ def initialise() -> None:
                     "ALTER TABLE sentences ADD COLUMN collection_id INTEGER "
                     "REFERENCES collections(id) ON DELETE SET NULL"
                 )
+
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS words (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    lemma TEXT NOT NULL,
+                    display TEXT NOT NULL,
+                    upos TEXT,
+                    phonetic TEXT,
+                    meaning TEXT,
+                    inflections_json TEXT NOT NULL DEFAULT '[]',
+                    collocations_json TEXT NOT NULL DEFAULT '[]',
+                    examples_json TEXT NOT NULL DEFAULT '[]',
+                    generated_at TEXT,
+                    collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
+                    kind TEXT NOT NULL DEFAULT 'word',
+                    language TEXT NOT NULL DEFAULT 'en',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(lemma, language)
+                );
+
+                CREATE TABLE IF NOT EXISTS word_cards (
+                    word_id INTEGER PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
+                    card_json TEXT NOT NULL,
+                    due TEXT NOT NULL,
+                    state INTEGER NOT NULL,
+                    reps INTEGER NOT NULL DEFAULT 0,
+                    lapses INTEGER NOT NULL DEFAULT 0,
+                    last_review TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS word_reviews (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    word_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+                    rating INTEGER NOT NULL,
+                    review_json TEXT NOT NULL,
+                    reviewed_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_word_cards_due
+                    ON word_cards(due);
+                CREATE INDEX IF NOT EXISTS idx_word_reviews_word
+                    ON word_reviews(word_id);
+
+                CREATE TABLE IF NOT EXISTS sentence_cards (
+                    sentence_id INTEGER PRIMARY KEY REFERENCES sentences(id) ON DELETE CASCADE,
+                    card_json TEXT NOT NULL,
+                    due TEXT NOT NULL,
+                    state INTEGER NOT NULL,
+                    reps INTEGER NOT NULL DEFAULT 0,
+                    lapses INTEGER NOT NULL DEFAULT 0,
+                    last_review TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_sentence_cards_due
+                    ON sentence_cards(due);
+
+                CREATE TABLE IF NOT EXISTS sentence_reviews (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sentence_id INTEGER NOT NULL REFERENCES sentences(id) ON DELETE CASCADE,
+                    rating INTEGER NOT NULL,
+                    review_json TEXT NOT NULL,
+                    reviewed_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_sentence_reviews_sentence
+                    ON sentence_reviews(sentence_id);
+                """
+            )
+            word_columns = {row["name"] for row in connection.execute("PRAGMA table_info(words)")}
+            if "inflections_json" not in word_columns:
+                connection.execute(
+                    "ALTER TABLE words ADD COLUMN inflections_json TEXT NOT NULL DEFAULT '[]'"
+                )
+            if "collocations_json" not in word_columns:
+                connection.execute(
+                    "ALTER TABLE words ADD COLUMN collocations_json TEXT NOT NULL DEFAULT '[]'"
+                )
+            if "generated_at" not in word_columns:
+                connection.execute("ALTER TABLE words ADD COLUMN generated_at TEXT")
+            if "examples_json" not in word_columns:
+                connection.execute(
+                    "ALTER TABLE words ADD COLUMN examples_json TEXT NOT NULL DEFAULT '[]'"
+                )
+            if "kind" not in word_columns:
+                connection.execute("ALTER TABLE words ADD COLUMN kind TEXT NOT NULL DEFAULT 'word'")
+            if "collection_id" not in word_columns:
+                connection.execute(
+                    "ALTER TABLE words ADD COLUMN collection_id INTEGER "
+                    "REFERENCES collections(id) ON DELETE SET NULL"
+                )
+            connection.execute("DROP TABLE IF EXISTS word_occurrences")
         _INITIALISED = True
 
 
+_SENTENCE_SELECT = """
+    SELECT s.*,
+        sc.state AS card_state,
+        sc.due AS card_due,
+        sc.reps AS card_reps,
+        sc.lapses AS card_lapses,
+        sc.last_review AS card_last_review
+    FROM sentences s
+    LEFT JOIN sentence_cards sc ON sc.sentence_id = s.id
+"""
+
+
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+    card_state = row["card_state"]
     return {
         "id": row["id"],
         "text": row["text"],
@@ -99,6 +216,11 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         "practice_count": row["practice_count"],
         "last_practiced_at": row["last_practiced_at"],
         "best_accuracy": row["best_accuracy"],
+        "state": "unadded" if card_state is None else _CARD_STATES.get(int(card_state), "learning"),
+        "due": row["card_due"],
+        "reps": row["card_reps"] or 0,
+        "lapses": row["card_lapses"] or 0,
+        "last_review": row["card_last_review"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -107,20 +229,21 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
 def list_sentences() -> list[dict[str, Any]]:
     initialise()
     with _connect() as connection:
-        rows = connection.execute("SELECT * FROM sentences ORDER BY id DESC").fetchall()
+        rows = connection.execute(_SENTENCE_SELECT + " ORDER BY s.id DESC").fetchall()
     return [_row_to_dict(row) for row in rows]
 
 
 def get_sentence(sentence_id: int) -> dict[str, Any] | None:
     initialise()
     with _connect() as connection:
-        row = connection.execute("SELECT * FROM sentences WHERE id = ?", (sentence_id,)).fetchone()
+        row = connection.execute(_SENTENCE_SELECT + " WHERE s.id = ?", (sentence_id,)).fetchone()
     return _row_to_dict(row) if row else None
 
 
 _COLLECTION_SELECT = """
     SELECT c.id, c.name, c.color, c.created_at, c.updated_at,
-           (SELECT COUNT(*) FROM sentences s WHERE s.collection_id = c.id) AS sentence_count
+           (SELECT COUNT(*) FROM sentences s WHERE s.collection_id = c.id) AS sentence_count,
+           (SELECT COUNT(*) FROM words w WHERE w.collection_id = c.id) AS word_count
     FROM collections c
 """
 
@@ -131,6 +254,7 @@ def _collection_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         "name": row["name"],
         "color": row["color"],
         "sentence_count": row["sentence_count"],
+        "word_count": row["word_count"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -315,3 +439,570 @@ def record_practice(
             (_now(), best, _now(), sentence_id),
         )
     return get_sentence(sentence_id)
+
+
+# ---------------------------------------------------------------------- #
+# Words and FSRS cards
+# ---------------------------------------------------------------------- #
+_WORD_SELECT = """
+    SELECT w.*,
+        c.state AS card_state,
+        c.due AS card_due,
+        c.reps AS reps,
+        c.lapses AS lapses,
+        c.last_review AS last_review,
+        coll.name AS collection_name
+    FROM words w
+    LEFT JOIN word_cards c ON c.word_id = w.id
+    LEFT JOIN collections coll ON coll.id = w.collection_id
+"""
+
+
+def _json_list(value: str | None) -> list:
+    if not value:
+        return []
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
+def _word_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+    card_state = row["card_state"]
+    state = "unadded" if card_state is None else _CARD_STATES.get(int(card_state), "learning")
+    return {
+        "id": row["id"],
+        "lemma": row["lemma"],
+        "display": row["display"],
+        "upos": row["upos"],
+        "phonetic": row["phonetic"],
+        "meaning": row["meaning"],
+        "inflections": _json_list(row["inflections_json"]),
+        "collocations": _json_list(row["collocations_json"]),
+        "examples": _json_list(row["examples_json"]),
+        "generated_at": row["generated_at"],
+        "kind": row["kind"] or "word",
+        "collection_id": row["collection_id"],
+        "collection_name": row["collection_name"],
+        "state": state,
+        "due": row["card_due"],
+        "reps": row["reps"] or 0,
+        "lapses": row["lapses"] or 0,
+        "last_review": row["last_review"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def create_word(
+    *,
+    text: str,
+    phonetic: str | None = None,
+    meaning: str | None = None,
+    inflections: list[dict[str, Any]] | None = None,
+    collocations: list[dict[str, Any]] | None = None,
+    examples: list[dict[str, Any]] | None = None,
+    generated_at: str | None = None,
+    collection_id: int | None = None,
+    kind: str = "word",
+) -> dict[str, Any] | None:
+    initialise()
+    display = text.strip()
+    lemma = display.lower()
+    if not lemma:
+        return None
+    now = _now()
+    with _connect() as connection:
+        existing = connection.execute(
+            "SELECT id FROM words WHERE lemma = ? AND language = 'en'", (lemma,)
+        ).fetchone()
+        if existing is not None:
+            return get_word(int(existing["id"]))
+        cursor = connection.execute(
+            """
+            INSERT INTO words (
+                lemma, display, phonetic, meaning, inflections_json,
+                collocations_json, examples_json, generated_at, collection_id,
+                kind, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                lemma,
+                display,
+                phonetic,
+                (meaning or "").strip() or None,
+                json.dumps(inflections or [], ensure_ascii=False),
+                json.dumps(collocations or [], ensure_ascii=False),
+                json.dumps(examples or [], ensure_ascii=False),
+                generated_at,
+                collection_id,
+                kind,
+                now,
+                now,
+            ),
+        )
+    return get_word(int(cursor.lastrowid))
+
+
+def list_words(
+    *,
+    query: str | None = None,
+    collection_id: int | None = None,
+    kind: str | None = None,
+    limit: int = 500,
+) -> list[dict[str, Any]]:
+    initialise()
+    clauses: list[str] = []
+    params: list[Any] = []
+    if query:
+        clauses.append("w.lemma LIKE ?")
+        params.append(f"%{query.strip().lower()}%")
+    if collection_id is not None:
+        clauses.append("w.collection_id = ?")
+        params.append(collection_id)
+    if kind is not None:
+        clauses.append("w.kind = ?")
+        params.append(kind)
+    sql = _WORD_SELECT
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += " ORDER BY w.lemma COLLATE NOCASE LIMIT ?"
+    params.append(max(1, min(limit, 1000)))
+    with _connect() as connection:
+        rows = connection.execute(sql, params).fetchall()
+    return [_word_row_to_dict(row) for row in rows]
+
+
+def get_word(word_id: int) -> dict[str, Any] | None:
+    initialise()
+    with _connect() as connection:
+        row = connection.execute(_WORD_SELECT + " WHERE w.id = ?", (word_id,)).fetchone()
+        if row is None:
+            return None
+        record = _word_row_to_dict(row)
+        record["reviews"] = [
+            {"rating": review["rating"], "reviewed_at": review["reviewed_at"]}
+            for review in connection.execute(
+                "SELECT rating, reviewed_at FROM word_reviews "
+                "WHERE word_id = ? ORDER BY reviewed_at DESC LIMIT 20",
+                (word_id,),
+            ).fetchall()
+        ]
+    return record
+
+
+def update_word(
+    word_id: int,
+    *,
+    meaning: str | None = None,
+    phonetic: str | None = None,
+    inflections: list[dict[str, Any]] | None = None,
+    collocations: list[dict[str, Any]] | None = None,
+    examples: list[dict[str, Any]] | None = None,
+    generated_at: str | None = None,
+    collection_id: int | None = None,
+    collection_changed: bool = False,
+) -> dict[str, Any] | None:
+    initialise()
+    assignments: list[str] = []
+    params: list[Any] = []
+    if phonetic is not None:
+        assignments.append("phonetic = ?")
+        params.append(phonetic.strip() or None)
+    if meaning is not None:
+        assignments.append("meaning = ?")
+        params.append(meaning.strip() or None)
+    if inflections is not None:
+        assignments.append("inflections_json = ?")
+        params.append(json.dumps(inflections, ensure_ascii=False))
+    if collocations is not None:
+        assignments.append("collocations_json = ?")
+        params.append(json.dumps(collocations, ensure_ascii=False))
+    if examples is not None:
+        assignments.append("examples_json = ?")
+        params.append(json.dumps(examples, ensure_ascii=False))
+    if generated_at is not None:
+        assignments.append("generated_at = ?")
+        params.append(generated_at)
+    if collection_changed:
+        assignments.append("collection_id = ?")
+        params.append(collection_id)
+    assignments.append("updated_at = ?")
+    params.append(_now())
+    params.append(word_id)
+    with _connect() as connection:
+        row = connection.execute("SELECT id FROM words WHERE id = ?", (word_id,)).fetchone()
+        if row is None:
+            return None
+        connection.execute(
+            f"UPDATE words SET {', '.join(assignments)} WHERE id = ?",
+            params,
+        )
+    return get_word(word_id)
+
+
+def delete_word(word_id: int) -> bool:
+    initialise()
+    with _connect() as connection:
+        cursor = connection.execute("DELETE FROM words WHERE id = ?", (word_id,))
+    return cursor.rowcount > 0
+
+
+def word_stats() -> dict[str, int]:
+    initialise()
+    now = _now()
+    with _connect() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN c.word_id IS NULL THEN 1 ELSE 0 END), 0) AS unadded,
+                COALESCE(SUM(CASE WHEN c.due <= ? THEN 1 ELSE 0 END), 0) AS due,
+                COALESCE(SUM(CASE WHEN c.state = 1 THEN 1 ELSE 0 END), 0) AS learning,
+                COALESCE(SUM(CASE WHEN c.state IN (2, 3) THEN 1 ELSE 0 END), 0) AS review
+            FROM words w
+            LEFT JOIN word_cards c ON c.word_id = w.id
+            """,
+            (now,),
+        ).fetchone()
+    return {key: int(row[key]) for key in ("total", "unadded", "due", "learning", "review")}
+
+
+def review_queue(*, limit: int = 20) -> list[dict[str, Any]]:
+    initialise()
+    now = _now()
+    with _connect() as connection:
+        rows = connection.execute(
+            _WORD_SELECT + " WHERE c.due <= ? ORDER BY c.due ASC, w.lemma COLLATE NOCASE LIMIT ?",
+            (now, max(1, min(limit, 100))),
+        ).fetchall()
+    return [_word_row_to_dict(row) for row in rows]
+
+
+def _insert_card(
+    connection: sqlite3.Connection,
+    table: str,
+    column: str,
+    item_id: int,
+    now: str,
+) -> None:
+    card = Card()
+    connection.execute(
+        f"""
+        INSERT INTO {table} (
+            {column}, card_json, due, state, reps, lapses, last_review,
+            created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 0, 0, NULL, ?, ?)
+        """,
+        (
+            item_id,
+            card.to_json(),
+            card.due.isoformat(timespec="seconds"),
+            int(card.state),
+            now,
+            now,
+        ),
+    )
+
+
+def _review_card(
+    connection: sqlite3.Connection,
+    table: str,
+    column: str,
+    item_id: int,
+    rating: int,
+) -> Any | None:
+    row = connection.execute(f"SELECT * FROM {table} WHERE {column} = ?", (item_id,)).fetchone()
+    if row is None:
+        return None
+    card = Card.from_json(row["card_json"])
+    previous_state = int(card.state)
+    reviewed_card, review_log = _SCHEDULER.review_card(card, Rating(rating))
+    lapses = int(row["lapses"]) + (
+        1 if int(rating) == int(Rating.Again) and previous_state == 2 else 0
+    )
+    connection.execute(
+        f"""
+        UPDATE {table} SET
+            card_json = ?, due = ?, state = ?, reps = ?, lapses = ?,
+            last_review = ?, updated_at = ?
+        WHERE {column} = ?
+        """,
+        (
+            reviewed_card.to_json(),
+            reviewed_card.due.isoformat(timespec="seconds"),
+            int(reviewed_card.state),
+            int(row["reps"]) + 1,
+            lapses,
+            reviewed_card.last_review.isoformat(timespec="seconds")
+            if reviewed_card.last_review is not None
+            else None,
+            _now(),
+            item_id,
+        ),
+    )
+    return review_log
+
+
+def create_word_card(word_id: int) -> dict[str, Any] | None:
+    initialise()
+    with _connect() as connection:
+        if connection.execute("SELECT id FROM words WHERE id = ?", (word_id,)).fetchone() is None:
+            return None
+        if (
+            connection.execute(
+                "SELECT word_id FROM word_cards WHERE word_id = ?", (word_id,)
+            ).fetchone()
+            is None
+        ):
+            _insert_card(connection, "word_cards", "word_id", word_id, _now())
+    return get_word(word_id)
+
+
+def delete_word_card(word_id: int) -> bool:
+    initialise()
+    with _connect() as connection:
+        cursor = connection.execute("DELETE FROM word_cards WHERE word_id = ?", (word_id,))
+    return cursor.rowcount > 0
+
+
+def review_word(word_id: int, rating: int) -> dict[str, Any] | None:
+    initialise()
+    with _connect() as connection:
+        if connection.execute("SELECT id FROM words WHERE id = ?", (word_id,)).fetchone() is None:
+            return None
+        card = connection.execute(
+            "SELECT card_json FROM word_cards WHERE word_id = ?", (word_id,)
+        ).fetchone()
+        if card is None:
+            _insert_card(connection, "word_cards", "word_id", word_id, _now())
+        review_log = _review_card(connection, "word_cards", "word_id", word_id, rating)
+        if review_log is not None:
+            connection.execute(
+                """
+                INSERT INTO word_reviews (word_id, rating, review_json, reviewed_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    word_id,
+                    int(rating),
+                    review_log.to_json(),
+                    review_log.review_datetime.isoformat(timespec="seconds"),
+                ),
+            )
+    return get_word(word_id)
+
+
+def create_sentence_card(sentence_id: int) -> dict[str, Any] | None:
+    initialise()
+    with _connect() as connection:
+        if (
+            connection.execute("SELECT id FROM sentences WHERE id = ?", (sentence_id,)).fetchone()
+            is None
+        ):
+            return None
+        if (
+            connection.execute(
+                "SELECT sentence_id FROM sentence_cards WHERE sentence_id = ?",
+                (sentence_id,),
+            ).fetchone()
+            is None
+        ):
+            _insert_card(connection, "sentence_cards", "sentence_id", sentence_id, _now())
+    return get_sentence(sentence_id)
+
+
+def delete_sentence_card(sentence_id: int) -> bool:
+    initialise()
+    with _connect() as connection:
+        cursor = connection.execute(
+            "DELETE FROM sentence_cards WHERE sentence_id = ?", (sentence_id,)
+        )
+    return cursor.rowcount > 0
+
+
+def review_sentence(sentence_id: int, rating: int) -> dict[str, Any] | None:
+    initialise()
+    with _connect() as connection:
+        if (
+            connection.execute("SELECT id FROM sentences WHERE id = ?", (sentence_id,)).fetchone()
+            is None
+        ):
+            return None
+        card = connection.execute(
+            "SELECT card_json FROM sentence_cards WHERE sentence_id = ?", (sentence_id,)
+        ).fetchone()
+        if card is None:
+            _insert_card(connection, "sentence_cards", "sentence_id", sentence_id, _now())
+        review_log = _review_card(connection, "sentence_cards", "sentence_id", sentence_id, rating)
+        if review_log is not None:
+            connection.execute(
+                """
+                INSERT INTO sentence_reviews
+                    (sentence_id, rating, review_json, reviewed_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    sentence_id,
+                    int(rating),
+                    review_log.to_json(),
+                    review_log.review_datetime.isoformat(timespec="seconds"),
+                ),
+            )
+    return get_sentence(sentence_id)
+
+
+def review_queue_items(
+    *,
+    collection_id: int | None = None,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Mix due reviews and new cards for a collection, due items first."""
+    initialise()
+    now = _now()
+    limit = max(1, min(limit, 100))
+    word_clause = " AND w.collection_id = ?" if collection_id is not None else ""
+    sentence_clause = " AND s.collection_id = ?" if collection_id is not None else ""
+    word_params: list[Any] = [collection_id] if collection_id is not None else []
+    sentence_params: list[Any] = [collection_id] if collection_id is not None else []
+
+    with _connect() as connection:
+        due_words = [
+            _word_row_to_dict(row)
+            for row in connection.execute(
+                _WORD_SELECT + " WHERE c.due <= ?" + word_clause + " ORDER BY c.due ASC LIMIT ?",
+                (now, *word_params, limit),
+            ).fetchall()
+        ]
+        due_sentences = [
+            _row_to_dict(row)
+            for row in connection.execute(
+                _SENTENCE_SELECT
+                + " WHERE sc.due <= ?"
+                + sentence_clause
+                + " ORDER BY sc.due ASC LIMIT ?",
+                (now, *sentence_params, limit),
+            ).fetchall()
+        ]
+
+        due_pairs = sorted(
+            [(item["due"], "word", item) for item in due_words]
+            + [(item["due"], "sentence", item) for item in due_sentences],
+            key=lambda pair: pair[0] or "",
+        )[:limit]
+        items = [{"type": kind, kind: item} for _, kind, item in due_pairs]
+
+        remaining = limit - len(items)
+        if remaining > 0:
+            new_words = [
+                _word_row_to_dict(row)
+                for row in connection.execute(
+                    _WORD_SELECT
+                    + " WHERE c.word_id IS NULL"
+                    + word_clause
+                    + " ORDER BY w.created_at ASC, w.id ASC LIMIT ?",
+                    (*word_params, remaining),
+                ).fetchall()
+            ]
+            new_sentences = [
+                _row_to_dict(row)
+                for row in connection.execute(
+                    _SENTENCE_SELECT
+                    + " WHERE sc.sentence_id IS NULL"
+                    + sentence_clause
+                    + " ORDER BY s.created_at ASC, s.id ASC LIMIT ?",
+                    (*sentence_params, remaining),
+                ).fetchall()
+            ]
+            new_pairs = sorted(
+                [(item["created_at"], "word", item) for item in new_words]
+                + [(item["created_at"], "sentence", item) for item in new_sentences],
+                key=lambda pair: pair[0] or "",
+            )[:remaining]
+            items.extend({"type": kind, kind: item} for _, kind, item in new_pairs)
+    return items
+
+
+# ---------------------------------------------------------------------- #
+# Dashboard
+# ---------------------------------------------------------------------- #
+def activity_for_year(year: int | None = None) -> list[dict[str, Any]]:
+    initialise()
+    target = year if year is not None else date.today().year
+    start = date(target, 1, 1)
+    end = date(target, 12, 31)
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT day, COUNT(*) AS count FROM (
+                SELECT date(reviewed_at, 'localtime') AS day FROM word_reviews
+                UNION ALL
+                SELECT date(reviewed_at, 'localtime') AS day FROM sentence_reviews
+            )
+            WHERE day >= ? AND day <= ?
+            GROUP BY day
+            ORDER BY day
+            """,
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+    return [{"date": row["day"], "count": int(row["count"])} for row in rows]
+
+
+def dashboard_stats(*, days: int = 365) -> dict[str, Any]:
+    initialise()
+    now = _now()
+    today = datetime.now().astimezone().date()
+    start = date.fromordinal(today.toordinal() - max(1, days) + 1)
+    with _connect() as connection:
+        counts = connection.execute(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM words) AS words,
+                (SELECT COUNT(*) FROM sentences) AS sentences,
+                (SELECT COUNT(*) FROM collections) AS collections,
+                (SELECT COUNT(*) FROM word_cards WHERE due <= ?) AS due_words,
+                (SELECT COUNT(*) FROM sentence_cards WHERE due <= ?) AS due_sentences,
+                (SELECT COUNT(*) FROM words w LEFT JOIN word_cards c
+                    ON c.word_id = w.id WHERE c.word_id IS NULL) AS new_words,
+                (SELECT COUNT(*) FROM sentences s LEFT JOIN sentence_cards sc
+                    ON sc.sentence_id = s.id WHERE sc.sentence_id IS NULL) AS new_sentences
+            """,
+            (now, now),
+        ).fetchone()
+        activity_rows = connection.execute(
+            """
+            SELECT day, COUNT(*) AS count FROM (
+                SELECT date(reviewed_at, 'localtime') AS day FROM word_reviews
+                UNION ALL
+                SELECT date(reviewed_at, 'localtime') AS day FROM sentence_reviews
+            )
+            WHERE day >= ?
+            GROUP BY day
+            ORDER BY day
+            """,
+            (start.isoformat(),),
+        ).fetchall()
+        today_count = connection.execute(
+            """
+            SELECT COUNT(*) AS count FROM (
+                SELECT reviewed_at FROM word_reviews
+                UNION ALL
+                SELECT reviewed_at FROM sentence_reviews
+            )
+            WHERE date(reviewed_at, 'localtime') = ?
+            """,
+            (today.isoformat(),),
+        ).fetchone()
+
+    return {
+        "words": int(counts["words"]),
+        "sentences": int(counts["sentences"]),
+        "collections": int(counts["collections"]),
+        "due_words": int(counts["due_words"]),
+        "due_sentences": int(counts["due_sentences"]),
+        "new_words": int(counts["new_words"]),
+        "new_sentences": int(counts["new_sentences"]),
+        "reviews_today": int(today_count["count"]),
+        "activity": [{"date": row["day"], "count": int(row["count"])} for row in activity_rows],
+    }

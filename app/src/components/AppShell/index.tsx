@@ -8,19 +8,23 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { Tooltip, TooltipProvider } from '@/components/base/Tooltip'
 import { useSettingsModal } from '@/context/SettingsModalContext'
-import { HouseIcon, BookIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
+import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
-import s from './index.module.less'
 import { GithubIcon } from '../GithubIcon'
+import s from './index.module.less'
 
 const GITHUB_URL = 'https://github.com/xuerzong/dianwo-desktop'
 
-const SidebarTooltip: React.FC<{
+interface SidebarTooltipProps {
   label: string
   collapsed: boolean
-  children: React.ReactNode
-}> = ({ label, collapsed, children }) =>
-  collapsed ? <Tooltip content={label}>{children}</Tooltip> : <>{children}</>
+}
+
+const SidebarTooltip: React.FC<React.PropsWithChildren<SidebarTooltipProps>> = ({
+  label,
+  collapsed,
+  children,
+}) => (collapsed ? <Tooltip content={label}>{children}</Tooltip> : <>{children}</>)
 
 export const AppShell: React.FC = () => {
   const t = useTranslate()
@@ -39,11 +43,6 @@ export const AppShell: React.FC = () => {
       path: '/',
       label: t('nav.home'),
       icon: HouseIcon,
-    },
-    {
-      path: '/library',
-      label: t('nav.library'),
-      icon: BookIcon,
     },
     {
       path: '/collections',
@@ -92,7 +91,7 @@ export const AppShell: React.FC = () => {
               <SidebarTooltip key={menu.path} label={menu.label} collapsed={collapsed}>
                 <NavLink
                   to={menu.path}
-                  end
+                  end={menu.path === '/'}
                   className={s.NavItem}
                   title={collapsed ? undefined : menu.label}
                 >

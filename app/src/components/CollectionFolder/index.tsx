@@ -32,7 +32,10 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
 
       <div className={s.Meta}>
         <span className={s.Count}>
-          {t('library.listCount', { count: collection.sentence_count })}
+          {t('collections.counts', {
+            sentences: collection.sentence_count,
+            words: collection.word_count,
+          })}
         </span>
         <div className={s.Actions}>
           <Button
@@ -40,7 +43,9 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
             size="sm"
             title={t('collections.practice')}
             aria-label={`${t('collections.practice')} ${collection.name}`}
-            disabled={collection.sentence_count === 0 || practicing}
+            disabled={
+              (collection.sentence_count === 0 && collection.word_count === 0) || practicing
+            }
             onClick={onPractice}
           >
             {practicing ? <LoaderCircle size={15} className={s.Spin} /> : <Play size={15} />}

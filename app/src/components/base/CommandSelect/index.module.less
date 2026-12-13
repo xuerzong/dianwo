@@ -34,7 +34,7 @@
 .Overlay {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: 400;
   background: rgba(var(--color-black) / 0.5);
   backdrop-filter: blur(0.5rem);
   -webkit-backdrop-filter: blur(0.5rem);
@@ -44,7 +44,7 @@
   position: fixed;
   top: 50%;
   left: 50%;
-  z-index: 301;
+  z-index: 401;
   display: flex;
   width: min(32rem, calc(100vw - 2rem));
   max-height: min(36rem, 70vh);
@@ -86,7 +86,7 @@
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   outline: none;
 
   &:focus,
@@ -122,9 +122,9 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0 0.75rem;
-  border-radius: calc(var(--border-radius) - 4px);
+  border-radius: calc(var(--border-radius) - 0.25rem);
   color: var(--text);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   cursor: pointer;
   outline: none;
   user-select: none;

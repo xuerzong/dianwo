@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '@/api/client'
 import { DEFAULT_KEYBOARD_COLORS } from '@/components/MechanicalKeyboard/constants'
 import {
@@ -128,10 +120,13 @@ const AppContext = createContext<AppContextValue | null>(null)
 interface AppProviderProps {
   backendUrl: string
   backendInfo: BackendInfo | null
-  children: ReactNode
 }
 
-export const AppProvider: React.FC<AppProviderProps> = ({ backendUrl, backendInfo, children }) => {
+export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = ({
+  backendUrl,
+  backendInfo,
+  children,
+}) => {
   const [models, setModels] = useState<ModelStatus | null>(null)
   const [voices, setVoices] = useState<VoicesResponse | null>(null)
   const [settings, setSettings] = useState<AppSettings>(loadSettings)

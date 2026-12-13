@@ -1,0 +1,197 @@
+@import '../../styles/variables.less';
+
+.Page {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: calc(4rem + var(--desktop-titlebar-height, 0px)) 1rem 1rem;
+}
+
+.Header {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  top: calc(1rem + var(--desktop-titlebar-height, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 1rem;
+  box-sizing: border-box;
+}
+
+.ComboWrapper {
+  position: absolute;
+  top: -2rem;
+  left: 50%;
+  transform: translate(-50%, -100%);
+}
+
+.ProgressBarWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.WordWrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: auto 0;
+}
+
+.EmptyWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.EmptyIcon {
+  width: 6rem;
+  height: 6rem;
+  opacity: 0.5;
+}
+
+.EmptyDesc {
+  font-size: 1rem;
+  font-weight: normal;
+  margin: 1rem 0;
+  color: rgb(var(--color-neutral-500));
+}
+
+.EmptyActions {
+  display: flex;
+  gap: 1rem;
+}
+
+.KeyboardDock {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.CommandWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  opacity: 0.8;
+}
+
+.CommandLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  span {
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+}
+
+.CloseIcon {
+  width: 1.5rem;
+  height: 1.5rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.WordSpellingTrans {
+  font-size: 1.25rem;
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.LoadingWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.875rem;
+}
+
+.SpinFallback {
+  width: 4rem;
+  height: 4rem;
+  opacity: 0.55;
+  animation: spin 0.9s linear infinite;
+}
+
+.Notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-width) solid rgb(var(--color-orange-200));
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-orange-50));
+  color: rgb(var(--color-orange-800));
+  font-size: 0.75rem;
+  line-height: 1.5;
+  margin-top: 0.75rem;
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.NoticeError {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-width) solid rgb(var(--color-red-200));
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-red-50));
+  color: rgb(var(--color-red-700));
+  font-size: 0.75rem;
+  line-height: 1.5;
+  margin-top: 0.75rem;
+}
+
+:global(html.dark) {
+  .EmptyDesc {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .Notice {
+    border-color: rgb(var(--color-orange-800));
+    background-color: rgb(var(--color-orange-950));
+    color: rgb(var(--color-orange-200));
+  }
+
+  .NoticeError {
+    border-color: rgb(var(--color-red-800));
+    background-color: rgb(var(--color-red-950));
+    color: rgb(var(--color-red-300));
+  }
+}
+
+@media (max-width: 640px) {
+  .CommandWrapper {
+    display: none;
+  }
+}
+
+@media (max-height: 820px) {
+  .CommandWrapper {
+    display: none;
+  }
+}

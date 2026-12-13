@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,24 +23,43 @@ from .chunker import (
 from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, STANZA_DIR
 from .models import DownloadBusy, delete_model, downloads
 from .schemas import (
+    ActivityDayOut,
     ChunkRequest,
     ChunkResponse,
     CollectionCreate,
     CollectionOut,
     CollectionUpdate,
+    DashboardStatsOut,
     DownloadStatus,
     HealthResponse,
     ModelDownloadRequest,
     ModelStatus,
     PracticeRequest,
+    ReviewQueueItem,
     SentenceCreate,
     SentenceOut,
+    SentenceReviewRequest,
     SentenceUpdate,
     TTSRequest,
     VoicesResponse,
+    WordCreate,
+    WordDetailOut,
+    WordDetailsOut,
+    WordGenerate,
+    WordOut,
+    WordPreviewRequest,
+    WordReviewQueueItem,
+    WordReviewRequest,
+    WordStatsOut,
+    WordUpdate,
 )
 from .translation import TranslationError, translate_sentence
 from .tts import TTSError, TTSUnavailable, tts
+from .vocabulary import (
+    WordGenerationError,
+    generate_phrase_details,
+    generate_word_details,
+)
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL.upper(), logging.INFO),
@@ -231,6 +251,16 @@ def delete_model_files(kind: str) -> Response:
 # ---------------------------------------------------------------------- #
 # Collections
 # ---------------------------------------------------------------------- #
+@app.get("/stats/activity", response_model=list[ActivityDayOut])
+def activity(year: int | None = None) -> list[ActivityDayOut]:
+    return [ActivityDayOut(**row) for row in storage.activity_for_year(year)]
+
+
+@app.get("/stats/overview", response_model=DashboardStatsOut)
+def dashboard_overview() -> DashboardStatsOut:
+    return DashboardStatsOut(**storage.dashboard_stats())
+
+
 @app.get("/collections", response_model=list[CollectionOut])
 def list_collections() -> list[CollectionOut]:
     return [CollectionOut(**record) for record in storage.list_collections()]
@@ -245,6 +275,14 @@ def create_collection(payload: CollectionCreate) -> CollectionOut:
         record = storage.create_collection(name, payload.color)
     except storage.CollectionNameTaken as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return CollectionOut(**record)
+
+
+@app.get("/collections/{collection_id}", response_model=CollectionOut)
+def get_collection(collection_id: int) -> CollectionOut:
+    record = storage.get_collection(collection_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="集合不存在。")
     return CollectionOut(**record)
 
 
@@ -404,6 +442,28 @@ def delete_sentence(sentence_id: int) -> Response:
     return Response(status_code=204)
 
 
+@app.post("/sentences/{sentence_id}/card", response_model=SentenceOut)
+def add_sentence_card(sentence_id: int) -> SentenceOut:
+    record = storage.create_sentence_card(sentence_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="句子不存在。")
+    return SentenceOut(**record)
+
+
+@app.delete("/sentences/{sentence_id}/card", status_code=204)
+def remove_sentence_card(sentence_id: int) -> Response:
+    storage.delete_sentence_card(sentence_id)
+    return Response(status_code=204)
+
+
+@app.post("/sentences/{sentence_id}/review", response_model=SentenceOut)
+def review_sentence(sentence_id: int, payload: SentenceReviewRequest) -> SentenceOut:
+    record = storage.review_sentence(sentence_id, payload.rating)
+    if record is None:
+        raise HTTPException(status_code=404, detail="句子不存在。")
+    return SentenceOut(**record)
+
+
 @app.post("/sentences/{sentence_id}/practice", response_model=SentenceOut)
 def record_practice(sentence_id: int, payload: PracticeRequest) -> SentenceOut:
     record = storage.record_practice(
@@ -412,6 +472,183 @@ def record_practice(sentence_id: int, payload: PracticeRequest) -> SentenceOut:
     if record is None:
         raise HTTPException(status_code=404, detail="句子不存在。")
     return SentenceOut(**record)
+
+
+# ---------------------------------------------------------------------- #
+# Words
+# ---------------------------------------------------------------------- #
+def _generated_at() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _generation_details(word: str, llm, kind: str = "word", options=None) -> dict:
+    if llm is None:
+        return {}
+    generate = generate_phrase_details if kind == "phrase" else generate_word_details
+    try:
+        return generate(word, llm, options)
+    except WordGenerationError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/words", response_model=list[WordOut])
+def list_words(
+    query: str | None = None,
+    collection_id: int | None = None,
+) -> list[WordOut]:
+    return [
+        WordOut(**record) for record in storage.list_words(query=query, collection_id=collection_id)
+    ]
+
+
+def _payload_details(payload: WordCreate | WordUpdate) -> dict:
+    return {
+        "phonetic": payload.phonetic,
+        "meaning": payload.meaning,
+        "inflections": (
+            [item.model_dump() for item in payload.inflections]
+            if payload.inflections is not None
+            else None
+        ),
+        "collocations": (
+            [item.model_dump() for item in payload.collocations]
+            if payload.collocations is not None
+            else None
+        ),
+        "examples": (
+            [item.model_dump() for item in payload.examples]
+            if payload.examples is not None
+            else None
+        ),
+    }
+
+
+@app.post("/words/preview", response_model=WordDetailsOut)
+def preview_word(payload: WordPreviewRequest) -> WordDetailsOut:
+    word = payload.word.strip()
+    if not word:
+        raise HTTPException(status_code=400, detail="单词不能为空。")
+    return WordDetailsOut(**_generation_details(word, payload.llm, payload.kind, payload.options))
+
+
+@app.post("/words", response_model=WordDetailOut, status_code=201)
+def create_word(payload: WordCreate) -> WordDetailOut:
+    word = payload.word.strip()
+    if not word:
+        raise HTTPException(status_code=400, detail="单词不能为空。")
+    _ensure_collection(payload.collection_id)
+    details = _payload_details(payload)
+    has_details = any(value is not None for value in details.values())
+    if not has_details and payload.llm is not None:
+        details = _generation_details(word, payload.llm, payload.kind, payload.options)
+        has_details = True
+    record = storage.create_word(
+        text=word,
+        **details,
+        collection_id=payload.collection_id,
+        kind=payload.kind,
+    )
+    if record is None:
+        raise HTTPException(status_code=400, detail="单词不能为空。")
+    if has_details:
+        updated = storage.update_word(record["id"], **details, generated_at=_generated_at())
+        assert updated is not None
+        record = updated
+    if payload.collection_id is not None and record["collection_id"] != payload.collection_id:
+        updated = storage.update_word(
+            record["id"], collection_id=payload.collection_id, collection_changed=True
+        )
+        assert updated is not None
+        record = updated
+    return WordDetailOut(**record)
+
+
+@app.get("/words/stats", response_model=WordStatsOut)
+def word_stats() -> WordStatsOut:
+    return WordStatsOut(**storage.word_stats())
+
+
+@app.get("/words/review/queue", response_model=list[WordReviewQueueItem])
+def word_review_queue(limit: int = 20) -> list[WordReviewQueueItem]:
+    return [WordReviewQueueItem(**record) for record in storage.review_queue(limit=limit)]
+
+
+@app.get("/words/{word_id}", response_model=WordDetailOut)
+def get_word(word_id: int) -> WordDetailOut:
+    record = storage.get_word(word_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    return WordDetailOut(**record)
+
+
+@app.post("/words/{word_id}/generate", response_model=WordDetailOut)
+def generate_word(word_id: int, payload: WordGenerate) -> WordDetailOut:
+    record = storage.get_word(word_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    details = _generation_details(record["display"], payload.llm, record["kind"], payload.options)
+    updated = storage.update_word(word_id, **details, generated_at=_generated_at())
+    if updated is None:
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    return WordDetailOut(**updated)
+
+
+@app.patch("/words/{word_id}", response_model=WordDetailOut)
+def update_word(word_id: int, payload: WordUpdate) -> WordDetailOut:
+    details = {key: value for key, value in _payload_details(payload).items() if value is not None}
+    collection_changed = "collection_id" in payload.model_fields_set
+    if collection_changed:
+        _ensure_collection(payload.collection_id)
+        details["collection_id"] = payload.collection_id
+        details["collection_changed"] = collection_changed
+    record = storage.update_word(word_id, **details)
+    if record is None:
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    return WordDetailOut(**record)
+
+
+@app.delete("/words/{word_id}", status_code=204)
+def delete_word(word_id: int) -> Response:
+    if not storage.delete_word(word_id):
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    return Response(status_code=204)
+
+
+@app.post("/words/{word_id}/card", response_model=WordOut)
+def add_word_card(word_id: int) -> WordOut:
+    record = storage.create_word_card(word_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    return WordOut(**record)
+
+
+@app.delete("/words/{word_id}/card", status_code=204)
+def remove_word_card(word_id: int) -> Response:
+    storage.delete_word_card(word_id)
+    return Response(status_code=204)
+
+
+@app.post("/words/{word_id}/review", response_model=WordOut)
+def review_word(word_id: int, payload: WordReviewRequest) -> WordOut:
+    record = storage.review_word(word_id, payload.rating)
+    if record is None:
+        raise HTTPException(status_code=404, detail="单词不存在。")
+    return WordOut(**record)
+
+
+# ---------------------------------------------------------------------- #
+# Review queue
+# ---------------------------------------------------------------------- #
+@app.get("/review/queue", response_model=list[ReviewQueueItem])
+def review_queue(
+    collection_id: int | None = None,
+    limit: int = 20,
+) -> list[ReviewQueueItem]:
+    _ensure_collection(collection_id)
+    return [
+        ReviewQueueItem(**item)
+        for item in storage.review_queue_items(collection_id=collection_id, limit=limit)
+    ]
 
 
 # ---------------------------------------------------------------------- #

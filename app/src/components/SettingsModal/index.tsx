@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, Volume2, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/base/Button'
+import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import type { SettingsTab } from '@/types'
 import { cx } from '@/utils'
@@ -27,6 +28,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
 }) => {
   const t = useTranslate()
+  const zIndex = useDialogZIndex(open)
 
   useEffect(() => {
     if (!open) return
@@ -39,8 +41,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className={s.Overlay} />
-        <Dialog.Content className={s.Dialog}>
+        <Dialog.Overlay className={s.Overlay} style={{ zIndex }} />
+        <Dialog.Content className={s.Dialog} style={{ zIndex: zIndex + 1 }}>
           <Dialog.Description className="sr-only">{t('settings.title')}</Dialog.Description>
           <header className={s.Header}>
             <Dialog.Title className={s.Title}>{t('settings.title')}</Dialog.Title>

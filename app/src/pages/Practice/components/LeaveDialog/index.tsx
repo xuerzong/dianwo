@@ -3,6 +3,7 @@ import { Dialog } from 'radix-ui'
 import { Button } from '@/components/base/Button'
 import { DialogContent, DialogOverlay } from '@/components/base/Dialog'
 import { getCdnUrl } from '@/lib/cdn'
+import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
 
@@ -15,13 +16,15 @@ interface LeaveDialogProps {
 
 export const LeaveDialog: React.FC<LeaveDialogProps> = ({ open, onOpenChange, onOk, onCancel }) => {
   const t = useTranslate()
+  const zIndex = useDialogZIndex(Boolean(open))
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <DialogOverlay />
+        <DialogOverlay zIndex={zIndex} />
         <DialogContent
           className={s.LeaveDialog}
+          zIndex={zIndex + 1}
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => event.preventDefault()}
         >

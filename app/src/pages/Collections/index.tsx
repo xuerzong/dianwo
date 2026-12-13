@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { api, ApiError } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { CollectionDialog } from '@/components/CollectionDialog'
+import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { CollectionFolder } from '@/components/CollectionFolder'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useTranslate } from '@/services/i18n'
@@ -21,7 +22,7 @@ const CollectionsPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null)
   const [editTarget, setEditTarget] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [practicingId, setPracticingId] = useState<number | null>(null)
+  const [reviewTarget, setReviewTarget] = useState<Collection | null>(null)
 
   const loadCollections = useCallback(async () => {
     setLoading(true)
@@ -57,32 +58,12 @@ const CollectionsPage: React.FC = () => {
     loadCollections()
   }
 
-  const handlePractice = async (collection: Collection) => {
-    if (collection.sentence_count === 0) {
+  const handlePractice = (collection: Collection) => {
+    if (collection.sentence_count === 0 && collection.word_count === 0) {
       toast.error(t('collections.practiceEmpty'), { description: collection.name })
       return
     }
-
-    setPracticingId(collection.id)
-    try {
-      const list = await api.listSentences()
-      const first = list.find((sentence) => sentence.collection_id === collection.id)
-      if (!first) {
-        toast.error(t('collections.practiceEmpty'), { description: collection.name })
-        return
-      }
-      navigate(`/practice/${first.id}?collection=${collection.id}`)
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t('collections.practiceFailed', {
-              message: error instanceof Error ? error.message : t('common.unknown'),
-            })
-      )
-    } finally {
-      setPracticingId(null)
-    }
+    setReviewTarget(collection)
   }
 
   const handleDelete = async () => {
@@ -146,15 +127,22 @@ const CollectionsPage: React.FC = () => {
             <CollectionFolder
               key={collection.id}
               collection={collection}
-              onOpen={() => navigate(`/library?collection=${collection.id}`)}
+              onOpen={() => navigate(`/collections/${collection.id}`)}
               onPractice={() => handlePractice(collection)}
               onEdit={() => setEditTarget(collection)}
-              practicing={practicingId === collection.id}
               onDelete={() => setDeleteTarget(collection)}
             />
           ))}
         </div>
       )}
+
+      <ReviewModeDialog
+        open={reviewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setReviewTarget(null)
+        }}
+        collectionId={reviewTarget?.id ?? null}
+      />
 
       <CollectionDialog open={createOpen} onOpenChange={setCreateOpen} onSaved={handleCreated} />
 

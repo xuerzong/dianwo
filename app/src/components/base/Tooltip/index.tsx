@@ -8,10 +8,9 @@ interface TooltipProps {
   content: React.ReactNode
   side?: 'top' | 'right' | 'bottom' | 'left'
   sideOffset?: number
-  children: React.ReactNode
 }
 
-export const Tooltip: React.FC<TooltipProps> = ({
+export const Tooltip: React.FC<React.PropsWithChildren<TooltipProps>> = ({
   content,
   side = 'right',
   sideOffset = 8,
