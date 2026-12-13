@@ -37,9 +37,22 @@ export const BootScreen: React.FC<BootScreenProps> = ({ status, error, logPath, 
 
     clearHideTimer()
     startedAtRef.current = Date.now()
-    fullscreenLoader.show({ progress: false })
+    fullscreenLoader.show({ progress: true, label: t('boot.connectingDesc') })
+
+    const progressStartedAt = Date.now()
+    const tick = () => {
+      const elapsed = Date.now() - progressStartedAt
+      // Ease towards 90%; the bar only completes when the backend is ready.
+      const percent = Math.min(90, Math.round(90 * (1 - Math.exp(-elapsed / 9000))))
+      fullscreenLoader.progress(percent, 100)
+    }
+    tick()
+    const progressTimer = window.setInterval(tick, 200)
 
     return () => {
+      window.clearInterval(progressTimer)
+      fullscreenLoader.progress(100, 100)
+
       const remaining = Math.max(0, MIN_BOOT_LOADER_MS - (Date.now() - startedAtRef.current))
       if (remaining === 0) {
         fullscreenLoader.hidden()
@@ -53,7 +66,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ status, error, logPath, 
         fullscreenLoader.hidden()
       }, remaining)
     }
-  }, [failed])
+  }, [failed, t])
 
   if (!failed) {
     return null

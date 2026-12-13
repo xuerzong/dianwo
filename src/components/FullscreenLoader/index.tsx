@@ -8,6 +8,7 @@ export interface FullscreenLoaderState {
   showProgress: boolean
   done: number
   total: number
+  label: string | null
 }
 
 let state: FullscreenLoaderState = {
@@ -15,6 +16,7 @@ let state: FullscreenLoaderState = {
   showProgress: true,
   done: 0,
   total: 0,
+  label: null,
 }
 
 const listeners = new Set<() => void>()
@@ -25,12 +27,13 @@ const update = (patch: Partial<FullscreenLoaderState>) => {
 }
 
 export const fullscreenLoader = {
-  show(options: { progress?: boolean } = {}) {
+  show(options: { progress?: boolean; label?: string } = {}) {
     update({
       visible: true,
       showProgress: options.progress !== false,
       done: 0,
       total: 0,
+      label: options.label ?? null,
     })
   },
   hidden() {
@@ -53,7 +56,7 @@ export const fullscreenLoader = {
 }
 
 export const FullscreenLoader: React.FC = () => {
-  const { visible, showProgress, done, total } = useSyncExternalStore(
+  const { visible, showProgress, done, total, label } = useSyncExternalStore(
     fullscreenLoader.subscribe,
     fullscreenLoader.getSnapshot
   )
@@ -100,7 +103,7 @@ export const FullscreenLoader: React.FC = () => {
             <span className={s.ProgressFill} style={{ width: `${percent}%` }} />
           </div>
           <div className={s.Count} aria-live="polite">
-            {total > 0 ? `${done} / ${total}` : ''}
+            {label ?? (total > 0 ? `${done} / ${total}` : '')}
           </div>
         </>
       )}
