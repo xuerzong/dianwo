@@ -36,8 +36,8 @@ api/uv.lock
 .idea
 
 # Binary assets
-public/audios
-public/imgs
+app/public/audios
+app/public/imgs
 desktop/icons
 *.png
 *.jpg
