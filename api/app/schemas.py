@@ -28,6 +28,7 @@ class UnitOut(BaseModel):
 class SentenceOut(BaseModel):
     id: int
     text: str
+    text_hash: str | None = None
     translation: str | None = None
     voice: str | None = None
     speed: float = 1.0
@@ -167,6 +168,7 @@ class WordOut(BaseModel):
     id: int
     lemma: str
     display: str
+    text_hash: str | None = None
     upos: str | None = None
     phonetic: str | None = None
     meaning: str | None = None

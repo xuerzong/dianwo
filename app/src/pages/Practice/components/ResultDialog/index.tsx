@@ -66,7 +66,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
               {continueLabel ?? t('practice.resultContinue')}
             </Button>
             <Button variant="secondary" onClick={onOk}>
-              {t('practice.resultHome')}
+              {t('common.back')}
             </Button>
           </div>
         </DialogContent>

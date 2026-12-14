@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useMemo, useState } from 'react'
-import { ArrowLeft, BookOpen, Ellipsis, LoaderCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Ellipsis, LoaderCircle, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { Button } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useGoBack } from '@/hooks/useGoBack'
+import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type {
   Sentence,
@@ -80,14 +81,14 @@ const WordDetailPage: React.FC = () => {
   const wordIndex = useMemo(
     () =>
       new Map<string, Word>(
-        (wordsQuery.data ?? []).map((item) => [item.display.toLowerCase(), item])
+        (wordsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.display), item])
       ),
     [wordsQuery.data]
   )
   const sentenceIndex = useMemo(
     () =>
       new Map<string, Sentence>(
-        (sentencesQuery.data ?? []).map((item) => [item.text.trim(), item])
+        (sentencesQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
       ),
     [sentencesQuery.data]
   )
@@ -138,8 +139,7 @@ const WordDetailPage: React.FC = () => {
     if (!word) {
       return
     }
-    const text = inflection.form.trim()
-    const existing = wordIndex.get(text.toLowerCase())
+    const existing = wordIndex.get(textHash(inflection.form))
     if (existing) {
       if (existing.state === 'unadded') {
         navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
@@ -152,6 +152,7 @@ const WordDetailPage: React.FC = () => {
         kind: 'word',
         meaning: word.meaning ? `${word.meaning}（${inflection.label}）` : inflection.label,
         collectionId: word.collection_id,
+        addToCard: true,
       },
     })
   }
@@ -160,8 +161,7 @@ const WordDetailPage: React.FC = () => {
     if (!word) {
       return
     }
-    const text = collocation.phrase.trim()
-    const existing = wordIndex.get(text.toLowerCase())
+    const existing = wordIndex.get(textHash(collocation.phrase))
     if (existing) {
       if (existing.state === 'unadded') {
         navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
@@ -174,6 +174,7 @@ const WordDetailPage: React.FC = () => {
         kind: 'phrase',
         meaning: collocation.meaning ?? '',
         collectionId: word.collection_id,
+        addToCard: true,
       },
     })
   }
@@ -182,7 +183,7 @@ const WordDetailPage: React.FC = () => {
     if (!word) {
       return
     }
-    const existing = sentenceIndex.get(example.sentence.trim())
+    const existing = sentenceIndex.get(textHash(example.sentence))
     if (existing) {
       if (existing.state === 'unadded') {
         navigate(`/sentences/${existing.id}/edit`, { state: { addToCard: true } })
@@ -292,6 +293,12 @@ const WordDetailPage: React.FC = () => {
             <span>{t('words.generatedAt', { value: formatDate(word.generated_at) })}</span>
           )}
         </div>
+        <div className={s.HeroActions}>
+          <Button variant="primary" onClick={() => navigate(`/spell?word=${word.id}`)}>
+            <Play size={15} />
+            {t('words.practice')}
+          </Button>
+        </div>
       </section>
 
       {error && <p className={s.Error}>{error}</p>}
@@ -312,8 +319,8 @@ const WordDetailPage: React.FC = () => {
             ) : (
               <div className={s.Inflections}>
                 {word.inflections.map((inflection) => {
-                  const entry = wordIndex.get(inflection.form.trim().toLowerCase())
-                  const added = entry !== undefined && entry.state !== 'unadded'
+                  const entry = wordIndex.get(textHash(inflection.form))
+                  const added = entry !== undefined
                   return (
                     <span key={`${inflection.label}-${inflection.form}`}>
                       <small>{inflection.label}</small>
@@ -339,8 +346,8 @@ const WordDetailPage: React.FC = () => {
             ) : (
               <div className={s.Collocations}>
                 {word.collocations.map((collocation) => {
-                  const entry = wordIndex.get(collocation.phrase.trim().toLowerCase())
-                  const added = entry !== undefined && entry.state !== 'unadded'
+                  const entry = wordIndex.get(textHash(collocation.phrase))
+                  const added = entry !== undefined
                   return (
                     <article key={collocation.phrase} className={s.Collocation}>
                       <div className={s.CollocationHead}>
@@ -368,8 +375,8 @@ const WordDetailPage: React.FC = () => {
                             ]
                           : []
                       ).map((example, exampleIndex) => {
-                        const entry = sentenceIndex.get(example.sentence.trim())
-                        const added = entry !== undefined && entry.state !== 'unadded'
+                        const entry = sentenceIndex.get(textHash(example.sentence))
+                        const added = entry !== undefined
                         return (
                           <div key={`${example.sentence}-${exampleIndex}`}>
                             <p className={s.Example}>
@@ -405,8 +412,8 @@ const WordDetailPage: React.FC = () => {
           ) : (
             <div className={s.Collocations}>
               {word.examples.map((example) => {
-                const entry = sentenceIndex.get(example.sentence.trim())
-                const added = entry !== undefined && entry.state !== 'unadded'
+                const entry = sentenceIndex.get(textHash(example.sentence))
+                const added = entry !== undefined
                 return (
                   <article key={example.sentence} className={s.Collocation}>
                     <p className={s.Example}>

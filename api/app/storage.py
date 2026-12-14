@@ -31,6 +31,27 @@ def _now() -> str:
 
 _CARD_STATES = {1: "learning", 2: "review", 3: "relearning"}
 
+_EDGE_PUNCTUATION = " \t\r\n.,!?;:\"'“”‘’()[]{}…—–-"
+
+
+def normalise_text(text: str) -> str:
+    """Lowercase, collapse whitespace and trim edge punctuation for identity."""
+
+    return " ".join(text.split()).lower().strip(_EDGE_PUNCTUATION)
+
+
+def text_hash(text: str) -> str:
+    """Stable 64-bit FNV-1a hash of the normalised text.
+
+    Mirrored in `app/src/lib/textHash.ts` so the frontend can match existing
+    cards by text without another round trip.
+    """
+
+    value = 0xCBF29CE484222325
+    for byte in normalise_text(text).encode("utf-8"):
+        value = ((value ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{value:016x}"
+
 
 def _connect() -> sqlite3.Connection:
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -70,6 +91,7 @@ def initialise() -> None:
                 CREATE TABLE IF NOT EXISTS sentences (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     text TEXT NOT NULL,
+                    text_hash TEXT NOT NULL DEFAULT '',
                     translation TEXT,
                     voice TEXT,
                     speed REAL NOT NULL DEFAULT 1.0,
@@ -90,6 +112,10 @@ def initialise() -> None:
                     "ALTER TABLE sentences ADD COLUMN collection_id INTEGER "
                     "REFERENCES collections(id) ON DELETE SET NULL"
                 )
+            if "text_hash" not in columns:
+                connection.execute(
+                    "ALTER TABLE sentences ADD COLUMN text_hash TEXT NOT NULL DEFAULT ''"
+                )
 
             connection.executescript(
                 """
@@ -97,6 +123,7 @@ def initialise() -> None:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     lemma TEXT NOT NULL,
                     display TEXT NOT NULL,
+                    text_hash TEXT NOT NULL DEFAULT '',
                     upos TEXT,
                     phonetic TEXT,
                     meaning TEXT,
@@ -186,7 +213,24 @@ def initialise() -> None:
                     "ALTER TABLE words ADD COLUMN collection_id INTEGER "
                     "REFERENCES collections(id) ON DELETE SET NULL"
                 )
+            if "text_hash" not in word_columns:
+                connection.execute("ALTER TABLE words ADD COLUMN text_hash TEXT NOT NULL DEFAULT ''")
             connection.execute("DROP TABLE IF EXISTS word_occurrences")
+
+            # Backfill and index the identity hashes used to detect existing
+            # words and sentences.
+            for table, source in (("sentences", "text"), ("words", "display")):
+                rows = connection.execute(
+                    f"SELECT id, {source} AS value FROM {table} WHERE text_hash = ''"
+                ).fetchall()
+                for row in rows:
+                    connection.execute(
+                        f"UPDATE {table} SET text_hash = ? WHERE id = ?",
+                        (text_hash(row["value"] or ""), row["id"]),
+                    )
+                connection.execute(
+                    f"CREATE INDEX IF NOT EXISTS idx_{table}_text_hash ON {table}(text_hash)"
+                )
         _INITIALISED = True
 
 
@@ -207,6 +251,7 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "id": row["id"],
         "text": row["text"],
+        "text_hash": row["text_hash"],
         "translation": row["translation"],
         "voice": row["voice"],
         "speed": row["speed"],
@@ -336,12 +381,13 @@ def create_sentence(
         cursor = connection.execute(
             """
             INSERT INTO sentences (
-                text, translation, voice, speed, collection_id,
+                text, text_hash, translation, voice, speed, collection_id,
                 chunks_json, units_json, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 text,
+                text_hash(text),
                 translation,
                 voice,
                 speed,
@@ -387,12 +433,13 @@ def update_sentence(
         connection.execute(
             """
             UPDATE sentences SET
-                text = ?, translation = ?, voice = ?, speed = ?, collection_id = ?,
-                chunks_json = ?, units_json = ?, updated_at = ?
+                text = ?, text_hash = ?, translation = ?, voice = ?, speed = ?,
+                collection_id = ?, chunks_json = ?, units_json = ?, updated_at = ?
             WHERE id = ?
             """,
             (
                 next_text,
+                text_hash(next_text),
                 next_translation,
                 next_voice,
                 next_speed,
@@ -475,6 +522,7 @@ def _word_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         "id": row["id"],
         "lemma": row["lemma"],
         "display": row["display"],
+        "text_hash": row["text_hash"],
         "upos": row["upos"],
         "phonetic": row["phonetic"],
         "meaning": row["meaning"],
@@ -512,24 +560,26 @@ def create_word(
     lemma = display.lower()
     if not lemma:
         return None
+    identity = text_hash(display)
     now = _now()
     with _connect() as connection:
         existing = connection.execute(
-            "SELECT id FROM words WHERE lemma = ? AND language = 'en'", (lemma,)
+            "SELECT id FROM words WHERE text_hash = ? AND language = 'en'", (identity,)
         ).fetchone()
         if existing is not None:
             return get_word(int(existing["id"]))
         cursor = connection.execute(
             """
             INSERT INTO words (
-                lemma, display, phonetic, meaning, inflections_json,
+                lemma, display, text_hash, phonetic, meaning, inflections_json,
                 collocations_json, examples_json, generated_at, collection_id,
                 kind, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 lemma,
                 display,
+                identity,
                 phonetic,
                 (meaning or "").strip() or None,
                 json.dumps(inflections or [], ensure_ascii=False),

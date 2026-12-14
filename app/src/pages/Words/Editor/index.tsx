@@ -262,6 +262,9 @@ const WordEditorPage: React.FC = () => {
         ...payload,
         kind,
       })
+      if (draft?.addToCard) {
+        await wordsApi.addCard(created.id)
+      }
       return created.id
     },
     onSuccess: (id) => {

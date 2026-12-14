@@ -36,6 +36,7 @@ export interface Unit {
 export interface Sentence {
   id: number
   text: string
+  text_hash: string | null
   translation: string | null
   voice: string | null
   speed: number
@@ -214,6 +215,7 @@ export interface Word {
   id: number
   lemma: string
   display: string
+  text_hash: string | null
   upos: string | null
   phonetic: string | null
   meaning: string | null

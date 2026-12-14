@@ -9,6 +9,7 @@ import { Button } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useGoBack } from '@/hooks/useGoBack'
+import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type { Chunk, Word, WordState } from '@/types'
 import { cx, formatDate, formatPercent, unitKindLabel } from '@/utils'
@@ -70,7 +71,7 @@ const SentenceDetailPage: React.FC = () => {
   const wordIndex = useMemo(
     () =>
       new Map<string, Word>(
-        (wordsQuery.data ?? []).map((item) => [item.display.toLowerCase(), item])
+        (wordsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.display), item])
       ),
     [wordsQuery.data]
   )
@@ -129,7 +130,7 @@ const SentenceDetailPage: React.FC = () => {
       return
     }
     const text = chunk.text.trim()
-    const existing = wordIndex.get(text.toLowerCase())
+    const existing = wordIndex.get(textHash(text))
     if (existing) {
       if (existing.state === 'unadded') {
         navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
@@ -142,6 +143,7 @@ const SentenceDetailPage: React.FC = () => {
         kind: 'phrase',
         meaning: chunk.translation ?? '',
         collectionId: sentence.collection_id,
+        addToCard: true,
       },
     })
   }
@@ -268,8 +270,8 @@ const SentenceDetailPage: React.FC = () => {
           <div className={s.Chunks}>
             {sentence.chunks.map((chunk) => {
               const chunkText = chunk.text.trim()
-              const entry = wordIndex.get(chunkText.toLowerCase())
-              const added = entry !== undefined && entry.state !== 'unadded'
+              const entry = wordIndex.get(textHash(chunkText))
+              const added = entry !== undefined
               return (
                 <span key={chunk.index} className={s.ChunkPill}>
                   <span className={s.ChunkRole}>{chunk.role_label}</span>

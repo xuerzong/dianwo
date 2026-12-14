@@ -5,10 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   FileText,
   LoaderCircle,
-  Play,
   Scissors,
   Waypoints,
 } from 'lucide-react'
@@ -18,6 +16,7 @@ import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useApp } from '@/context/AppContext'
+import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type { Chunk, CreateSentencePayload, Word } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
@@ -100,7 +99,7 @@ const SentenceEditorPage: React.FC = () => {
   const wordIndex = useMemo(
     () =>
       new Map<string, Word>(
-        (wordsQuery.data ?? []).map((item) => [item.display.toLowerCase(), item])
+        (wordsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.display), item])
       ),
     [wordsQuery.data]
   )
@@ -200,7 +199,7 @@ const SentenceEditorPage: React.FC = () => {
     if (!sentence) {
       return
     }
-    const existing = wordIndex.get(chunk.text.trim().toLowerCase())
+    const existing = wordIndex.get(textHash(chunk.text))
     if (existing) {
       if (existing.state === 'unadded') {
         navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
@@ -213,24 +212,19 @@ const SentenceEditorPage: React.FC = () => {
         kind: 'phrase',
         meaning: chunk.translation ?? '',
         collectionId: sentence.collection_id ?? defaultCollectionId,
+        addToCard: true,
       },
     })
   }
 
   const saveMutation = useMutation({
-    mutationFn: async ({
-      payload,
-      startPractice,
-    }: {
-      payload: CreateSentencePayload
-      startPractice: boolean
-    }) => {
+    mutationFn: async ({ payload }: { payload: CreateSentencePayload }) => {
       if (isEditing && sentence) {
         await api.updateSentence(sentence.id, payload)
         if (draft?.addToCard) {
           await api.addSentenceCard(sentence.id)
         }
-        return { id: sentence.id, startPractice: false }
+        return sentence.id
       }
 
       const created = await api.createSentence({
@@ -241,16 +235,16 @@ const SentenceEditorPage: React.FC = () => {
       if (draft?.addToCard) {
         await api.addSentenceCard(created.id)
       }
-      return { id: created.id, startPractice }
+      return created.id
     },
-    onSuccess: ({ id, startPractice }) => {
+    onSuccess: (id) => {
       queryClient.invalidateQueries({ queryKey: ['sentences'] })
       queryClient.invalidateQueries({ queryKey: ['sentence', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
         goBack()
       } else {
-        navigate(startPractice ? `/practice/${id}` : collectionPath)
+        navigate(collectionPath)
       }
     },
     onError: (error) => {
@@ -265,7 +259,7 @@ const SentenceEditorPage: React.FC = () => {
   })
   const saving = saveMutation.isPending
 
-  const handleSave = (startPractice: boolean) => {
+  const handleSave = () => {
     const trimmed = text.trim()
     if (!trimmed) {
       setSaveError(t('library.needText'))
@@ -294,7 +288,7 @@ const SentenceEditorPage: React.FC = () => {
     }
 
     setSaveError(null)
-    saveMutation.mutate({ payload, startPractice })
+    saveMutation.mutate({ payload })
   }
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
@@ -365,7 +359,7 @@ const SentenceEditorPage: React.FC = () => {
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                       event.preventDefault()
-                      handleSave(false)
+                      handleSave()
                     }
                   }}
                 />
@@ -465,8 +459,8 @@ const SentenceEditorPage: React.FC = () => {
                     <div className={s.ChunkList}>
                       {preview.chunks.map((chunk) => {
                         const text = chunk.text.trim()
-                        const entry = wordIndex.get(text.toLowerCase())
-                        const added = entry !== undefined && entry.state !== 'unadded'
+                        const entry = wordIndex.get(textHash(text))
+                        const added = entry !== undefined
                         return (
                           <span key={chunk.index} className={s.ChunkPill}>
                             <span className={s.ChunkRole}>{chunk.role_label}</span>
@@ -520,40 +514,18 @@ const SentenceEditorPage: React.FC = () => {
               <Button variant="ghost" disabled={saving} onClick={goBack}>
                 {t('common.cancel')}
               </Button>
-              {isEditing ? (
-                <Button
-                  variant="primary"
-                  disabled={saving || (!spacyReady && !manualMode)}
-                  onClick={() => handleSave(false)}
-                >
-                  {saving ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
-                  {saving ? t('library.saving') : t('library.saveChanges')}
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    variant="soft"
-                    disabled={saving || (!spacyReady && !manualMode)}
-                    onClick={() => handleSave(false)}
-                  >
-                    {saving ? (
-                      <LoaderCircle size={15} className={s.Spin} />
-                    ) : (
-                      <FileText size={15} />
-                    )}
-                    {saving ? t('library.saving') : t('library.save')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    disabled={saving || (!spacyReady && !manualMode)}
-                    onClick={() => handleSave(true)}
-                  >
-                    <Play size={15} />
-                    {t('library.saveAndPractice')}
-                    <ArrowRight size={15} />
-                  </Button>
-                </>
-              )}
+              <Button
+                variant="primary"
+                disabled={saving || (!spacyReady && !manualMode)}
+                onClick={() => handleSave()}
+              >
+                {saving ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
+                {saving
+                  ? t('library.saving')
+                  : isEditing
+                    ? t('library.saveChanges')
+                    : t('library.save')}
+              </Button>
             </footer>
           </>
         )}

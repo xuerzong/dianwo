@@ -101,8 +101,43 @@ def test_initialise_migrates_old_sentence_table(tmp_path, monkeypatch):
         }
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
     assert "collection_id" in columns
+    assert "text_hash" in columns
     assert "color" in collection_columns
     assert "collections" in tables
+
+
+def test_text_hash_backfills_existing_rows(tmp_path, monkeypatch):
+    database = tmp_path / "dianwo.db"
+    monkeypatch.setattr(storage, "DATABASE_PATH", database)
+    monkeypatch.setattr(storage, "_INITIALISED", False)
+    storage.initialise()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            INSERT INTO sentences (
+                text, translation, voice, speed, chunks_json, units_json,
+                created_at, updated_at
+            ) VALUES ('Hello there.', NULL, NULL, 1.0, '[]', '[]', 'now', 'now')
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO words (lemma, display, created_at, updated_at)
+            VALUES ('look forward to', 'look forward to', 'now', 'now')
+            """
+        )
+        connection.execute("UPDATE sentences SET text_hash = ''")
+        connection.execute("UPDATE words SET text_hash = ''")
+
+    monkeypatch.setattr(storage, "_INITIALISED", False)
+    storage.initialise()
+
+    with sqlite3.connect(database) as connection:
+        sentence_hash = connection.execute("SELECT text_hash FROM sentences").fetchone()[0]
+        word_hash = connection.execute("SELECT text_hash FROM words").fetchone()[0]
+    assert sentence_hash == storage.text_hash("Hello there.")
+    assert word_hash == storage.text_hash("look forward to")
 
 
 def test_collection_crud_and_sentence_assignment(tmp_path, monkeypatch):

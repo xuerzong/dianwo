@@ -17,6 +17,7 @@ import { ProgressBar } from '@/components/ProgressBar'
 import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { useGoBack } from '@/hooks/useGoBack'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { getCdnUrl } from '@/lib/cdn'
 import { useTranslate } from '@/services/i18n'
@@ -44,6 +45,7 @@ const PracticePage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const sentenceId = Number(id)
+  const goBack = useGoBack(Number.isFinite(sentenceId) ? `/sentences/${sentenceId}` : '/')
   const collectionParam = searchParams.get('collection')
   const parsedCollectionId = collectionParam ? Number(collectionParam) : null
   const collectionId =
@@ -406,10 +408,6 @@ const PracticePage: React.FC = () => {
     )
   }
 
-  const handleOk = () => {
-    navigate('/')
-  }
-
   useKeyPress(['ctrl.singlequote', 'meta.singlequote'], () => {
     if (resultOpen || leaveOpen) return
     handlePlayCurrentWordAudio()
@@ -542,7 +540,7 @@ const PracticePage: React.FC = () => {
       <ResultDialog
         open={resultOpen}
         onOpenChange={setResultOpen}
-        onOk={handleOk}
+        onOk={goBack}
         onContinue={handleResultContinue}
         continueLabel={continueLabel}
         correctRate={correctRate}
@@ -552,7 +550,7 @@ const PracticePage: React.FC = () => {
       <LeaveDialog
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
-        onOk={handleOk}
+        onOk={goBack}
         onCancel={() => setLeaveOpen(false)}
       />
     </div>

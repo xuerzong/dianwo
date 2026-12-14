@@ -38,6 +38,19 @@ def test_create_word_and_sync_details(tmp_path, monkeypatch):
     assert storage.word_stats()["total"] == 1
 
 
+def test_create_word_dedupes_by_text_hash(tmp_path, monkeypatch):
+    _init(tmp_path, monkeypatch)
+
+    word = storage.create_word(text="look forward to", kind="phrase")
+    assert word is not None
+    assert word["text_hash"] == storage.text_hash("look forward to")
+
+    duplicate = storage.create_word(text="  Look   forward to! ", kind="phrase")
+    assert duplicate is not None
+    assert duplicate["id"] == word["id"]
+    assert storage.word_stats()["total"] == 1
+
+
 def test_word_card_and_review(tmp_path, monkeypatch):
     _init(tmp_path, monkeypatch)
     word = storage.create_word(text="apple", meaning="苹果")

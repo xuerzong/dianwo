@@ -4,7 +4,7 @@ import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
 import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { reviewApi } from '@/api/client'
+import { reviewApi, wordsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
 import { Button } from '@dianwo/ui'
 import { Battery } from '@/components/Battery'
@@ -17,6 +17,7 @@ import { ProgressBar } from '@/components/ProgressBar'
 import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { useGoBack } from '@/hooks/useGoBack'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { getCdnUrl } from '@/lib/cdn'
 import { LeaveDialog } from '@/pages/Practice/components/LeaveDialog'
@@ -47,6 +48,15 @@ const SpellingPage: React.FC = () => {
   const collectionParam = Number(searchParams.get('collection'))
   const collectionId =
     Number.isFinite(collectionParam) && collectionParam > 0 ? collectionParam : null
+  const wordParam = Number(searchParams.get('word'))
+  const singleWordId = Number.isFinite(wordParam) && wordParam > 0 ? wordParam : null
+  const goBack = useGoBack(
+    singleWordId !== null
+      ? `/words/${singleWordId}`
+      : collectionId
+        ? `/collections/${collectionId}`
+        : '/'
+  )
   const limitParam = Number(searchParams.get('limit'))
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
   const { models, settings, updateSettings } = useApp()
@@ -144,7 +154,12 @@ const SpellingPage: React.FC = () => {
     setLoading(true)
     setLoadError(null)
     try {
-      setItems(await reviewApi.queue({ collection_id: collectionId, limit }))
+      if (singleWordId !== null) {
+        const word = await wordsApi.get(singleWordId)
+        setItems([{ type: 'word', word }])
+      } else {
+        setItems(await reviewApi.queue({ collection_id: collectionId, limit }))
+      }
     } catch (nextError) {
       setItems([])
       setLoadError(
@@ -155,7 +170,7 @@ const SpellingPage: React.FC = () => {
     } finally {
       setLoading(false)
     }
-  }, [collectionId, limit, t])
+  }, [collectionId, limit, singleWordId, t])
 
   useEffect(() => {
     void loadQueue()
@@ -475,9 +490,8 @@ const SpellingPage: React.FC = () => {
       <ResultDialog
         open={resultOpen}
         onOpenChange={setResultOpen}
-        onOk={() => navigate('/')}
+        onOk={goBack}
         onContinue={exit}
-        continueLabel={collectionId ? t('collections.back') : t('practice.resultHome')}
         correctRate={correctRate}
         maxComboCount={maxCombo}
       />
@@ -485,7 +499,7 @@ const SpellingPage: React.FC = () => {
       <LeaveDialog
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
-        onOk={() => navigate('/')}
+        onOk={goBack}
         onCancel={() => setLeaveOpen(false)}
       />
     </div>
