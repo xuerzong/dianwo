@@ -15,12 +15,12 @@ from starlette.concurrency import run_in_threadpool
 
 from . import __version__, storage
 from .chunker import (
+    ChunkerUnavailable,
     ChunkingError,
-    StanzaUnavailable,
     chunker,
     manual_chunk,
 )
-from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, STANZA_DIR
+from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, SPACY_DIR
 from .models import DownloadBusy, delete_model, downloads
 from .schemas import (
     ActivityDayOut,
@@ -103,9 +103,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Dianwo Local Backend",
-    description=(
-        "本机后端：Stanford Stanza 分词/分块 + Kokoro ONNX 语音合成。由 Tauri 桌面端自动启动。"
-    ),
+    description=("本机后端：spaCy 分词/分块 + Kokoro ONNX 语音合成。由 Tauri 桌面端自动启动。"),
     version=__version__,
     lifespan=lifespan,
 )
@@ -122,11 +120,11 @@ app.add_middleware(
 # ---------------------------------------------------------------------- #
 # Exception mapping
 # ---------------------------------------------------------------------- #
-@app.exception_handler(StanzaUnavailable)
-async def stanza_unavailable_handler(_: Request, exc: StanzaUnavailable) -> JSONResponse:
+@app.exception_handler(ChunkerUnavailable)
+async def chunker_unavailable_handler(_: Request, exc: ChunkerUnavailable) -> JSONResponse:
     return JSONResponse(
         status_code=503,
-        content={"detail": str(exc), "code": "stanza_unavailable"},
+        content={"detail": str(exc), "code": "chunker_unavailable"},
     )
 
 
@@ -186,8 +184,8 @@ def service_info() -> dict[str, object]:
 def health() -> HealthResponse:
     return HealthResponse(
         version=__version__,
-        stanza_available=chunker.available,
-        stanza_loaded=chunker.loaded,
+        spacy_available=chunker.available,
+        spacy_loaded=chunker.loaded,
         tts_available=tts.available(),
         tts_loaded=tts.loaded,
     )
@@ -210,11 +208,11 @@ def models_status() -> ModelStatus:
     return ModelStatus(
         data_dir=str(DATA_DIR),
         model_dir=str(MODEL_DIR),
-        stanza={
+        spacy={
             "available": chunker.available,
             "loaded": chunker.loaded,
             "language": "en",
-            "model_dir": str(STANZA_DIR),
+            "model_dir": str(SPACY_DIR),
         },
         kokoro=tts.status(),
     )
@@ -240,7 +238,7 @@ def download_status() -> DownloadStatus:
 
 @app.delete("/models/{kind}", status_code=204)
 def delete_model_files(kind: str) -> Response:
-    if kind not in {"stanza", "kokoro"}:
+    if kind not in {"spacy", "kokoro"}:
         raise HTTPException(status_code=404, detail="未知模型类型。")
     if downloads.snapshot().get("status") == "running":
         raise HTTPException(status_code=409, detail="模型下载进行中，暂时不能删除。")

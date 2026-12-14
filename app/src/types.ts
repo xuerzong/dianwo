@@ -71,7 +71,7 @@ export interface ChunkResponse {
   sentence_count: number
 }
 
-export interface StanzaStatus {
+export interface SpacyStatus {
   available: boolean
   loaded: boolean
   language: string
@@ -94,7 +94,7 @@ export interface KokoroStatus {
 export interface ModelStatus {
   data_dir: string
   model_dir: string
-  stanza: StanzaStatus
+  spacy: SpacyStatus
   kokoro: KokoroStatus
 }
 
@@ -120,8 +120,8 @@ export interface HealthResponse {
   status: string
   version: string
   backend: string
-  stanza_available: boolean
-  stanza_loaded: boolean
+  spacy_available: boolean
+  spacy_loaded: boolean
   tts_available: boolean
   tts_loaded: boolean
 }

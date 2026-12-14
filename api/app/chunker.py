@@ -1,4 +1,4 @@
-"""Stanza-backed sentence splitting into practice chunks.
+"""spaCy-backed sentence splitting into practice chunks.
 
 The chunker turns an English sentence into contiguous "sense groups" so the
 practice page can drill them in a progressive order:
@@ -9,24 +9,35 @@ The main clause keeps its subject and predicate together ("I like"); clause
 complements (xcomp/ccomp/advcl), adverbials and other adjuncts become their
 own chunks. The result is stable enough to generate the cumulative practice
 steps described in the product brief.
+
+The parser is spaCy's `en_core_web_sm`. spaCy labels English dependencies with
+the ClearNLP scheme (`prep`/`pobj`/`dobj`/`relcl`), so the tokens are converted
+to Universal Dependencies before chunking: prepositional phrases have their arc
+flipped (`prep` becomes a `case` child of the noun it introduces) and the
+remaining labels are mapped onto their UD equivalents.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+import shutil
 import threading
+import zipfile
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from .config import (
-    STANZA_AUTO_DOWNLOAD,
-    STANZA_DIR,
-    STANZA_LANGUAGE,
-    STANZA_MAX_TEXT_CHARS,
-    STANZA_PROCESSORS,
+    CHUNKER_MAX_TEXT_CHARS,
+    SPACY_AUTO_DOWNLOAD,
+    SPACY_DIR,
+    SPACY_MIRROR_PREFIX,
+    SPACY_MODEL_PACKAGE,
+    SPACY_MODEL_URL,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,13 +72,39 @@ ROLE_LABELS = {
 _EDGE_CHARS = " \t\r\n.,;:!?。，；：！？\"'“”‘’()[]{}<>/\\…-—"
 _WORD_SPLIT_RE = re.compile(r"\s+")
 
+# ClearNLP labels produced by en_core_web_sm -> Universal Dependencies labels
+# the chunker's relation sets are written against.
+_CLEARNLP_TO_UD = {
+    "relcl": "acl:relcl",
+    "dobj": "obj",
+    "pobj": "obj",
+    "nsubjpass": "nsubj:pass",
+    "auxpass": "aux:pass",
+    "poss": "nmod:poss",
+    "prt": "compound:prt",
+    "agent": "obl:agent",
+}
 
-class StanzaUnavailable(RuntimeError):
-    """Raised when the English Stanza models cannot be loaded."""
+
+class ChunkerUnavailable(RuntimeError):
+    """Raised when the English spaCy models cannot be loaded."""
 
 
 class ChunkingError(RuntimeError):
-    """Raised when Stanza fails while processing the text."""
+    """Raised when the parser fails while processing the text."""
+
+
+@dataclass(slots=True)
+class _Word:
+    """A token in the shape `_sentence_chunks` expects."""
+
+    id: int
+    text: str
+    upos: str
+    head: int
+    deprel: str
+    start_char: int
+    end_char: int
 
 
 @dataclass(slots=True)
@@ -96,40 +133,177 @@ class _Draft:
     mergeable: bool = False
 
 
-def stanza_models_present() -> bool:
-    """Return True when the tokenizer/dependency models look fully installed."""
+def _find_pipeline_dir(root: Path) -> Path | None:
+    """Return the first directory under `root` that holds a spaCy `config.cfg`."""
 
-    if not (STANZA_DIR / "resources.json").is_file():
-        return False
-    return all(
-        (STANZA_DIR / "en" / processor).exists()
-        for processor in ("tokenize", "pos", "lemma", "depparse")
-    )
+    if not root.is_dir():
+        return None
+    for config in sorted(root.rglob("config.cfg")):
+        relative = config.relative_to(root)
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        return config.parent
+    return None
 
 
-def download_stanza_models(
+def spacy_model_path() -> Path | None:
+    return _find_pipeline_dir(SPACY_DIR)
+
+
+def spacy_models_present() -> bool:
+    """Return True when the spaCy pipeline looks fully installed."""
+
+    return spacy_model_path() is not None
+
+
+def download_spacy_models(
     progress: Callable[[str], None] | None = None,
+    *,
+    mirror: bool = False,
+    force: bool = False,
 ) -> None:
-    """Download the English Stanza models into the configured directory."""
+    """Download and unpack the English spaCy pipeline into `SPACY_DIR`."""
 
-    import stanza
+    from .models import _download_file
 
-    STANZA_DIR.mkdir(parents=True, exist_ok=True)
+    SPACY_DIR.mkdir(parents=True, exist_ok=True)
+    if spacy_models_present() and not force:
+        if progress:
+            progress("spaCy 分词模型已存在")
+        return
+    if force:
+        for stale in SPACY_DIR.iterdir():
+            if stale.is_dir():
+                shutil.rmtree(stale, ignore_errors=True)
+            else:
+                stale.unlink(missing_ok=True)
+
+    wheel = SPACY_DIR / f"{SPACY_MODEL_PACKAGE}-py3-none-any.whl"
+    last_percent = [-1.0]
+
+    def on_download(downloaded: int, total: int | None) -> None:
+        if not progress or not total:
+            return
+        percent = downloaded / total * 100
+        if percent - last_percent[0] < 5 and percent < 100:
+            return
+        last_percent[0] = percent
+        progress(f"正在下载 spaCy 英文模型… {percent:.0f}%")
+
+    urls = [SPACY_MODEL_URL]
+    if mirror:
+        urls.insert(0, SPACY_MIRROR_PREFIX + SPACY_MODEL_URL)
+
+    errors: list[str] = []
+    for index, url in enumerate(urls):
+        if progress:
+            progress(
+                "正在下载 spaCy 英文模型…" if index == 0 else "镜像下载失败，正在改用官方地址…"
+            )
+        try:
+            _download_file(url, wheel, on_download, timeout=120.0)
+            break
+        except Exception as exc:  # noqa: BLE001 - retried against the next URL
+            logger.warning("spaCy model download failed from %s: %s", url, exc)
+            errors.append(str(exc))
+            wheel.unlink(missing_ok=True)
+            wheel.with_name(wheel.name + ".part").unlink(missing_ok=True)
+    else:
+        raise RuntimeError("spaCy 模型下载失败：" + "；".join(errors))
+
     if progress:
-        progress("正在连接 Stanford Stanza 模型仓库…")
-    stanza.download(
-        lang=STANZA_LANGUAGE,
-        model_dir=str(STANZA_DIR),
-        processors=STANZA_PROCESSORS,
-        verbose=False,
-        download_json=not (STANZA_DIR / "resources.json").exists(),
-    )
+        progress("正在解压 spaCy 模型…")
+
+    staging = SPACY_DIR / ".extract"
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(wheel) as archive:
+        archive.extractall(staging)
+
+    extracted = _find_pipeline_dir(staging)
+    if extracted is None:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise RuntimeError("spaCy 模型压缩包结构异常：没有找到 config.cfg。")
+
+    target = SPACY_DIR / SPACY_MODEL_PACKAGE
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.move(str(extracted), str(target))
+    shutil.rmtree(staging, ignore_errors=True)
+    wheel.unlink(missing_ok=True)
+
+    # The pipeline is always loaded with these components excluded (see
+    # `ChunkerService._get_pipeline`), so their weights are dead weight on disk:
+    # ner 5.9 MB + lemmatizer 0.9 MB out of 15 MB. Loading with a larger
+    # `exclude` list would break, so keep both places in sync.
+    for unused in ("ner", "lemmatizer"):
+        shutil.rmtree(target / unused, ignore_errors=True)
+
+    if not spacy_models_present():
+        raise RuntimeError("spaCy 模型解压后仍未找到模型文件，请检查磁盘权限。")
     if progress:
-        progress("Stanza 模型下载完成")
+        progress("spaCy 分词模型下载完成")
 
 
 def _base_relation(relation: str | None) -> str:
     return (relation or "").split(":", maxsplit=1)[0]
+
+
+def _flip_prepositional_phrases(words: list[_Word]) -> None:
+    """Rewrite ClearNLP `prep`/`pobj` chains as UD `case`/`obl`.
+
+    ClearNLP makes the preposition the head of the noun phrase that follows it;
+    UD makes the noun the head and the preposition its `case` child. Without
+    the flip the noun phrase never becomes a separate `obl` chunk.
+    """
+
+    for word in words:
+        if word.deprel != "prep":
+            continue
+
+        # "before going to bed": the preposition introduces a clause, which UD
+        # treats as an `advcl` marked by `before` rather than a `prep` head.
+        clauses = [item for item in words if item.head == word.id and item.deprel == "pcomp"]
+        if len(clauses) == 1:
+            clause = clauses[0]
+            clause.head = word.head
+            clause.deprel = "advcl"
+            word.head = clause.id
+            word.deprel = "mark"
+            continue
+
+        nouns = [item for item in words if item.head == word.id and item.deprel == "pobj"]
+        if len(nouns) != 1:
+            continue
+        noun = nouns[0]
+        noun.head = word.head
+        noun.deprel = "obl"
+        word.head = noun.id
+        word.deprel = "case"
+
+
+def _ud_words(sent: Any) -> list[_Word]:
+    """Turn one spaCy sentence into UD-labelled words for the chunker."""
+
+    start = sent.start
+    words: list[_Word] = []
+    for token in sent:
+        head = 0 if token.head.i == token.i else token.head.i - start + 1
+        words.append(
+            _Word(
+                id=token.i - start + 1,
+                text=token.text,
+                upos=token.pos_,
+                head=head,
+                deprel=token.dep_,
+                start_char=token.idx,
+                end_char=token.idx + len(token.text),
+            )
+        )
+
+    _flip_prepositional_phrases(words)
+    for word in words:
+        word.deprel = _CLEARNLP_TO_UD.get(word.deprel, word.deprel)
+    return words
 
 
 def _role_for_relation(relation: str | None) -> str:
@@ -446,79 +620,74 @@ def manual_chunk(text: str, parts: list[str]) -> tuple[list[Chunk], list[Unit]]:
 
 
 class ChunkerService:
-    """Lazy, thread-safe wrapper around a Stanza English pipeline."""
+    """Lazy, thread-safe wrapper around a spaCy English pipeline."""
 
     def __init__(self) -> None:
-        self._pipeline: Any | None = None
+        self._nlp: Any | None = None
         self._load_lock = threading.Lock()
         self._process_lock = threading.Lock()
 
     @property
     def loaded(self) -> bool:
-        return self._pipeline is not None
+        return self._nlp is not None
 
     @property
     def available(self) -> bool:
-        return stanza_models_present()
+        return spacy_models_present()
 
     def warm_up(self) -> None:
         self._get_pipeline()
 
     def reset(self) -> None:
         with self._load_lock:
-            self._pipeline = None
+            self._nlp = None
 
     def _get_pipeline(self) -> Any:
         with self._load_lock:
-            if self._pipeline is not None:
-                return self._pipeline
-            if not stanza_models_present() and not STANZA_AUTO_DOWNLOAD:
-                raise StanzaUnavailable(
-                    "分词模型还没有下载。请先在“模型设置”里下载 Stanza 分词模型。"
-                )
-            try:
-                import stanza
-                from stanza.pipeline.core import DownloadMethod
+            if self._nlp is not None:
+                return self._nlp
 
-                logger.info("Loading Stanza pipeline from %s", STANZA_DIR)
-                pipeline = stanza.Pipeline(
-                    lang=STANZA_LANGUAGE,
-                    dir=str(STANZA_DIR),
-                    processors=STANZA_PROCESSORS,
-                    download_method=(
-                        DownloadMethod.REUSE_RESOURCES
-                        if STANZA_AUTO_DOWNLOAD
-                        else DownloadMethod.NONE
-                    ),
-                    use_gpu=False,
-                    verbose=False,
+            path = spacy_model_path()
+            if path is None and SPACY_AUTO_DOWNLOAD:
+                download_spacy_models()
+                path = spacy_model_path()
+            if path is None:
+                raise ChunkerUnavailable(
+                    "分词模型还没有下载。请先在“模型设置”里下载 spaCy 分词模型。"
                 )
+
+            try:
+                import spacy
+
+                logger.info("Loading spaCy pipeline from %s", path)
+                nlp = spacy.load(str(path), exclude=["ner", "lemmatizer"])
             except Exception as exc:  # noqa: BLE001 - surfaced to the UI
-                logger.exception("Could not load the Stanza pipeline")
-                raise StanzaUnavailable(f"分词模型加载失败：{exc}") from exc
-            self._pipeline = pipeline
-            logger.info("Stanza pipeline ready")
-            return pipeline
+                logger.exception("Could not load the spaCy pipeline")
+                raise ChunkerUnavailable(f"分词模型加载失败：{exc}") from exc
+            self._nlp = nlp
+            logger.info("spaCy pipeline ready")
+            return nlp
 
     def chunk(self, text: str) -> tuple[list[Chunk], list[Unit]]:
-        if len(text) > STANZA_MAX_TEXT_CHARS:
-            raise ChunkingError(f"句子太长了（最多 {STANZA_MAX_TEXT_CHARS} 个字符）。")
+        if len(text) > CHUNKER_MAX_TEXT_CHARS:
+            raise ChunkingError(f"句子太长了（最多 {CHUNKER_MAX_TEXT_CHARS} 个字符）。")
         if not text.strip():
             return [], []
 
-        pipeline = self._get_pipeline()
+        nlp = self._get_pipeline()
         try:
             with self._process_lock:
-                document = pipeline(text)
-        except StanzaUnavailable:
+                document = nlp(text)
+        except ChunkerUnavailable:
             raise
         except Exception as exc:  # noqa: BLE001
-            logger.exception("Stanza failed to process text")
+            logger.exception("spaCy failed to process text")
             raise ChunkingError(f"分词失败：{exc}") from exc
 
         chunks: list[Chunk] = []
         units: list[Unit] = []
-        for sentence_index, sentence in enumerate(document.sentences):
+        for sentence_index, sent in enumerate(document.sents):
+            sentence = SimpleNamespace(words=_ud_words(sent))
             local_chunks = _sentence_chunks(sentence, text)
             sentence_text, _start, _end = _sentence_bounds(sentence, text)
             offset = len(chunks)

@@ -37,19 +37,26 @@ def _env_float(name: str, default: float) -> float:
 DATA_DIR: Path = _path_from_env("DIANWO_DATA_DIR", BACKEND_ROOT / "data")
 MODEL_DIR: Path = _path_from_env("DIANWO_MODEL_DIR", BACKEND_ROOT / "models")
 
-STANZA_DIR: Path = _path_from_env("DIANWO_STANZA_DIR", MODEL_DIR / "stanza")
+SPACY_DIR: Path = _path_from_env("DIANWO_SPACY_DIR", MODEL_DIR / "spacy")
 KOKORO_DIR: Path = _path_from_env("DIANWO_KOKORO_DIR", MODEL_DIR / "kokoro")
 
 DATABASE_PATH: Path = _path_from_env("DIANWO_DATABASE", DATA_DIR / "dianwo.db")
 
-for directory in (DATA_DIR, MODEL_DIR, STANZA_DIR, KOKORO_DIR):
+for directory in (DATA_DIR, MODEL_DIR, SPACY_DIR, KOKORO_DIR):
     directory.mkdir(parents=True, exist_ok=True)
 
-# Stanza
-STANZA_LANGUAGE = "en"
-STANZA_PROCESSORS = "tokenize,pos,lemma,depparse"
-STANZA_AUTO_DOWNLOAD = _env_bool("DIANWO_STANZA_AUTO_DOWNLOAD", False)
-STANZA_MAX_TEXT_CHARS = 500
+# spaCy
+SPACY_MODEL_NAME = "en_core_web_sm"
+SPACY_MODEL_VERSION = "3.8.0"
+SPACY_MODEL_PACKAGE = f"{SPACY_MODEL_NAME}-{SPACY_MODEL_VERSION}"
+SPACY_MODEL_URL = (
+    "https://github.com/explosion/spacy-models/releases/download/"
+    f"{SPACY_MODEL_PACKAGE}/{SPACY_MODEL_PACKAGE}-py3-none-any.whl"
+)
+# GitHub 在国内经常拉不动，勾选镜像时先走这个加速前缀，失败再回退直连。
+SPACY_MIRROR_PREFIX = "https://gh-proxy.com/"
+SPACY_AUTO_DOWNLOAD = _env_bool("DIANWO_SPACY_AUTO_DOWNLOAD", False)
+CHUNKER_MAX_TEXT_CHARS = 500
 
 # Kokoro ONNX
 KOKORO_RELEASE_URL = (

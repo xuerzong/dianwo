@@ -2,7 +2,49 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.chunker import Chunk, ChunkingError, _sentence_chunks, build_units, manual_chunk
+from app.chunker import (
+    Chunk,
+    ChunkingError,
+    _flip_prepositional_phrases,
+    _sentence_chunks,
+    _Word,
+    build_units,
+    manual_chunk,
+)
+
+
+def test_prepositional_phrase_is_flipped_to_oblique():
+    words = [
+        _Word(1, "We", "PRON", 2, "nsubj", 0, 2),
+        _Word(2, "walked", "VERB", 0, "ROOT", 3, 9),
+        _Word(3, "along", "ADP", 2, "prep", 10, 15),
+        _Word(4, "river", "NOUN", 3, "pobj", 16, 21),
+    ]
+
+    _flip_prepositional_phrases(words)
+
+    assert [(word.head, word.deprel) for word in words] == [
+        (2, "nsubj"),
+        (0, "ROOT"),
+        (4, "case"),
+        (2, "obl"),
+    ]
+
+
+def test_clausal_prepositional_phrase_becomes_advcl():
+    words = [
+        _Word(1, "Before", "ADP", 2, "prep", 0, 6),
+        _Word(2, "reads", "VERB", 0, "ROOT", 7, 12),
+        _Word(3, "going", "VERB", 1, "pcomp", 13, 18),
+    ]
+
+    _flip_prepositional_phrases(words)
+
+    assert [(word.head, word.deprel) for word in words] == [
+        (3, "mark"),
+        (0, "ROOT"),
+        (2, "advcl"),
+    ]
 
 
 def _word(word_id, text, head, deprel, upos, start, end):

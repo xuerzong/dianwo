@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "dianwo-backend"
 version = "0.1.0"
-description = "Local Stanza chunking + Kokoro ONNX TTS backend for the Dianwo desktop app."
+description = "Local spaCy chunking + Kokoro ONNX TTS backend for the Dianwo desktop app."
 requires-python = ">=3.10,<3.14"
 dependencies = [
     "fastapi>=0.115,<1.0",
     "uvicorn[standard]>=0.30,<1.0",
     "pydantic>=2.8,<3.0",
-    "stanza>=1.10,<2.0",
+    "spacy>=3.8,<4.0",
     "kokoro-onnx>=0.6.1,<0.7.0",
     "numpy>=2.0,<3.0",
     "fsrs>=6.3,<7",
@@ -20,7 +20,7 @@ dependencies = [
 [project.scripts]
 dianwo-backend = "app.__main__:main"
 dianwo-download = "app.download:main"
-stanza-tokenizer-download = "app.download:stanza_main"
+spacy-model-download = "app.download:spacy_main"
 
 [dependency-groups]
 dev = [

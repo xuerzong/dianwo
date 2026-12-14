@@ -19,7 +19,7 @@
     "tauri": "tauri",
     "backend": "cd api && uv run dianwo-backend",
     "backend:sync": "cd api && uv sync",
-    "models:stanza": "cd api && uv run dianwo-download stanza",
+    "models:spacy": "cd api && uv run dianwo-download spacy",
     "models:kokoro": "cd api && uv run dianwo-download kokoro --precision int8",
     "sidecar": "cd api && ./build_sidecar.sh",
     "release": "node scripts/updater-config.mjs && npm run sidecar && tauri build --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json",

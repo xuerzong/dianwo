@@ -123,7 +123,7 @@ export const api = {
 
   modelsStatus: () => request<ModelStatus>('/models/status'),
 
-  deleteModel: (kind: 'stanza' | 'kokoro') =>
+  deleteModel: (kind: 'spacy' | 'kokoro') =>
     request<void>(`/models/${kind}`, { method: 'DELETE' }),
 
   voices: () => request<VoicesResponse>('/voices'),
@@ -135,7 +135,7 @@ export const api = {
   downloadStatus: () => request<DownloadStatus>('/models/download/status'),
 
   startDownload: (payload: {
-    kind: 'kokoro' | 'stanza'
+    kind: 'kokoro' | 'spacy'
     precision?: 'int8' | 'full' | 'fp16'
     mirror?: boolean
   }) =>

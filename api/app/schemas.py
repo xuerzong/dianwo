@@ -264,7 +264,7 @@ class ReviewQueueItem(BaseModel):
 
 
 class ModelDownloadRequest(BaseModel):
-    kind: Literal["kokoro", "stanza"]
+    kind: Literal["kokoro", "spacy"]
     precision: Literal["int8", "full", "fp16"] | None = None
     mirror: bool = False
 
@@ -284,7 +284,7 @@ class DownloadStatus(BaseModel):
 class ModelStatus(BaseModel):
     data_dir: str
     model_dir: str
-    stanza: dict[str, object]
+    spacy: dict[str, object]
     kokoro: dict[str, object]
 
 
@@ -298,8 +298,8 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     version: str
     backend: str = "dianwo"
-    stanza_available: bool
-    stanza_loaded: bool
+    spacy_available: bool
+    spacy_loaded: bool
     tts_available: bool
     tts_loaded: bool
 

@@ -56,7 +56,7 @@ const SentenceEditorPage: React.FC = () => {
     parsedCollection !== null && Number.isFinite(parsedCollection) ? parsedCollection : null
 
   const { models, modelsLoading, settings } = useApp()
-  const stanzaReady = models?.stanza.available ?? false
+  const spacyReady = models?.spacy.available ?? false
 
   const queryClient = useQueryClient()
   const [text, setText] = useState(draft?.text ?? '')
@@ -168,7 +168,7 @@ const SentenceEditorPage: React.FC = () => {
     Boolean(previewText) &&
     previewText.length <= MAX_TEXT_LENGTH &&
     (!manualMode || (previewParts?.length ?? 0) > 0) &&
-    (manualMode || stanzaReady)
+    (manualMode || spacyReady)
   const previewQuery = useQuery({
     queryKey: ['chunk-preview', previewText, manualMode, manualMode ? previewParts : null],
     queryFn: () => api.previewChunks(previewText, previewParts),
@@ -183,7 +183,7 @@ const SentenceEditorPage: React.FC = () => {
       ? t('library.sentenceTooLong')
       : manualMode && (previewParts?.length ?? 0) === 0
         ? null
-        : !manualMode && !stanzaReady
+        : !manualMode && !spacyReady
           ? null
           : previewQuery.isError
             ? previewQuery.error instanceof ApiError
@@ -452,10 +452,10 @@ const SentenceEditorPage: React.FC = () => {
                 )}
 
                 {!text.trim() && <p className={s.PreviewEmpty}>{t('library.previewEmpty')}</p>}
-                {text.trim() && !manualMode && !stanzaReady && !modelsLoading && (
+                {text.trim() && !manualMode && !spacyReady && !modelsLoading && (
                   <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
                 )}
-                {text.trim() && (manualMode || stanzaReady) && previewLoading && !preview && (
+                {text.trim() && (manualMode || spacyReady) && previewLoading && !preview && (
                   <p className={s.PreviewEmpty}>{t('library.previewLoading')}</p>
                 )}
                 {previewError && <p className={s.PreviewError}>{previewError}</p>}
@@ -523,7 +523,7 @@ const SentenceEditorPage: React.FC = () => {
               {isEditing ? (
                 <Button
                   variant="primary"
-                  disabled={saving || (!stanzaReady && !manualMode)}
+                  disabled={saving || (!spacyReady && !manualMode)}
                   onClick={() => handleSave(false)}
                 >
                   {saving ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
@@ -533,7 +533,7 @@ const SentenceEditorPage: React.FC = () => {
                 <>
                   <Button
                     variant="soft"
-                    disabled={saving || (!stanzaReady && !manualMode)}
+                    disabled={saving || (!spacyReady && !manualMode)}
                     onClick={() => handleSave(false)}
                   >
                     {saving ? (
@@ -545,7 +545,7 @@ const SentenceEditorPage: React.FC = () => {
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={saving || (!stanzaReady && !manualMode)}
+                    disabled={saving || (!spacyReady && !manualMode)}
                     onClick={() => handleSave(true)}
                   >
                     <Play size={15} />

@@ -29,9 +29,9 @@ export const ModelsSettings: React.FC = () => {
 
   const [mirror, setMirror] = useState(false)
   const [downloadStatus, setDownloadStatus] = useState<DownloadStatus | null>(null)
-  const [starting, setStarting] = useState<'kokoro' | 'stanza' | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<'stanza' | 'kokoro' | null>(null)
-  const [deleting, setDeleting] = useState<'stanza' | 'kokoro' | null>(null)
+  const [starting, setStarting] = useState<'kokoro' | 'spacy' | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<'spacy' | 'kokoro' | null>(null)
+  const [deleting, setDeleting] = useState<'spacy' | 'kokoro' | null>(null)
 
   const {
     play,
@@ -42,7 +42,7 @@ export const ModelsSettings: React.FC = () => {
     speed: settings.speed,
   })
 
-  const stanzaReady = models?.stanza.available ?? false
+  const spacyReady = models?.spacy.available ?? false
   const kokoroReady = models?.kokoro.available ?? false
   const running = downloadStatus?.status === 'running'
   const runningKind = running ? downloadStatus?.kind : null
@@ -69,7 +69,7 @@ export const ModelsSettings: React.FC = () => {
     (status: DownloadStatus) => {
       const percent = status.percent
       const modelTitle =
-        status.kind === 'stanza' ? t('models.stanzaTitle') : t('models.kokoroTitle')
+        status.kind === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle')
 
       toast.loading(modelTitle, {
         id: 'models-download-progress',
@@ -143,7 +143,7 @@ export const ModelsSettings: React.FC = () => {
       if (status.status === 'done') {
         toast.success(t('models.downloadDone'), {
           id: 'models-download-result',
-          description: status.kind === 'stanza' ? t('models.stanzaTitle') : t('models.kokoroTitle'),
+          description: status.kind === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle'),
         })
       } else if (status.status === 'error') {
         toast.error(t('models.downloadFailed', { message: status.error ?? '' }), {
@@ -184,13 +184,13 @@ export const ModelsSettings: React.FC = () => {
   }, [downloadStatus?.status, handleDownloadFinished, refreshAll, showDownloadProgress, t])
 
   const startDownload = useCallback(
-    async (kind: 'kokoro' | 'stanza') => {
+    async (kind: 'kokoro' | 'spacy') => {
       setStarting(kind)
       try {
         const job = await api.startDownload({
           kind,
           precision: kind === 'kokoro' ? 'full' : undefined,
-          mirror: kind === 'stanza' ? mirror : undefined,
+          mirror: kind === 'spacy' ? mirror : undefined,
         })
         if (job.status === 'running') {
           setDownloadStatus(job)
@@ -225,7 +225,7 @@ export const ModelsSettings: React.FC = () => {
       await api.deleteModel(kind)
       setDeleteTarget(null)
       toast.success(t('models.deleted'), {
-        description: kind === 'stanza' ? t('models.stanzaTitle') : t('models.kokoroTitle'),
+        description: kind === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle'),
       })
       await refreshAll()
     } catch (error) {
@@ -255,12 +255,12 @@ export const ModelsSettings: React.FC = () => {
             <Waypoints size={18} />
           </span>
           <div className={s.ModelTitle}>
-            <h4>{t('models.stanzaTitle')}</h4>
-            <p>{t('settings.stanzaHint')}</p>
+            <h4>{t('models.spacyTitle')}</h4>
+            <p>{t('settings.spacyHint')}</p>
           </div>
-          <span className={cx(s.Status, stanzaReady ? s.StatusReady : s.StatusMissing)}>
-            {stanzaReady ? <CheckCircle2 size={12} /> : <DownloadCloud size={12} />}
-            {stanzaReady ? t('settings.ready') : t('settings.missing')}
+          <span className={cx(s.Status, spacyReady ? s.StatusReady : s.StatusMissing)}>
+            {spacyReady ? <CheckCircle2 size={12} /> : <DownloadCloud size={12} />}
+            {spacyReady ? t('settings.ready') : t('settings.missing')}
           </span>
         </div>
 
@@ -280,30 +280,30 @@ export const ModelsSettings: React.FC = () => {
           <Button
             variant="primary"
             disabled={running || starting !== null}
-            onClick={() => startDownload('stanza')}
+            onClick={() => startDownload('spacy')}
           >
-            {runningKind === 'stanza' || starting === 'stanza' ? (
+            {runningKind === 'spacy' || starting === 'spacy' ? (
               <LoaderCircle size={15} className={s.Spin} />
-            ) : stanzaReady ? (
+            ) : spacyReady ? (
               <RotateCw size={15} />
             ) : (
               <DownloadCloud size={15} />
             )}
-            {runningKind === 'stanza'
+            {runningKind === 'spacy'
               ? t('models.downloading')
-              : stanzaReady
+              : spacyReady
                 ? t('models.redownload')
-                : t('models.stanzaDownload')}
+                : t('models.spacyDownload')}
           </Button>
-          {stanzaReady && (
+          {spacyReady && (
             <Button
               variant="ghost"
               size="sm"
               className={s.DeleteButton}
               disabled={running || starting !== null || deleting !== null}
-              onClick={() => setDeleteTarget('stanza')}
+              onClick={() => setDeleteTarget('spacy')}
             >
-              {deleting === 'stanza' ? (
+              {deleting === 'spacy' ? (
                 <LoaderCircle size={15} className={s.Spin} />
               ) : (
                 <Trash2 size={15} />
@@ -465,7 +465,7 @@ export const ModelsSettings: React.FC = () => {
         open={deleteTarget !== null}
         title={t('models.deleteTitle')}
         description={t('models.deleteConfirm', {
-          name: deleteTarget === 'stanza' ? t('models.stanzaTitle') : t('models.kokoroTitle'),
+          name: deleteTarget === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle'),
         })}
         confirmLabel={t('common.delete')}
         danger

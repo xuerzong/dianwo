@@ -1,4 +1,4 @@
-"""Background model downloads for Kokoro ONNX and Stanford Stanza."""
+"""Background model downloads for Kokoro ONNX and the spaCy English pipeline."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from .chunker import chunker, download_stanza_models, stanza_models_present
+from .chunker import chunker, download_spacy_models, spacy_models_present
 from .config import (
     KOKORO_DIR,
     KOKORO_MODEL_FILES,
     KOKORO_RELEASE_URL,
     KOKORO_VOICES_FILE,
-    STANZA_DIR,
+    SPACY_DIR,
 )
 from .tts import tts
 
@@ -27,7 +27,6 @@ logger = logging.getLogger(__name__)
 
 _USER_AGENT = "dianwo-desktop/0.1"
 _CHUNK_SIZE = 1024 * 256
-_HF_MIRROR = "https://hf-mirror.com"
 
 
 def _now() -> str:
@@ -172,8 +171,8 @@ class DownloadManager:
         try:
             if kind == "kokoro":
                 self._download_kokoro(precision)
-            elif kind == "stanza":
-                self._download_stanza(mirror)
+            elif kind == "spacy":
+                self._download_spacy(mirror)
             else:
                 raise ValueError(f"未知的模型类型：{kind}")
         except Exception as exc:  # noqa: BLE001 - reported through the job state
@@ -250,33 +249,29 @@ class DownloadManager:
         tts.reset()
 
     # ------------------------------------------------------------------ #
-    # Stanza
+    # spaCy
     # ------------------------------------------------------------------ #
-    def _download_stanza(self, mirror: bool) -> None:
-        self._update(stage="下载 Stanza 分词模型…", total=None, percent=None)
-        previous = os.environ.get("HF_ENDPOINT")
-        if mirror:
-            os.environ["HF_ENDPOINT"] = _HF_MIRROR
-        try:
-            download_stanza_models(progress=lambda message: self._update(stage=message))
-        finally:
-            if mirror:
-                if previous is None:
-                    os.environ.pop("HF_ENDPOINT", None)
-                else:
-                    os.environ["HF_ENDPOINT"] = previous
-        if not stanza_models_present():
-            raise RuntimeError("Stanza 模型下载后仍未找到模型文件，请检查网络后重试。")
-        self._update(stage="Stanza 分词模型已就绪")
+    def _download_spacy(self, mirror: bool) -> None:
+        self._update(stage="下载 spaCy 分词模型…", total=None, percent=None)
+        download_spacy_models(
+            progress=lambda message: self._update(stage=message),
+            mirror=mirror,
+            force=True,
+        )
+        if not spacy_models_present():
+            raise RuntimeError("spaCy 模型下载后仍未找到模型文件，请检查网络后重试。")
+        # A freshly downloaded pipeline has to be picked up by the next call.
+        chunker.reset()
+        self._update(stage="spaCy 分词模型已就绪")
 
 
 def delete_model(kind: str) -> None:
     """Remove a model's files from disk and unload it from memory."""
 
-    if kind == "stanza":
+    if kind == "spacy":
         chunker.reset()
-        shutil.rmtree(STANZA_DIR, ignore_errors=True)
-        STANZA_DIR.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(SPACY_DIR, ignore_errors=True)
+        SPACY_DIR.mkdir(parents=True, exist_ok=True)
         return
 
     if kind == "kokoro":

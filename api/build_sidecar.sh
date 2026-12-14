@@ -14,7 +14,8 @@ uv run pyinstaller \
   --name dianwo-backend \
   --collect-all kokoro_onnx \
   --collect-all espeakng_loader \
-  --collect-all stanza \
+  --collect-all spacy \
+  --collect-all thinc \
   entry.py
 
 TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"

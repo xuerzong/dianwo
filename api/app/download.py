@@ -3,8 +3,8 @@
 Examples::
 
     uv run dianwo-download kokoro --precision int8
-    uv run dianwo-download stanza
-    uv run stanza-tokenizer-download            # alias kept for familiarity
+    uv run dianwo-download spacy
+    uv run spacy-model-download                  # alias kept for familiarity
 """
 
 from __future__ import annotations
@@ -12,13 +12,13 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .chunker import download_stanza_models, stanza_models_present
+from .chunker import download_spacy_models, spacy_models_present
 from .config import (
     KOKORO_DIR,
     KOKORO_MODEL_FILES,
     KOKORO_RELEASE_URL,
     KOKORO_VOICES_FILE,
-    STANZA_DIR,
+    SPACY_DIR,
     human_size,
 )
 from .models import _download_file
@@ -66,19 +66,16 @@ def download_kokoro(precision: str, mirror: bool = False) -> int:
     return 0
 
 
-def download_stanza(mirror: bool = False) -> int:
-    print(f"下载 English Stanza 模型到 {STANZA_DIR}")
+def download_spacy(mirror: bool = False) -> int:
+    print(f"下载 English spaCy 模型到 {SPACY_DIR}")
     if mirror:
-        import os
-
-        os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
-        print("使用 Hugging Face 镜像：https://hf-mirror.com")
+        print("使用 GitHub 加速前缀：https://gh-proxy.com/")
     try:
-        download_stanza_models(progress=lambda message: print(f"  {message}"))
+        download_spacy_models(progress=lambda message: print(f"  {message}"), mirror=mirror)
     except Exception as exc:  # noqa: BLE001
         print(f"下载失败：{exc}", file=sys.stderr)
         return 1
-    if not stanza_models_present():
+    if not spacy_models_present():
         print("下载结束后仍未找到模型文件。", file=sys.stderr)
         return 1
     print("完成。")
@@ -98,22 +95,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     kokoro.add_argument("--mirror", action="store_true", help="保留参数，无实际作用")
 
-    stanza = subparsers.add_parser("stanza", help="下载 Stanford Stanza 分词模型")
-    stanza.add_argument("--mirror", action="store_true", help="使用 hf-mirror.com")
+    spacy = subparsers.add_parser("spacy", help="下载 spaCy 英文分词/依存模型")
+    spacy.add_argument("--mirror", action="store_true", help="使用 gh-proxy.com 加速")
 
     args = parser.parse_args(argv)
     if args.command == "kokoro":
         return download_kokoro(args.precision, args.mirror)
-    return download_stanza(args.mirror)
+    return download_spacy(args.mirror)
 
 
-def stanza_main(argv: list[str] | None = None) -> int:
+def spacy_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="下载 English Stanza 分词/依存模型（stanza-tokenizer-download）"
+        description="下载 English spaCy 分词/依存模型（spacy-model-download）"
     )
-    parser.add_argument("--mirror", action="store_true", help="使用 hf-mirror.com")
+    parser.add_argument("--mirror", action="store_true", help="使用 gh-proxy.com 加速")
     args = parser.parse_args(argv)
-    return download_stanza(args.mirror)
+    return download_spacy(args.mirror)
 
 
 if __name__ == "__main__":
