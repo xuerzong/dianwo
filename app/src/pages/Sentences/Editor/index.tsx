@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounce } from 'ahooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -16,6 +16,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { api, ApiError, wordsApi } from '@/api/client'
 import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
 import { HoverPopover } from '@/components/HoverPopover'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
 import type { Chunk, CreateSentencePayload, Word } from '@/types'
@@ -113,13 +114,8 @@ const SentenceEditorPage: React.FC = () => {
 
   const backTarget = sentence?.collection_id ?? defaultCollectionId
   const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'
-  const goBack = useCallback(() => {
-    if (isEditing && sentence) {
-      navigate(`/sentences/${sentence.id}`)
-    } else {
-      navigate(collectionPath)
-    }
-  }, [collectionPath, isEditing, navigate, sentence])
+  const detailPath = isEditing && sentence ? `/sentences/${sentence.id}` : collectionPath
+  const goBack = useGoBack(detailPath)
 
   useEffect(() => {
     if (loading) {
@@ -252,7 +248,7 @@ const SentenceEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['sentence', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
-        navigate(`/sentences/${id}`)
+        goBack()
       } else {
         navigate(startPractice ? `/practice/${id}` : collectionPath)
       }

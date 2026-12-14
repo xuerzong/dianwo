@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 /**
  * Go back in history, falling back to a fixed path when the page was opened
@@ -7,13 +7,13 @@ import { useLocation, useNavigate } from 'react-router-dom'
  */
 export const useGoBack = (fallback: string): (() => void) => {
   const navigate = useNavigate()
-  const location = useLocation()
 
   return useCallback(() => {
-    if (location.key !== 'default') {
+    const index = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (index > 0) {
       navigate(-1)
     } else {
-      navigate(fallback)
+      navigate(fallback, { replace: true })
     }
-  }, [fallback, location.key, navigate])
+  }, [fallback, navigate])
 }
