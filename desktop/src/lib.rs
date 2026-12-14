@@ -226,11 +226,6 @@ fn list_system_fonts() -> SystemFonts {
 }
 
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {name}! You've been greeted from Rust!")
-}
-
-#[tauri::command]
 fn backend_info(state: tauri::State<'_, BackendManager>) -> BackendInfo {
     state.info()
 }
@@ -707,7 +702,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
-            greet,
             backend_info,
             restart_backend,
             list_system_fonts
