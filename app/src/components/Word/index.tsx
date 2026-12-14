@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { prepareWords } from '@/utils'
 import s from './index.module.less'
 
 interface WordInputProps {
@@ -26,13 +27,16 @@ export const WordInput: React.FC<WordInputProps> = ({
     {
       input: string
       answer: string
+      display: string
+      leading: string
+      trailing: string
       status: 'error' | 'pending'
     }[]
   >([])
   const valuesRef = useRef(values)
 
   const wordParts = useMemo(() => {
-    return word.split(' ').filter(Boolean)
+    return prepareWords(word)
   }, [word])
 
   const answerArr = wordParts
@@ -41,7 +45,10 @@ export const WordInput: React.FC<WordInputProps> = ({
   useEffect(() => {
     const next = answerArr.map((an) => ({
       input: '',
-      answer: an,
+      answer: an.target,
+      display: an.display,
+      leading: an.leading,
+      trailing: an.trailing,
       status: 'pending' as const,
     }))
     valuesRef.current = next
@@ -89,20 +96,13 @@ export const WordInput: React.FC<WordInputProps> = ({
         }))
         updateValues(next)
 
-        const wordIsError = next.find(
-          (item) => wordParts.includes(item.answer) && item.status === 'error'
-        )
+        const wordIsError = next.some((item) => item.status === 'error')
         if (wordIsError) {
           onWordError?.()
           onError?.()
           return
         }
-        const hasError = next.some((item) => item.status !== 'pending')
-        if (hasError) {
-          onError?.()
-        } else {
-          setTimeout(() => onSuccess?.())
-        }
+        setTimeout(() => onSuccess?.())
         return
       }
 
@@ -148,16 +148,19 @@ export const WordInput: React.FC<WordInputProps> = ({
       <div className={s.WordList}>
         {values.map((v, index) => {
           return (
-            <div
-              className={s.Word}
-              data-status={v.status}
-              {...(index === activeIndex && { 'data-active': '' })}
-              {...(v.answer === word && { 'data-word': '' })}
-              {...(showAnswer && { 'data-show': '' })}
-              key={`${index}_${submitCount}`}
-            >
-              <span className={s.WordInput}>{v.input}</span>
-              <span className={s.WordAnswer}>{v.answer}</span>
+            <div className={s.WordItem} key={`${index}_${submitCount}`}>
+              {v.leading && <span className={s.WordPunct}>{v.leading}</span>}
+              <div
+                className={s.Word}
+                data-status={v.status}
+                {...(index === activeIndex && { 'data-active': '' })}
+                {...(v.answer === word && { 'data-word': '' })}
+                {...(showAnswer && { 'data-show': '' })}
+              >
+                <span className={s.WordInput}>{v.input}</span>
+                <span className={s.WordAnswer}>{v.display}</span>
+              </div>
+              {v.trailing && <span className={s.WordPunct}>{v.trailing}</span>}
             </div>
           )
         })}

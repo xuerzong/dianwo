@@ -9,6 +9,7 @@ export const sleep = (ms: number): Promise<void> =>
 export interface PracticeWord {
   target: string
   display: string
+  leading: string
   trailing: string
 }
 
@@ -28,7 +29,8 @@ export const prepareWords = (text: string): PracticeWord[] => {
     words.push({
       target: normalized.toLowerCase(),
       display: normalized,
-      trailing: `${leading}${trailing}`,
+      leading,
+      trailing,
     })
   }
   return words
