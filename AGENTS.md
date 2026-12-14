@@ -78,6 +78,38 @@ const formatDate = (value: Date): string => {
 
 - 不使用 `function` 声明。
 - 组件、hooks、工具函数、事件回调、数组方法回调等均使用箭头函数。
+- 调用函数时直接调用，不要使用 `void` 操作符包裹：
+
+```tsx
+// 正确
+onClick={() => handleSave()}
+useEffect(() => {
+  load()
+}, [load])
+
+// 错误
+onClick={() => void handleSave()}
+useEffect(() => {
+  void load()
+}, [load])
+```
+
+- 所有 `if` / `else` 必须使用大括号，即使只有一行：
+
+```ts
+// 正确
+if (value) {
+  return value
+} else {
+  return fallback
+}
+
+// 错误
+if (value) return value
+else return fallback
+```
+
+- 不允许省略大括号的单行分支。
 
 ### React 组件类型
 
@@ -117,6 +149,25 @@ const Card: React.FC<React.PropsWithChildren<CardProps>> = ({ title, children })
 ```ts
 import type { Word } from '@/types'
 ```
+
+### 数据请求
+
+所有前后端请求统一使用 React Query（`@tanstack/react-query`）：
+
+- 读取数据使用 `useQuery`，不要直接在组件或 `useEffect` 中调用 API 获取数据。
+- 写入、更新、删除使用 `useMutation`。
+- 查询使用稳定的 `queryKey` 数组，例如：
+
+```ts
+const wordsQuery = useQuery({
+  queryKey: ['words', collectionId],
+  queryFn: () => wordsApi.list({ collection_id: collectionId }),
+})
+```
+
+- 变更成功后通过 `queryClient.invalidateQueries` 或 `queryClient.setQueryData` 更新相关数据。
+- API 请求函数统一放在 `src/api/` 中，由 React Query hook 调用。
+- 不要在业务组件里直接写 `fetch`；确需底层请求时也应由 query/mutation 包装。
 
 ### 其他约定
 
