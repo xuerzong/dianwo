@@ -1,7 +1,8 @@
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, AlertCircle, LoaderCircle, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
 import { Button, CommandSelect, Field, Input, Textarea } from '@dianwo/ui'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
@@ -9,7 +10,6 @@ import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
 import type {
-  Collection,
   SentenceLLMConfig,
   WordCollocation,
   WordExample,
@@ -34,13 +34,17 @@ const mergeExamples = (
   incoming: WordExample[],
   overwrite: boolean
 ): WordExample[] => {
-  if (overwrite) return incoming
+  if (overwrite) {
+    return incoming
+  }
   const seen = new Set(existing.map((example) => example.sentence.trim().toLowerCase()))
   return [
     ...existing,
     ...incoming.filter((example) => {
       const key = example.sentence.trim().toLowerCase()
-      if (seen.has(key)) return false
+      if (seen.has(key)) {
+        return false
+      }
       seen.add(key)
       return true
     }),
@@ -65,18 +69,33 @@ const WordEditorPage: React.FC = () => {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
+  const location = useLocation()
   const isEditing = id !== undefined
   const wordId = Number(id)
+  const draft = useRef(
+    location.state as {
+      word?: string
+      meaning?: string
+      kind?: WordKind
+      collectionId?: number | null
+      addToCard?: boolean
+    } | null
+  ).current
+  const createDraft = !isEditing ? draft : null
   const collectionParam = Number(searchParams.get('collection'))
-  const defaultCollectionId =
-    Number.isFinite(collectionParam) && collectionParam > 0 ? String(collectionParam) : ''
-  const kindParam: WordKind = searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
+  const defaultCollectionId = createDraft?.collectionId
+    ? String(createDraft.collectionId)
+    : Number.isFinite(collectionParam) && collectionParam > 0
+      ? String(collectionParam)
+      : ''
+  const kindParam: WordKind =
+    createDraft?.kind === 'phrase' || searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
   const { settings } = useApp()
   const { openSettings } = useSettingsModal()
 
-  const [word, setWord] = useState('')
+  const [word, setWord] = useState(createDraft?.word ?? '')
   const [phonetic, setPhonetic] = useState('')
-  const [meaning, setMeaning] = useState('')
+  const [meaning, setMeaning] = useState(createDraft?.meaning ?? '')
   const [kind, setKind] = useState<WordKind>(kindParam)
   const [inflections, setInflections] = useState<WordInflection[]>([])
   const [collocations, setCollocations] = useState<WordCollocation[]>([])
@@ -84,13 +103,32 @@ const WordEditorPage: React.FC = () => {
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
   const [generateOpen, setGenerateOpen] = useState(false)
-  const [collections, setCollections] = useState<Collection[]>([])
   const [collectionId, setCollectionId] = useState(defaultCollectionId)
-  const [loading, setLoading] = useState(isEditing)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [generating, setGenerating] = useState(false)
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+
+  const wordQuery = useQuery({
+    queryKey: ['word', wordId],
+    queryFn: () => wordsApi.get(wordId),
+    enabled: isEditing && Number.isFinite(wordId),
+    retry: false,
+  })
+  const collectionsQuery = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => api.listCollections(),
+  })
+  const collections = collectionsQuery.data ?? []
+  const loading = Boolean(isEditing && wordQuery.isLoading)
+  const loadError = isEditing
+    ? !Number.isFinite(wordId)
+      ? t('words.loadFailed', { message: t('common.unknown') })
+      : wordQuery.isError
+        ? t('words.loadFailed', {
+            message:
+              wordQuery.error instanceof Error ? wordQuery.error.message : t('common.unknown'),
+          })
+        : null
+    : null
 
   const llm = useMemo<SentenceLLMConfig | null>(() => {
     const base_url = settings.llmBaseUrl.trim()
@@ -100,62 +138,19 @@ const WordEditorPage: React.FC = () => {
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
 
   useEffect(() => {
-    let cancelled = false
-    api
-      .listCollections()
-      .then((items) => {
-        if (!cancelled) setCollections(items)
-      })
-      .catch(() => {
-        if (!cancelled) setCollections([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!isEditing) {
-      setLoading(false)
+    const next = wordQuery.data
+    if (!next) {
       return
     }
-    if (!Number.isFinite(wordId)) {
-      setLoading(false)
-      setLoadError(t('words.loadFailed', { message: t('common.unknown') }))
-      return
-    }
-
-    let cancelled = false
-    setLoading(true)
-    setLoadError(null)
-    wordsApi
-      .get(wordId)
-      .then((next) => {
-        if (cancelled) return
-        setWord(next.display)
-        setPhonetic(next.phonetic ?? '')
-        setMeaning(next.meaning ?? '')
-        setKind(next.kind)
-        setInflections(next.inflections)
-        setCollocations(next.collocations.map(normalizeCollocation))
-        setExamples(next.examples)
-        setCollectionId(next.collection_id ? String(next.collection_id) : '')
-        setLoading(false)
-      })
-      .catch((nextError) => {
-        if (cancelled) return
-        setLoadError(
-          t('words.loadFailed', {
-            message: nextError instanceof Error ? nextError.message : t('common.unknown'),
-          })
-        )
-        setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [isEditing, t, wordId])
+    setWord(next.display)
+    setPhonetic(next.phonetic ?? '')
+    setMeaning(next.meaning ?? '')
+    setKind(next.kind)
+    setInflections(next.inflections)
+    setCollocations(next.collocations.map(normalizeCollocation))
+    setExamples(next.examples)
+    setCollectionId(next.collection_id ? String(next.collection_id) : '')
+  }, [wordQuery.data])
 
   const goBack = useCallback(() => {
     if (isEditing && Number.isFinite(wordId)) {
@@ -165,27 +160,28 @@ const WordEditorPage: React.FC = () => {
     navigate(collectionId ? `/collections/${collectionId}` : '/collections')
   }, [isEditing, navigate, wordId])
 
-  const generate = async (options: WordGenerateOptions) => {
-    const target = word.trim()
-    if (!target) {
-      setError(t('words.needWord'))
-      return
-    }
-    if (!llm) {
-      setError(t('words.llmRequired'))
-      return
-    }
-    setGenerating(true)
-    try {
-      const details = await wordsApi.preview({
-        word: target,
+  const generateMutation = useMutation({
+    mutationFn: async (options: WordGenerateOptions) => {
+      if (!llm) {
+        throw new Error(t('words.llmRequired'))
+      }
+      return wordsApi.preview({
+        word: word.trim(),
         llm,
         kind,
         options,
       })
-      if (options.phonetic) setPhonetic(details.phonetic ?? '')
-      if (options.meaning) setMeaning(details.meaning ?? '')
-      if (options.inflections) setInflections(details.inflections)
+    },
+    onSuccess: (details, options) => {
+      if (options.phonetic) {
+        setPhonetic(details.phonetic ?? '')
+      }
+      if (options.meaning) {
+        setMeaning(details.meaning ?? '')
+      }
+      if (options.inflections) {
+        setInflections(details.inflections)
+      }
       if (options.collocations) {
         const generated = details.collocations.map(normalizeCollocation)
         setCollocations((previous) => {
@@ -200,7 +196,9 @@ const WordEditorPage: React.FC = () => {
             )
             if (existing) {
               existing.examples = mergeExamples(existing.examples, item.examples, false)
-              if (!existing.meaning && item.meaning) existing.meaning = item.meaning
+              if (!existing.meaning && item.meaning) {
+                existing.meaning = item.meaning
+              }
             } else {
               next.push(item)
             }
@@ -214,18 +212,81 @@ const WordEditorPage: React.FC = () => {
         )
       }
       setError(null)
-    } catch (nextError) {
+    },
+    onError: (nextError) => {
       setError(
         t('words.generateFailed', {
           message: nextError instanceof Error ? nextError.message : t('common.unknown'),
         })
       )
-    } finally {
-      setGenerating(false)
+    },
+  })
+  const generating = generateMutation.isPending
+
+  const generate = (options: WordGenerateOptions) => {
+    if (!word.trim()) {
+      setError(t('words.needWord'))
+      return
     }
+    if (!llm) {
+      setError(t('words.llmRequired'))
+      return
+    }
+    generateMutation.mutate(options)
   }
 
-  const save = async () => {
+  const saveMutation = useMutation({
+    mutationFn: async ({
+      target,
+      payload,
+    }: {
+      target: string
+      payload: {
+        phonetic: string | null
+        meaning: string | null
+        inflections: WordInflection[]
+        collocations: WordCollocation[]
+        examples: WordExample[]
+        collection_id: number | null
+      }
+    }) => {
+      if (isEditing) {
+        await wordsApi.update(wordId, payload)
+        if (draft?.addToCard) {
+          await wordsApi.addCard(wordId)
+        }
+        return wordId
+      }
+      const created = await wordsApi.create({
+        word: target,
+        ...payload,
+        kind,
+      })
+      return created.id
+    },
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ['words'] })
+      queryClient.invalidateQueries({ queryKey: ['word', id] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      if (isEditing) {
+        navigate(`/words/${wordId}`)
+      } else if (collectionId) {
+        navigate(`/collections/${collectionId}`)
+      } else {
+        navigate(`/words/${id}`)
+      }
+    },
+    onError: (nextError) => {
+      setError(
+        t(isEditing ? 'words.saveFailed' : 'words.addFailed', {
+          message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+        })
+      )
+    },
+  })
+  const saving = saveMutation.isPending
+
+  const save = () => {
     const target = word.trim()
     if (!target) {
       setError(t('words.needWord'))
@@ -259,45 +320,18 @@ const WordEditorPage: React.FC = () => {
       }))
       .filter((item) => item.sentence)
 
-    setSaving(true)
     setError(null)
-    try {
-      if (isEditing) {
-        await wordsApi.update(wordId, {
-          phonetic: phonetic.trim() || null,
-          meaning: meaning.trim() || null,
-          inflections: cleanedInflections,
-          collocations: cleanedCollocations,
-          examples: cleanedExamples,
-          collection_id: collectionId ? Number(collectionId) : null,
-        })
-        navigate(`/words/${wordId}`)
-        return
-      }
-      const created = await wordsApi.create({
-        word: target,
+    saveMutation.mutate({
+      target,
+      payload: {
         phonetic: phonetic.trim() || null,
         meaning: meaning.trim() || null,
         inflections: cleanedInflections,
         collocations: cleanedCollocations,
         examples: cleanedExamples,
-        kind,
         collection_id: collectionId ? Number(collectionId) : null,
-      })
-      if (collectionId) {
-        navigate(`/collections/${collectionId}`)
-      } else {
-        navigate(`/words/${created.id}`)
-      }
-    } catch (nextError) {
-      setError(
-        t(isEditing ? 'words.saveFailed' : 'words.addFailed', {
-          message: nextError instanceof Error ? nextError.message : t('common.unknown'),
-        })
-      )
-    } finally {
-      setSaving(false)
-    }
+      },
+    })
   }
 
   const updateInflection = (index: number, patch: Partial<WordInflection>) => {
@@ -751,7 +785,7 @@ const WordEditorPage: React.FC = () => {
                 variant="primary"
                 loading={saving}
                 disabled={!word.trim()}
-                onClick={() => void save()}
+                onClick={() => save()}
               >
                 {!saving && <Save size={15} />}
                 {saving ? t('words.saving') : isEditing ? t('words.saveChanges') : t('words.save')}
@@ -768,7 +802,7 @@ const WordEditorPage: React.FC = () => {
         options={generateOptions}
         onConfirm={(options) => {
           setGenerateOptions(options)
-          void generate(options)
+          generate(options)
         }}
       />
     </div>

@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
 import s from './index.module.less'
-import { FaCheck, FaPlus } from 'react-icons/fa6'
+import { FaCheck, FaEye, FaPlus } from 'react-icons/fa6'
+import { useTranslate } from '@/services/i18n'
 
 interface HoverPopoverProps {
   actionLabel: string
@@ -9,6 +10,8 @@ interface HoverPopoverProps {
   loading?: boolean
   done?: boolean
   block?: boolean
+  viewLabel?: string
+  onView?: () => void
 }
 
 export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> = ({
@@ -17,8 +20,11 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
   loading = false,
   done = false,
   block = false,
+  viewLabel,
+  onView,
   children,
 }) => {
+  const t = useTranslate()
   const [open, setOpen] = useState(false)
   const timer = useRef<number | null>(null)
 
@@ -71,7 +77,9 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
           <div
             className={s.SelectItem}
             onClick={(event) => {
-              if (loading) return
+              if (loading || done) {
+                return
+              }
               event.stopPropagation()
               onAction()
             }}
@@ -80,6 +88,19 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
             {done ? <FaCheck /> : <FaPlus />}
             {actionLabel}
           </div>
+          {done && onView && (
+            <div
+              className={s.SelectItem}
+              onClick={(event) => {
+                event.stopPropagation()
+                setOpen(false)
+                onView()
+              }}
+            >
+              <FaEye />
+              {viewLabel ?? t('common.view')}
+            </div>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

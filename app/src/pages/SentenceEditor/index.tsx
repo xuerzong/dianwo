@@ -1,5 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useDebounce } from 'ahooks'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
   ArrowLeft,
@@ -10,15 +12,13 @@ import {
   Scissors,
   Waypoints,
 } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { toast } from 'sonner'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError, wordsApi } from '@/api/client'
 import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
-import type { Chunk, ChunkResponse, Collection, Sentence } from '@/types'
+import type { Chunk, CreateSentencePayload, Word } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
 import s from './index.module.less'
 
@@ -36,6 +36,17 @@ const SentenceEditorPage: React.FC = () => {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const draft = useRef(
+    location.state as {
+      text?: string
+      translation?: string
+      collectionId?: number | null
+      manual?: boolean
+      addToCard?: boolean
+      skipLlm?: boolean
+    } | null
+  ).current
   const isEditing = id !== undefined
   const sentenceId = Number(id)
   const collectionParam = searchParams.get('collection')
@@ -46,25 +57,52 @@ const SentenceEditorPage: React.FC = () => {
   const { models, modelsLoading, settings } = useApp()
   const stanzaReady = models?.stanza.available ?? false
 
-  const [sentence, setSentence] = useState<Sentence | null>(null)
-  const [loading, setLoading] = useState(isEditing)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  const [text, setText] = useState('')
-  const [translation, setTranslation] = useState('')
-  const [collections, setCollections] = useState<Collection[]>([])
+  const queryClient = useQueryClient()
+  const [text, setText] = useState(draft?.text ?? '')
+  const [translation, setTranslation] = useState(draft?.translation ?? '')
   const [collectionId, setCollectionId] = useState('')
-  const [manualMode, setManualMode] = useState(false)
-  const [manualText, setManualText] = useState('')
-  const [preview, setPreview] = useState<ChunkResponse | null>(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const [manualMode, setManualMode] = useState(Boolean(draft?.manual))
+  const [manualText, setManualText] = useState(draft?.manual ? (draft?.text ?? '') : '')
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [addedChunks, setAddedChunks] = useState<Set<string>>(new Set())
-  const [loadingChunk, setLoadingChunk] = useState<string | null>(null)
-  const [pendingChunk, setPendingChunk] = useState<Chunk | null>(null)
-  const previewSequence = useRef(0)
+
+  const sentenceQuery = useQuery({
+    queryKey: ['sentence', sentenceId],
+    queryFn: () => api.getSentence(sentenceId),
+    enabled: isEditing && Number.isFinite(sentenceId),
+    retry: false,
+  })
+  const collectionsQuery = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => api.listCollections(),
+  })
+  const wordsQuery = useQuery({
+    queryKey: ['words'],
+    queryFn: () => wordsApi.list(),
+  })
+  const sentence = sentenceQuery.data ?? null
+  const loading = isEditing && sentenceQuery.isLoading
+  const loadError = isEditing
+    ? !Number.isFinite(sentenceId)
+      ? t('practice.notFound')
+      : sentenceQuery.isError
+        ? sentenceQuery.error instanceof ApiError
+          ? sentenceQuery.error.message
+          : t('library.loadFailed', {
+              message:
+                sentenceQuery.error instanceof Error
+                  ? sentenceQuery.error.message
+                  : t('common.unknown'),
+            })
+        : null
+    : null
+  const collections = collectionsQuery.data ?? []
+  const wordIndex = useMemo(
+    () =>
+      new Map<string, Word>(
+        (wordsQuery.data ?? []).map((item) => [item.display.toLowerCase(), item])
+      ),
+    [wordsQuery.data]
+  )
 
   const llmConfig = useMemo(() => {
     const base_url = settings.llmBaseUrl.trim()
@@ -80,256 +118,184 @@ const SentenceEditorPage: React.FC = () => {
   }, [collectionPath, navigate])
 
   useEffect(() => {
-    if (!isEditing) {
-      setSentence(null)
-      setLoading(false)
-      setLoadError(null)
+    if (loading) {
       return
     }
-
-    if (!Number.isFinite(sentenceId)) {
-      setSentence(null)
-      setLoading(false)
-      setLoadError(t('practice.notFound'))
+    if (isEditing && !sentence) {
       return
     }
-
-    let cancelled = false
-    setLoading(true)
-    setLoadError(null)
-
-    api
-      .getSentence(sentenceId)
-      .then((next) => {
-        if (cancelled) return
-        setSentence(next)
-        setLoading(false)
-      })
-      .catch((error) => {
-        if (cancelled) return
-        setSentence(null)
-        setLoadError(
-          error instanceof ApiError
-            ? error.message
-            : t('library.loadFailed', {
-                message: error instanceof Error ? error.message : t('common.unknown'),
-              })
-        )
-        setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [isEditing, sentenceId, t])
-
-  useEffect(() => {
-    let cancelled = false
-    api
-      .listCollections()
-      .then((items) => {
-        if (!cancelled) setCollections(items)
-      })
-      .catch(() => {
-        if (!cancelled) setCollections([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    if (loading) return
-    if (isEditing && !sentence) return
 
     const manualChunks = sentence?.chunks ?? []
     const isManualSentence =
       manualChunks.length > 0 && manualChunks.every((chunk) => chunk.role === 'manual')
 
-    setText(sentence?.text ?? '')
-    setTranslation(sentence?.translation ?? '')
+    const draftCollectionId = !isEditing ? draft?.collectionId : null
+    setText(sentence?.text ?? draft?.text ?? '')
+    setTranslation(sentence?.translation ?? draft?.translation ?? '')
     setCollectionId(
       sentence
         ? sentence.collection_id
           ? String(sentence.collection_id)
           : ''
-        : defaultCollectionId
-          ? String(defaultCollectionId)
+        : draftCollectionId
+          ? String(draftCollectionId)
+          : defaultCollectionId
+            ? String(defaultCollectionId)
+            : ''
+    )
+    setManualMode(sentence ? isManualSentence : Boolean(draft?.manual))
+    setManualText(
+      sentence
+        ? isManualSentence
+          ? manualChunks.map((chunk) => chunk.text).join('\n')
+          : ''
+        : draft?.manual
+          ? (draft?.text ?? '')
           : ''
     )
-    setManualMode(isManualSentence)
-    setManualText(isManualSentence ? manualChunks.map((chunk) => chunk.text).join('\n') : '')
-    setPreview(null)
-    setPreviewError(null)
     setSaveError(null)
-    setSaving(false)
-    setPreviewLoading(false)
-    previewSequence.current += 1
-  }, [defaultCollectionId, isEditing, loading, sentence])
+  }, [defaultCollectionId, draft, isEditing, loading, sentence])
 
-  useEffect(() => {
-    if (loading) return
+  const debouncedText = useDebounce(text, { wait: 420 })
+  const debouncedManualText = useDebounce(manualText, { wait: 420 })
+  const previewText = debouncedText.trim()
+  const previewParts = useMemo(
+    () => (manualMode ? parseManualParts(debouncedManualText) : null),
+    [debouncedManualText, manualMode]
+  )
+  const previewEnabled =
+    !loading &&
+    Boolean(previewText) &&
+    previewText.length <= MAX_TEXT_LENGTH &&
+    (!manualMode || (previewParts?.length ?? 0) > 0) &&
+    (manualMode || stanzaReady)
+  const previewQuery = useQuery({
+    queryKey: ['chunk-preview', previewText, manualMode, manualMode ? previewParts : null],
+    queryFn: () => api.previewChunks(previewText, previewParts),
+    enabled: previewEnabled,
+    retry: false,
+  })
+  const preview = previewQuery.data ?? null
+  const previewLoading = previewQuery.isFetching
+  const previewError = !previewText
+    ? null
+    : previewText.length > MAX_TEXT_LENGTH
+      ? t('library.sentenceTooLong')
+      : manualMode && (previewParts?.length ?? 0) === 0
+        ? null
+        : !manualMode && !stanzaReady
+          ? null
+          : previewQuery.isError
+            ? previewQuery.error instanceof ApiError
+              ? previewQuery.error.message
+              : t('library.previewError', {
+                  message:
+                    previewQuery.error instanceof Error
+                      ? previewQuery.error.message
+                      : t('common.unknown'),
+                })
+            : null
+
+  const openChunkDraft = (chunk: Chunk) => {
+    if (!sentence) {
+      return
+    }
+    const existing = wordIndex.get(chunk.text.trim().toLowerCase())
+    if (existing) {
+      if (existing.state === 'unadded') {
+        navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
+      }
+      return
+    }
+    navigate('/words/new', {
+      state: {
+        word: chunk.text,
+        kind: 'phrase',
+        meaning: chunk.translation ?? '',
+        collectionId: sentence.collection_id ?? defaultCollectionId,
+      },
+    })
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: async ({
+      payload,
+      startPractice,
+    }: {
+      payload: CreateSentencePayload
+      startPractice: boolean
+    }) => {
+      if (isEditing && sentence) {
+        await api.updateSentence(sentence.id, payload)
+        if (draft?.addToCard) {
+          await api.addSentenceCard(sentence.id)
+        }
+        return { id: sentence.id, startPractice: false }
+      }
+
+      const created = await api.createSentence({
+        ...payload,
+        voice: settings.voice,
+        speed: settings.speed,
+      })
+      if (draft?.addToCard) {
+        await api.addSentenceCard(created.id)
+      }
+      return { id: created.id, startPractice }
+    },
+    onSuccess: ({ id, startPractice }) => {
+      queryClient.invalidateQueries({ queryKey: ['sentences'] })
+      queryClient.invalidateQueries({ queryKey: ['sentence', id] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      if (isEditing) {
+        navigate(collectionPath)
+      } else {
+        navigate(startPractice ? `/practice/${id}` : collectionPath)
+      }
+    },
+    onError: (error) => {
+      setSaveError(
+        error instanceof ApiError
+          ? error.message
+          : t('library.createFailed', {
+              message: error instanceof Error ? error.message : t('common.unknown'),
+            })
+      )
+    },
+  })
+  const saving = saveMutation.isPending
+
+  const handleSave = (startPractice: boolean) => {
     const trimmed = text.trim()
-    const sequence = ++previewSequence.current
-
     if (!trimmed) {
-      setPreview(null)
-      setPreviewError(null)
-      setPreviewLoading(false)
+      setSaveError(t('library.needText'))
       return
     }
     if (trimmed.length > MAX_TEXT_LENGTH) {
-      setPreview(null)
-      setPreviewError(t('library.sentenceTooLong'))
-      setPreviewLoading(false)
+      setSaveError(t('library.sentenceTooLong'))
       return
     }
     const manualParts = manualMode ? parseManualParts(manualText) : null
-    if (manualMode && (manualParts?.length ?? 0) === 0) {
-      setPreview(null)
-      setPreviewError(null)
-      setPreviewLoading(false)
-      return
-    }
-    if (!manualMode && !stanzaReady) {
-      setPreview(null)
-      setPreviewError(null)
-      setPreviewLoading(false)
+    if (manualMode && (!manualParts || manualParts.length === 0)) {
+      setSaveError(t('library.manualEmpty'))
       return
     }
 
-    setPreviewLoading(true)
-    const timer = window.setTimeout(() => {
-      api
-        .previewChunks(trimmed, manualParts)
-        .then((result) => {
-          if (previewSequence.current !== sequence) return
-          setPreview(result)
-          setPreviewError(null)
-        })
-        .catch((error) => {
-          if (previewSequence.current !== sequence) return
-          setPreview(null)
-          setPreviewError(
-            error instanceof ApiError
-              ? error.message
-              : t('library.previewError', {
-                  message: error instanceof Error ? error.message : t('common.unknown'),
-                })
-          )
-        })
-        .finally(() => {
-          if (previewSequence.current === sequence) setPreviewLoading(false)
-        })
-    }, 420)
-
-    return () => window.clearTimeout(timer)
-  }, [loading, manualMode, manualText, stanzaReady, t, text])
-
-  const addChunkCard = async (chunk: Chunk) => {
-    if (!sentence) return
-    const text = chunk.text.trim()
-    if (!text) return
-    setLoadingChunk(text)
-    try {
-      const candidates = await wordsApi.list({ query: text })
-      let word =
-        candidates.find((item) => item.display.toLowerCase() === text.toLowerCase()) ?? null
-      if (!word) {
-        word = await wordsApi.create({
-          word: text,
-          kind: 'phrase',
-          meaning: chunk.translation ?? null,
-          collection_id: sentence.collection_id ?? defaultCollectionId,
-        })
-      }
-      await wordsApi.addCard(word.id)
-      setAddedChunks((previous) => new Set(previous).add(text))
-      toast.success(t('card.addedToast'))
-    } catch (error) {
-      toast.error(
-        t('card.addFailed', {
-          message: error instanceof Error ? error.message : t('common.unknown'),
-        })
-      )
-    } finally {
-      setLoadingChunk(null)
+    const textChanged = Boolean(sentence) && trimmed !== sentence?.text
+    const translationUntouched =
+      Boolean(sentence) && translation.trim() === (sentence?.translation ?? '').trim()
+    const autoTranslate = textChanged && translationUntouched && llmConfig !== null
+    const payload: CreateSentencePayload = {
+      text: trimmed,
+      translation: autoTranslate ? null : translation.trim() || null,
+      collection_id: collectionId ? Number(collectionId) : null,
+      llm: draft?.skipLlm ? null : llmConfig,
+      chunks: manualParts && manualParts.length > 0 ? manualParts : null,
     }
+
+    setSaveError(null)
+    saveMutation.mutate({ payload, startPractice })
   }
-
-  const handleSave = useCallback(
-    async (startPractice: boolean) => {
-      const trimmed = text.trim()
-      if (!trimmed) {
-        setSaveError(t('library.needText'))
-        return
-      }
-      if (trimmed.length > MAX_TEXT_LENGTH) {
-        setSaveError(t('library.sentenceTooLong'))
-        return
-      }
-      const manualParts = manualMode ? parseManualParts(manualText) : null
-      if (manualMode && (!manualParts || manualParts.length === 0)) {
-        setSaveError(t('library.manualEmpty'))
-        return
-      }
-
-      setSaving(true)
-      setSaveError(null)
-
-      try {
-        const textChanged = Boolean(sentence) && trimmed !== sentence?.text
-        const translationUntouched =
-          Boolean(sentence) && translation.trim() === (sentence?.translation ?? '').trim()
-        const autoTranslate = textChanged && translationUntouched && llmConfig !== null
-        const payload = {
-          text: trimmed,
-          translation: autoTranslate ? null : translation.trim() || null,
-          collection_id: collectionId ? Number(collectionId) : null,
-          llm: llmConfig,
-          chunks: manualParts && manualParts.length > 0 ? manualParts : null,
-        }
-
-        if (isEditing && sentence) {
-          await api.updateSentence(sentence.id, payload)
-          navigate(collectionPath)
-          return
-        }
-
-        const created = await api.createSentence({
-          ...payload,
-          voice: settings.voice,
-          speed: settings.speed,
-        })
-        navigate(startPractice ? `/practice/${created.id}` : collectionPath)
-      } catch (error) {
-        setSaveError(
-          error instanceof ApiError
-            ? error.message
-            : t('library.createFailed', {
-                message: error instanceof Error ? error.message : t('common.unknown'),
-              })
-        )
-      } finally {
-        setSaving(false)
-      }
-    },
-    [
-      collectionId,
-      isEditing,
-      llmConfig,
-      manualMode,
-      manualText,
-      collectionPath,
-      navigate,
-      sentence,
-      settings.speed,
-      settings.voice,
-      t,
-      text,
-      translation,
-    ]
-  )
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
   const hiddenUnits = preview ? Math.max(0, preview.units.length - previewUnits.length) : 0
@@ -392,7 +358,9 @@ const SentenceEditorPage: React.FC = () => {
                   placeholder={t('library.textPlaceholder')}
                   onChange={(event) => {
                     setText(event.target.value)
-                    if (manualMode) setManualText('')
+                    if (manualMode) {
+                      setManualText('')
+                    }
                   }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -497,7 +465,8 @@ const SentenceEditorPage: React.FC = () => {
                     <div className={s.ChunkList}>
                       {preview.chunks.map((chunk) => {
                         const text = chunk.text.trim()
-                        const added = addedChunks.has(text)
+                        const entry = wordIndex.get(text.toLowerCase())
+                        const added = entry !== undefined && entry.state !== 'unadded'
                         return (
                           <span key={chunk.index} className={s.ChunkPill}>
                             <span className={s.ChunkRole}>{chunk.role_label}</span>
@@ -505,8 +474,8 @@ const SentenceEditorPage: React.FC = () => {
                               <HoverPopover
                                 actionLabel={added ? t('card.added') : t('card.addToCard')}
                                 done={added}
-                                loading={loadingChunk === text}
-                                onAction={() => setPendingChunk(chunk)}
+                                onAction={() => openChunkDraft(chunk)}
+                                onView={entry ? () => navigate(`/words/${entry.id}`) : undefined}
                               >
                                 <span>{chunk.text}</span>
                               </HoverPopover>
@@ -589,22 +558,6 @@ const SentenceEditorPage: React.FC = () => {
           </>
         )}
       </div>
-
-      <ConfirmDialog
-        open={pendingChunk !== null}
-        title={t('card.confirmAddTitle')}
-        description={t('card.confirmAddDesc', { text: pendingChunk?.text ?? '' })}
-        confirmLabel={t('card.confirmAdd')}
-        busy={loadingChunk !== null}
-        onCancel={() => setPendingChunk(null)}
-        onConfirm={() => {
-          const run = async () => {
-            if (pendingChunk) await addChunkCard(pendingChunk)
-            setPendingChunk(null)
-          }
-          void run()
-        }}
-      />
     </div>
   )
 }
