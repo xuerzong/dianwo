@@ -1,5 +1,8 @@
 """Command line model downloads.
 
+The spaCy pipeline is bundled into the sidecar and the Kokoro voices ship inside
+the desktop app, so this CLI only exists for building and local development.
+
 Examples::
 
     uv run dianwo-download kokoro --precision int8
@@ -9,6 +12,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from .config import (
     KOKORO_DIR,
@@ -17,7 +25,76 @@ from .config import (
     KOKORO_VOICES_FILE,
     human_size,
 )
-from .models import _download_file
+
+_USER_AGENT = "dianwo-desktop/0.1"
+_CHUNK_SIZE = 1024 * 256
+
+
+def _download_file(
+    url: str,
+    destination: Path,
+    progress: Callable[[int, int | None], None],
+    *,
+    timeout: float = 60.0,
+) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_file():
+        size = destination.stat().st_size
+        progress(size, size)
+        return
+
+    temporary = destination.with_name(destination.name + ".part")
+    offset = temporary.stat().st_size if temporary.is_file() else 0
+
+    headers = {"User-Agent": _USER_AGENT}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
+
+    try:
+        response = urlopen(Request(url, headers=headers), timeout=timeout)
+    except HTTPError as exc:
+        if exc.code == 416 and offset:
+            temporary.replace(destination)
+            progress(destination.stat().st_size, destination.stat().st_size)
+            return
+        raise
+
+    with response:
+        status = getattr(response, "status", 200)
+        if offset and status != 206:
+            offset = 0
+            mode = "wb"
+        else:
+            mode = "ab" if offset else "wb"
+
+        content_length = response.headers.get("Content-Length")
+        try:
+            remaining = int(content_length) if content_length else None
+        except ValueError:
+            remaining = None
+        total = offset + remaining if remaining is not None else None
+
+        downloaded = offset
+        last_update = 0.0
+        with temporary.open(mode) as handle:
+            while True:
+                chunk = response.read(_CHUNK_SIZE)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                downloaded += len(chunk)
+                now = time.monotonic()
+                if now - last_update >= 0.15:
+                    progress(downloaded, total)
+                    last_update = now
+        progress(downloaded, total)
+
+        if total is not None and downloaded != total:
+            raise OSError(
+                f"{destination.name} 下载不完整：收到 {downloaded}/{total} 字节，请重试。"
+            )
+
+    temporary.replace(destination)
 
 
 def _print_progress(downloaded: int, total: int | None) -> None:

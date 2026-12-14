@@ -13,11 +13,11 @@ from pathlib import Path
 import numpy as np
 
 from .config import (
+    KOKORO_ALL_MODEL_FILES,
     KOKORO_CACHE_ENTRIES,
     KOKORO_DEFAULT_SPEED,
     KOKORO_DEFAULT_VOICE,
     KOKORO_MAX_TEXT_CHARS,
-    KOKORO_MODEL_FILES,
     kokoro_paths,
 )
 
@@ -60,7 +60,7 @@ def language_for_voice(voice: str) -> str:
 
 
 def _precision_for_path(path: Path) -> str:
-    for precision, filename in KOKORO_MODEL_FILES.items():
+    for precision, filename in KOKORO_ALL_MODEL_FILES.items():
         if path.name == filename:
             return precision
     return "unknown"

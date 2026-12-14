@@ -7,7 +7,6 @@ import type {
   Collection,
   CreateSentencePayload,
   DashboardStats,
-  DownloadStatus,
   HealthResponse,
   ModelStatus,
   PracticePayload,
@@ -123,26 +122,11 @@ export const api = {
 
   modelsStatus: () => request<ModelStatus>('/models/status'),
 
-  deleteModel: (kind: 'kokoro') =>
-    request<void>(`/models/${kind}`, { method: 'DELETE' }),
-
   voices: () => request<VoicesResponse>('/voices'),
 
   statsOverview: () => request<DashboardStats>('/stats/overview'),
 
   activity: (year?: number) => request<ActivityDay[]>(`/stats/activity${query({ year })}`),
-
-  downloadStatus: () => request<DownloadStatus>('/models/download/status'),
-
-  startDownload: (payload: {
-    kind: 'kokoro'
-    precision?: 'int8' | 'full' | 'fp16'
-    mirror?: boolean
-  }) =>
-    request<DownloadStatus>('/models/download', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
 
   previewChunks: (text: string, chunks?: string[] | null) =>
     request<ChunkResponse>('/chunk', {

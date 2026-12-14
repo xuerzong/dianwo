@@ -22,7 +22,6 @@ from .chunker import (
     spacy_model_path,
 )
 from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, SPACY_DIR
-from .models import DownloadBusy, delete_model, downloads
 from .schemas import (
     ActivityDayOut,
     ChunkRequest,
@@ -31,9 +30,7 @@ from .schemas import (
     CollectionOut,
     CollectionUpdate,
     DashboardStatsOut,
-    DownloadStatus,
     HealthResponse,
-    ModelDownloadRequest,
     ModelStatus,
     PracticeRequest,
     ReviewQueueItem,
@@ -217,34 +214,6 @@ def models_status() -> ModelStatus:
         },
         kokoro=tts.status(),
     )
-
-
-@app.post("/models/download", response_model=DownloadStatus)
-def download_models(payload: ModelDownloadRequest) -> DownloadStatus:
-    try:
-        job = downloads.start(
-            payload.kind,
-            precision=payload.precision,
-            mirror=payload.mirror,
-        )
-    except DownloadBusy as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return DownloadStatus(**job)
-
-
-@app.get("/models/download/status", response_model=DownloadStatus)
-def download_status() -> DownloadStatus:
-    return DownloadStatus(**downloads.snapshot())
-
-
-@app.delete("/models/{kind}", status_code=204)
-def delete_model_files(kind: str) -> Response:
-    if kind not in {"kokoro"}:
-        raise HTTPException(status_code=404, detail="未知模型类型。")
-    if downloads.snapshot().get("status") == "running":
-        raise HTTPException(status_code=409, detail="模型下载进行中，暂时不能删除。")
-    delete_model(kind)
-    return Response(status_code=204)
 
 
 # ---------------------------------------------------------------------- #
