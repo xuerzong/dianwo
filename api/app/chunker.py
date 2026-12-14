@@ -19,6 +19,7 @@ remaining labels are mapped onto their UD equivalents.
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import re
 import threading
@@ -136,14 +137,29 @@ def _find_pipeline_dir(root: Path) -> Path | None:
     return None
 
 
+def _package_dir(name: str) -> Path | None:
+    """Locate an installed package without importing it.
+
+    Importing `en_core_web_sm` pulls in spaCy, which takes seconds inside the
+    PyInstaller bundle. The health check only needs its path.
+    """
+
+    try:
+        spec = importlib.util.find_spec(name)
+    except (ImportError, ValueError):
+        return None
+    if spec is None or not spec.submodule_search_locations:
+        return None
+    return Path(next(iter(spec.submodule_search_locations)))
+
+
 def bundled_model_path() -> Path | None:
     """Return the pipeline shipped with the app (bundled at build time)."""
 
-    try:
-        import en_core_web_sm
-    except ImportError:
+    package_dir = _package_dir("en_core_web_sm")
+    if package_dir is None:
         return None
-    return _find_pipeline_dir(Path(en_core_web_sm.__file__).parent)
+    return _find_pipeline_dir(package_dir)
 
 
 def spacy_model_path() -> Path | None:
