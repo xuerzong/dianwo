@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, Ellipsis, LoaderCircle, Pencil, Plus, Trash2, X } 
 import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
-import { Button } from '@/components/base/Button'
+import { Button } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useTranslate } from '@/services/i18n'

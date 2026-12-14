@@ -1,7 +1,7 @@
 import type React from 'react'
 import { Dialog } from 'radix-ui'
 import { AlertTriangle, LoaderCircle, X } from 'lucide-react'
-import { Button } from '@/components/base/Button'
+import { Button } from '@dianwo/ui'
 import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'

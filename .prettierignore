@@ -4,6 +4,7 @@ node_modules
 # Build output
 dist
 dist-ssr
+doc_build
 desktop/target
 desktop/gen
 desktop/binaries

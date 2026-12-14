@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
+import { UiMessagesProvider, ZIndexProvider } from '@dianwo/ui'
 import { BootScreen } from '@/components/BootScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
 import { Toaster } from '@/components/Toaster'
@@ -8,10 +9,13 @@ import { UpdateChecker } from '@/components/UpdateChecker'
 import { AppProvider } from '@/context/AppContext'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { useBackend } from '@/hooks/useBackend'
+import zh from '@/i18n/zh'
 import { router } from '@/router'
+import { useZIndexStore } from '@/stores/zIndex'
 
 const App: React.FC = () => {
   const { state, retry } = useBackend()
+  const nextZIndex = useZIndexStore((store) => store.nextZIndex)
 
   useEffect(() => {
     const handleBackspace = (event: KeyboardEvent) => {
@@ -54,10 +58,12 @@ const App: React.FC = () => {
   }
 
   return (
-    <>
-      {content}
-      <FullscreenLoader />
-    </>
+    <UiMessagesProvider value={zh}>
+      <ZIndexProvider value={nextZIndex}>
+        {content}
+        <FullscreenLoader />
+      </ZIndexProvider>
+    </UiMessagesProvider>
   )
 }
 

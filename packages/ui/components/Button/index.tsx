@@ -1,7 +1,8 @@
 import type React from 'react'
 import { forwardRef } from 'react'
 import { LoaderCircle } from 'lucide-react'
-import { cx } from '@/utils'
+import { Slot } from 'radix-ui'
+import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger'
@@ -21,6 +22,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   icon?: boolean
   block?: boolean
   loading?: boolean
+  asChild?: boolean
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -31,31 +33,42 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       icon = false,
       block = false,
       loading = false,
+      asChild = false,
       className,
       children,
       disabled,
       ...props
     },
-    ref,
-  ) => (
-    <button
-      ref={ref}
-      className={cx(
-        s.Button,
-        VARIANT_CLASS[variant],
-        size === 'sm' && s.Sm,
-        size === 'lg' && s.Lg,
-        icon && s.Icon,
-        block && s.Block,
-        className,
-      )}
-      disabled={disabled || loading}
-      {...props}
-    >
-      {loading && <LoaderCircle className={s.Spinner} size={16} />}
-      {children}
-    </button>
-  ),
+    ref
+  ) => {
+    const Comp = asChild ? Slot.Root : 'button'
+
+    return (
+      <Comp
+        ref={ref}
+        className={cx(
+          s.Button,
+          VARIANT_CLASS[variant],
+          size === 'sm' && s.Sm,
+          size === 'lg' && s.Lg,
+          icon && s.Icon,
+          block && s.Block,
+          className
+        )}
+        disabled={disabled || loading}
+        {...props}
+      >
+        {asChild ? (
+          children
+        ) : (
+          <>
+            {loading && <LoaderCircle className={s.Spinner} size={16} />}
+            {children}
+          </>
+        )}
+      </Comp>
+    )
+  }
 )
 
 Button.displayName = 'Button'

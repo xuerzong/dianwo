@@ -3,9 +3,9 @@ import { useState } from 'react'
 import { Command } from 'cmdk'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useDialogZIndex } from '@/hooks/useDialogZIndex'
-import { useTranslate } from '@/services/i18n'
-import { cx } from '@/utils'
+import { useDialogZIndex } from '../lib/z-index'
+import { useUiTranslate } from '../lib/i18n'
+import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 export interface CommandSelectOption {
@@ -34,7 +34,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
   ariaLabel,
   disabled = false,
 }) => {
-  const t = useTranslate()
+  const t = useUiTranslate()
   const [open, setOpen] = useState(false)
   const zIndex = useDialogZIndex(open)
   const selected = options.find((option) => option.value === value)

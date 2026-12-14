@@ -1,0 +1,18 @@
+{
+  "name": "dianwo-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "rspress dev",
+    "build": "rspress build",
+    "preview": "rspress preview"
+  },
+  "dependencies": {
+    "@dianwo/ui": "*",
+    "@rspress/core": "^2.2.0"
+  },
+  "devDependencies": {
+    "@rsbuild/plugin-less": "^2.2.0"
+  }
+}

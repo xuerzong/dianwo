@@ -1,5 +1,5 @@
 import type React from 'react'
-import { cx } from '@/utils'
+import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>

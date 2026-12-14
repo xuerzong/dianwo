@@ -12,9 +12,7 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
-import { Button } from '@/components/base/Button'
-import { Field } from '@/components/base/Field'
-import { Input } from '@/components/base/Input'
+import { Button, Field, Input } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'

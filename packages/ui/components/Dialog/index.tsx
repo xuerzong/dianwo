@@ -1,6 +1,6 @@
 import type React from 'react'
 import { Dialog } from 'radix-ui'
-import { cx } from '@/utils'
+import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 export const DialogOverlay: React.FC<{ zIndex?: number }> = ({ zIndex }) => (

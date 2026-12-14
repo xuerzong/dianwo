@@ -1,7 +1,7 @@
 import type React from 'react'
 import { Ellipsis, LoaderCircle, Pencil, Play, Trash2 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { Button } from '@/components/base/Button'
+import { Button } from '@dianwo/ui'
 import Folder from '@/components/Folder'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'

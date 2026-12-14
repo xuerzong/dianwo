@@ -4,13 +4,18 @@
   "version": "0.1.0",
   "type": "module",
   "workspaces": [
-    "app"
+    "app",
+    "packages/*",
+    "web"
   ],
   "scripts": {
     "dev": "npm --workspace app run dev",
     "predev": "node scripts/dev-preflight.mjs",
     "build": "npm --workspace app run build",
     "preview": "npm --workspace app run preview",
+    "web:dev": "npm --workspace web run dev",
+    "web:build": "npm --workspace web run build",
+    "web:preview": "npm --workspace web run preview",
     "tauri": "tauri",
     "backend": "cd api && uv run dianwo-backend",
     "backend:sync": "cd api && uv sync",

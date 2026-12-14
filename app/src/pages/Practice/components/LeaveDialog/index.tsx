@@ -1,7 +1,6 @@
 import type React from 'react'
 import { Dialog } from 'radix-ui'
-import { Button } from '@/components/base/Button'
-import { DialogContent, DialogOverlay } from '@/components/base/Dialog'
+import { Button, DialogContent, DialogOverlay } from '@dianwo/ui'
 import { getCdnUrl } from '@/lib/cdn'
 import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'

@@ -1,0 +1,26 @@
+import { createContext, useCallback, useContext } from 'react'
+
+export interface UiMessages {
+  'common.select': string
+  'common.search': string
+  'common.noResults': string
+  'common.decrease': string
+  'common.increase': string
+}
+
+const defaultMessages: UiMessages = {
+  'common.select': '选择',
+  'common.search': '搜索…',
+  'common.noResults': '没有找到结果',
+  'common.decrease': '减少',
+  'common.increase': '增加',
+}
+
+const UiMessagesContext = createContext<UiMessages>(defaultMessages)
+
+export const UiMessagesProvider = UiMessagesContext.Provider
+
+export const useUiTranslate = (): ((key: keyof UiMessages) => string) => {
+  const messages = useContext(UiMessagesContext)
+  return useCallback((key: keyof UiMessages) => messages[key], [messages])
+}

@@ -14,7 +14,7 @@ import {
 import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
-import { Button } from '@/components/base/Button'
+import { Button } from '@dianwo/ui'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Sentence, Word } from '@/types'

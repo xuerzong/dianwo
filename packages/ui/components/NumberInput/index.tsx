@@ -1,7 +1,7 @@
 import React from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { useTranslate } from '@/services/i18n'
-import { cx } from '@/utils'
+import { useUiTranslate } from '../lib/i18n'
+import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 interface NumberInputProps {
@@ -25,7 +25,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   ariaLabel,
   className,
 }) => {
-  const t = useTranslate()
+  const t = useUiTranslate()
 
   const clamp = (next: number) => Math.min(max, Math.max(min, next))
 

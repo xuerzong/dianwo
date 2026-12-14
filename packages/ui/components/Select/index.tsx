@@ -1,6 +1,6 @@
 import { Children, isValidElement } from 'react'
 import type React from 'react'
-import { CommandSelect } from '@/components/base/CommandSelect'
+import { CommandSelect } from '../CommandSelect'
 
 const EMPTY_VALUE = '__empty__'
 
