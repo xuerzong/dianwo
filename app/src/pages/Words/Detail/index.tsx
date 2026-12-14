@@ -8,6 +8,7 @@ import { api, wordsApi } from '@/api/client'
 import { Button } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useTranslate } from '@/services/i18n'
 import type {
   Sentence,
@@ -90,6 +91,8 @@ const WordDetailPage: React.FC = () => {
       ),
     [sentencesQuery.data]
   )
+  const collectionPath = word?.collection_id ? `/collections/${word.collection_id}` : '/collections'
+  const goBack = useGoBack(collectionPath)
 
   const toggleMutation = useMutation({
     mutationFn: async () => {
@@ -209,7 +212,7 @@ const WordDetailPage: React.FC = () => {
   if (!word) {
     return (
       <div className={s.Page}>
-        <Button variant="ghost" size="sm" onClick={() => navigate('/collections')}>
+        <Button variant="ghost" size="sm" onClick={goBack}>
           <ArrowLeft size={15} />
           {t('common.back')}
         </Button>
@@ -221,7 +224,7 @@ const WordDetailPage: React.FC = () => {
   return (
     <div className={s.Page}>
       <header className={s.Header}>
-        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="sm" onClick={goBack}>
           <ArrowLeft size={15} />
           {t('common.back')}
         </Button>
