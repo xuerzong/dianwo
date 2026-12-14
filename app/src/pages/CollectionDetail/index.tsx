@@ -211,9 +211,9 @@ const CollectionDetailPage: React.FC = () => {
               className={s.Row}
               role="button"
               tabIndex={0}
-              onClick={() => navigate(`/sentences/${sentence.id}/edit`)}
+              onClick={() => navigate(`/sentences/${sentence.id}`)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') navigate(`/sentences/${sentence.id}/edit`)
+                if (event.key === 'Enter') navigate(`/sentences/${sentence.id}`)
               }}
             >
               <span className={s.Kind}>{t('collections.sentenceBadge')}</span>

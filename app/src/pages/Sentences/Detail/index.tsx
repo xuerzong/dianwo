@@ -1,0 +1,321 @@
+import type React from 'react'
+import { useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Ellipsis, LoaderCircle, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
+import { useNavigate, useParams } from 'react-router-dom'
+import { api, wordsApi } from '@/api/client'
+import { Button } from '@dianwo/ui'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { HoverPopover } from '@/components/HoverPopover'
+import { useTranslate } from '@/services/i18n'
+import type { Chunk, Word, WordState } from '@/types'
+import { cx, formatDate, formatPercent, unitKindLabel } from '@/utils'
+import s from './index.module.less'
+
+const stateLabel = (state: WordState, t: ReturnType<typeof useTranslate>): string => {
+  if (state === 'unadded') {
+    return t('words.stateUnadded')
+  }
+  if (state === 'learning') {
+    return t('words.stateLearning')
+  }
+  if (state === 'relearning') {
+    return t('words.stateRelearning')
+  }
+  return t('words.stateReview')
+}
+
+const SentenceDetailPage: React.FC = () => {
+  const t = useTranslate()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { id } = useParams<{ id: string }>()
+  const sentenceId = Number(id)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+
+  const sentenceQuery = useQuery({
+    queryKey: ['sentence', sentenceId],
+    queryFn: () => api.getSentence(sentenceId),
+    enabled: Number.isFinite(sentenceId),
+    retry: false,
+  })
+  const collectionsQuery = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => api.listCollections(),
+  })
+  const wordsQuery = useQuery({
+    queryKey: ['words'],
+    queryFn: () => wordsApi.list(),
+  })
+
+  const sentence = sentenceQuery.data ?? null
+  const loading = sentenceQuery.isLoading
+  const error = !Number.isFinite(sentenceId)
+    ? t('sentences.notFound')
+    : sentenceQuery.isError
+      ? t('sentences.loadFailed', {
+          message:
+            sentenceQuery.error instanceof Error
+              ? sentenceQuery.error.message
+              : t('common.unknown'),
+        })
+      : actionError
+  const collection = useMemo(
+    () => (collectionsQuery.data ?? []).find((item) => item.id === sentence?.collection_id),
+    [collectionsQuery.data, sentence?.collection_id]
+  )
+  const wordIndex = useMemo(
+    () =>
+      new Map<string, Word>(
+        (wordsQuery.data ?? []).map((item) => [item.display.toLowerCase(), item])
+      ),
+    [wordsQuery.data]
+  )
+
+  const toggleMutation = useMutation({
+    mutationFn: async () => {
+      if (!sentence) {
+        return
+      }
+      if (sentence.state === 'unadded') {
+        await api.addSentenceCard(sentence.id)
+      } else {
+        await api.removeSentenceCard(sentence.id)
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sentence', sentenceId] })
+      queryClient.invalidateQueries({ queryKey: ['sentences'] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      setActionError(null)
+    },
+    onError: (nextError) => {
+      setActionError(
+        t(
+          sentence?.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed',
+          {
+            message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+          }
+        )
+      )
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: () => api.deleteSentence(sentenceId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sentences'] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      navigate(sentence?.collection_id ? `/collections/${sentence.collection_id}` : '/collections')
+    },
+    onError: (nextError) => {
+      setActionError(
+        t('sentences.deleteFailed', {
+          message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+        })
+      )
+    },
+  })
+
+  const openChunkDraft = (chunk: Chunk) => {
+    if (!sentence) {
+      return
+    }
+    const text = chunk.text.trim()
+    const existing = wordIndex.get(text.toLowerCase())
+    if (existing) {
+      if (existing.state === 'unadded') {
+        navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
+      }
+      return
+    }
+    navigate('/words/new', {
+      state: {
+        word: chunk.text,
+        kind: 'phrase',
+        meaning: chunk.translation ?? '',
+        collectionId: sentence.collection_id,
+      },
+    })
+  }
+
+  if (loading) {
+    return (
+      <div className={s.Loading}>
+        <LoaderCircle size={18} className={s.Spin} />
+      </div>
+    )
+  }
+
+  if (!sentence) {
+    return (
+      <div className={s.Page}>
+        <Button variant="ghost" size="sm" onClick={() => navigate('/collections')}>
+          <ArrowLeft size={15} />
+          {t('common.back')}
+        </Button>
+        <p className={s.Error}>{error ?? t('common.unknown')}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className={s.Page}>
+      <header className={s.Header}>
+        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+          <ArrowLeft size={15} />
+          {t('common.back')}
+        </Button>
+        <div className={s.HeaderActions}>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button
+                variant="ghost"
+                icon
+                size="sm"
+                aria-label={t('common.more')}
+                disabled={toggleMutation.isPending || deleteMutation.isPending}
+              >
+                <Ellipsis size={18} />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className={s.MenuContent} align="end" sideOffset={6}>
+                <DropdownMenu.Item
+                  className={s.MenuItem}
+                  onSelect={() => navigate(`/sentences/${sentence.id}/edit`)}
+                >
+                  <Pencil size={14} />
+                  {t('common.edit')}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className={s.MenuItem} onSelect={() => toggleMutation.mutate()}>
+                  {sentence.state === 'unadded' ? <Plus size={14} /> : <X size={14} />}
+                  {sentence.state === 'unadded'
+                    ? t('sentences.addToReview')
+                    : t('sentences.removeFromReview')}
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className={s.MenuSeparator} />
+                <DropdownMenu.Item
+                  className={cx(s.MenuItem, s.MenuItemDanger)}
+                  onSelect={() => setDeleteOpen(true)}
+                >
+                  <Trash2 size={14} />
+                  {t('common.delete')}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </div>
+      </header>
+
+      <section className={s.Hero}>
+        <div className={s.SentenceLine}>
+          <h1>{sentence.text}</h1>
+          <span className={cx(s.State, s[`State_${sentence.state}`])}>
+            {stateLabel(sentence.state, t)}
+          </span>
+        </div>
+        {sentence.translation && <p className={s.Translation}>{sentence.translation}</p>}
+        <div className={s.HeroMeta}>
+          <span>
+            {t('sentences.reps')}：{sentence.reps}
+          </span>
+          <span>
+            {t('sentences.lapses')}：{sentence.lapses}
+          </span>
+          {sentence.due && <span>{t('sentences.dueAt', { value: formatDate(sentence.due) })}</span>}
+          <span>
+            {t('sentences.practiceCount')}：{sentence.practice_count}
+          </span>
+          {sentence.best_accuracy !== null && (
+            <span>
+              {t('sentences.bestAccuracy')}：{formatPercent(sentence.best_accuracy)}
+            </span>
+          )}
+          {sentence.last_practiced_at && (
+            <span>
+              {t('sentences.lastPracticedAt')}：{formatDate(sentence.last_practiced_at)}
+            </span>
+          )}
+          {collection && (
+            <span>
+              {t('sentences.collectionLabel')}：{collection.name}
+            </span>
+          )}
+        </div>
+        <div className={s.HeroActions}>
+          <Button variant="primary" onClick={() => navigate(`/practice/${sentence.id}`)}>
+            <Play size={15} />
+            {t('sentences.practice')}
+          </Button>
+        </div>
+      </section>
+
+      {error && <p className={s.Error}>{error}</p>}
+
+      <section className={s.Section}>
+        <h2>{t('sentences.chunks')}</h2>
+        {sentence.chunks.length === 0 ? (
+          <p className={s.Muted}>{t('sentences.noChunks')}</p>
+        ) : (
+          <div className={s.Chunks}>
+            {sentence.chunks.map((chunk) => {
+              const chunkText = chunk.text.trim()
+              const entry = wordIndex.get(chunkText.toLowerCase())
+              const added = entry !== undefined && entry.state !== 'unadded'
+              return (
+                <span key={chunk.index} className={s.ChunkPill}>
+                  <span className={s.ChunkRole}>{chunk.role_label}</span>
+                  {chunkText ? (
+                    <HoverPopover
+                      actionLabel={added ? t('card.added') : t('card.addToCard')}
+                      done={added}
+                      onAction={() => openChunkDraft(chunk)}
+                      onView={entry ? () => navigate(`/words/${entry.id}`) : undefined}
+                    >
+                      <span>{chunk.text}</span>
+                    </HoverPopover>
+                  ) : (
+                    chunk.text
+                  )}
+                </span>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className={s.Section}>
+        <h2>{t('sentences.units')}</h2>
+        {sentence.units.length === 0 ? (
+          <p className={s.Muted}>{t('sentences.noUnits')}</p>
+        ) : (
+          <ol className={s.UnitList}>
+            {sentence.units.map((unit) => (
+              <li key={unit.index} className={s.UnitItem}>
+                <span className={s.UnitIndex}>{unit.index + 1}</span>
+                <span className={s.UnitKind}>{unitKindLabel(unit.kind)}</span>
+                <span className={s.UnitText}>{unit.text}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title={t('sentences.deleteTitle')}
+        description={t('sentences.deleteConfirm', { text: sentence.text })}
+        confirmLabel={t('common.delete')}
+        danger
+        busy={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+        onCancel={() => setDeleteOpen(false)}
+      />
+    </div>
+  )
+}
+
+export default SentenceDetailPage

@@ -114,8 +114,12 @@ const SentenceEditorPage: React.FC = () => {
   const backTarget = sentence?.collection_id ?? defaultCollectionId
   const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'
   const goBack = useCallback(() => {
-    navigate(collectionPath)
-  }, [collectionPath, navigate])
+    if (isEditing && sentence) {
+      navigate(`/sentences/${sentence.id}`)
+    } else {
+      navigate(collectionPath)
+    }
+  }, [collectionPath, isEditing, navigate, sentence])
 
   useEffect(() => {
     if (loading) {
@@ -248,7 +252,7 @@ const SentenceEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['sentence', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
-        navigate(collectionPath)
+        navigate(`/sentences/${id}`)
       } else {
         navigate(startPractice ? `/practice/${id}` : collectionPath)
       }

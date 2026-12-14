@@ -375,7 +375,7 @@ const WordDetailPage: React.FC = () => {
                                 done={added}
                                 onAction={() => openExampleDraft(example)}
                                 onView={
-                                  entry ? () => navigate(`/sentences/${entry.id}/edit`) : undefined
+                                  entry ? () => navigate(`/sentences/${entry.id}`) : undefined
                                 }
                               >
                                 <span>{example.sentence}</span>
@@ -411,7 +411,7 @@ const WordDetailPage: React.FC = () => {
                         actionLabel={added ? t('card.added') : t('card.addToCard')}
                         done={added}
                         onAction={() => openExampleDraft(example)}
-                        onView={entry ? () => navigate(`/sentences/${entry.id}/edit`) : undefined}
+                        onView={entry ? () => navigate(`/sentences/${entry.id}`) : undefined}
                       >
                         <span>{example.sentence}</span>
                       </HoverPopover>
