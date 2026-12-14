@@ -2,7 +2,7 @@ import * as path from 'node:path'
 import { defineConfig } from '@rspress/core'
 import { pluginLess } from '@rsbuild/plugin-less'
 
-const repositoryUrl = 'https://github.com/xuerzong/dianwo-desktop'
+const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
 const releasesUrl = `${repositoryUrl}/releases/latest`
 
 export default defineConfig({

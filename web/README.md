@@ -39,4 +39,4 @@ npm run web:preview
 官网通过 `@dianwo/ui` 引用组件和颜色。
 
 「下载应用」按钮指向
-[GitHub Releases](https://github.com/xuerzong/dianwo-desktop/releases/latest)。
+[GitHub Releases](https://github.com/xuerzong/dianwo-english/releases/latest)。

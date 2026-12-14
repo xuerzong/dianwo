@@ -94,6 +94,13 @@ jobs:
           cd api
           ./build_sidecar.sh
 
+      # desktop/resources/kokoro is gitignored, so the ~190 MB Kokoro model and
+      # voices file have to be fetched before Tauri resolves the bundle
+      # resources glob. The script reuses the uv environment built above.
+      - name: Bundle Kokoro models
+        shell: bash
+        run: npm run models:bundle
+
       - name: Build and upload release
         uses: tauri-apps/tauri-action@v1
         env:

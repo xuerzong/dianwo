@@ -39,7 +39,7 @@
     "updater": {
       "pubkey": "__TAURI_SIGNING_PUBLIC_KEY__",
       "endpoints": [
-        "https://github.com/xuerzong/dianwo-desktop/releases/latest/download/latest.json"
+        "https://github.com/xuerzong/dianwo-english/releases/latest/download/latest.json"
       ]
     }
   }

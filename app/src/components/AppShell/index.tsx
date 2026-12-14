@@ -13,7 +13,7 @@ import { useTranslate } from '@/services/i18n'
 import { GithubIcon } from '../GithubIcon'
 import s from './index.module.less'
 
-const GITHUB_URL = 'https://github.com/xuerzong/dianwo-desktop'
+const GITHUB_URL = 'https://github.com/xuerzong/dianwo-english'
 
 interface SidebarTooltipProps {
   label: string
