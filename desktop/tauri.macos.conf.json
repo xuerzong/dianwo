@@ -8,6 +8,7 @@
       "icons/Assets.car": "Assets.car"
     },
     "macOS": {
+      "entitlements": "Entitlements.plist",
       "infoPlist": "Info.plist"
     }
   }

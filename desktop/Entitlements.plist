@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The PyInstaller sidecar unpacks Python.framework into $TMPDIR and
+	     dlopen()s it. Those extracted dylibs carry their own (python.org)
+	     signature, so the hardened runtime rejects them with "different Team
+	     IDs" unless library validation is disabled. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>
