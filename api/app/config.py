@@ -46,16 +46,6 @@ for directory in (DATA_DIR, MODEL_DIR, SPACY_DIR, KOKORO_DIR):
     directory.mkdir(parents=True, exist_ok=True)
 
 # spaCy
-SPACY_MODEL_NAME = "en_core_web_sm"
-SPACY_MODEL_VERSION = "3.8.0"
-SPACY_MODEL_PACKAGE = f"{SPACY_MODEL_NAME}-{SPACY_MODEL_VERSION}"
-SPACY_MODEL_URL = (
-    "https://github.com/explosion/spacy-models/releases/download/"
-    f"{SPACY_MODEL_PACKAGE}/{SPACY_MODEL_PACKAGE}-py3-none-any.whl"
-)
-# GitHub 在国内经常拉不动，勾选镜像时先走这个加速前缀，失败再回退直连。
-SPACY_MIRROR_PREFIX = "https://gh-proxy.com/"
-SPACY_AUTO_DOWNLOAD = _env_bool("DIANWO_SPACY_AUTO_DOWNLOAD", False)
 CHUNKER_MAX_TEXT_CHARS = 500
 
 # Kokoro ONNX

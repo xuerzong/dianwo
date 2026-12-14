@@ -21,24 +21,14 @@ from __future__ import annotations
 
 import logging
 import re
-import shutil
 import threading
-import zipfile
 from collections import defaultdict
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from .config import (
-    CHUNKER_MAX_TEXT_CHARS,
-    SPACY_AUTO_DOWNLOAD,
-    SPACY_DIR,
-    SPACY_MIRROR_PREFIX,
-    SPACY_MODEL_PACKAGE,
-    SPACY_MODEL_URL,
-)
+from .config import CHUNKER_MAX_TEXT_CHARS, SPACY_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -146,102 +136,26 @@ def _find_pipeline_dir(root: Path) -> Path | None:
     return None
 
 
+def bundled_model_path() -> Path | None:
+    """Return the pipeline shipped with the app (bundled at build time)."""
+
+    try:
+        import en_core_web_sm
+    except ImportError:
+        return None
+    return _find_pipeline_dir(Path(en_core_web_sm.__file__).parent)
+
+
 def spacy_model_path() -> Path | None:
-    return _find_pipeline_dir(SPACY_DIR)
+    """Prefer the bundled pipeline, fall back to a model dropped in by hand."""
+
+    return bundled_model_path() or _find_pipeline_dir(SPACY_DIR)
 
 
 def spacy_models_present() -> bool:
-    """Return True when the spaCy pipeline looks fully installed."""
+    """Return True when a loadable spaCy pipeline can be found."""
 
     return spacy_model_path() is not None
-
-
-def download_spacy_models(
-    progress: Callable[[str], None] | None = None,
-    *,
-    mirror: bool = False,
-    force: bool = False,
-) -> None:
-    """Download and unpack the English spaCy pipeline into `SPACY_DIR`."""
-
-    from .models import _download_file
-
-    SPACY_DIR.mkdir(parents=True, exist_ok=True)
-    if spacy_models_present() and not force:
-        if progress:
-            progress("spaCy 分词模型已存在")
-        return
-    if force:
-        for stale in SPACY_DIR.iterdir():
-            if stale.is_dir():
-                shutil.rmtree(stale, ignore_errors=True)
-            else:
-                stale.unlink(missing_ok=True)
-
-    wheel = SPACY_DIR / f"{SPACY_MODEL_PACKAGE}-py3-none-any.whl"
-    last_percent = [-1.0]
-
-    def on_download(downloaded: int, total: int | None) -> None:
-        if not progress or not total:
-            return
-        percent = downloaded / total * 100
-        if percent - last_percent[0] < 5 and percent < 100:
-            return
-        last_percent[0] = percent
-        progress(f"正在下载 spaCy 英文模型… {percent:.0f}%")
-
-    urls = [SPACY_MODEL_URL]
-    if mirror:
-        urls.insert(0, SPACY_MIRROR_PREFIX + SPACY_MODEL_URL)
-
-    errors: list[str] = []
-    for index, url in enumerate(urls):
-        if progress:
-            progress(
-                "正在下载 spaCy 英文模型…" if index == 0 else "镜像下载失败，正在改用官方地址…"
-            )
-        try:
-            _download_file(url, wheel, on_download, timeout=120.0)
-            break
-        except Exception as exc:  # noqa: BLE001 - retried against the next URL
-            logger.warning("spaCy model download failed from %s: %s", url, exc)
-            errors.append(str(exc))
-            wheel.unlink(missing_ok=True)
-            wheel.with_name(wheel.name + ".part").unlink(missing_ok=True)
-    else:
-        raise RuntimeError("spaCy 模型下载失败：" + "；".join(errors))
-
-    if progress:
-        progress("正在解压 spaCy 模型…")
-
-    staging = SPACY_DIR / ".extract"
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(wheel) as archive:
-        archive.extractall(staging)
-
-    extracted = _find_pipeline_dir(staging)
-    if extracted is None:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise RuntimeError("spaCy 模型压缩包结构异常：没有找到 config.cfg。")
-
-    target = SPACY_DIR / SPACY_MODEL_PACKAGE
-    shutil.rmtree(target, ignore_errors=True)
-    shutil.move(str(extracted), str(target))
-    shutil.rmtree(staging, ignore_errors=True)
-    wheel.unlink(missing_ok=True)
-
-    # The pipeline is always loaded with these components excluded (see
-    # `ChunkerService._get_pipeline`), so their weights are dead weight on disk:
-    # ner 5.9 MB + lemmatizer 0.9 MB out of 15 MB. Loading with a larger
-    # `exclude` list would break, so keep both places in sync.
-    for unused in ("ner", "lemmatizer"):
-        shutil.rmtree(target / unused, ignore_errors=True)
-
-    if not spacy_models_present():
-        raise RuntimeError("spaCy 模型解压后仍未找到模型文件，请检查磁盘权限。")
-    if progress:
-        progress("spaCy 分词模型下载完成")
 
 
 def _base_relation(relation: str | None) -> str:
@@ -648,12 +562,9 @@ class ChunkerService:
                 return self._nlp
 
             path = spacy_model_path()
-            if path is None and SPACY_AUTO_DOWNLOAD:
-                download_spacy_models()
-                path = spacy_model_path()
             if path is None:
                 raise ChunkerUnavailable(
-                    "分词模型还没有下载。请先在“模型设置”里下载 spaCy 分词模型。"
+                    "分词模型缺失。请重新安装应用，或在模型目录里放置 spaCy 英文模型。"
                 )
 
             try:

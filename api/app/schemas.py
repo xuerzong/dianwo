@@ -264,7 +264,7 @@ class ReviewQueueItem(BaseModel):
 
 
 class ModelDownloadRequest(BaseModel):
-    kind: Literal["kokoro", "spacy"]
+    kind: Literal["kokoro"]
     precision: Literal["int8", "full", "fp16"] | None = None
     mirror: bool = False
 

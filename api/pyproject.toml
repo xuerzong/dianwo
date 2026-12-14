@@ -12,6 +12,9 @@ dependencies = [
     "uvicorn[standard]>=0.30,<1.0",
     "pydantic>=2.8,<3.0",
     "spacy>=3.8,<4.0",
+    # The English pipeline is bundled into the sidecar so chunking works on
+    # first launch. It is not on PyPI, so the wheel is pulled from GitHub.
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
     "kokoro-onnx>=0.6.1,<0.7.0",
     "numpy>=2.0,<3.0",
     "fsrs>=6.3,<7",
@@ -20,7 +23,6 @@ dependencies = [
 [project.scripts]
 dianwo-backend = "app.__main__:main"
 dianwo-download = "app.download:main"
-spacy-model-download = "app.download:spacy_main"
 
 [dependency-groups]
 dev = [
@@ -32,6 +34,9 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -21,8 +21,7 @@ npm install
 # 2. 安装 Python 后端依赖
 npm run backend:sync
 
-# 3. 下载模型（也可以启动后在右下角「设置 → 模型」里点按钮）
-npm run models:spacy
+# 3. 下载语音模型（分词模型已内置，也可以在「设置 → 模型」里点按钮）
 npm run models:kokoro          # int8，约 114 MB + 27 MB voices
 
 # 4. 启动桌面应用

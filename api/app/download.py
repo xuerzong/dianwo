@@ -3,8 +3,6 @@
 Examples::
 
     uv run dianwo-download kokoro --precision int8
-    uv run dianwo-download spacy
-    uv run spacy-model-download                  # alias kept for familiarity
 """
 
 from __future__ import annotations
@@ -12,13 +10,11 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .chunker import download_spacy_models, spacy_models_present
 from .config import (
     KOKORO_DIR,
     KOKORO_MODEL_FILES,
     KOKORO_RELEASE_URL,
     KOKORO_VOICES_FILE,
-    SPACY_DIR,
     human_size,
 )
 from .models import _download_file
@@ -66,22 +62,6 @@ def download_kokoro(precision: str, mirror: bool = False) -> int:
     return 0
 
 
-def download_spacy(mirror: bool = False) -> int:
-    print(f"下载 English spaCy 模型到 {SPACY_DIR}")
-    if mirror:
-        print("使用 GitHub 加速前缀：https://gh-proxy.com/")
-    try:
-        download_spacy_models(progress=lambda message: print(f"  {message}"), mirror=mirror)
-    except Exception as exc:  # noqa: BLE001
-        print(f"下载失败：{exc}", file=sys.stderr)
-        return 1
-    if not spacy_models_present():
-        print("下载结束后仍未找到模型文件。", file=sys.stderr)
-        return 1
-    print("完成。")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="下载 Dianwo 本地模型。")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -95,22 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     kokoro.add_argument("--mirror", action="store_true", help="保留参数，无实际作用")
 
-    spacy = subparsers.add_parser("spacy", help="下载 spaCy 英文分词/依存模型")
-    spacy.add_argument("--mirror", action="store_true", help="使用 gh-proxy.com 加速")
-
     args = parser.parse_args(argv)
-    if args.command == "kokoro":
-        return download_kokoro(args.precision, args.mirror)
-    return download_spacy(args.mirror)
-
-
-def spacy_main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="下载 English spaCy 分词/依存模型（spacy-model-download）"
-    )
-    parser.add_argument("--mirror", action="store_true", help="使用 gh-proxy.com 加速")
-    args = parser.parse_args(argv)
-    return download_spacy(args.mirror)
+    return download_kokoro(args.precision, args.mirror)
 
 
 if __name__ == "__main__":

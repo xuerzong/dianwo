@@ -9,7 +9,6 @@ import {
   RotateCw,
   Trash2,
   Volume2,
-  Waypoints,
 } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
 import { Button, Field, Input } from '@dianwo/ui'
@@ -27,11 +26,10 @@ export const ModelsSettings: React.FC = () => {
   const t = useTranslate()
   const { models, modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
 
-  const [mirror, setMirror] = useState(false)
   const [downloadStatus, setDownloadStatus] = useState<DownloadStatus | null>(null)
-  const [starting, setStarting] = useState<'kokoro' | 'spacy' | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<'spacy' | 'kokoro' | null>(null)
-  const [deleting, setDeleting] = useState<'spacy' | 'kokoro' | null>(null)
+  const [starting, setStarting] = useState<'kokoro' | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<'kokoro' | null>(null)
+  const [deleting, setDeleting] = useState<'kokoro' | null>(null)
 
   const {
     play,
@@ -42,7 +40,6 @@ export const ModelsSettings: React.FC = () => {
     speed: settings.speed,
   })
 
-  const spacyReady = models?.spacy.available ?? false
   const kokoroReady = models?.kokoro.available ?? false
   const running = downloadStatus?.status === 'running'
   const runningKind = running ? downloadStatus?.kind : null
@@ -68,8 +65,7 @@ export const ModelsSettings: React.FC = () => {
   const showDownloadProgress = useCallback(
     (status: DownloadStatus) => {
       const percent = status.percent
-      const modelTitle =
-        status.kind === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle')
+      const modelTitle = t('models.kokoroTitle')
 
       toast.loading(modelTitle, {
         id: 'models-download-progress',
@@ -143,7 +139,7 @@ export const ModelsSettings: React.FC = () => {
       if (status.status === 'done') {
         toast.success(t('models.downloadDone'), {
           id: 'models-download-result',
-          description: status.kind === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle'),
+          description: t('models.kokoroTitle'),
         })
       } else if (status.status === 'error') {
         toast.error(t('models.downloadFailed', { message: status.error ?? '' }), {
@@ -184,13 +180,12 @@ export const ModelsSettings: React.FC = () => {
   }, [downloadStatus?.status, handleDownloadFinished, refreshAll, showDownloadProgress, t])
 
   const startDownload = useCallback(
-    async (kind: 'kokoro' | 'spacy') => {
+    async (kind: 'kokoro') => {
       setStarting(kind)
       try {
         const job = await api.startDownload({
           kind,
-          precision: kind === 'kokoro' ? 'full' : undefined,
-          mirror: kind === 'spacy' ? mirror : undefined,
+          precision: 'full',
         })
         if (job.status === 'running') {
           setDownloadStatus(job)
@@ -212,7 +207,7 @@ export const ModelsSettings: React.FC = () => {
         setStarting(null)
       }
     },
-    [handleDownloadFinished, mirror, refreshAll, showDownloadProgress, t]
+    [handleDownloadFinished, refreshAll, showDownloadProgress, t]
   )
 
   const handleDeleteModel = useCallback(async () => {
@@ -225,7 +220,7 @@ export const ModelsSettings: React.FC = () => {
       await api.deleteModel(kind)
       setDeleteTarget(null)
       toast.success(t('models.deleted'), {
-        description: kind === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle'),
+        description: t('models.kokoroTitle'),
       })
       await refreshAll()
     } catch (error) {
@@ -248,71 +243,6 @@ export const ModelsSettings: React.FC = () => {
         <h3>{t('settings.tabModels')}</h3>
         <p>{t('settings.modelsDesc')}</p>
       </div>
-
-      <article className={s.ModelCard}>
-        <div className={s.ModelHead}>
-          <span className={s.ModelIcon}>
-            <Waypoints size={18} />
-          </span>
-          <div className={s.ModelTitle}>
-            <h4>{t('models.spacyTitle')}</h4>
-            <p>{t('settings.spacyHint')}</p>
-          </div>
-          <span className={cx(s.Status, spacyReady ? s.StatusReady : s.StatusMissing)}>
-            {spacyReady ? <CheckCircle2 size={12} /> : <DownloadCloud size={12} />}
-            {spacyReady ? t('settings.ready') : t('settings.missing')}
-          </span>
-        </div>
-
-        <label className={s.CheckRow}>
-          <input
-            type="checkbox"
-            checked={mirror}
-            onChange={(event) => setMirror(event.target.checked)}
-          />
-          <span>
-            <strong>{t('models.mirror')}</strong>
-            <small>{t('models.mirrorHint')}</small>
-          </span>
-        </label>
-
-        <div className={s.ModelActions}>
-          <Button
-            variant="primary"
-            disabled={running || starting !== null}
-            onClick={() => startDownload('spacy')}
-          >
-            {runningKind === 'spacy' || starting === 'spacy' ? (
-              <LoaderCircle size={15} className={s.Spin} />
-            ) : spacyReady ? (
-              <RotateCw size={15} />
-            ) : (
-              <DownloadCloud size={15} />
-            )}
-            {runningKind === 'spacy'
-              ? t('models.downloading')
-              : spacyReady
-                ? t('models.redownload')
-                : t('models.spacyDownload')}
-          </Button>
-          {spacyReady && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className={s.DeleteButton}
-              disabled={running || starting !== null || deleting !== null}
-              onClick={() => setDeleteTarget('spacy')}
-            >
-              {deleting === 'spacy' ? (
-                <LoaderCircle size={15} className={s.Spin} />
-              ) : (
-                <Trash2 size={15} />
-              )}
-              {t('models.delete')}
-            </Button>
-          )}
-        </div>
-      </article>
 
       <article className={s.ModelCard}>
         <div className={s.ModelHead}>
@@ -465,7 +395,7 @@ export const ModelsSettings: React.FC = () => {
         open={deleteTarget !== null}
         title={t('models.deleteTitle')}
         description={t('models.deleteConfirm', {
-          name: deleteTarget === 'spacy' ? t('models.spacyTitle') : t('models.kokoroTitle'),
+          name: t('models.kokoroTitle'),
         })}
         confirmLabel={t('common.delete')}
         danger

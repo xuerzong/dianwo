@@ -13,13 +13,11 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from .chunker import chunker, download_spacy_models, spacy_models_present
 from .config import (
     KOKORO_DIR,
     KOKORO_MODEL_FILES,
     KOKORO_RELEASE_URL,
     KOKORO_VOICES_FILE,
-    SPACY_DIR,
 )
 from .tts import tts
 
@@ -171,8 +169,6 @@ class DownloadManager:
         try:
             if kind == "kokoro":
                 self._download_kokoro(precision)
-            elif kind == "spacy":
-                self._download_spacy(mirror)
             else:
                 raise ValueError(f"未知的模型类型：{kind}")
         except Exception as exc:  # noqa: BLE001 - reported through the job state
@@ -248,31 +244,9 @@ class DownloadManager:
         # precision had already been loaded.
         tts.reset()
 
-    # ------------------------------------------------------------------ #
-    # spaCy
-    # ------------------------------------------------------------------ #
-    def _download_spacy(self, mirror: bool) -> None:
-        self._update(stage="下载 spaCy 分词模型…", total=None, percent=None)
-        download_spacy_models(
-            progress=lambda message: self._update(stage=message),
-            mirror=mirror,
-            force=True,
-        )
-        if not spacy_models_present():
-            raise RuntimeError("spaCy 模型下载后仍未找到模型文件，请检查网络后重试。")
-        # A freshly downloaded pipeline has to be picked up by the next call.
-        chunker.reset()
-        self._update(stage="spaCy 分词模型已就绪")
-
 
 def delete_model(kind: str) -> None:
     """Remove a model's files from disk and unload it from memory."""
-
-    if kind == "spacy":
-        chunker.reset()
-        shutil.rmtree(SPACY_DIR, ignore_errors=True)
-        SPACY_DIR.mkdir(parents=True, exist_ok=True)
-        return
 
     if kind == "kokoro":
         tts.reset()

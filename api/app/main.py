@@ -19,6 +19,7 @@ from .chunker import (
     ChunkingError,
     chunker,
     manual_chunk,
+    spacy_model_path,
 )
 from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, SPACY_DIR
 from .models import DownloadBusy, delete_model, downloads
@@ -212,7 +213,7 @@ def models_status() -> ModelStatus:
             "available": chunker.available,
             "loaded": chunker.loaded,
             "language": "en",
-            "model_dir": str(SPACY_DIR),
+            "model_dir": str(spacy_model_path() or SPACY_DIR),
         },
         kokoro=tts.status(),
     )
@@ -238,7 +239,7 @@ def download_status() -> DownloadStatus:
 
 @app.delete("/models/{kind}", status_code=204)
 def delete_model_files(kind: str) -> Response:
-    if kind not in {"spacy", "kokoro"}:
+    if kind not in {"kokoro"}:
         raise HTTPException(status_code=404, detail="未知模型类型。")
     if downloads.snapshot().get("status") == "running":
         raise HTTPException(status_code=409, detail="模型下载进行中，暂时不能删除。")
