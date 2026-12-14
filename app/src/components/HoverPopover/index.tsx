@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
-import { Button } from '@/components/base/Button'
 import s from './index.module.less'
+import { FaCheck, FaPlus } from 'react-icons/fa6'
 
 interface HoverPopoverProps {
   actionLabel: string
   onAction: () => void
-  busy?: boolean
+  loading?: boolean
   done?: boolean
   block?: boolean
 }
@@ -14,7 +14,7 @@ interface HoverPopoverProps {
 export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> = ({
   actionLabel,
   onAction,
-  busy = false,
+  loading = false,
   done = false,
   block = false,
   children,
@@ -31,7 +31,7 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
 
   const show = () => {
     clearTimer()
-    timer.current = window.setTimeout(() => setOpen(true), 220)
+    timer.current = window.setTimeout(() => setOpen(true), 120)
   }
 
   const hide = () => {
@@ -68,19 +68,18 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
           onPointerLeave={hide}
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
-          <Button
-            variant="primary"
-            size="sm"
-            loading={busy}
-            disabled={done}
+          <div
+            className={s.SelectItem}
             onClick={(event) => {
+              if (loading) return
               event.stopPropagation()
               onAction()
             }}
+            {...(done && { 'data-success': '' })}
           >
+            {done ? <FaCheck /> : <FaPlus />}
             {actionLabel}
-          </Button>
-          <Popover.Arrow className={s.Arrow} width={10} height={5} />
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

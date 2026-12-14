@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BookOpen, LoaderCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Ellipsis, LoaderCircle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
 import { Button } from '@/components/base/Button'
@@ -8,7 +9,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useTranslate } from '@/services/i18n'
 import { toast } from 'sonner'
-import type { WordDetail, WordExample } from '@/types'
+import type { WordCollocation, WordDetail, WordExample, WordInflection } from '@/types'
 import { cx, formatDate } from '@/utils'
 import s from './index.module.less'
 
@@ -37,7 +38,14 @@ const WordDetailPage: React.FC = () => {
   const [busy, setBusy] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [addedExamples, setAddedExamples] = useState<Set<string>>(new Set())
-  const [busyExample, setBusyExample] = useState<string | null>(null)
+  const [addedCollocations, setAddedCollocations] = useState<Set<string>>(new Set())
+  const [loadingExample, setLoadingExample] = useState<string | null>(null)
+  const [loadingCollocation, setLoadingCollocation] = useState<string | null>(null)
+  const [addedInflections, setAddedInflections] = useState<Set<string>>(new Set())
+  const [loadingInflection, setLoadingInflection] = useState<string | null>(null)
+  const [pendingInflection, setPendingInflection] = useState<WordInflection | null>(null)
+  const [pendingCollocation, setPendingCollocation] = useState<WordCollocation | null>(null)
+  const [pendingExample, setPendingExample] = useState<WordExample | null>(null)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(wordId)) return
@@ -79,11 +87,73 @@ const WordDetailPage: React.FC = () => {
     }
   }
 
+  const addInflectionCard = async (inflection: WordInflection) => {
+    if (!word) return
+    const text = inflection.form.trim()
+    if (!text) return
+    setLoadingInflection(text)
+    try {
+      const candidates = await wordsApi.list({ query: text })
+      let form =
+        candidates.find((item) => item.display.toLowerCase() === text.toLowerCase()) ?? null
+      if (!form) {
+        form = await wordsApi.create({
+          word: text,
+          kind: 'word',
+          meaning: word.meaning ? `${word.meaning}（${inflection.label}）` : inflection.label,
+          collection_id: word.collection_id,
+        })
+      }
+      await wordsApi.addCard(form.id)
+      setAddedInflections((previous) => new Set(previous).add(text))
+      toast.success(t('card.addedToast'))
+    } catch (error) {
+      toast.error(
+        t('card.addFailed', {
+          message: error instanceof Error ? error.message : t('common.unknown'),
+        })
+      )
+    } finally {
+      setLoadingInflection(null)
+    }
+  }
+
+  const addCollocationCard = async (collocation: WordCollocation) => {
+    if (!word) return
+    const text = collocation.phrase.trim()
+    if (!text) return
+    setLoadingCollocation(text)
+    try {
+      const candidates = await wordsApi.list({ query: text })
+      let phrase =
+        candidates.find((item) => item.display.toLowerCase() === text.toLowerCase()) ?? null
+      if (!phrase) {
+        phrase = await wordsApi.create({
+          word: text,
+          kind: 'phrase',
+          meaning: collocation.meaning ?? null,
+          collection_id: word.collection_id,
+        })
+      }
+      await wordsApi.addCard(phrase.id)
+      setAddedCollocations((previous) => new Set(previous).add(text))
+      toast.success(t('card.addedToast'))
+    } catch (error) {
+      toast.error(
+        t('card.addFailed', {
+          message: error instanceof Error ? error.message : t('common.unknown'),
+        })
+      )
+    } finally {
+      setLoadingCollocation(null)
+    }
+  }
+
   const addExampleCard = async (example: WordExample) => {
     if (!word) return
     const text = example.sentence.trim()
     if (!text) return
-    setBusyExample(text)
+    setLoadingExample(text)
     try {
       const sentences = await api.listSentences()
       const existing = sentences.find((sentence) => sentence.text.trim() === text)
@@ -105,7 +175,7 @@ const WordDetailPage: React.FC = () => {
         })
       )
     } finally {
-      setBusyExample(null)
+      setLoadingExample(null)
     }
   }
 
@@ -153,28 +223,36 @@ const WordDetailPage: React.FC = () => {
           {t('common.back')}
         </Button>
         <div className={s.HeaderActions}>
-          <Button variant="secondary" size="sm" onClick={() => navigate(`/words/${word.id}/edit`)}>
-            <Pencil size={15} />
-            {t('words.edit')}
-          </Button>
-          <Button
-            variant={word.state === 'unadded' ? 'primary' : 'secondary'}
-            size="sm"
-            loading={busy}
-            onClick={() => void toggleCard()}
-          >
-            {word.state === 'unadded' ? <Plus size={15} /> : <X size={15} />}
-            {word.state === 'unadded' ? t('words.addToReview') : t('words.removeFromReview')}
-          </Button>
-          <Button
-            variant="ghost"
-            icon
-            size="sm"
-            aria-label={t('words.delete')}
-            onClick={() => setDeleteOpen(true)}
-          >
-            <Trash2 size={16} />
-          </Button>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button variant="ghost" icon size="sm" aria-label={t('common.more')} disabled={busy}>
+                <Ellipsis size={18} />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className={s.MenuContent} align="end" sideOffset={6}>
+                <DropdownMenu.Item
+                  className={s.MenuItem}
+                  onSelect={() => navigate(`/words/${word.id}/edit`)}
+                >
+                  <Pencil size={14} />
+                  {t('words.edit')}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className={s.MenuItem} onSelect={() => void toggleCard()}>
+                  {word.state === 'unadded' ? <Plus size={14} /> : <X size={14} />}
+                  {word.state === 'unadded' ? t('words.addToReview') : t('words.removeFromReview')}
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className={s.MenuSeparator} />
+                <DropdownMenu.Item
+                  className={cx(s.MenuItem, s.MenuItemDanger)}
+                  onSelect={() => setDeleteOpen(true)}
+                >
+                  <Trash2 size={14} />
+                  {t('common.delete')}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
       </header>
 
@@ -221,12 +299,23 @@ const WordDetailPage: React.FC = () => {
               <p className={s.Muted}>{t('words.notGenerated')}</p>
             ) : (
               <div className={s.Inflections}>
-                {word.inflections.map((inflection) => (
-                  <span key={`${inflection.label}-${inflection.form}`}>
-                    <small>{inflection.label}</small>
-                    <strong>{inflection.form}</strong>
-                  </span>
-                ))}
+                {word.inflections.map((inflection) => {
+                  const text = inflection.form.trim()
+                  const added = addedInflections.has(text)
+                  return (
+                    <span key={`${inflection.label}-${inflection.form}`}>
+                      <small>{inflection.label}</small>
+                      <HoverPopover
+                        actionLabel={added ? t('card.added') : t('card.addToCard')}
+                        done={added}
+                        loading={loadingInflection === text}
+                        onAction={() => setPendingInflection(inflection)}
+                      >
+                        <strong>{inflection.form}</strong>
+                      </HoverPopover>
+                    </span>
+                  )
+                })}
               </div>
             )}
           </section>
@@ -237,35 +326,59 @@ const WordDetailPage: React.FC = () => {
               <p className={s.Muted}>{t('words.notGenerated')}</p>
             ) : (
               <div className={s.Collocations}>
-                {word.collocations.map((collocation) => (
-                  <article key={collocation.phrase} className={s.Collocation}>
-                    <div className={s.CollocationHead}>
-                      <BookOpen size={15} />
-                      <strong>{collocation.phrase}</strong>
-                    </div>
-                    {collocation.meaning && (
-                      <p className={s.CollocationMeaning}>{collocation.meaning}</p>
-                    )}
-                    {(collocation.examples.length > 0
-                      ? collocation.examples
-                      : collocation.example
-                        ? [
-                            {
-                              sentence: collocation.example,
-                              translation: collocation.example_translation,
-                            },
-                          ]
-                        : []
-                    ).map((example, exampleIndex) => (
-                      <div key={`${example.sentence}-${exampleIndex}`}>
-                        <p className={s.Example}>{example.sentence}</p>
-                        {example.translation && (
-                          <p className={s.ExampleTranslation}>{example.translation}</p>
-                        )}
+                {word.collocations.map((collocation) => {
+                  const text = collocation.phrase.trim()
+                  const added = addedCollocations.has(text)
+                  return (
+                    <article key={collocation.phrase} className={s.Collocation}>
+                      <div className={s.CollocationHead}>
+                        <BookOpen size={15} />
+                        <HoverPopover
+                          actionLabel={added ? t('card.added') : t('card.addToCard')}
+                          done={added}
+                          loading={loadingCollocation === text}
+                          onAction={() => setPendingCollocation(collocation)}
+                        >
+                          <strong>{collocation.phrase}</strong>
+                        </HoverPopover>
                       </div>
-                    ))}
-                  </article>
-                ))}
+                      {collocation.meaning && (
+                        <p className={s.CollocationMeaning}>{collocation.meaning}</p>
+                      )}
+                      {(collocation.examples.length > 0
+                        ? collocation.examples
+                        : collocation.example
+                          ? [
+                              {
+                                sentence: collocation.example,
+                                translation: collocation.example_translation,
+                              },
+                            ]
+                          : []
+                      ).map((example, exampleIndex) => {
+                        const sentenceText = example.sentence.trim()
+                        const sentenceAdded = addedExamples.has(sentenceText)
+                        return (
+                          <div key={`${example.sentence}-${exampleIndex}`}>
+                            <p className={s.Example}>
+                              <HoverPopover
+                                actionLabel={sentenceAdded ? t('card.added') : t('card.addToCard')}
+                                done={sentenceAdded}
+                                loading={loadingExample === sentenceText}
+                                onAction={() => setPendingExample(example)}
+                              >
+                                <span>{example.sentence}</span>
+                              </HoverPopover>
+                            </p>
+                            {example.translation && (
+                              <p className={s.ExampleTranslation}>{example.translation}</p>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </article>
+                  )
+                })}
               </div>
             )}
           </section>
@@ -278,23 +391,24 @@ const WordDetailPage: React.FC = () => {
           ) : (
             <div className={s.Collocations}>
               {word.examples.map((example) => {
-                const added = addedExamples.has(example.sentence.trim())
+                const text = example.sentence.trim()
+                const added = addedExamples.has(text)
                 return (
-                  <HoverPopover
-                    key={example.sentence}
-                    block
-                    actionLabel={added ? t('card.added') : t('card.addToCard')}
-                    done={added}
-                    busy={busyExample === example.sentence.trim()}
-                    onAction={() => void addExampleCard(example)}
-                  >
-                    <article className={s.Collocation}>
-                      <p className={s.Example}>{example.sentence}</p>
-                      {example.translation && (
-                        <p className={s.ExampleTranslation}>{example.translation}</p>
-                      )}
-                    </article>
-                  </HoverPopover>
+                  <article key={example.sentence} className={s.Collocation}>
+                    <p className={s.Example}>
+                      <HoverPopover
+                        actionLabel={added ? t('card.added') : t('card.addToCard')}
+                        done={added}
+                        loading={loadingExample === text}
+                        onAction={() => setPendingExample(example)}
+                      >
+                        <span>{example.sentence}</span>
+                      </HoverPopover>
+                    </p>
+                    {example.translation && (
+                      <p className={s.ExampleTranslation}>{example.translation}</p>
+                    )}
+                  </article>
                 )
               })}
             </div>
@@ -314,6 +428,33 @@ const WordDetailPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={pendingInflection !== null || pendingCollocation !== null || pendingExample !== null}
+        title={t('card.confirmAddTitle')}
+        description={t('card.confirmAddDesc', {
+          text:
+            pendingInflection?.form ?? pendingCollocation?.phrase ?? pendingExample?.sentence ?? '',
+        })}
+        confirmLabel={t('card.confirmAdd')}
+        busy={loadingInflection !== null || loadingCollocation !== null || loadingExample !== null}
+        onCancel={() => {
+          setPendingInflection(null)
+          setPendingCollocation(null)
+          setPendingExample(null)
+        }}
+        onConfirm={() => {
+          const run = async () => {
+            if (pendingInflection) await addInflectionCard(pendingInflection)
+            else if (pendingCollocation) await addCollocationCard(pendingCollocation)
+            else if (pendingExample) await addExampleCard(pendingExample)
+            setPendingInflection(null)
+            setPendingCollocation(null)
+            setPendingExample(null)
+          }
+          void run()
+        }}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

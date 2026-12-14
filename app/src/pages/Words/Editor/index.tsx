@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
 import { Button } from '@/components/base/Button'
 import { CommandSelect } from '@/components/base/CommandSelect'
+import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { Field } from '@/components/base/Field'
 import { Input } from '@/components/base/Input'
 import { Textarea } from '@/components/base/Textarea'
@@ -32,6 +33,24 @@ const normalizeCollocation = (collocation: WordCollocation): WordCollocation => 
         : [],
 })
 
+const mergeExamples = (
+  existing: WordExample[],
+  incoming: WordExample[],
+  overwrite: boolean
+): WordExample[] => {
+  if (overwrite) return incoming
+  const seen = new Set(existing.map((example) => example.sentence.trim().toLowerCase()))
+  return [
+    ...existing,
+    ...incoming.filter((example) => {
+      const key = example.sentence.trim().toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    }),
+  ]
+}
+
 const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   phonetic: true,
   meaning: true,
@@ -42,6 +61,7 @@ const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   examples_per_collocation: 1,
   examples: true,
   example_limit: 3,
+  overwrite_examples: false,
 }
 
 const WordEditorPage: React.FC = () => {
@@ -67,6 +87,7 @@ const WordEditorPage: React.FC = () => {
   const [examples, setExamples] = useState<WordExample[]>([])
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
+  const [generateOpen, setGenerateOpen] = useState(false)
   const [collections, setCollections] = useState<Collection[]>([])
   const [collectionId, setCollectionId] = useState(defaultCollectionId)
   const [loading, setLoading] = useState(isEditing)
@@ -148,7 +169,7 @@ const WordEditorPage: React.FC = () => {
     navigate(collectionId ? `/collections/${collectionId}` : '/collections')
   }, [isEditing, navigate, wordId])
 
-  const generate = async () => {
+  const generate = async (options: WordGenerateOptions) => {
     const target = word.trim()
     if (!target) {
       setError(t('words.needWord'))
@@ -164,13 +185,38 @@ const WordEditorPage: React.FC = () => {
         word: target,
         llm,
         kind,
-        options: generateOptions,
+        options,
       })
-      setPhonetic(details.phonetic ?? '')
-      setMeaning(details.meaning ?? '')
-      setInflections(details.inflections)
-      setCollocations(details.collocations.map(normalizeCollocation))
-      setExamples(details.examples ?? [])
+      if (options.phonetic) setPhonetic(details.phonetic ?? '')
+      if (options.meaning) setMeaning(details.meaning ?? '')
+      if (options.inflections) setInflections(details.inflections)
+      if (options.collocations) {
+        const generated = details.collocations.map(normalizeCollocation)
+        setCollocations((previous) => {
+          const next = previous.map((collocation) => ({
+            ...collocation,
+            examples: options.overwrite_examples ? [] : collocation.examples,
+          }))
+          for (const item of generated) {
+            const existing = next.find(
+              (collocation) =>
+                collocation.phrase.trim().toLowerCase() === item.phrase.trim().toLowerCase()
+            )
+            if (existing) {
+              existing.examples = mergeExamples(existing.examples, item.examples, false)
+              if (!existing.meaning && item.meaning) existing.meaning = item.meaning
+            } else {
+              next.push(item)
+            }
+          }
+          return next
+        })
+      }
+      if (kind === 'phrase' && options.examples) {
+        setExamples((previous) =>
+          mergeExamples(previous, details.examples ?? [], options.overwrite_examples)
+        )
+      }
       setError(null)
     } catch (nextError) {
       setError(
@@ -289,10 +335,6 @@ const WordEditorPage: React.FC = () => {
     )
   }
 
-  const updateOptions = (patch: Partial<WordGenerateOptions>) => {
-    setGenerateOptions((options) => ({ ...options, ...patch }))
-  }
-
   const updateExample = (index: number, patch: Partial<WordExample>) => {
     setExamples((items) =>
       items.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item))
@@ -373,141 +415,13 @@ const WordEditorPage: React.FC = () => {
                 />
               </Field>
 
-              <div className={s.GenerateOptions}>
-                <span className={s.GenerateOptionsTitle}>{t('words.generateOptions')}</span>
-                <div className={s.ToggleGrid}>
-                  {kind === 'word' && (
-                    <>
-                      <label className={s.Toggle}>
-                        <input
-                          type="checkbox"
-                          checked={generateOptions.phonetic}
-                          onChange={(event) => updateOptions({ phonetic: event.target.checked })}
-                        />
-                        {t('words.optPhonetic')}
-                      </label>
-                      <label className={s.Toggle}>
-                        <input
-                          type="checkbox"
-                          checked={generateOptions.inflections}
-                          onChange={(event) => updateOptions({ inflections: event.target.checked })}
-                        />
-                        {t('words.optInflections')}
-                      </label>
-                      <label className={s.Toggle}>
-                        <input
-                          type="checkbox"
-                          checked={generateOptions.collocations}
-                          onChange={(event) =>
-                            updateOptions({ collocations: event.target.checked })
-                          }
-                        />
-                        {t('words.optCollocations')}
-                      </label>
-                      {generateOptions.collocations && (
-                        <label className={s.Toggle}>
-                          <input
-                            type="checkbox"
-                            checked={generateOptions.collocation_examples}
-                            onChange={(event) =>
-                              updateOptions({ collocation_examples: event.target.checked })
-                            }
-                          />
-                          {t('words.optCollocationExamples')}
-                        </label>
-                      )}
-                    </>
-                  )}
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={generateOptions.meaning}
-                      onChange={(event) => updateOptions({ meaning: event.target.checked })}
-                    />
-                    {t('words.optMeaning')}
-                  </label>
-                  {kind === 'phrase' && (
-                    <label className={s.Toggle}>
-                      <input
-                        type="checkbox"
-                        checked={generateOptions.examples}
-                        onChange={(event) => updateOptions({ examples: event.target.checked })}
-                      />
-                      {t('words.optExamples')}
-                    </label>
-                  )}
-                </div>
-
-                {kind === 'word' && generateOptions.collocations && (
-                  <label className={s.OptionSlider}>
-                    <span>
-                      {t('words.collocationLimit')}
-                      <strong>{generateOptions.collocation_limit}</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={1}
-                      max={10}
-                      step={1}
-                      value={generateOptions.collocation_limit}
-                      className={s.Slider}
-                      onChange={(event) =>
-                        updateOptions({ collocation_limit: Number(event.target.value) })
-                      }
-                    />
-                  </label>
-                )}
-                {kind === 'word' &&
-                  generateOptions.collocations &&
-                  generateOptions.collocation_examples && (
-                    <label className={s.OptionSlider}>
-                      <span>
-                        {t('words.examplesPerCollocation')}
-                        <strong>{generateOptions.examples_per_collocation}</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={1}
-                        max={3}
-                        step={1}
-                        value={generateOptions.examples_per_collocation}
-                        className={s.Slider}
-                        onChange={(event) =>
-                          updateOptions({
-                            examples_per_collocation: Number(event.target.value),
-                          })
-                        }
-                      />
-                    </label>
-                  )}
-                {kind === 'phrase' && generateOptions.examples && (
-                  <label className={s.OptionSlider}>
-                    <span>
-                      {t('words.exampleLimit')}
-                      <strong>{generateOptions.example_limit}</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={1}
-                      max={6}
-                      step={1}
-                      value={generateOptions.example_limit}
-                      className={s.Slider}
-                      onChange={(event) =>
-                        updateOptions({ example_limit: Number(event.target.value) })
-                      }
-                    />
-                  </label>
-                )}
-              </div>
-
               <div className={s.GenerateRow}>
                 <Button
                   variant="soft"
                   size="sm"
                   loading={generating}
                   disabled={!llm || !word.trim()}
-                  onClick={() => void generate()}
+                  onClick={() => setGenerateOpen(true)}
                 >
                   <Sparkles size={14} />
                   {generating
@@ -850,6 +764,17 @@ const WordEditorPage: React.FC = () => {
           </>
         )}
       </div>
+
+      <WordGenerateDialog
+        open={generateOpen}
+        onOpenChange={setGenerateOpen}
+        kind={kind}
+        options={generateOptions}
+        onConfirm={(options) => {
+          setGenerateOptions(options)
+          void generate(options)
+        }}
+      />
     </div>
   )
 }

@@ -211,6 +211,7 @@ export interface WordGenerateOptions {
   examples_per_collocation: number
   examples: boolean
   example_limit: number
+  overwrite_examples: boolean
 }
 
 export interface WordDetails {

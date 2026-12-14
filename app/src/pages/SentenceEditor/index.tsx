@@ -17,6 +17,7 @@ import { Button } from '@/components/base/Button'
 import { Field } from '@/components/base/Field'
 import { Input } from '@/components/base/Input'
 import { CommandSelect } from '@/components/base/CommandSelect'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { Textarea } from '@/components/base/Textarea'
 import { useApp } from '@/context/AppContext'
@@ -65,7 +66,8 @@ const SentenceEditorPage: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [addedChunks, setAddedChunks] = useState<Set<string>>(new Set())
-  const [busyChunk, setBusyChunk] = useState<string | null>(null)
+  const [loadingChunk, setLoadingChunk] = useState<string | null>(null)
+  const [pendingChunk, setPendingChunk] = useState<Chunk | null>(null)
   const previewSequence = useRef(0)
 
   const llmConfig = useMemo(() => {
@@ -232,7 +234,7 @@ const SentenceEditorPage: React.FC = () => {
     if (!sentence) return
     const text = chunk.text.trim()
     if (!text) return
-    setBusyChunk(text)
+    setLoadingChunk(text)
     try {
       const candidates = await wordsApi.list({ query: text })
       let word =
@@ -255,7 +257,7 @@ const SentenceEditorPage: React.FC = () => {
         })
       )
     } finally {
-      setBusyChunk(null)
+      setLoadingChunk(null)
     }
   }
 
@@ -499,26 +501,23 @@ const SentenceEditorPage: React.FC = () => {
                     <div className={s.ChunkList}>
                       {preview.chunks.map((chunk) => {
                         const text = chunk.text.trim()
-                        const pill = (
-                          <span className={s.ChunkPill}>
-                            <span className={s.ChunkRole}>{chunk.role_label}</span>
-                            {chunk.text}
-                          </span>
-                        )
-                        if (!isEditing || !sentence || !text) {
-                          return <span key={chunk.index}>{pill}</span>
-                        }
                         const added = addedChunks.has(text)
                         return (
-                          <HoverPopover
-                            key={chunk.index}
-                            actionLabel={added ? t('card.added') : t('card.addToCard')}
-                            done={added}
-                            busy={busyChunk === text}
-                            onAction={() => void addChunkCard(chunk)}
-                          >
-                            {pill}
-                          </HoverPopover>
+                          <span key={chunk.index} className={s.ChunkPill}>
+                            <span className={s.ChunkRole}>{chunk.role_label}</span>
+                            {isEditing && sentence && text ? (
+                              <HoverPopover
+                                actionLabel={added ? t('card.added') : t('card.addToCard')}
+                                done={added}
+                                loading={loadingChunk === text}
+                                onAction={() => setPendingChunk(chunk)}
+                              >
+                                <span>{chunk.text}</span>
+                              </HoverPopover>
+                            ) : (
+                              chunk.text
+                            )}
+                          </span>
                         )
                       })}
                     </div>
@@ -594,6 +593,22 @@ const SentenceEditorPage: React.FC = () => {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingChunk !== null}
+        title={t('card.confirmAddTitle')}
+        description={t('card.confirmAddDesc', { text: pendingChunk?.text ?? '' })}
+        confirmLabel={t('card.confirmAdd')}
+        busy={loadingChunk !== null}
+        onCancel={() => setPendingChunk(null)}
+        onConfirm={() => {
+          const run = async () => {
+            if (pendingChunk) await addChunkCard(pendingChunk)
+            setPendingChunk(null)
+          }
+          void run()
+        }}
+      />
     </div>
   )
 }

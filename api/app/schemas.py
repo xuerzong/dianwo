@@ -160,6 +160,7 @@ class WordGenerateOptions(BaseModel):
     examples_per_collocation: int = Field(default=1, ge=1, le=3)
     examples: bool = True
     example_limit: int = Field(default=3, ge=1, le=6)
+    overwrite_examples: bool = False
 
 
 class WordOut(BaseModel):
