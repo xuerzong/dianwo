@@ -8,7 +8,7 @@
 - `api/`：FastAPI 本地后端
 - `desktop/`：Tauri 桌面壳
 - `packages/ui/`：应用与官网共享的 Base UI 组件和颜色令牌
-- `web/`：基于 Rspress 的官网
+- `web/`：基于 Next.js 的官网
 
 ## 前端代码规范
 

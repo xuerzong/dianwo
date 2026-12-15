@@ -4,7 +4,9 @@ node_modules
 # Build output
 dist
 dist-ssr
-doc_build
+.next
+out
+next-env.d.ts
 desktop/target
 desktop/gen
 desktop/binaries
