@@ -33,8 +33,9 @@ libc = "0.2"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
-codegen-units = 1
-lto = true
+# Thin LTO plus default codegen-units keeps release builds significantly
+# faster (especially cold CI builds) while still shrinking the binary well.
+lto = "thin"
 opt-level = 3
 panic = "abort"
 strip = true

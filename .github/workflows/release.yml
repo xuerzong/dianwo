@@ -34,9 +34,11 @@ jobs:
           - name: macOS arm64
             platform: macos-latest
             target: aarch64-apple-darwin
+            bundles: app,dmg
           - name: Windows x64
             platform: windows-latest
             target: x86_64-pc-windows-msvc
+            bundles: nsis
 
     steps:
       - name: Checkout
@@ -52,6 +54,12 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+          key: ${{ matrix.target }}
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v6
@@ -86,6 +94,13 @@ jobs:
           TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY || secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: node scripts/updater-config.mjs
 
+      - name: Cache PyInstaller build
+        uses: actions/cache@v4
+        with:
+          path: api/build
+          key: pyinstaller-${{ runner.os }}-${{ hashFiles('api/uv.lock', 'api/app/**', 'api/entry.py', 'api/build_sidecar.sh') }}
+          restore-keys: pyinstaller-${{ runner.os }}-
+
       - name: Build Python sidecar
         shell: bash
         env:
@@ -96,7 +111,15 @@ jobs:
 
       # desktop/resources/kokoro is gitignored, so the ~190 MB Kokoro model and
       # voices file have to be fetched before Tauri resolves the bundle
-      # resources glob. The script reuses the uv environment built above.
+      # resources glob. Cache them between runs so workers do not redownload
+      # 180 MB every release.
+      - name: Cache Kokoro models
+        id: kokoro-cache
+        uses: actions/cache@v4
+        with:
+          path: desktop/resources/kokoro
+          key: kokoro-fp16-v1-${{ runner.os }}
+
       - name: Bundle Kokoro models
         shell: bash
         env:
@@ -129,4 +152,4 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           uploadWorkflowArtifacts: true
-          args: --target ${{ matrix.target }} --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json
