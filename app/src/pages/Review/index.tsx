@@ -290,7 +290,7 @@ const ReviewPage: React.FC = () => {
               {ratings.map((rating) => (
                 <Button
                   key={rating.value}
-                  variant="secondary"
+                  variant="primary"
                   className={rating.className}
                   loading={submitting}
                   onClick={() => void rate(rating.value)}

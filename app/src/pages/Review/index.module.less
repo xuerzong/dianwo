@@ -35,9 +35,8 @@
   gap: 1rem;
   padding: 2rem;
   border: var(--border-width) solid var(--border-color);
-  border-radius: 1.5rem;
+  border-radius: var(--border-radius-lg);
   background-color: var(--background-color);
-  box-shadow: var(--shadow-lg);
   text-align: center;
 }
 
@@ -206,23 +205,23 @@
 }
 
 .Again {
-  color: rgb(var(--color-red-600)) !important;
-  border-color: rgb(var(--color-red-200)) !important;
+  --btn-bg: rgba(var(--color-red-600));
+  --btn-hover-bg: rgba(var(--color-red-700));
 }
 
 .Hard {
-  color: rgb(var(--color-orange-600)) !important;
-  border-color: rgb(var(--color-orange-200)) !important;
+  --btn-bg: rgba(var(--color-orange-600));
+  --btn-hover-bg: rgba(var(--color-orange-700));
 }
 
 .Good {
-  color: rgb(var(--color-green-700)) !important;
-  border-color: rgb(var(--color-green-200)) !important;
+  --btn-bg: rgba(var(--color-green-600));
+  --btn-hover-bg: rgba(var(--color-green-700));
 }
 
 .Easy {
-  color: rgb(var(--color-blue-600)) !important;
-  border-color: rgb(var(--color-blue-200)) !important;
+  --btn-bg: rgba(var(--color-blue-600));
+  --btn-hover-bg: rgba(var(--color-blue-700));
 }
 
 .KeyHint {
