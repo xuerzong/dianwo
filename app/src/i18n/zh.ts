@@ -314,8 +314,6 @@ const zh = {
   'settings.fontPreviewEn': 'English preview: The quick brown fox jumps over the lazy dog.',
   'settings.kokoroSettings': '语音设置',
   'settings.themeApplied': '当前使用',
-  'settings.ready': '已就绪',
-  'settings.missing': '不可用',
   'settings.close': '关闭',
   'reviewMode.title': '开始复习',
   'reviewMode.desc': '选择集合、复习方式和数量',

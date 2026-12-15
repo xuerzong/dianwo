@@ -1,12 +1,11 @@
 import type React from 'react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, Gauge, LoaderCircle, Volume2 } from 'lucide-react'
+import { Gauge, LoaderCircle, Volume2 } from 'lucide-react'
 import { Button, Field, Input } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
-import { cx } from '@/utils'
 import s from './index.module.less'
 
 const DEFAULT_VOICE = 'af_heart'
@@ -55,11 +54,6 @@ export const ModelsSettings: React.FC = () => {
         <div className={s.SubHead}>
           <h4>{t('settings.kokoroSettings')}</h4>
         </div>
-
-        <span className={cx(s.Status, kokoroReady ? s.StatusReady : s.StatusMissing)}>
-          {kokoroReady ? <CheckCircle2 size={12} /> : <LoaderCircle size={12} />}
-          {kokoroReady ? t('settings.ready') : t('settings.missing')}
-        </span>
 
         <Field
           label={t('models.speedTitle')}
