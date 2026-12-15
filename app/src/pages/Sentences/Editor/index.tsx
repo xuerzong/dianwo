@@ -18,7 +18,7 @@ import { useGoBack } from '@/hooks/useGoBack'
 import { useApp } from '@/context/AppContext'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
-import type { Chunk, CreateSentencePayload, Word } from '@/types'
+import type { Chunk, CreateSentencePayload, Sentence, Word } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
 import s from './index.module.less'
 
@@ -79,6 +79,10 @@ const SentenceEditorPage: React.FC = () => {
     queryKey: ['words'],
     queryFn: () => wordsApi.list(),
   })
+  const sentencesQuery = useQuery({
+    queryKey: ['sentences'],
+    queryFn: () => api.listSentences(),
+  })
   const sentence = sentenceQuery.data ?? null
   const loading = isEditing && sentenceQuery.isLoading
   const loadError = isEditing
@@ -102,6 +106,13 @@ const SentenceEditorPage: React.FC = () => {
         (wordsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.display), item])
       ),
     [wordsQuery.data]
+  )
+  const sentenceIndex = useMemo(
+    () =>
+      new Map<string, Sentence>(
+        (sentencesQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
+      ),
+    [sentencesQuery.data]
   )
 
   const llmConfig = useMemo(() => {
@@ -459,8 +470,15 @@ const SentenceEditorPage: React.FC = () => {
                     <div className={s.ChunkList}>
                       {preview.chunks.map((chunk) => {
                         const text = chunk.text.trim()
-                        const entry = wordIndex.get(textHash(text))
-                        const added = entry !== undefined
+                        const hash = textHash(text)
+                        const wordEntry = wordIndex.get(hash)
+                        const sentenceEntry = wordEntry ? undefined : sentenceIndex.get(hash)
+                        const added = wordEntry !== undefined || sentenceEntry !== undefined
+                        const viewPath = wordEntry
+                          ? `/words/${wordEntry.id}`
+                          : sentenceEntry && sentenceEntry.id !== sentence?.id
+                            ? `/sentences/${sentenceEntry.id}`
+                            : null
                         return (
                           <span key={chunk.index} className={s.ChunkPill}>
                             <span className={s.ChunkRole}>{chunk.role_label}</span>
@@ -469,7 +487,7 @@ const SentenceEditorPage: React.FC = () => {
                                 actionLabel={added ? t('card.added') : t('card.addToCard')}
                                 done={added}
                                 onAction={() => openChunkDraft(chunk)}
-                                onView={entry ? () => navigate(`/words/${entry.id}`) : undefined}
+                                onView={viewPath ? () => navigate(viewPath) : undefined}
                               >
                                 <span>{chunk.text}</span>
                               </HoverPopover>
