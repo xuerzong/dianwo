@@ -10,7 +10,7 @@ import { Tooltip, TooltipProvider } from '@dianwo/ui'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
-import { GithubIcon } from '../GithubIcon'
+import { GithubIcon } from '@/components/GithubIcon'
 import s from './index.module.less'
 
 const GITHUB_URL = 'https://github.com/xuerzong/dianwo-english'

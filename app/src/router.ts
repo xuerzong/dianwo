@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { Navigate, createHashRouter } from 'react-router-dom'
-import { AppShell } from '@/components/AppShell'
+import { AppShell } from '@/layouts/App'
 import CollectionDetailPage from '@/pages/CollectionDetail'
 import CollectionsPage from '@/pages/Collections'
 import HomePage from '@/pages/Home'
