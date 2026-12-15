@@ -10,7 +10,7 @@
   padding: 0 1rem;
   border: none;
   border-radius: var(--border-radius);
-  background: transparent;
+  background: var(--btn-bg, var(--background-color));
   color: var(--btn-color, rgb(var(--color-neutral-700)));
   font-size: 0.875rem;
   font-weight: bold;
@@ -19,33 +19,11 @@
   user-select: none;
   cursor: pointer;
   transition:
-    transform 0.1s,
-    color 0.15s;
+    color 0.2s,
+    background-color 0.2s;
 
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-color: var(--btn-bg, var(--background-color));
-    border: var(--border-width) solid var(--btn-shadow, rgb(var(--color-neutral-300)));
-    border-bottom-width: 0.25rem;
-    border-radius: inherit;
-    transition:
-      background-color 0.1s,
-      border-color 0.1s;
-  }
-
-  &:hover:not(:disabled)::before {
+  &:hover:not(:disabled) {
     background-color: var(--btn-hover-bg, var(--btn-bg, var(--background-color)));
-  }
-
-  &:active:not(:disabled) {
-    transform: translateY(2px);
-
-    &::before {
-      border-bottom-width: var(--border-width);
-    }
   }
 
   &:disabled {
@@ -62,28 +40,24 @@
 
 .Primary {
   --btn-bg: rgb(var(--color-primary-600));
-  --btn-shadow: rgb(var(--color-primary-800));
   --btn-hover-bg: rgb(var(--color-primary-700));
   --btn-color: rgb(var(--color-white));
 }
 
 .Secondary {
-  --btn-bg: var(--background-color);
-  --btn-shadow: rgb(var(--color-neutral-300));
-  --btn-hover-bg: rgb(var(--color-neutral-100));
+  --btn-bg: rgba(var(--color-neutral-200));
+  --btn-hover-bg: rgb(var(--color-neutral-300));
   --btn-color: rgb(var(--color-neutral-700));
 }
 
 .Soft {
   --btn-bg: rgb(var(--color-primary-50));
-  --btn-shadow: rgb(var(--color-primary-600));
   --btn-hover-bg: rgb(var(--color-primary-100));
   --btn-color: rgb(var(--color-primary-700));
 }
 
 .Ghost {
   --btn-bg: transparent;
-  --btn-shadow: transparent;
   --btn-hover-bg: rgba(var(--color-neutral-500) / 0.08);
   --btn-color: rgb(var(--color-neutral-600));
 
@@ -100,7 +74,6 @@
 
 .Danger {
   --btn-bg: rgb(var(--color-red-50));
-  --btn-shadow: rgb(var(--color-red-600));
   --btn-hover-bg: rgb(var(--color-red-100));
   --btn-color: rgb(var(--color-red-600));
 }
@@ -124,7 +97,6 @@
   height: 2.5rem;
   padding: 0;
   --btn-bg: var(--background-color);
-  --btn-shadow: rgb(var(--color-neutral-300));
   --btn-hover-bg: rgb(var(--color-neutral-100));
   --btn-color: rgb(var(--color-neutral-600));
 }
@@ -142,37 +114,35 @@
   animation: buttonSpin 0.8s linear infinite;
 }
 
-:global(html.dark) .Soft {
-  --btn-bg: rgb(var(--color-primary-950));
-  --btn-shadow: rgb(var(--color-primary-600));
-  --btn-hover-bg: rgb(var(--color-primary-900));
-  --btn-color: rgb(var(--color-primary-200));
-}
+:global(html.dark) {
+  .Soft {
+    --btn-bg: rgb(var(--color-primary-950));
+    --btn-hover-bg: rgb(var(--color-primary-900));
+    --btn-color: rgb(var(--color-primary-200));
+  }
 
-:global(html.dark) .Ghost {
-  --btn-hover-bg: rgba(var(--color-neutral-400) / 0.12);
-  --btn-color: rgb(var(--color-neutral-300));
-}
+  .Ghost {
+    --btn-hover-bg: rgba(var(--color-neutral-400) / 0.12);
+    --btn-color: rgb(var(--color-neutral-300));
+  }
 
-:global(html.dark) .Danger {
-  --btn-bg: rgb(var(--color-red-950));
-  --btn-shadow: rgb(var(--color-red-600));
-  --btn-hover-bg: rgb(var(--color-red-900));
-  --btn-color: rgb(var(--color-red-300));
-}
+  .Danger {
+    --btn-bg: rgb(var(--color-red-950));
+    --btn-hover-bg: rgb(var(--color-red-900));
+    --btn-color: rgb(var(--color-red-300));
+  }
 
-:global(html.dark) .Icon {
-  --btn-bg: rgb(var(--color-neutral-800));
-  --btn-shadow: rgb(var(--color-neutral-600));
-  --btn-hover-bg: rgb(var(--color-neutral-700));
-  --btn-color: rgb(var(--color-neutral-300));
-}
+  .Icon {
+    --btn-bg: rgb(var(--color-neutral-800));
+    --btn-hover-bg: rgb(var(--color-neutral-700));
+    --btn-color: rgb(var(--color-neutral-300));
+  }
 
-:global(html.dark) .Secondary {
-  --btn-bg: var(--background-color);
-  --btn-shadow: rgb(var(--color-neutral-500));
-  --btn-hover-bg: rgb(var(--color-neutral-700));
-  --btn-color: rgb(var(--color-neutral-300));
+  .Secondary {
+    --btn-bg: rgb(var(--color-neutral-700));
+    --btn-hover-bg: rgb(var(--color-neutral-600));
+    --btn-color: rgb(var(--color-neutral-300));
+  }
 }
 
 @keyframes buttonSpin {

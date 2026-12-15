@@ -49,36 +49,12 @@
 }
 
 .Filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
+  width: 12rem;
 
-.Filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border: var(--border-width) solid var(--border-color);
-  border-radius: 62.5rem;
-  background-color: var(--background-color);
-  color: rgb(var(--color-neutral-500));
-  font-size: 0.75rem;
-  cursor: pointer;
-
-  span {
-    color: rgb(var(--color-neutral-400));
-    font-size: 0.75rem;
-  }
-}
-
-.FilterActive {
-  border-color: rgb(var(--color-primary-300));
-  background-color: rgb(var(--color-primary-50));
-  color: rgb(var(--color-primary-700));
-
-  span {
-    color: rgb(var(--color-primary-500));
+  > button {
+    height: 2.5rem;
+    border-radius: 62.5rem;
+    font-size: 0.875rem;
   }
 }
 
@@ -209,44 +185,11 @@
   font-size: 0.75rem;
 }
 
-.Menu {
-  z-index: 1001;
-  min-width: 9.5rem;
-  padding: 0.25rem;
-  border: var(--border-width) solid var(--border-color);
-  border-radius: var(--border-radius);
-  background-color: var(--background-color);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12);
-}
-
-.MenuItem {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.625rem;
-  border-radius: calc(var(--border-radius) - 0.25rem);
-  color: var(--text);
-  font-size: 0.875rem;
-  cursor: pointer;
-  outline: none;
-  user-select: none;
-
-  &[data-highlighted],
-  &:hover {
-    background-color: var(--surface-2);
-  }
-}
-
 :global(html.dark) {
   .Subtitle,
   .RowSub,
   .Empty {
     color: rgb(var(--color-neutral-400));
-  }
-
-  .FilterActive {
-    background-color: rgb(var(--color-primary-950));
-    color: rgb(var(--color-primary-300));
   }
 
   .Error {

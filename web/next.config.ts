@@ -86,7 +86,7 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   agentRules: false,
-  transpilePackages: ['@dianwo/ui'],
+  transpilePackages: ['@dianwo/constants', '@dianwo/ui'],
   webpack: (config) => {
     return withLess(config)
   },

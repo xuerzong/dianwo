@@ -87,13 +87,13 @@
   --color-amber-950: 69 26 3;
 
   --color-primary: 37 99 235;
-  --border-color: rgba(var(--color-neutral-200));
+  --border-color: #eee;
   --background-color: rgb(255 255 255);
   --page-background: rgb(var(--color-neutral-50));
 
   /* Aliases used by the page modules. */
   --surface: var(--background-color);
-  --surface-2: rgb(var(--color-neutral-50));
+  --surface-2: rgb(var(--color-neutral-100));
   --surface-3: rgb(var(--color-primary-50));
   --border: var(--border-color);
   --border-strong: rgb(var(--color-neutral-300));
@@ -112,7 +112,7 @@
 }
 
 html.dark {
-  --border-color: rgba(var(--color-neutral-700));
+  --border-color: #333;
   --background-color: rgb(var(--color-neutral-800));
   --page-background: rgb(var(--color-neutral-900));
   --surface-2: rgb(var(--color-neutral-900));
@@ -121,7 +121,7 @@ html.dark {
   --text: rgb(var(--color-neutral-100));
   --text-2: rgb(var(--color-neutral-300));
   --muted: rgb(var(--color-neutral-400));
-  --primary: rgb(var(--color-primary-400));
+  --primary: rgb(var(--color-primary-600));
   --primary-strong: rgb(var(--color-primary-300));
   --primary-soft: rgb(var(--color-primary-950));
   --success: rgb(var(--color-green-400));

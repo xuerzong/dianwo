@@ -4,6 +4,20 @@ export { CommandSelect } from './CommandSelect'
 export type { CommandSelectOption } from './CommandSelect'
 export { DialogContent, DialogOverlay } from './Dialog'
 export type { DialogContentProps } from './Dialog'
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './DropdownMenu'
+export type {
+  DropdownMenuContentProps,
+  DropdownMenuItemProps,
+  DropdownMenuProps,
+  DropdownMenuSeparatorProps,
+  DropdownMenuTriggerProps,
+} from './DropdownMenu'
 export { Field } from './Field'
 export type { FieldProps } from './Field'
 export { Input } from './Input'

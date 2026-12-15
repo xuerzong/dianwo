@@ -29,6 +29,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const t = useTranslate()
   const zIndex = useDialogZIndex(open)
+  const tabs: Array<{
+    key: SettingsTab
+    label: string
+    icon: React.ComponentType<{ size?: number }>
+  }> = [
+    { key: 'appearance', label: t('settings.tabAppearance'), icon: Palette },
+    { key: 'sound', label: t('settings.tabSound'), icon: Volume2 },
+    { key: 'models', label: t('settings.tabModels'), icon: BoxIcon },
+    { key: 'keyboard', label: t('settings.tabKeyboard'), icon: KeyboardIcon },
+    { key: 'updates', label: t('settings.tabUpdates'), icon: RefreshCw },
+  ]
 
   useEffect(() => {
     if (!open) return
@@ -55,41 +66,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <div className={s.Body}>
             <nav className={s.Sider} aria-label={t('settings.title')}>
-              <button
-                className={cx(s.Tab, tab === 'appearance' && s.TabActive)}
-                onClick={() => onTabChange('appearance')}
-              >
-                <Palette size={16} />
-                {t('settings.tabAppearance')}
-              </button>
-              <button
-                className={cx(s.Tab, tab === 'sound' && s.TabActive)}
-                onClick={() => onTabChange('sound')}
-              >
-                <Volume2 size={16} />
-                {t('settings.tabSound')}
-              </button>
-              <button
-                className={cx(s.Tab, tab === 'models' && s.TabActive)}
-                onClick={() => onTabChange('models')}
-              >
-                <BoxIcon size={16} />
-                {t('settings.tabModels')}
-              </button>
-              <button
-                className={cx(s.Tab, tab === 'keyboard' && s.TabActive)}
-                onClick={() => onTabChange('keyboard')}
-              >
-                <KeyboardIcon size={16} />
-                {t('settings.tabKeyboard')}
-              </button>
-              <button
-                className={cx(s.Tab, tab === 'updates' && s.TabActive)}
-                onClick={() => onTabChange('updates')}
-              >
-                <RefreshCw size={16} />
-                {t('settings.tabUpdates')}
-              </button>
+              {tabs.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={cx(s.Tab, tab === key && s.TabActive)}
+                  onClick={() => onTabChange(key)}
+                >
+                  <Icon />
+                  {label}
+                </button>
+              ))}
             </nav>
 
             <div className={s.Content}>

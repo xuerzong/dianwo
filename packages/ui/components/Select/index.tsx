@@ -4,6 +4,20 @@ import { CommandSelect } from '../CommandSelect'
 
 const EMPTY_VALUE = '__empty__'
 
+const childrenToText = (children: React.ReactNode): string => {
+  return Children.toArray(children)
+    .map((child) => {
+      if (typeof child === 'string' || typeof child === 'number') {
+        return String(child)
+      }
+      if (isValidElement(child)) {
+        return childrenToText((child.props as { children?: React.ReactNode }).children)
+      }
+      return ''
+    })
+    .join('')
+}
+
 export type SelectProps = React.SelectHTMLAttributes<HTMLSelectElement>
 
 export const Select: React.FC<SelectProps> = ({
@@ -23,7 +37,7 @@ export const Select: React.FC<SelectProps> = ({
     return [
       {
         value: rawValue === '' ? EMPTY_VALUE : String(rawValue),
-        label: String(optionProps.children ?? ''),
+        label: childrenToText(optionProps.children),
       },
     ]
   })

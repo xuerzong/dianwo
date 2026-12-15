@@ -1,7 +1,13 @@
 import type React from 'react'
 import { Ellipsis, LoaderCircle, Pencil, Play, Trash2 } from 'lucide-react'
-import { DropdownMenu } from 'radix-ui'
-import { Button } from '@dianwo/ui'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@dianwo/ui'
 import Folder from '@/components/Folder'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
@@ -51,8 +57,8 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
             {practicing ? <LoaderCircle size={15} className={s.Spin} /> : <Play size={15} />}
             {t('collections.practiceShort')}
           </Button>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 icon
@@ -62,24 +68,19 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
               >
                 <Ellipsis size={16} />
               </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content className={s.MenuContent} align="end" sideOffset={6}>
-                <DropdownMenu.Item className={s.MenuItem} onSelect={onEdit}>
-                  <Pencil size={14} />
-                  {t('common.edit')}
-                </DropdownMenu.Item>
-                <DropdownMenu.Separator className={s.MenuSeparator} />
-                <DropdownMenu.Item
-                  className={`${s.MenuItem} ${s.MenuItemDanger}`}
-                  onSelect={onDelete}
-                >
-                  <Trash2 size={14} />
-                  {t('common.delete')}
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onEdit}>
+                <Pencil size={14} />
+                {t('common.edit')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="danger" onSelect={onDelete}>
+                <Trash2 size={14} />
+                {t('common.delete')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </div>

@@ -9,6 +9,7 @@
     "preview": "npx serve out"
   },
   "dependencies": {
+    "@dianwo/constants": "*",
     "@dianwo/ui": "*",
     "next": "^16.5.1",
     "react": "^19.1.0",

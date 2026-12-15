@@ -1,8 +1,13 @@
 import React, { useRef, useState } from 'react'
-import { DropdownMenu } from 'radix-ui'
-import s from './index.module.less'
 import { CheckIcon, MenuIcon, PlusIcon } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@dianwo/ui'
 import { useTranslate } from '@/services/i18n'
+import s from './index.module.less'
 
 interface HoverPopoverProps {
   actionLabel: string
@@ -54,55 +59,50 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
   }
 
   return (
-    <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       {block ? (
         <div {...wrapperProps}>
-          <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
+          <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
         </div>
       ) : (
         <span {...wrapperProps}>
-          <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
+          <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
         </span>
       )}
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className={s.Content}
-          side="top"
-          align="center"
-          sideOffset={8}
-          onPointerEnter={show}
-          onPointerLeave={hide}
-          onFocus={show}
-          onBlur={hide}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+      <DropdownMenuContent
+        side="top"
+        align="center"
+        sideOffset={8}
+        onPointerEnter={show}
+        onPointerLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
+        <DropdownMenuItem
+          variant={done ? 'success' : 'default'}
+          onSelect={() => {
+            if (loading || done) {
+              return
+            }
+            onAction()
+          }}
         >
-          <DropdownMenu.Item
-            className={s.MenuItem}
+          {done ? <CheckIcon /> : <PlusIcon />}
+          {actionLabel}
+        </DropdownMenuItem>
+        {done && onView && (
+          <DropdownMenuItem
             onSelect={() => {
-              if (loading || done) {
-                return
-              }
-              onAction()
+              setOpen(false)
+              onView()
             }}
-            {...(done && { 'data-success': '' })}
           >
-            {done ? <CheckIcon /> : <PlusIcon />}
-            {actionLabel}
-          </DropdownMenu.Item>
-          {done && onView && (
-            <DropdownMenu.Item
-              className={s.MenuItem}
-              onSelect={() => {
-                setOpen(false)
-                onView()
-              }}
-            >
-              <MenuIcon />
-              {viewLabel ?? t('common.view')}
-            </DropdownMenu.Item>
-          )}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+            <MenuIcon />
+            {viewLabel ?? t('common.view')}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { CheckCircle2, LoaderCircle, Monitor, Moon, Sun } from 'lucide-react'
+import { LoaderCircle, Monitor, Moon, Sun } from 'lucide-react'
 import { Field, Select } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
 import { getSystemFonts } from '@/services/fonts'
@@ -40,19 +40,19 @@ export const AppearanceSettings: React.FC = () => {
       value: 'light',
       label: t('settings.themeLight'),
       description: t('settings.themeLightDesc'),
-      icon: <Sun size={18} />,
+      icon: <Sun />,
     },
     {
       value: 'dark',
       label: t('settings.themeDark'),
       description: t('settings.themeDarkDesc'),
-      icon: <Moon size={18} />,
+      icon: <Moon />,
     },
     {
       value: 'system',
       label: t('settings.themeSystem'),
       description: t('settings.themeSystemDesc'),
-      icon: <Monitor size={18} />,
+      icon: <Monitor />,
     },
   ]
 
@@ -75,9 +75,7 @@ export const AppearanceSettings: React.FC = () => {
               <span className={s.ThemeIcon}>{option.icon}</span>
               <span className={s.ThemeText}>
                 <strong>{option.label}</strong>
-                <small>{option.description}</small>
               </span>
-              {active && <CheckCircle2 size={16} className={s.ThemeCheck} />}
             </button>
           )
         })}

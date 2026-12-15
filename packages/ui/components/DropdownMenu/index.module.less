@@ -1,0 +1,73 @@
+.Content {
+  z-index: 1001;
+  min-width: 9rem;
+  padding: 0.25rem;
+  overflow: clip;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12);
+  animation: menu-in 0.12s ease-out;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.125rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.Item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--border-radius) - 0.25rem);
+  color: var(--text);
+  font-size: 0.875rem;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition: background-color 0.2s;
+
+  &[data-highlighted],
+  &:hover {
+    background-color: var(--surface-2);
+  }
+
+  svg {
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+.ItemDanger {
+  color: rgb(var(--color-red-500));
+
+  &[data-highlighted],
+  &:hover {
+    background-color: rgba(var(--color-red-500) / 0.14);
+  }
+}
+
+.ItemSuccess {
+  background-color: rgba(var(--color-green-600) / 0.2);
+  color: rgb(var(--color-green-600));
+
+  &[data-highlighted],
+  &:hover {
+    background-color: rgba(var(--color-green-600) / 0.2);
+  }
+}
+
+.Separator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background-color: var(--border-color);
+}

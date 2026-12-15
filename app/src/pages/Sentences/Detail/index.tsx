@@ -2,10 +2,16 @@ import type React from 'react'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Ellipsis, LoaderCircle, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
-import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
-import { Button } from '@dianwo/ui'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useGoBack } from '@/hooks/useGoBack'
@@ -187,8 +193,8 @@ const SentenceDetailPage: React.FC = () => {
           {t('common.back')}
         </Button>
         <div className={s.HeaderActions}>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 icon
@@ -198,33 +204,25 @@ const SentenceDetailPage: React.FC = () => {
               >
                 <Ellipsis size={18} />
               </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content className={s.MenuContent} align="end" sideOffset={6}>
-                <DropdownMenu.Item
-                  className={s.MenuItem}
-                  onSelect={() => navigate(`/sentences/${sentence.id}/edit`)}
-                >
-                  <Pencil size={14} />
-                  {t('common.edit')}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item className={s.MenuItem} onSelect={() => toggleMutation.mutate()}>
-                  {sentence.state === 'unadded' ? <Plus size={14} /> : <X size={14} />}
-                  {sentence.state === 'unadded'
-                    ? t('sentences.addToReview')
-                    : t('sentences.removeFromReview')}
-                </DropdownMenu.Item>
-                <DropdownMenu.Separator className={s.MenuSeparator} />
-                <DropdownMenu.Item
-                  className={cx(s.MenuItem, s.MenuItemDanger)}
-                  onSelect={() => setDeleteOpen(true)}
-                >
-                  <Trash2 size={14} />
-                  {t('common.delete')}
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => navigate(`/sentences/${sentence.id}/edit`)}>
+                <Pencil size={14} />
+                {t('common.edit')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => toggleMutation.mutate()}>
+                {sentence.state === 'unadded' ? <Plus size={14} /> : <X size={14} />}
+                {sentence.state === 'unadded'
+                  ? t('sentences.addToReview')
+                  : t('sentences.removeFromReview')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
+                <Trash2 size={14} />
+                {t('common.delete')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 

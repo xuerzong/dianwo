@@ -40,52 +40,45 @@
 
 .ThemeOption {
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1rem;
   border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius);
   background: var(--background-color);
   color: var(--text);
   text-align: left;
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
+  transition: background-color 0.15s;
 
   &:hover {
-    border-color: rgb(var(--color-neutral-400));
+    background-color: rgb(var(--color-neutral-100));
   }
 }
 
 .ThemeActive {
-  border-color: rgb(var(--color-primary-500));
-  background-color: rgba(var(--color-primary-500) / 0.08);
-
-  &:hover {
-    border-color: rgb(var(--color-primary-500));
-  }
+  background-color: rgba(var(--color-neutral-100));
 }
 
 .ThemeIcon {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--border-radius-sm);
-  background-color: rgb(var(--color-neutral-100));
-  color: rgb(var(--color-neutral-600));
-}
-
-.ThemeActive .ThemeIcon {
-  background-color: rgb(var(--color-primary-100));
-  color: rgb(var(--color-primary-700));
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--border-radius);
+  color: currentColor;
+  svg {
+    width: 100%;
+    height: 100%;
+  }
 }
 
 .ThemeText {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  align-items: center;
   min-width: 0;
 
   strong {
@@ -97,12 +90,6 @@
     font-size: 0.75rem;
     line-height: 1.45;
   }
-}
-
-.ThemeCheck {
-  flex-shrink: 0;
-  margin-left: auto;
-  color: rgb(var(--color-primary-600));
 }
 
 .FontsSection {
@@ -153,14 +140,17 @@
 }
 
 :global(html.dark) {
+  .ThemeOption {
+    &:hover {
+      background-color: rgb(var(--color-neutral-700));
+    }
+  }
   .ThemeIcon {
-    background-color: rgb(var(--color-neutral-700));
     color: rgb(var(--color-neutral-300));
   }
 
-  .ThemeActive .ThemeIcon {
-    background-color: rgb(var(--color-primary-900));
-    color: rgb(var(--color-primary-200));
+  .ThemeActive {
+    background-color: rgb(var(--color-neutral-700));
   }
 
   .ThemeText small,

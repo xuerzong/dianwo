@@ -11,10 +11,16 @@ import {
   Plus,
   Quote,
 } from 'lucide-react'
-import { DropdownMenu } from 'radix-ui'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
-import { Button } from '@dianwo/ui'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Select,
+} from '@dianwo/ui'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Sentence, Word } from '@/types'
@@ -145,56 +151,51 @@ const CollectionDetailPage: React.FC = () => {
             <Play size={15} />
             {t('collections.review')}
           </Button>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button variant="primary" size="sm">
                 <Plus size={15} />
                 {t('collections.newCard')}
               </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content className={s.Menu} align="end" sideOffset={6}>
-                <DropdownMenu.Item
-                  className={s.MenuItem}
-                  onSelect={() => navigate(`/sentences/new?collection=${collection.id}`)}
-                >
-                  <FileText size={15} />
-                  {t('collections.newSentence')}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  className={s.MenuItem}
-                  onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=word`)}
-                >
-                  <BookOpen size={15} />
-                  {t('collections.newWord')}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  className={s.MenuItem}
-                  onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=phrase`)}
-                >
-                  <Quote size={15} />
-                  {t('collections.newPhrase')}
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => navigate(`/sentences/new?collection=${collection.id}`)}
+              >
+                <FileText size={15} />
+                {t('collections.newSentence')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=word`)}
+              >
+                <BookOpen size={15} />
+                {t('collections.newWord')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=phrase`)}
+              >
+                <Quote size={15} />
+                {t('collections.newPhrase')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
       {error && <p className={s.Error}>{error}</p>}
 
       <div className={s.Filters}>
-        {filters.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className={cx(s.Filter, filter === item.key && s.FilterActive)}
-            onClick={() => setFilter(item.key)}
-          >
-            {item.label}
-            <span>{counts[item.key]}</span>
-          </button>
-        ))}
+        <Select
+          value={filter}
+          aria-label={t('common.select')}
+          onChange={(event) => setFilter(event.target.value as CardFilter)}
+        >
+          {filters.map((item) => (
+            <option key={item.key} value={item.key}>
+              {item.label} ({counts[item.key]})
+            </option>
+          ))}
+        </Select>
       </div>
 
       {counts.all === 0 ? (
