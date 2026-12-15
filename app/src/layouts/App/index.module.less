@@ -24,6 +24,8 @@
   border-right: var(--border-width) solid var(--border-color);
   background-color: var(--page-background);
   overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.2s;
 }
 
 .Main {
@@ -31,6 +33,7 @@
   min-width: 0;
   margin-left: var(--sidebar-width);
   background-color: var(--background-color);
+  transition: margin-left 0.2s;
 }
 
 .SidebarHeader {
