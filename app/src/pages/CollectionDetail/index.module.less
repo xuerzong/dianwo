@@ -108,15 +108,15 @@
   flex-shrink: 0;
   padding: 0.125rem 0.375rem;
   border-radius: 62.5rem;
-  background-color: rgb(var(--color-blue-50));
+  background-color: rgba(var(--color-blue-600) / 0.2);
   color: rgb(var(--color-blue-600));
   font-size: 0.625rem;
   font-weight: bold;
 }
 
 .KindPhrase {
-  background-color: rgb(var(--color-primary-50));
-  color: rgb(var(--color-primary-700));
+  background-color: rgba(var(--color-primary-600) / 0.2);
+  color: rgb(var(--color-primary-600));
 }
 
 .RowMain {
@@ -147,19 +147,21 @@
   flex-shrink: 0;
   padding: 0.125rem 0.5rem;
   border-radius: 62.5rem;
-  background-color: var(--surface-2);
-  color: rgb(var(--color-neutral-500));
+  background-color: rgba(var(--color-neutral-600) / 0.2);
+  color: rgb(var(--color-neutral-600));
   font-size: 0.625rem;
   font-weight: bold;
 }
 
-.State_learning,
-.State_relearning {
+.State.State_learning,
+.State.State_relearning {
+  background-color: rgba(var(--color-orange-600) / 0.2);
   color: rgb(var(--color-orange-600));
 }
 
-.State_review {
-  color: rgb(var(--color-green-700));
+.State.State_review {
+  background-color: rgba(var(--color-green-600) / 0.2);
+  color: rgb(var(--color-green-600));
 }
 
 .Chevron {
@@ -238,22 +240,11 @@
 :global(html.dark) {
   .Subtitle,
   .RowSub,
-  .State,
   .Empty {
     color: rgb(var(--color-neutral-400));
   }
 
   .FilterActive {
-    background-color: rgb(var(--color-primary-950));
-    color: rgb(var(--color-primary-300));
-  }
-
-  .Kind {
-    background-color: rgb(var(--color-blue-950));
-    color: rgb(var(--color-blue-300));
-  }
-
-  .KindPhrase {
     background-color: rgb(var(--color-primary-950));
     color: rgb(var(--color-primary-300));
   }
