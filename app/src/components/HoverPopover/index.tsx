@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
-import { Popover } from 'radix-ui'
+import { DropdownMenu } from 'radix-ui'
 import s from './index.module.less'
-import { FaCheck, FaEye, FaPlus } from 'react-icons/fa6'
+import { CheckIcon, MenuIcon, PlusIcon } from 'lucide-react'
 import { useTranslate } from '@/services/i18n'
 
 interface HoverPopoverProps {
@@ -54,55 +54,55 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
       {block ? (
         <div {...wrapperProps}>
-          <Popover.Trigger asChild>{children}</Popover.Trigger>
+          <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
         </div>
       ) : (
         <span {...wrapperProps}>
-          <Popover.Trigger asChild>{children}</Popover.Trigger>
+          <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
         </span>
       )}
-      <Popover.Portal>
-        <Popover.Content
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
           className={s.Content}
           side="top"
           align="center"
           sideOffset={8}
           onPointerEnter={show}
           onPointerLeave={hide}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onFocus={show}
+          onBlur={hide}
+          onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <div
-            className={s.SelectItem}
-            onClick={(event) => {
+          <DropdownMenu.Item
+            className={s.MenuItem}
+            onSelect={() => {
               if (loading || done) {
                 return
               }
-              event.stopPropagation()
               onAction()
             }}
             {...(done && { 'data-success': '' })}
           >
-            {done ? <FaCheck /> : <FaPlus />}
+            {done ? <CheckIcon /> : <PlusIcon />}
             {actionLabel}
-          </div>
+          </DropdownMenu.Item>
           {done && onView && (
-            <div
-              className={s.SelectItem}
-              onClick={(event) => {
-                event.stopPropagation()
+            <DropdownMenu.Item
+              className={s.MenuItem}
+              onSelect={() => {
                 setOpen(false)
                 onView()
               }}
             >
-              <FaEye />
+              <MenuIcon />
               {viewLabel ?? t('common.view')}
-            </div>
+            </DropdownMenu.Item>
           )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }
