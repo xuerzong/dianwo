@@ -18,6 +18,17 @@ const App: React.FC = () => {
   const nextZIndex = useZIndexStore((store) => store.nextZIndex)
 
   useEffect(() => {
+    if (!import.meta.env.PROD) {
+      return
+    }
+    const handleContextMenu = (event: MouseEvent) => {
+      event.preventDefault()
+    }
+    document.addEventListener('contextmenu', handleContextMenu)
+    return () => document.removeEventListener('contextmenu', handleContextMenu)
+  }, [])
+
+  useEffect(() => {
     const handleBackspace = (event: KeyboardEvent) => {
       if (event.key !== 'Backspace') return
       const target = event.target as HTMLElement | null
