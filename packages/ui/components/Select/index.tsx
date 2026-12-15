@@ -34,10 +34,11 @@ export const Select: React.FC<SelectProps> = ({
 
     const optionProps = child.props as React.OptionHTMLAttributes<HTMLOptionElement>
     const rawValue = optionProps.value ?? ''
+    const label = childrenToText(optionProps.children)
     return [
       {
         value: rawValue === '' ? EMPTY_VALUE : String(rawValue),
-        label: childrenToText(optionProps.children),
+        label: optionProps.style ? <span style={optionProps.style}>{label}</span> : label,
       },
     ]
   })

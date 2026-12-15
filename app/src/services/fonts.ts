@@ -42,7 +42,7 @@ const normalise = (fonts: SystemFonts): SystemFonts => {
 
   for (const item of [fallbackFont('Lato'), ...entries]) {
     const font = typeof item === 'string' ? fallbackFont(item) : item
-    if (!font?.name) continue
+    if (!font?.name || font.name.startsWith('.')) continue
     byName.set(font.name, {
       name: font.name,
       aliases: font.aliases.length > 0 ? font.aliases : [font.name],

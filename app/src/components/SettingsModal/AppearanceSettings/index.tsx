@@ -106,7 +106,11 @@ export const AppearanceSettings: React.FC = () => {
           >
             <option value="">{t('settings.fontDefault')}</option>
             {(fonts?.all ?? []).map((font) => (
-              <option key={font.name} value={font.name}>
+              <option
+                key={font.name}
+                value={font.name}
+                style={{ fontFamily: JSON.stringify(font.name) }}
+              >
                 {font.name}
               </option>
             ))}
