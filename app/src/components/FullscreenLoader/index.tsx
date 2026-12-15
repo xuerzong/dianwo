@@ -102,9 +102,11 @@ export const FullscreenLoader: React.FC = () => {
           >
             <span className={s.ProgressFill} style={{ width: `${percent}%` }} />
           </div>
-          <div className={s.Count} aria-live="polite">
-            {label ?? (total > 0 ? `${done} / ${total}` : '')}
-          </div>
+          {label && (
+            <div className={s.Count} aria-live="polite">
+              {label}
+            </div>
+          )}
         </>
       )}
     </div>

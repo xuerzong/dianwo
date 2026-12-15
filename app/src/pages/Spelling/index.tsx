@@ -7,7 +7,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { reviewApi, wordsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
 import { Button } from '@dianwo/ui'
-import { Battery } from '@/components/Battery'
 import { Combo } from '@/components/Combo'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
@@ -18,7 +17,7 @@ import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
-import { usePronunciation } from '@/hooks/usePronunciation'
+import { AUDIO_PREFETCH_BATCH_SIZE, usePronunciation } from '@/hooks/usePronunciation'
 import { getCdnUrl } from '@/lib/cdn'
 import { LeaveDialog } from '@/pages/Practice/components/LeaveDialog'
 import { ResultDialog } from '@/pages/Practice/components/ResultDialog'
@@ -129,6 +128,10 @@ const SpellingPage: React.FC = () => {
     [items, t]
   )
 
+  const audioTexts = useMemo(
+    () => Array.from(new Set(steps.map((step) => step.text).filter(Boolean))),
+    [steps]
+  )
   const currentStep = steps[index] ?? null
   const correctCount = results.filter(
     (result) => result.completed && result.errors === 0 && !result.hinted
@@ -197,17 +200,24 @@ const SpellingPage: React.FC = () => {
       return
     }
 
+    const initialTexts = audioTexts.slice(0, AUDIO_PREFETCH_BATCH_SIZE)
+    const total = initialTexts.length
+    if (total === 0) {
+      setAudioReady(true)
+      fullscreenLoader.hidden()
+      return
+    }
+
     let cancelled = false
-    const texts = Array.from(new Set(steps.map((step) => step.text).filter(Boolean)))
     let completed = 0
     fullscreenLoader.show()
-    fullscreenLoader.progress(0, texts.length)
+    fullscreenLoader.progress(0, total)
     Promise.all(
-      texts.map((text) =>
+      initialTexts.map((text) =>
         prefetch(text).finally(() => {
           if (cancelled) return
           completed += 1
-          fullscreenLoader.progress(completed, texts.length)
+          fullscreenLoader.progress(completed, total)
         })
       )
     ).finally(() => {
@@ -220,7 +230,27 @@ const SpellingPage: React.FC = () => {
       cancelled = true
       fullscreenLoader.hidden()
     }
-  }, [loading, prefetch, steps, ttsReady])
+  }, [audioTexts, loading, prefetch, steps, ttsReady])
+
+  useEffect(() => {
+    if (!audioReady || !ttsReady) return
+    const remainingTexts = audioTexts.slice(AUDIO_PREFETCH_BATCH_SIZE)
+    if (!remainingTexts.length) return
+
+    let cancelled = false
+    const run = async () => {
+      for (let start = 0; start < remainingTexts.length; start += AUDIO_PREFETCH_BATCH_SIZE) {
+        if (cancelled) return
+        const batch = remainingTexts.slice(start, start + AUDIO_PREFETCH_BATCH_SIZE)
+        await Promise.all(batch.map((text) => prefetch(text)))
+      }
+    }
+    run()
+
+    return () => {
+      cancelled = true
+    }
+  }, [audioReady, audioTexts, prefetch, ttsReady])
 
   useEffect(() => {
     if (!audioReady || resultOpen || leaveOpen) return
@@ -429,7 +459,6 @@ const SpellingPage: React.FC = () => {
             total={steps.length}
           />
         </div>
-        <Battery value={100} />
         <Settings2Icon className={s.CloseIcon} onClick={() => openSettings('appearance')} />
       </div>
 

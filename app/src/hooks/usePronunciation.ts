@@ -11,6 +11,8 @@ interface PlaybackOptions {
   silent?: boolean
 }
 
+export const AUDIO_PREFETCH_BATCH_SIZE = 5
+
 export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
