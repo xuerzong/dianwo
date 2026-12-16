@@ -383,7 +383,13 @@ const SpellingPage: React.FC = () => {
   }
 
   const exit = () => {
-    navigate(collectionId ? `/collections/${collectionId}` : '/')
+    if (singleWordId !== null) {
+      navigate(`/words/${singleWordId}`, { replace: true })
+    } else if (collectionId) {
+      navigate(`/collections/${collectionId}`, { replace: true })
+    } else {
+      navigate('/', { replace: true })
+    }
   }
 
   useKeyPress(['ctrl.singlequote', 'meta.singlequote'], () => {
