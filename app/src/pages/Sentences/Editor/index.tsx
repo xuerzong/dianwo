@@ -391,7 +391,7 @@ const SentenceEditorPage: React.FC = () => {
     <div className={s.Page}>
       <header className={s.Header}>
         <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <div>
@@ -402,14 +402,14 @@ const SentenceEditorPage: React.FC = () => {
       <div className={s.Card}>
         {loading && (
           <div className={s.Loading}>
-            <LoaderCircle size={22} className={s.Spin} />
+            <LoaderCircle className={s.Spin} />
             <span>{t('common.loading')}</span>
           </div>
         )}
 
         {!loading && loadError && (
           <div className={s.LoadError}>
-            <AlertCircle size={22} />
+            <AlertCircle />
             <p>{loadError}</p>
             <Button variant="ghost" onClick={goBack}>
               {t('common.back')}
@@ -486,7 +486,7 @@ const SentenceEditorPage: React.FC = () => {
                     disabled={aiGenerateDisabled}
                     onClick={handleAiGenerate}
                   >
-                    <Sparkles size={14} />
+                    <Sparkles />
                     {translating ? t('library.generating') : t('library.aiGenerate')}
                   </Button>
                 </div>
@@ -524,17 +524,17 @@ const SentenceEditorPage: React.FC = () => {
               <div className={s.Preview}>
                 <div className={s.PreviewHead}>
                   <span>
-                    <Waypoints size={14} />
+                    <Waypoints />
                     {t('library.previewTitle')}
                   </span>
                   <div className={s.PreviewActions}>
-                    {previewLoading && <LoaderCircle size={14} className={s.Spin} />}
+                    {previewLoading && <LoaderCircle className={s.Spin} />}
                     <button
                       type="button"
                       className={cx(s.ManualToggle, manualMode && s.ManualToggleActive)}
                       onClick={toggleManualMode}
                     >
-                      <Scissors size={13} />
+                      <Scissors />
                       {t('library.manualMode')}
                     </button>
                   </div>
@@ -622,7 +622,7 @@ const SentenceEditorPage: React.FC = () => {
 
               {saveError && (
                 <div className={s.ErrorBanner}>
-                  <AlertCircle size={15} />
+                  <AlertCircle />
                   <span>{saveError}</span>
                 </div>
               )}
@@ -637,7 +637,7 @@ const SentenceEditorPage: React.FC = () => {
                 disabled={saving || (!spacyReady && !manualMode)}
                 onClick={() => handleSave()}
               >
-                {saving ? <LoaderCircle size={15} className={s.Spin} /> : <FileText size={15} />}
+                {saving ? <LoaderCircle className={s.Spin} /> : <FileText />}
                 {saving
                   ? t('library.saving')
                   : isEditing

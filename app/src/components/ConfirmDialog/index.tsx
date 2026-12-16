@@ -42,7 +42,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent size="md" className={s.Dialog}>
         <div className={cx(s.Icon, danger && s.IconDanger)}>
-          <AlertTriangle size={22} />
+          <AlertTriangle />
         </div>
 
         <DialogTitle className={s.Title}>{title}</DialogTitle>
@@ -57,7 +57,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {cancelLabel ?? t('common.cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
-            {busy && <LoaderCircle size={15} className={s.Spin} />}
+            {busy && <LoaderCircle className={s.Spin} />}
             {confirmLabel}
           </Button>
         </DialogFooter>

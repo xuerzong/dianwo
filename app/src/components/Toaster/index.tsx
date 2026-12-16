@@ -15,8 +15,8 @@ export const Toaster: React.FC = () => {
       duration={3000}
       className={s.Toaster}
       icons={{
-        success: <Check size={16} />,
-        error: <X size={16} />,
+        success: <Check />,
+        error: <X />,
       }}
     />
   )

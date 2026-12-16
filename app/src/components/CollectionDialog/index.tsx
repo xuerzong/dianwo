@@ -101,7 +101,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
         <DialogHeader className={s.Header}>
           <div>
             <DialogTitle>
-              {editing ? <Pencil size={18} /> : <FolderPlus size={18} />}
+              {editing ? <Pencil /> : <FolderPlus />}
               {editing ? t('library.collectionEdit') : t('library.collectionNew')}
             </DialogTitle>
             <DialogDescription>
@@ -136,7 +136,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
                   aria-label={value}
                   onClick={() => setColor(value)}
                 >
-                  {color.toLowerCase() === value && <Check size={13} />}
+                  {color.toLowerCase() === value && <Check />}
                 </button>
               ))}
               <label
@@ -144,7 +144,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
                 style={isCustom ? { backgroundColor: color } : undefined}
                 title={t('library.collectionColorCustom')}
               >
-                {isCustom ? <Check size={13} /> : <Palette size={15} />}
+                {isCustom ? <Check /> : <Palette />}
                 <input
                   type="color"
                   value={color}
@@ -166,7 +166,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-              {busy && <LoaderCircle size={15} className={s.Spin} />}
+              {busy && <LoaderCircle className={s.Spin} />}
               {editing ? t('common.save') : t('common.create')}
             </Button>
           </DialogFooter>

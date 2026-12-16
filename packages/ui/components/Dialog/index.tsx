@@ -93,7 +93,7 @@ export const DialogClose: React.FC<DialogCloseProps> = ({ className, children, .
         className={cx(s.Close, className)}
         {...props}
       >
-        {children ?? <X size={16} />}
+        {children ?? <X />}
       </button>
     </RadixDialog.Close>
   )

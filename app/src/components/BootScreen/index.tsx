@@ -111,7 +111,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
     <div className={s.Screen}>
       <div className={s.Card}>
         <div className={s.Icon} data-failed="true">
-          <AlertTriangle size={30} strokeWidth={2} />
+          <AlertTriangle strokeWidth={2} />
         </div>
 
         <h1 className={s.Title}>{t('boot.errorTitle')}</h1>
@@ -120,7 +120,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({
         {logPath && <code className={s.LogPath}>{t('boot.logPath', { path: logPath })}</code>}
         {onRetry && (
           <Button variant="primary" onClick={() => onRetry()}>
-            <RefreshCw size={16} />
+            <RefreshCw />
             {retryLabel ?? t('boot.retry')}
           </Button>
         )}

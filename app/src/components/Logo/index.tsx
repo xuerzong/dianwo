@@ -1,19 +1,14 @@
 import type React from 'react'
 import s from './index.module.less'
 
-interface LogoProps {
-  size?: number
-}
-
-export const LogoIcon: React.FC<LogoProps> = ({ size = 2.5 }) => (
-  <span className={s.LogoIcon} style={{ width: `${size}rem`, height: `${size}rem` }}>
+export const LogoIcon: React.FC = () => (
+  <span className={s.LogoIcon}>
     <svg
       width="139"
       height="111"
       viewBox="0 0 139 111"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      style={{ width: `${size / 1.75}rem` }}
       aria-hidden="true"
     >
       <path
@@ -25,14 +20,14 @@ export const LogoIcon: React.FC<LogoProps> = ({ size = 2.5 }) => (
   </span>
 )
 
-export const LogoLabel: React.FC<LogoProps> = ({ size = 2.5 }) => (
+export const LogoLabel: React.FC = () => (
   <svg
+    className={s.LogoLabel}
     width="688"
     height="145"
     viewBox="0 0 688 145"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    style={{ height: `${size}rem`, width: 'auto' }}
     aria-hidden="true"
   >
     <path
@@ -62,9 +57,9 @@ export const LogoLabel: React.FC<LogoProps> = ({ size = 2.5 }) => (
   </svg>
 )
 
-export const Logo: React.FC<LogoProps> = ({ size = 2.5 }) => (
-  <span className={s.Logo} style={{ gap: `${size / 5}rem` }}>
-    <LogoIcon size={size} />
-    <LogoLabel size={size / 1.75} />
+export const Logo: React.FC = () => (
+  <span className={s.Logo}>
+    <LogoIcon />
+    <LogoLabel />
   </span>
 )

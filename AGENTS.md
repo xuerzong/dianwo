@@ -28,6 +28,21 @@ components/
 - 不要在 `components/Name.tsx` 或 `components/Name.module.less` 这种平铺结构中新增组件。
 - 页面组件同样遵循该结构，例如 `pages/Home/index.tsx`、`pages/Home/index.module.less`。
 
+### 图标尺寸
+
+所有图标组件禁止使用 `size={number}`，统一在 `.module.less` 中设置 `width` 或 `height`：
+
+```tsx
+// 正确
+<Search className={s.Icon} />
+
+// 错误
+<Search size={16} />
+```
+
+- 图标已有 `className` 时，在该类中设置尺寸。
+- 图标没有 `className` 时，在父容器类中使用 `.Parent { svg { width: 1rem; height: 1rem; } }` 设置尺寸。
+
 ### font-weight
 
 `font-weight` 只允许使用两个值：

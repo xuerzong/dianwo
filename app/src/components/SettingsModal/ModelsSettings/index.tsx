@@ -81,7 +81,7 @@ export const ModelsSettings: React.FC = () => {
 
       {modelsLoading && (
         <p className={s.LoadingHint}>
-          <LoaderCircle size={14} className={s.Spin} />
+          <LoaderCircle className={s.Spin} />
           {t('common.loading')}
         </p>
       )}

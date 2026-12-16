@@ -54,7 +54,7 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
             }
             onClick={onPractice}
           >
-            {practicing ? <LoaderCircle size={15} className={s.Spin} /> : <Play size={15} />}
+            {practicing ? <LoaderCircle className={s.Spin} /> : <Play />}
             {t('collections.practiceShort')}
           </Button>
           <DropdownMenu>
@@ -66,17 +66,17 @@ export const CollectionFolder: React.FC<CollectionFolderProps> = ({
                 title={t('common.more')}
                 aria-label={`${t('common.more')} ${collection.name}`}
               >
-                <Ellipsis size={16} />
+                <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={onEdit}>
-                <Pencil size={14} />
+                <Pencil />
                 {t('common.edit')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="danger" onSelect={onDelete}>
-                <Trash2 size={14} />
+                <Trash2 />
                 {t('common.delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>

@@ -89,7 +89,7 @@ export const AppearanceSettings: React.FC = () => {
 
         {fontsLoading && (
           <p className={s.LoadingHint}>
-            <LoaderCircle size={14} className={s.Spin} />
+            <LoaderCircle className={s.Spin} />
             {t('settings.fontLoading')}
           </p>
         )}

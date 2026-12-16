@@ -62,7 +62,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           children
         ) : (
           <>
-            {loading && <LoaderCircle className={s.Spinner} size={16} />}
+            {loading && <LoaderCircle className={s.Spinner} />}
             {children}
           </>
         )}

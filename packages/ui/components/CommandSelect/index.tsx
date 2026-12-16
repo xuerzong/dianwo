@@ -52,7 +52,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
         <span className={cx(s.Value, !selected && s.Placeholder)}>
           {selected?.label ?? placeholder ?? ''}
         </span>
-        <ChevronDown size={16} className={s.Icon} />
+        <ChevronDown className={s.Icon} />
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -62,7 +62,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
           </DialogTitle>
           <Command className={s.Command} label={ariaLabel ?? placeholder ?? t('common.select')}>
             <div className={s.SearchRow}>
-              <Search size={16} className={s.SearchIcon} />
+              <Search className={s.SearchIcon} />
               <Command.Input className={s.Input} placeholder={t('common.search')} autoFocus />
             </div>
             <Command.List className={s.List}>
@@ -77,7 +77,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
                   }}
                 >
                   <span className={s.ItemMain}>{option.label}</span>
-                  {option.value === value && <Check size={16} className={s.Check} />}
+                  {option.value === value && <Check className={s.Check} />}
                 </Command.Item>
               ))}
             </Command.List>

@@ -52,25 +52,25 @@ export const SoundSettings: React.FC = () => {
       key: 'keyboardVolume',
       label: t('settings.soundKeyboard'),
       description: t('settings.soundKeyboardDesc'),
-      icon: <Keyboard size={16} />,
+      icon: <Keyboard />,
     },
     {
       key: 'successVolume',
       label: t('settings.soundSuccess'),
       description: t('settings.soundSuccessDesc'),
-      icon: <CheckCircle2 size={16} />,
+      icon: <CheckCircle2 />,
     },
     {
       key: 'failureVolume',
       label: t('settings.soundFailure'),
       description: t('settings.soundFailureDesc'),
-      icon: <AlertCircle size={16} />,
+      icon: <AlertCircle />,
     },
     {
       key: 'completeVolume',
       label: t('settings.soundComplete'),
       description: t('settings.soundCompleteDesc'),
-      icon: <Trophy size={16} />,
+      icon: <Trophy />,
     },
   ]
 
@@ -139,7 +139,7 @@ export const SoundSettings: React.FC = () => {
           hint={t('models.speedDesc')}
         >
           <div className={s.RangeRow}>
-            <Gauge size={15} />
+            <Gauge />
             <input
               className={s.Range}
               type="range"
@@ -158,7 +158,7 @@ export const SoundSettings: React.FC = () => {
             onClick={() => play(t('models.testText'))}
             disabled={!kokoroReady || testing}
           >
-            {testing ? <LoaderCircle size={15} className={s.Spin} /> : <Volume2 size={15} />}
+            {testing ? <LoaderCircle className={s.Spin} /> : <Volume2 />}
             {testing ? t('models.testing') : t('models.testVoice')}
           </Button>
         </div>

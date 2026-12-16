@@ -130,7 +130,7 @@ export const KeyboardSettings: React.FC = () => {
               }}
               onClick={() => selectKeyboardTheme(option.name)}
             >
-              {settings.keyboardTheme === option.name && <Check size={14} />}
+              {settings.keyboardTheme === option.name && <Check />}
             </button>
           ))}
           <button
@@ -151,7 +151,7 @@ export const KeyboardSettings: React.FC = () => {
             }
             onClick={selectCustomKeyboard}
           >
-            {settings.keyboardTheme === 'custom' ? <Check size={14} /> : <Palette size={14} />}
+            {settings.keyboardTheme === 'custom' ? <Check /> : <Palette />}
           </button>
         </div>
       </div>
@@ -207,7 +207,7 @@ export const KeyboardSettings: React.FC = () => {
             <option value="clicky">{t('settings.switchClicky')}</option>
           </Select>
           <Button variant="secondary" size="sm" onClick={playKeyboardSample}>
-            <Volume2 size={15} />
+            <Volume2 />
             {t('settings.keyboardTest')}
           </Button>
         </div>

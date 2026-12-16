@@ -7,6 +7,7 @@ import { Button } from '@dianwo/ui'
 import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
 import type { ReviewItem } from '@/types'
+import { cx } from '@/utils'
 import s from './index.module.less'
 
 type RatingValue = 1 | 2 | 3 | 4
@@ -126,7 +127,7 @@ const ReviewPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle size={18} className={s.Spin} />
+        <LoaderCircle className={s.Spin} />
       </div>
     )
   }
@@ -136,7 +137,7 @@ const ReviewPage: React.FC = () => {
       {items.length > 0 && (
         <header className={s.Header}>
           <Button variant="ghost" size="sm" onClick={exit}>
-            <ArrowLeft size={15} />
+            <ArrowLeft />
             {t('common.back')}
           </Button>
           <div className={s.Progress}>
@@ -149,7 +150,7 @@ const ReviewPage: React.FC = () => {
 
       {items.length === 0 ? (
         <div className={s.Empty}>
-          <Sparkles size={30} />
+          <Sparkles />
           <h1>{t('review.noItems')}</h1>
           <p>{t('review.noItemsDesc')}</p>
           <Button variant="primary" onClick={exit}>
@@ -157,8 +158,8 @@ const ReviewPage: React.FC = () => {
           </Button>
         </div>
       ) : done ? (
-        <div className={s.Empty}>
-          <Check size={34} />
+        <div className={cx(s.Empty, s.EmptyDone)}>
+          <Check />
           <h1>{t('review.completeTitle')}</h1>
           <p>{t('review.completeDesc', { count: reviewed })}</p>
           <div className={s.CompleteActions}>
@@ -166,7 +167,7 @@ const ReviewPage: React.FC = () => {
               {t('common.back')}
             </Button>
             <Button variant="secondary" onClick={() => void loadQueue()}>
-              <RotateCcw size={15} />
+              <RotateCcw />
               {t('review.restart')}
             </Button>
           </div>
@@ -209,7 +210,7 @@ const ReviewPage: React.FC = () => {
                             {current.word.collocations.slice(0, 2).map((collocation) => (
                               <div key={collocation.phrase} className={s.Collocation}>
                                 <div className={s.CollocationHead}>
-                                  <BookOpen size={14} />
+                                  <BookOpen />
                                   <strong>{collocation.phrase}</strong>
                                   {collocation.meaning && (
                                     <span className={s.CollocationMeaning}>

@@ -74,7 +74,7 @@ export const ActivityCalendarDialog: React.FC<ActivityCalendarDialogProps> = ({
             aria-label={t('calendar.prevMonth')}
             onClick={() => moveMonth(-1)}
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft />
           </button>
           <span className={s.MonthLabel}>
             {t('calendar.month', {
@@ -88,7 +88,7 @@ export const ActivityCalendarDialog: React.FC<ActivityCalendarDialogProps> = ({
             aria-label={t('calendar.nextMonth')}
             onClick={() => moveMonth(1)}
           >
-            <ChevronRight size={16} />
+            <ChevronRight />
           </button>
         </div>
 

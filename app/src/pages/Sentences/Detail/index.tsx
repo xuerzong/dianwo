@@ -168,7 +168,7 @@ const SentenceDetailPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle size={18} className={s.Spin} />
+        <LoaderCircle className={s.Spin} />
       </div>
     )
   }
@@ -177,7 +177,7 @@ const SentenceDetailPage: React.FC = () => {
     return (
       <div className={s.Page}>
         <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
@@ -189,7 +189,7 @@ const SentenceDetailPage: React.FC = () => {
     <div className={s.Page}>
       <header className={s.Header}>
         <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <div className={s.HeaderActions}>
@@ -202,23 +202,23 @@ const SentenceDetailPage: React.FC = () => {
                 aria-label={t('common.more')}
                 disabled={toggleMutation.isPending || deleteMutation.isPending}
               >
-                <Ellipsis size={18} />
+                <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => navigate(`/sentences/${sentence.id}/edit`)}>
-                <Pencil size={14} />
+                <Pencil />
                 {t('common.edit')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => toggleMutation.mutate()}>
-                {sentence.state === 'unadded' ? <Plus size={14} /> : <X size={14} />}
+                {sentence.state === 'unadded' ? <Plus /> : <X />}
                 {sentence.state === 'unadded'
                   ? t('sentences.addToReview')
                   : t('sentences.removeFromReview')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
-                <Trash2 size={14} />
+                <Trash2 />
                 {t('common.delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -263,7 +263,7 @@ const SentenceDetailPage: React.FC = () => {
         </div>
         <div className={s.HeroActions}>
           <Button variant="primary" onClick={() => navigate(`/practice/${sentence.id}`)}>
-            <Play size={15} />
+            <Play />
             {t('sentences.practice')}
           </Button>
         </div>

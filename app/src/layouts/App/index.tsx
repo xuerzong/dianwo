@@ -69,7 +69,7 @@ export const AppShell: React.FC = () => {
                 title={collapsed ? undefined : t('nav.home')}
                 aria-label={collapsed ? t('nav.expand') : t('nav.home')}
               >
-                {collapsed ? <LogoIcon size={2.5} /> : <Logo size={2.5} />}
+                {collapsed ? <LogoIcon /> : <Logo />}
               </Link>
             </SidebarTooltip>
 
@@ -81,7 +81,7 @@ export const AppShell: React.FC = () => {
                 title={t('nav.collapse')}
                 aria-label={t('nav.collapse')}
               >
-                <PanelLeftClose size={18} />
+                <PanelLeftClose />
               </button>
             )}
           </div>

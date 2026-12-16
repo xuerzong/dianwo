@@ -117,7 +117,7 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
         <div className={s.Options}>
           <button type="button" className={s.Option} onClick={() => go('review')}>
             <span className={s.OptionIcon}>
-              <Layers size={20} />
+              <Layers />
             </span>
             <span className={s.OptionText}>
               <strong>{t('reviewMode.flashcard')}</strong>
@@ -126,7 +126,7 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
           </button>
           <button type="button" className={s.Option} onClick={() => go('spell')}>
             <span className={s.OptionIcon}>
-              <Keyboard size={20} />
+              <Keyboard />
             </span>
             <span className={s.OptionText}>
               <strong>{t('reviewMode.spelling')}</strong>

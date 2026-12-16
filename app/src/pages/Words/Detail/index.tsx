@@ -211,7 +211,7 @@ const WordDetailPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle size={18} className={s.Spin} />
+        <LoaderCircle className={s.Spin} />
       </div>
     )
   }
@@ -220,7 +220,7 @@ const WordDetailPage: React.FC = () => {
     return (
       <div className={s.Page}>
         <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
@@ -232,7 +232,7 @@ const WordDetailPage: React.FC = () => {
     <div className={s.Page}>
       <header className={s.Header}>
         <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <div className={s.HeaderActions}>
@@ -245,21 +245,21 @@ const WordDetailPage: React.FC = () => {
                 aria-label={t('common.more')}
                 disabled={toggleMutation.isPending || deleteMutation.isPending}
               >
-                <Ellipsis size={18} />
+                <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => navigate(`/words/${word.id}/edit`)}>
-                <Pencil size={14} />
+                <Pencil />
                 {t('words.edit')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => toggleMutation.mutate()}>
-                {word.state === 'unadded' ? <Plus size={14} /> : <X size={14} />}
+                {word.state === 'unadded' ? <Plus /> : <X />}
                 {word.state === 'unadded' ? t('words.addToReview') : t('words.removeFromReview')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
-                <Trash2 size={14} />
+                <Trash2 />
                 {t('common.delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -293,7 +293,7 @@ const WordDetailPage: React.FC = () => {
         </div>
         <div className={s.HeroActions}>
           <Button variant="primary" onClick={() => navigate(`/spell?word=${word.id}`)}>
-            <Play size={15} />
+            <Play />
             {t('words.practice')}
           </Button>
         </div>
@@ -349,7 +349,7 @@ const WordDetailPage: React.FC = () => {
                   return (
                     <article key={collocation.phrase} className={s.Collocation}>
                       <div className={s.CollocationHead}>
-                        <BookOpen size={15} />
+                        <BookOpen />
                         <HoverPopover
                           actionLabel={added ? t('card.added') : t('card.addToCard')}
                           done={added}

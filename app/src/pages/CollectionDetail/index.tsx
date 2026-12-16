@@ -110,7 +110,7 @@ const CollectionDetailPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle size={18} className={s.Spin} />
+        <LoaderCircle className={s.Spin} />
       </div>
     )
   }
@@ -119,7 +119,7 @@ const CollectionDetailPage: React.FC = () => {
     return (
       <div className={s.Page}>
         <Button variant="ghost" size="sm" onClick={() => navigate('/collections')}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
@@ -132,7 +132,7 @@ const CollectionDetailPage: React.FC = () => {
       <header className={s.Header}>
         <div className={s.HeaderMain}>
           <Button variant="ghost" size="sm" onClick={() => navigate('/collections')}>
-            <ArrowLeft size={15} />
+            <ArrowLeft />
             {t('common.back')}
           </Button>
           <span className={s.Dot} style={{ backgroundColor: collection.color }} />
@@ -148,13 +148,13 @@ const CollectionDetailPage: React.FC = () => {
         </div>
         <div className={s.HeaderActions}>
           <Button variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
-            <Play size={15} />
+            <Play />
             {t('collections.review')}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="primary" size="sm">
-                <Plus size={15} />
+                <Plus />
                 {t('collections.newCard')}
               </Button>
             </DropdownMenuTrigger>
@@ -162,19 +162,19 @@ const CollectionDetailPage: React.FC = () => {
               <DropdownMenuItem
                 onSelect={() => navigate(`/sentences/new?collection=${collection.id}`)}
               >
-                <FileText size={15} />
+                <FileText />
                 {t('collections.newSentence')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=word`)}
               >
-                <BookOpen size={15} />
+                <BookOpen />
                 {t('collections.newWord')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=phrase`)}
               >
-                <Quote size={15} />
+                <Quote />
                 {t('collections.newPhrase')}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -200,7 +200,7 @@ const CollectionDetailPage: React.FC = () => {
 
       {counts.all === 0 ? (
         <div className={s.Empty}>
-          <Languages size={28} />
+          <Languages />
           <h2>{t('collections.noCards')}</h2>
           <p>{t('collections.noCardsDesc')}</p>
         </div>
@@ -224,7 +224,7 @@ const CollectionDetailPage: React.FC = () => {
                   {sentence.translation || t('review.noTranslation')}
                 </span>
               </div>
-              <ChevronRight size={16} className={s.Chevron} />
+              <ChevronRight className={s.Chevron} />
             </article>
           ))}
           {visibleWords.map((word) => (
@@ -249,7 +249,7 @@ const CollectionDetailPage: React.FC = () => {
                 </span>
               </div>
               <span className={cx(s.State, s[`State_${word.state}`])}>{stateLabel(word, t)}</span>
-              <ChevronRight size={16} className={s.Chevron} />
+              <ChevronRight className={s.Chevron} />
             </article>
           ))}
         </div>

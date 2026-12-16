@@ -38,7 +38,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         aria-label={t('common.decrease')}
         onClick={() => onChange(clamp(value - step))}
       >
-        <Minus size={14} />
+        <Minus />
       </button>
       <input
         type="number"
@@ -61,7 +61,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         aria-label={t('common.increase')}
         onClick={() => onChange(clamp(value + step))}
       >
-        <Plus size={14} />
+        <Plus />
       </button>
     </div>
   )

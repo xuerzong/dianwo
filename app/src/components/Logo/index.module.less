@@ -1,6 +1,7 @@
 .Logo {
   display: inline-flex;
   align-items: center;
+  gap: 0.5rem;
   font-size: 0;
 }
 
@@ -9,6 +10,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: var(--border-radius-sm);
   color: #fff;
   background: linear-gradient(
@@ -17,4 +20,14 @@
     rgb(var(--color-blue-700)) 50%,
     rgb(var(--color-blue-900)) 100%
   );
+
+  svg {
+    width: 1.5rem;
+    height: auto;
+  }
+}
+
+.LogoLabel {
+  width: auto;
+  height: 1.5rem;
 }

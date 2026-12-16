@@ -383,7 +383,7 @@ const WordEditorPage: React.FC = () => {
     <div className={s.Page}>
       <header className={s.Header}>
         <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft />
           {t('common.back')}
         </Button>
         <h1 className={s.Title}>
@@ -400,14 +400,14 @@ const WordEditorPage: React.FC = () => {
       <div className={s.Card}>
         {loading && (
           <div className={s.Loading}>
-            <LoaderCircle size={22} className={s.Spin} />
+            <LoaderCircle className={s.Spin} />
             <span>{t('common.loading')}</span>
           </div>
         )}
 
         {!loading && loadError && (
           <div className={s.LoadError}>
-            <AlertCircle size={22} />
+            <AlertCircle />
             <p>{loadError}</p>
             <Button variant="ghost" onClick={goBack}>
               {t('common.back')}
@@ -461,7 +461,7 @@ const WordEditorPage: React.FC = () => {
                   disabled={!llm || !word.trim()}
                   onClick={() => setGenerateOpen(true)}
                 >
-                  <Sparkles size={14} />
+                  <Sparkles />
                   {generating
                     ? t('words.generating')
                     : isEditing
@@ -547,7 +547,7 @@ const WordEditorPage: React.FC = () => {
                           setInflections((items) => [...items, { label: '', form: '' }])
                         }
                       >
-                        <Plus size={14} />
+                        <Plus />
                         {t('words.addInflection')}
                       </Button>
                     </div>
@@ -584,7 +584,7 @@ const WordEditorPage: React.FC = () => {
                                 setInflections((items) => items.filter((_, i) => i !== index))
                               }
                             >
-                              <Trash2 size={15} />
+                              <Trash2 />
                             </Button>
                           </div>
                         ))}
@@ -611,7 +611,7 @@ const WordEditorPage: React.FC = () => {
                           ])
                         }
                       >
-                        <Plus size={14} />
+                        <Plus />
                         {t('words.addCollocation')}
                       </Button>
                     </div>
@@ -640,7 +640,7 @@ const WordEditorPage: React.FC = () => {
                                   setCollocations((items) => items.filter((_, i) => i !== index))
                                 }
                               >
-                                <Trash2 size={15} />
+                                <Trash2 />
                               </Button>
                             </div>
                             <Input
@@ -690,7 +690,7 @@ const WordEditorPage: React.FC = () => {
                                       })
                                     }
                                   >
-                                    <Trash2 size={15} />
+                                    <Trash2 />
                                   </Button>
                                 </div>
                               ))}
@@ -706,7 +706,7 @@ const WordEditorPage: React.FC = () => {
                                   })
                                 }
                               >
-                                <Plus size={14} />
+                                <Plus />
                                 {t('words.addCollocationExample')}
                               </Button>
                             </div>
@@ -729,7 +729,7 @@ const WordEditorPage: React.FC = () => {
                         setExamples((items) => [...items, { sentence: '', translation: null }])
                       }
                     >
-                      <Plus size={14} />
+                      <Plus />
                       {t('words.addExample')}
                     </Button>
                   </div>
@@ -758,7 +758,7 @@ const WordEditorPage: React.FC = () => {
                                 setExamples((items) => items.filter((_, i) => i !== index))
                               }
                             >
-                              <Trash2 size={15} />
+                              <Trash2 />
                             </Button>
                           </div>
                           <Input
@@ -779,7 +779,7 @@ const WordEditorPage: React.FC = () => {
 
               {error && (
                 <div className={s.ErrorBanner}>
-                  <AlertCircle size={15} />
+                  <AlertCircle />
                   <span>{error}</span>
                 </div>
               )}
@@ -795,7 +795,7 @@ const WordEditorPage: React.FC = () => {
                 disabled={!word.trim()}
                 onClick={() => save()}
               >
-                {!saving && <Save size={15} />}
+                {!saving && <Save />}
                 {saving ? t('words.saving') : isEditing ? t('words.saveChanges') : t('words.save')}
               </Button>
             </footer>

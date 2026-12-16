@@ -416,7 +416,7 @@ const SpellingPage: React.FC = () => {
     return (
       <div className={s.Page}>
         <div className={s.EmptyWrapper}>
-          <LoaderCircle size={64} className={s.SpinFallback} />
+          <LoaderCircle className={s.SpinFallback} />
           <div className={s.EmptyDesc}>{t('practice.loading')}</div>
         </div>
       </div>
@@ -427,7 +427,7 @@ const SpellingPage: React.FC = () => {
     return (
       <div className={s.Page}>
         <div className={s.EmptyWrapper}>
-          <AlertCircle size={64} className={s.EmptyIcon} />
+          <AlertCircle className={s.EmptyIcon} />
           <div className={s.EmptyDesc}>{loadError}</div>
           <div className={s.EmptyActions}>
             <Button variant="primary" onClick={exit}>
@@ -487,7 +487,7 @@ const SpellingPage: React.FC = () => {
 
         {ttsReady ? null : (
           <div className={s.Notice}>
-            <AlertCircle size={16} />
+            <AlertCircle />
             <span>{t('practice.ttsMissing')}</span>
             <Button variant="soft" size="sm" onClick={() => openSettings('models')}>
               {t('library.goModels')}

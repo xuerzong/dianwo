@@ -86,7 +86,7 @@ const HomePage: React.FC = () => {
       key: 'collections',
       label: t('home.collections'),
       value: stats?.collections ?? 0,
-      icon: <FaFolder size={18} />,
+      icon: <FaFolder />,
       onClick: () => navigate('/collections'),
       color: 'green',
     },
@@ -94,7 +94,7 @@ const HomePage: React.FC = () => {
       key: 'reviews',
       label: t('home.reviewsToday'),
       value: stats?.reviews_today ?? 0,
-      icon: <FaBook size={18} />,
+      icon: <FaBook />,
       hint: t('home.dueHint', { due: dueTotal, new: newTotal }),
       onClick: () => setReviewOpen(true),
       color: 'orange',
@@ -141,7 +141,7 @@ const HomePage: React.FC = () => {
             aria-label={t('calendar.title')}
             onClick={() => setCalendarOpen(true)}
           >
-            <ChevronRight size={18} />
+            <ChevronRight />
           </button>
         </div>
 

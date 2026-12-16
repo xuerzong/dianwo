@@ -95,14 +95,14 @@ const CollectionsPage: React.FC = () => {
           <p className={s.Subtitle}>{t('collections.desc')}</p>
         </div>
         <Button variant="primary" onClick={() => setCreateOpen(true)}>
-          <FolderPlus size={16} />
+          <FolderPlus />
           {t('library.collectionNew')}
         </Button>
       </header>
 
       {loading && (
         <div className={s.Loading}>
-          <LoaderCircle size={20} className={s.Spin} />
+          <LoaderCircle className={s.Spin} />
           {t('common.loading')}
         </div>
       )}
@@ -110,12 +110,12 @@ const CollectionsPage: React.FC = () => {
       {!loading && collections.length === 0 && (
         <div className={s.Empty}>
           <div className={s.EmptyIcon}>
-            <FolderPlus size={26} />
+            <FolderPlus />
           </div>
           <h3>{t('collections.emptyTitle')}</h3>
           <p>{t('collections.emptyDesc')}</p>
           <Button variant="primary" onClick={() => setCreateOpen(true)}>
-            <FolderPlus size={16} />
+            <FolderPlus />
             {t('library.collectionNew')}
           </Button>
         </div>

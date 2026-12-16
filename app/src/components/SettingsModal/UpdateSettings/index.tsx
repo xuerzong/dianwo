@@ -108,7 +108,7 @@ export const UpdateSettings: React.FC = () => {
           disabled={installing}
           onClick={() => void checkForUpdates()}
         >
-          {!checking && <RefreshCw size={15} />}
+          {!checking && <RefreshCw />}
           {checking ? t('updates.checking') : t('updates.check')}
         </Button>
       </div>
@@ -131,7 +131,7 @@ export const UpdateSettings: React.FC = () => {
         <div className={s.UpdateCard}>
           <div className={s.UpdateHead}>
             <span className={s.UpdateIcon}>
-              <ArrowUpCircle size={18} />
+              <ArrowUpCircle />
             </span>
             <div className={s.UpdateText}>
               <strong>{t('updates.available', { version: update.version })}</strong>
@@ -172,7 +172,7 @@ export const UpdateSettings: React.FC = () => {
           )}
 
           <Button variant="primary" loading={installing} onClick={() => void install()}>
-            {!installing && <Download size={15} />}
+            {!installing && <Download />}
             {installing ? t('updates.installing') : t('updates.download')}
           </Button>
         </div>
