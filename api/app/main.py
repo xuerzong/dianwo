@@ -22,6 +22,7 @@ from .chunker import (
     spacy_model_path,
 )
 from .config import DATA_DIR, LOG_LEVEL, MODEL_DIR, SPACY_DIR
+from .models import DownloadBusy, downloads
 from .schemas import (
     ActivityDayOut,
     ChunkRequest,
@@ -30,7 +31,9 @@ from .schemas import (
     CollectionOut,
     CollectionUpdate,
     DashboardStatsOut,
+    DownloadStatus,
     HealthResponse,
+    ModelDownloadRequest,
     ModelStatus,
     PracticeRequest,
     ReviewQueueItem,
@@ -96,6 +99,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     storage.initialise()
     logger.info("Data directory: %s", DATA_DIR)
     logger.info("Model directory: %s", MODEL_DIR)
+    downloads.ensure_models()
     yield
 
 
@@ -173,7 +177,7 @@ def service_info() -> dict[str, object]:
             "collections": "GET /collections",
             "chunk": "POST /chunk",
             "tts": "POST /tts",
-            "models": "GET /models/status",
+            "models": "GET /models/status, GET /models/download/status",
         },
     }
 
@@ -214,6 +218,20 @@ def models_status() -> ModelStatus:
         },
         kokoro=tts.status(),
     )
+
+
+@app.post("/models/download", response_model=DownloadStatus)
+def download_models(payload: ModelDownloadRequest) -> DownloadStatus:
+    try:
+        job = downloads.start(payload.kind, precision=payload.precision)
+    except DownloadBusy as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return DownloadStatus(**job)
+
+
+@app.get("/models/download/status", response_model=DownloadStatus)
+def download_status() -> DownloadStatus:
+    return DownloadStatus(**downloads.snapshot())
 
 
 # ---------------------------------------------------------------------- #

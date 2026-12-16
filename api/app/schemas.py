@@ -265,6 +265,23 @@ class ReviewQueueItem(BaseModel):
     sentence: SentenceOut | None = None
 
 
+class ModelDownloadRequest(BaseModel):
+    kind: Literal["kokoro", "spacy", "all"] = "all"
+    precision: Literal["int8", "full", "fp16"] | None = None
+
+
+class DownloadStatus(BaseModel):
+    status: Literal["idle", "running", "done", "error"]
+    kind: str | None = None
+    stage: str = ""
+    downloaded: int = 0
+    total: int | None = None
+    percent: float | None = None
+    error: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
 class ModelStatus(BaseModel):
     data_dir: str
     model_dir: str

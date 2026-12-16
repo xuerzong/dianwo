@@ -7,6 +7,7 @@ import type {
   Collection,
   CreateSentencePayload,
   DashboardStats,
+  DownloadStatus,
   HealthResponse,
   ModelStatus,
   PracticePayload,
@@ -121,6 +122,17 @@ export const api = {
   health: () => request<HealthResponse>('/health'),
 
   modelsStatus: () => request<ModelStatus>('/models/status'),
+
+  downloadStatus: () => request<DownloadStatus>('/models/download/status'),
+
+  startDownload: (payload: {
+    kind: 'kokoro' | 'spacy' | 'all'
+    precision?: 'int8' | 'full' | 'fp16'
+  }) =>
+    request<DownloadStatus>('/models/download', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   voices: () => request<VoicesResponse>('/voices'),
 

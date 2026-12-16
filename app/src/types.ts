@@ -99,6 +99,18 @@ export interface ModelStatus {
   kokoro: KokoroStatus
 }
 
+export interface DownloadStatus {
+  status: 'idle' | 'running' | 'done' | 'error'
+  kind: string | null
+  stage: string
+  downloaded: number
+  total: number | null
+  percent: number | null
+  error: string | null
+  started_at: string | null
+  finished_at: string | null
+}
+
 export interface VoicesResponse {
   voices: string[]
   default_voice: string

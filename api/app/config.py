@@ -45,8 +45,21 @@ DATABASE_PATH: Path = _path_from_env("DIANWO_DATABASE", DATA_DIR / "dianwo.db")
 for directory in (DATA_DIR, MODEL_DIR, SPACY_DIR, KOKORO_DIR):
     directory.mkdir(parents=True, exist_ok=True)
 
+# Models are downloaded on first launch instead of being bundled in the app.
+MODEL_MIRROR_URL = os.environ.get(
+    "DIANWO_MODEL_MIRROR_URL",
+    "https://cdn.xuerzong.com/dianwo-english/models",
+).rstrip("/")
+
 # spaCy
 CHUNKER_MAX_TEXT_CHARS = 500
+SPACY_MODEL_NAME = "en_core_web_sm"
+SPACY_MODEL_VERSION = "3.8.0"
+SPACY_WHEEL_FILE = f"{SPACY_MODEL_NAME}-{SPACY_MODEL_VERSION}-py3-none-any.whl"
+SPACY_RELEASE_URL = (
+    f"https://github.com/explosion/spacy-models/releases/download/"
+    f"{SPACY_MODEL_NAME}-{SPACY_MODEL_VERSION}"
+)
 
 # Kokoro ONNX
 KOKORO_RELEASE_URL = (

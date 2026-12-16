@@ -19,7 +19,6 @@ remaining labels are mapped onto their UD equivalents.
 
 from __future__ import annotations
 
-import importlib.util
 import logging
 import re
 import threading
@@ -137,35 +136,10 @@ def _find_pipeline_dir(root: Path) -> Path | None:
     return None
 
 
-def _package_dir(name: str) -> Path | None:
-    """Locate an installed package without importing it.
-
-    Importing `en_core_web_sm` pulls in spaCy, which takes seconds inside the
-    PyInstaller bundle. The health check only needs its path.
-    """
-
-    try:
-        spec = importlib.util.find_spec(name)
-    except (ImportError, ValueError):
-        return None
-    if spec is None or not spec.submodule_search_locations:
-        return None
-    return Path(next(iter(spec.submodule_search_locations)))
-
-
-def bundled_model_path() -> Path | None:
-    """Return the pipeline shipped with the app (bundled at build time)."""
-
-    package_dir = _package_dir("en_core_web_sm")
-    if package_dir is None:
-        return None
-    return _find_pipeline_dir(package_dir)
-
-
 def spacy_model_path() -> Path | None:
-    """Prefer the bundled pipeline, fall back to a model dropped in by hand."""
+    """Return the spaCy pipeline downloaded into the model directory."""
 
-    return bundled_model_path() or _find_pipeline_dir(SPACY_DIR)
+    return _find_pipeline_dir(SPACY_DIR)
 
 
 def spacy_models_present() -> bool:
@@ -579,9 +553,7 @@ class ChunkerService:
 
             path = spacy_model_path()
             if path is None:
-                raise ChunkerUnavailable(
-                    "分词模型缺失。请重新安装应用，或在模型目录里放置 spaCy 英文模型。"
-                )
+                raise ChunkerUnavailable("分词模型尚未下载完成，请稍后重试。")
 
             try:
                 import spacy

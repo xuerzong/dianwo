@@ -109,26 +109,6 @@ jobs:
           cd api
           ./build_sidecar.sh
 
-      # desktop/resources/kokoro is gitignored, so the ~190 MB Kokoro model and
-      # voices file have to be fetched before Tauri resolves the bundle
-      # resources glob. Cache them between runs so workers do not redownload
-      # 180 MB every release.
-      - name: Cache Kokoro models
-        id: kokoro-cache
-        uses: actions/cache@v4
-        with:
-          path: desktop/resources/kokoro
-          key: kokoro-fp16-v1-${{ runner.os }}
-
-      - name: Bundle Kokoro models
-        shell: bash
-        env:
-          # Windows runners default to cp1252, which cannot print the CLI's
-          # Chinese progress messages.
-          PYTHONUTF8: '1'
-          PYTHONIOENCODING: utf-8
-        run: npm run models:bundle
-
       - name: Build and upload release
         uses: tauri-apps/tauri-action@v1
         env:

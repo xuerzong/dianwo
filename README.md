@@ -27,10 +27,7 @@ npm install
 # 2. 安装 Python 后端依赖
 npm run backend:sync
 
-# 3. 准备内置语音模型（fp16，约 183 MB，只需执行一次）
-npm run models:bundle
-
-# 4. 启动桌面应用
+# 3. 启动桌面应用（首次启动会自动下载 spaCy 分词模型和 Kokoro 语音模型）
 npm run tauri dev
 ```
 
@@ -40,4 +37,4 @@ npm run tauri dev
 npm run release
 ```
 
-分词（spaCy）和语音（Kokoro fp16）模型都会打进安装包，用户装好即可离线使用。
+分词（spaCy）和语音（Kokoro fp16）模型不会打进安装包，应用首次启动时会自动下载到本地模型目录，之后启动直接复用。下载完成后即可离线使用。

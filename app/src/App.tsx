@@ -9,12 +9,15 @@ import { UpdateChecker } from '@/components/UpdateChecker'
 import { AppProvider } from '@/context/AppContext'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { useBackend } from '@/hooks/useBackend'
+import { useModelBootstrap } from '@/hooks/useModelBootstrap'
 import zh from '@/i18n/zh'
 import { router } from '@/router'
+import { translate } from '@/services/i18n'
 import { useZIndexStore } from '@/stores/zIndex'
 
 const App: React.FC = () => {
   const { state, retry } = useBackend()
+  const modelBootstrap = useModelBootstrap(state.status === 'ready' ? state.url : null)
   const nextZIndex = useZIndexStore((store) => store.nextZIndex)
 
   useEffect(() => {
@@ -56,6 +59,18 @@ const App: React.FC = () => {
         onRetry={retry}
       />
     )
+  } else if (modelBootstrap.status === 'error') {
+    content = (
+      <BootScreen
+        status="error"
+        error={modelBootstrap.error}
+        logPath={state.info?.logPath ?? null}
+        onRetry={modelBootstrap.retry}
+        retryLabel={translate('boot.retryDownload')}
+      />
+    )
+  } else if (modelBootstrap.status !== 'ready') {
+    content = <BootScreen status="models" download={modelBootstrap.download} />
   } else {
     content = (
       <AppProvider backendUrl={state.url ?? ''} backendInfo={state.info}>

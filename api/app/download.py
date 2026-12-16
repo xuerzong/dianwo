@@ -1,22 +1,17 @@
 """Command line model downloads.
 
-The spaCy pipeline is bundled into the sidecar and the Kokoro voices ship inside
-the desktop app, so this CLI only exists for building and local development.
+The desktop app downloads missing models automatically on first launch; this
+CLI remains useful for local development and manual preloading.
 
 Examples::
 
-    uv run dianwo-download kokoro --precision int8
+    uv run dianwo-download kokoro --precision fp16
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-import time
-from collections.abc import Callable
-from pathlib import Path
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
 from .config import (
     KOKORO_DIR,
@@ -25,76 +20,7 @@ from .config import (
     KOKORO_VOICES_FILE,
     human_size,
 )
-
-_USER_AGENT = "dianwo-desktop/0.1"
-_CHUNK_SIZE = 1024 * 256
-
-
-def _download_file(
-    url: str,
-    destination: Path,
-    progress: Callable[[int, int | None], None],
-    *,
-    timeout: float = 60.0,
-) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.is_file():
-        size = destination.stat().st_size
-        progress(size, size)
-        return
-
-    temporary = destination.with_name(destination.name + ".part")
-    offset = temporary.stat().st_size if temporary.is_file() else 0
-
-    headers = {"User-Agent": _USER_AGENT}
-    if offset:
-        headers["Range"] = f"bytes={offset}-"
-
-    try:
-        response = urlopen(Request(url, headers=headers), timeout=timeout)
-    except HTTPError as exc:
-        if exc.code == 416 and offset:
-            temporary.replace(destination)
-            progress(destination.stat().st_size, destination.stat().st_size)
-            return
-        raise
-
-    with response:
-        status = getattr(response, "status", 200)
-        if offset and status != 206:
-            offset = 0
-            mode = "wb"
-        else:
-            mode = "ab" if offset else "wb"
-
-        content_length = response.headers.get("Content-Length")
-        try:
-            remaining = int(content_length) if content_length else None
-        except ValueError:
-            remaining = None
-        total = offset + remaining if remaining is not None else None
-
-        downloaded = offset
-        last_update = 0.0
-        with temporary.open(mode) as handle:
-            while True:
-                chunk = response.read(_CHUNK_SIZE)
-                if not chunk:
-                    break
-                handle.write(chunk)
-                downloaded += len(chunk)
-                now = time.monotonic()
-                if now - last_update >= 0.15:
-                    progress(downloaded, total)
-                    last_update = now
-        progress(downloaded, total)
-
-        if total is not None and downloaded != total:
-            raise OSError(
-                f"{destination.name} 下载不完整：收到 {downloaded}/{total} 字节，请重试。"
-            )
-
-    temporary.replace(destination)
+from .models import _download_with_sources, model_sources
 
 
 def _print_progress(downloaded: int, total: int | None) -> None:
@@ -126,7 +52,7 @@ def download_kokoro(precision: str, mirror: bool = False) -> int:
     for url, path in ((model_url, model_path), (voices_url, voices_path)):
         print(f"  {path.name}")
         try:
-            _download_file(url, path, _print_progress)
+            _download_with_sources(model_sources(path.name, url), path, _print_progress)
         except Exception as exc:  # noqa: BLE001
             sys.stderr.write("\n")
             print(f"下载失败：{exc}", file=sys.stderr)
@@ -147,8 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     kokoro.add_argument(
         "--precision",
         choices=sorted(KOKORO_MODEL_FILES),
-        default="int8",
-        help="int8 体积小速度快（推荐），full 质量最高",
+        default="fp16",
+        help="fp16 默认模型，int8 体积更小，full 质量最高",
     )
     kokoro.add_argument("--mirror", action="store_true", help="保留参数，无实际作用")
 

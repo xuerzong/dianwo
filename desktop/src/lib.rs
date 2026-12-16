@@ -301,20 +301,6 @@ fn sidecar_binary(app: &tauri::AppHandle) -> Option<PathBuf> {
     candidates.into_iter().find(|path| path.is_file())
 }
 
-fn bundled_kokoro_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Ok(resource_dir) = app.path().resource_dir() {
-        candidates.push(resource_dir.join("kokoro"));
-        candidates.push(resource_dir.join("resources/kokoro"));
-    }
-    if cfg!(debug_assertions) {
-        candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/kokoro"));
-    }
-    candidates
-        .into_iter()
-        .find(|dir| dir.join("voices-v1.0.bin").is_file())
-}
-
 fn venv_python(backend_dir: &Path) -> Option<PathBuf> {
     let candidates = [
         backend_dir.join(".venv/bin/python"),
@@ -435,13 +421,11 @@ fn spawn_backend(app: &tauri::AppHandle, preferred_port: Option<u16>) -> Backend
     let _ = fs::create_dir_all(&model_dir);
     let log_path = data_root.join("backend.log");
 
-    // Voices ship inside the app bundle; fall back to a downloaded copy for
-    // development builds that do not carry the 142 MB of model files.
+    // Models are not bundled with the app; the backend downloads them into
+    // the per-user model directory on first launch.
     let kokoro_dir = env::var("DIANWO_KOKORO_DIR")
         .map(PathBuf::from)
-        .ok()
-        .or_else(|| bundled_kokoro_dir(app))
-        .unwrap_or_else(|| model_dir.join("kokoro"));
+        .unwrap_or_else(|_| model_dir.join("kokoro"));
 
     // An explicitly configured URL wins (useful with `uv run uvicorn --reload`).
     if let Ok(url) = env::var("DIANWO_BACKEND_URL") {
