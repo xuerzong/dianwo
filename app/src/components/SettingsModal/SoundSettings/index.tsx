@@ -1,16 +1,46 @@
 import type React from 'react'
-import { AlertCircle, CheckCircle2, Keyboard, Trophy } from 'lucide-react'
+import { useEffect } from 'react'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Gauge,
+  Keyboard,
+  LoaderCircle,
+  Trophy,
+  Volume2,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { Button, Field } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
+import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
 import type { AppSettings } from '@/types'
 import { cx } from '@/utils'
 import s from './index.module.less'
 
+const DEFAULT_VOICE = 'af_heart'
+
 type VolumeKey = 'keyboardVolume' | 'successVolume' | 'failureVolume' | 'completeVolume'
 
 export const SoundSettings: React.FC = () => {
   const t = useTranslate()
-  const { settings, updateSettings } = useApp()
+  const { models, settings, updateSettings } = useApp()
+
+  const {
+    play,
+    loading: testing,
+    error: testError,
+  } = usePronunciation({
+    voice: DEFAULT_VOICE,
+    speed: settings.speed,
+  })
+
+  const kokoroReady = models?.kokoro.available ?? false
+
+  useEffect(() => {
+    if (!testError) return
+    toast.error(testError, { id: 'models-test-error' })
+  }, [testError])
 
   const volumes: Array<{
     key: VolumeKey
@@ -94,6 +124,44 @@ export const SoundSettings: React.FC = () => {
             </div>
           )
         })}
+      </div>
+
+      <div className={s.VoiceSection}>
+        <div className={s.SubHead}>
+          <h4>{t('settings.kokoroSettings')}</h4>
+        </div>
+
+        <Field
+          label={t('models.speedTitle')}
+          labelExtra={t('models.speedValue', {
+            value: settings.speed.toFixed(2),
+          })}
+          hint={t('models.speedDesc')}
+        >
+          <div className={s.RangeRow}>
+            <Gauge size={15} />
+            <input
+              className={s.Range}
+              type="range"
+              min={0.5}
+              max={2}
+              step={0.05}
+              value={settings.speed}
+              onChange={(event) => updateSettings({ speed: Number(event.target.value) })}
+            />
+          </div>
+        </Field>
+
+        <div className={s.TestRow}>
+          <Button
+            variant="soft"
+            onClick={() => play(t('models.testText'))}
+            disabled={!kokoroReady || testing}
+          >
+            {testing ? <LoaderCircle size={15} className={s.Spin} /> : <Volume2 size={15} />}
+            {testing ? t('models.testing') : t('models.testVoice')}
+          </Button>
+        </div>
       </div>
     </section>
   )

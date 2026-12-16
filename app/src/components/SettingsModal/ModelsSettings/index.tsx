@@ -1,29 +1,15 @@
 import type React from 'react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { Gauge, LoaderCircle, Volume2 } from 'lucide-react'
-import { Button, Field, Input, PasswordInput } from '@dianwo/ui'
+import { LoaderCircle } from 'lucide-react'
+import { Field, Input, PasswordInput } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
-import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
 
-const DEFAULT_VOICE = 'af_heart'
-
 export const ModelsSettings: React.FC = () => {
   const t = useTranslate()
-  const { models, modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
-
-  const {
-    play,
-    loading: testing,
-    error: testError,
-  } = usePronunciation({
-    voice: DEFAULT_VOICE,
-    speed: settings.speed,
-  })
-
-  const kokoroReady = models?.kokoro.available ?? false
+  const { modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
 
   useEffect(() => {
     if (!modelsError) return
@@ -37,11 +23,6 @@ export const ModelsSettings: React.FC = () => {
       },
     })
   }, [modelsError, refreshAll, t])
-
-  useEffect(() => {
-    if (!testError) return
-    toast.error(testError, { id: 'models-test-error' })
-  }, [testError])
 
   return (
     <section className={s.Section}>
@@ -96,44 +77,6 @@ export const ModelsSettings: React.FC = () => {
             onChange={(event) => updateSettings({ llmModel: event.target.value })}
           />
         </Field>
-      </div>
-
-      <div className={s.SubSection}>
-        <div className={s.SubHead}>
-          <h4>{t('settings.kokoroSettings')}</h4>
-        </div>
-
-        <Field
-          label={t('models.speedTitle')}
-          labelExtra={t('models.speedValue', {
-            value: settings.speed.toFixed(2),
-          })}
-          hint={t('models.speedDesc')}
-        >
-          <div className={s.RangeRow}>
-            <Gauge size={15} />
-            <input
-              className={s.Range}
-              type="range"
-              min={0.5}
-              max={2}
-              step={0.05}
-              value={settings.speed}
-              onChange={(event) => updateSettings({ speed: Number(event.target.value) })}
-            />
-          </div>
-        </Field>
-
-        <div className={s.TestRow}>
-          <Button
-            variant="soft"
-            onClick={() => play(t('models.testText'))}
-            disabled={!kokoroReady || testing}
-          >
-            {testing ? <LoaderCircle size={15} className={s.Spin} /> : <Volume2 size={15} />}
-            {testing ? t('models.testing') : t('models.testVoice')}
-          </Button>
-        </div>
       </div>
 
       {modelsLoading && (

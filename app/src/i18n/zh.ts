@@ -306,7 +306,7 @@ const zh = {
   'settings.modelsDesc': '分词和语音模型会在首次启动时自动下载，大模型翻译使用你配置的在线接口。',
   'settings.soundTitle': '启用音效',
   'settings.soundDesc': '关闭后所有键盘声和练习反馈音都会静音。',
-  'settings.soundPageDesc': '调整键盘声和练习反馈音的音量。',
+  'settings.soundPageDesc': '调整默认语速，以及键盘声和练习反馈音的音量。',
   'settings.soundKeyboard': '键盘声',
   'settings.soundKeyboardDesc': '机械键盘按键音',
   'settings.soundSuccess': '成功声',
