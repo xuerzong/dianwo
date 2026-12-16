@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, AlertCircle, LoaderCircle, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, wordsApi } from '@/api/client'
+import { toast } from 'sonner'
+import { api, ApiError, wordsApi } from '@/api/client'
 import { Button, CommandSelect, Field, Input, Textarea } from '@dianwo/ui'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
@@ -280,6 +281,10 @@ const WordEditorPage: React.FC = () => {
       }
     },
     onError: (nextError) => {
+      if (nextError instanceof ApiError && nextError.code === 'duplicate_in_collection') {
+        toast.error(nextError.message)
+        return
+      }
       setError(
         t(isEditing ? 'words.saveFailed' : 'words.addFailed', {
           message: nextError instanceof Error ? nextError.message : t('common.unknown'),

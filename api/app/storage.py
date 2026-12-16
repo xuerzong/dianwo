@@ -25,6 +25,16 @@ class CollectionNameTaken(RuntimeError):
         self.name = name
 
 
+class DuplicateInCollection(RuntimeError):
+    """Raised when a collection already contains the same card."""
+
+    def __init__(self, kind: str, text: str) -> None:
+        label = {"sentence": "句子", "phrase": "短语", "word": "单词"}.get(kind, "卡片")
+        super().__init__(f"当前集合中已存在相同的{label}：「{text}」。")
+        self.kind = kind
+        self.text = text
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -285,6 +295,23 @@ def get_sentence(sentence_id: int) -> dict[str, Any] | None:
     return _row_to_dict(row) if row else None
 
 
+def sentence_exists_in_collection(
+    text: str,
+    collection_id: int,
+    *,
+    exclude_id: int | None = None,
+) -> bool:
+    initialise()
+    query = "SELECT id FROM sentences WHERE collection_id = ? AND text_hash = ?"
+    params: list[Any] = [collection_id, text_hash(text)]
+    if exclude_id is not None:
+        query += " AND id != ?"
+        params.append(exclude_id)
+    query += " LIMIT 1"
+    with _connect() as connection:
+        return connection.execute(query, params).fetchone() is not None
+
+
 _COLLECTION_SELECT = """
     SELECT c.id, c.name, c.color, c.created_at, c.updated_at,
            (SELECT COUNT(*) FROM sentences s WHERE s.collection_id = c.id) AS sentence_count,
@@ -378,6 +405,13 @@ def create_sentence(
     initialise()
     now = _now()
     with _connect() as connection:
+        if collection_id is not None:
+            duplicate = connection.execute(
+                "SELECT id FROM sentences WHERE collection_id = ? AND text_hash = ? LIMIT 1",
+                (collection_id, text_hash(text)),
+            ).fetchone()
+            if duplicate is not None:
+                raise DuplicateInCollection("sentence", text)
         cursor = connection.execute(
             """
             INSERT INTO sentences (
@@ -430,6 +464,14 @@ def update_sentence(
     next_collection = collection_id if collection_changed else current["collection_id"]
 
     with _connect() as connection:
+        if next_collection is not None:
+            duplicate = connection.execute(
+                "SELECT id FROM sentences "
+                "WHERE collection_id = ? AND text_hash = ? AND id != ? LIMIT 1",
+                (next_collection, text_hash(next_text), sentence_id),
+            ).fetchone()
+            if duplicate is not None:
+                raise DuplicateInCollection("sentence", next_text)
         connection.execute(
             """
             UPDATE sentences SET
@@ -564,9 +606,12 @@ def create_word(
     now = _now()
     with _connect() as connection:
         existing = connection.execute(
-            "SELECT id FROM words WHERE text_hash = ? AND language = 'en'", (identity,)
+            "SELECT id, collection_id, kind FROM words WHERE text_hash = ? AND language = 'en'",
+            (identity,),
         ).fetchone()
         if existing is not None:
+            if collection_id is not None and existing["collection_id"] == collection_id:
+                raise DuplicateInCollection(existing["kind"] or kind, display)
             return get_word(int(existing["id"]))
         cursor = connection.execute(
             """
@@ -593,6 +638,26 @@ def create_word(
             ),
         )
     return get_word(int(cursor.lastrowid))
+
+
+def word_kind_in_collection(
+    text: str,
+    collection_id: int,
+    *,
+    exclude_id: int | None = None,
+) -> str | None:
+    initialise()
+    query = "SELECT kind FROM words WHERE collection_id = ? AND text_hash = ?"
+    params: list[Any] = [collection_id, text_hash(text)]
+    if exclude_id is not None:
+        query += " AND id != ?"
+        params.append(exclude_id)
+    query += " LIMIT 1"
+    with _connect() as connection:
+        row = connection.execute(query, params).fetchone()
+    if row is None:
+        return None
+    return "phrase" if row["kind"] == "phrase" else "word"
 
 
 def list_words(
@@ -682,9 +747,18 @@ def update_word(
     params.append(_now())
     params.append(word_id)
     with _connect() as connection:
-        row = connection.execute("SELECT id FROM words WHERE id = ?", (word_id,)).fetchone()
+        row = connection.execute(
+            "SELECT id, display, text_hash, kind FROM words WHERE id = ?", (word_id,)
+        ).fetchone()
         if row is None:
             return None
+        if collection_changed and collection_id is not None:
+            duplicate = connection.execute(
+                "SELECT kind FROM words WHERE collection_id = ? AND text_hash = ? AND id != ? LIMIT 1",
+                (collection_id, row["text_hash"], word_id),
+            ).fetchone()
+            if duplicate is not None:
+                raise DuplicateInCollection(duplicate["kind"] or row["kind"], row["display"])
         connection.execute(
             f"UPDATE words SET {', '.join(assignments)} WHERE id = ?",
             params,

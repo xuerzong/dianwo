@@ -12,6 +12,7 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { api, ApiError, wordsApi } from '@/api/client'
 import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
 import { HoverPopover } from '@/components/HoverPopover'
@@ -299,6 +300,10 @@ const SentenceEditorPage: React.FC = () => {
       }
     },
     onError: (error) => {
+      if (error instanceof ApiError && error.code === 'duplicate_in_collection') {
+        toast.error(error.message)
+        return
+      }
       setSaveError(
         error instanceof ApiError
           ? error.message

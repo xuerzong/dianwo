@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 import app.storage as storage
 
 
@@ -165,6 +167,37 @@ def _sentence(collection_id: int | None = None) -> dict:
         units=[],
         collection_id=collection_id,
     )
+
+
+def test_duplicate_cards_in_same_collection_are_rejected(tmp_path, monkeypatch):
+    _init(tmp_path, monkeypatch)
+    deck = storage.create_collection("Deck")
+    other = storage.create_collection("Other")
+
+    sentence = _sentence(deck["id"])
+    with pytest.raises(storage.DuplicateInCollection):
+        _sentence(deck["id"])
+
+    # The same sentence may still live in a different collection.
+    other_sentence = _sentence(other["id"])
+    with pytest.raises(storage.DuplicateInCollection):
+        storage.update_sentence(
+            other_sentence["id"], collection_id=deck["id"], collection_changed=True
+        )
+    assert storage.get_sentence(other_sentence["id"])["collection_id"] == other["id"]
+
+    word = storage.create_word(text="apple", collection_id=deck["id"])
+    assert word is not None
+    with pytest.raises(storage.DuplicateInCollection):
+        storage.create_word(text="Apple", collection_id=deck["id"])
+
+    phrase = storage.create_word(text="look up", kind="phrase", collection_id=deck["id"])
+    assert phrase is not None
+    with pytest.raises(storage.DuplicateInCollection):
+        storage.create_word(text="look up", kind="phrase", collection_id=deck["id"])
+
+    # Updating a card without changing its collection remains allowed.
+    assert storage.update_sentence(sentence["id"], speed=1.2)["speed"] == 1.2
 
 
 def test_sentence_review_and_mixed_queue(tmp_path, monkeypatch):

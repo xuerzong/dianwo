@@ -124,6 +124,16 @@ app.add_middleware(
 # ---------------------------------------------------------------------- #
 # Exception mapping
 # ---------------------------------------------------------------------- #
+@app.exception_handler(storage.DuplicateInCollection)
+async def duplicate_in_collection_handler(
+    _: Request, exc: storage.DuplicateInCollection
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={"detail": str(exc), "code": "duplicate_in_collection"},
+    )
+
+
 @app.exception_handler(ChunkerUnavailable)
 async def chunker_unavailable_handler(_: Request, exc: ChunkerUnavailable) -> JSONResponse:
     return JSONResponse(
@@ -351,6 +361,10 @@ async def translate_sentence_preview(payload: SentenceTranslateRequest) -> Sente
 async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     text = _normalise_text(payload.text)
     _ensure_collection(payload.collection_id)
+    if payload.collection_id is not None and storage.sentence_exists_in_collection(
+        text, payload.collection_id
+    ):
+        raise storage.DuplicateInCollection("sentence", text)
     if payload.chunks is not None:
         chunks, units = await run_in_threadpool(_manual_chunks_and_units, text, payload.chunks)
     else:
@@ -421,6 +435,13 @@ async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> Sentence
     collection_changed = "collection_id" in fields
     if collection_changed:
         _ensure_collection(payload.collection_id)
+
+    next_text = text if text is not None else current["text"]
+    next_collection = payload.collection_id if collection_changed else current["collection_id"]
+    if next_collection is not None and storage.sentence_exists_in_collection(
+        next_text, next_collection, exclude_id=sentence_id
+    ):
+        raise storage.DuplicateInCollection("sentence", next_text)
 
     if payload.llm is not None and (
         chunks is not None or (translation_changed and not translation)
@@ -562,6 +583,10 @@ def create_word(payload: WordCreate) -> WordDetailOut:
     if not word:
         raise HTTPException(status_code=400, detail="单词不能为空。")
     _ensure_collection(payload.collection_id)
+    if payload.collection_id is not None:
+        duplicate_kind = storage.word_kind_in_collection(word, payload.collection_id)
+        if duplicate_kind is not None:
+            raise storage.DuplicateInCollection(duplicate_kind, word)
     details = _payload_details(payload)
     has_details = any(value is not None for value in details.values())
     if not has_details and payload.llm is not None:
@@ -624,6 +649,14 @@ def update_word(word_id: int, payload: WordUpdate) -> WordDetailOut:
     collection_changed = "collection_id" in payload.model_fields_set
     if collection_changed:
         _ensure_collection(payload.collection_id)
+        if payload.collection_id is not None:
+            current = storage.get_word(word_id)
+            if current is not None:
+                duplicate_kind = storage.word_kind_in_collection(
+                    current["display"], payload.collection_id, exclude_id=word_id
+                )
+                if duplicate_kind is not None:
+                    raise storage.DuplicateInCollection(duplicate_kind, current["display"])
         details["collection_id"] = payload.collection_id
         details["collection_changed"] = collection_changed
     record = storage.update_word(word_id, **details)
