@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
+use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
@@ -11,6 +12,8 @@ use std::time::{Duration, Instant};
 
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 
 use serde::Serialize;
 use tauri::{Emitter, Manager, RunEvent};
@@ -20,6 +23,27 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(3);
 const HEALTH_FAILURE_THRESHOLD: u32 = 3;
 const STARTUP_GRACE: Duration = Duration::from_secs(60);
 const MAX_RESTART_BACKOFF: Duration = Duration::from_secs(30);
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+// Spawn console programs without opening a console window on Windows. The
+// release app is built as a GUI-subsystem executable, so without this flag
+// Windows allocates a visible console (often hosted by Windows Terminal /
+// PowerShell) for the sidecar, taskkill, and interpreter probes.
+fn hidden_command(program: impl AsRef<OsStr>) -> Command {
+    let command = Command::new(program);
+    #[cfg(windows)]
+    {
+        let mut command = command;
+        command.creation_flags(CREATE_NO_WINDOW);
+        command
+    }
+    #[cfg(not(windows))]
+    {
+        command
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -378,7 +402,7 @@ fn stop_child(child: &mut Option<Child>) {
 
     #[cfg(windows)]
     {
-        let _ = Command::new("taskkill")
+        let _ = hidden_command("taskkill")
             .args(["/PID", &pid.to_string(), "/T", "/F"])
             .status();
     }
@@ -468,7 +492,7 @@ fn spawn_backend(app: &tauri::AppHandle, preferred_port: Option<u16>) -> Backend
 
     let mut command = match sidecar_binary(app) {
         Some(binary) => {
-            let mut command = Command::new(binary);
+            let mut command = hidden_command(binary);
             command.env("DIANWO_SIDECAR", "1");
             command
         }
@@ -498,7 +522,7 @@ fn spawn_backend(app: &tauri::AppHandle, preferred_port: Option<u16>) -> Backend
 
             let python = venv_python(&backend_dir).or_else(|| {
                 for candidate in ["python3", "python"] {
-                    if Command::new(candidate)
+                    if hidden_command(candidate)
                         .arg("--version")
                         .stdout(Stdio::null())
                         .stderr(Stdio::null())
@@ -533,7 +557,7 @@ fn spawn_backend(app: &tauri::AppHandle, preferred_port: Option<u16>) -> Backend
                 };
             };
 
-            let mut command = Command::new(python);
+            let mut command = hidden_command(python);
             command.arg("-m").arg("app");
             command.current_dir(&backend_dir);
             command
