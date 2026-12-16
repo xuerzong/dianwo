@@ -174,6 +174,12 @@ export interface CreateSentencePayload {
   collection_id?: number | null
   llm?: SentenceLLMConfig | null
   chunks?: string[] | null
+  chunk_translations?: Array<string | null> | null
+}
+
+export interface SentenceTranslation {
+  translation: string
+  chunk_translations: Array<string | null>
 }
 
 export interface PracticePayload {

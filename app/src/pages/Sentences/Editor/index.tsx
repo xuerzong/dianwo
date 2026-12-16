@@ -8,6 +8,7 @@ import {
   FileText,
   LoaderCircle,
   Scissors,
+  Sparkles,
   Waypoints,
 } from 'lucide-react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -16,6 +17,7 @@ import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useApp } from '@/context/AppContext'
+import { useSettingsModal } from '@/context/SettingsModalContext'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type { Chunk, CreateSentencePayload, Sentence, Word } from '@/types'
@@ -55,6 +57,7 @@ const SentenceEditorPage: React.FC = () => {
     parsedCollection !== null && Number.isFinite(parsedCollection) ? parsedCollection : null
 
   const { models, modelsLoading, settings } = useApp()
+  const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
 
   const queryClient = useQueryClient()
@@ -64,6 +67,8 @@ const SentenceEditorPage: React.FC = () => {
   const [manualMode, setManualMode] = useState(Boolean(draft?.manual))
   const [manualText, setManualText] = useState(draft?.manual ? (draft?.text ?? '') : '')
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [translateError, setTranslateError] = useState<string | null>(null)
+  const [translatedChunks, setTranslatedChunks] = useState<Array<string | null> | null>(null)
 
   const sentenceQuery = useQuery({
     queryKey: ['sentence', sentenceId],
@@ -169,6 +174,10 @@ const SentenceEditorPage: React.FC = () => {
   const debouncedText = useDebounce(text, { wait: 420 })
   const debouncedManualText = useDebounce(manualText, { wait: 420 })
   const previewText = debouncedText.trim()
+  const manualParts = useMemo(
+    () => (manualMode ? parseManualParts(manualText) : null),
+    [manualMode, manualText]
+  )
   const previewParts = useMemo(
     () => (manualMode ? parseManualParts(debouncedManualText) : null),
     [debouncedManualText, manualMode]
@@ -227,6 +236,37 @@ const SentenceEditorPage: React.FC = () => {
       },
     })
   }
+
+  useEffect(() => {
+    setTranslatedChunks(null)
+    setTranslateError(null)
+  }, [text, manualMode, manualText])
+
+  const translateMutation = useMutation({
+    mutationFn: () => {
+      if (!llmConfig) {
+        throw new Error(t('library.llmRequired'))
+      }
+      return api.translateSentence({
+        text: text.trim(),
+        chunks: manualParts && manualParts.length > 0 ? manualParts : null,
+        llm: llmConfig,
+      })
+    },
+    onSuccess: (result) => {
+      setTranslation(result.translation)
+      setTranslatedChunks(result.chunk_translations)
+      setTranslateError(null)
+    },
+    onError: (error) => {
+      setTranslateError(
+        t('library.translateFailed', {
+          message: error instanceof Error ? error.message : t('common.unknown'),
+        })
+      )
+    },
+  })
+  const translating = translateMutation.isPending
 
   const saveMutation = useMutation({
     mutationFn: async ({ payload }: { payload: CreateSentencePayload }) => {
@@ -296,11 +336,38 @@ const SentenceEditorPage: React.FC = () => {
       collection_id: collectionId ? Number(collectionId) : null,
       llm: draft?.skipLlm ? null : llmConfig,
       chunks: manualParts && manualParts.length > 0 ? manualParts : null,
+      chunk_translations: draft?.skipLlm ? null : translatedChunks,
     }
 
     setSaveError(null)
     saveMutation.mutate({ payload })
   }
+
+  const handleAiGenerate = () => {
+    if (!llmConfig) {
+      setTranslateError(t('library.llmRequired'))
+      return
+    }
+    if (!text.trim()) {
+      setTranslateError(t('library.needText'))
+      return
+    }
+    if (manualMode && (!manualParts || manualParts.length === 0)) {
+      setTranslateError(t('library.manualEmpty'))
+      return
+    }
+    if (!manualMode && !spacyReady) {
+      return
+    }
+    setTranslateError(null)
+    translateMutation.mutate()
+  }
+
+  const aiGenerateDisabled =
+    !llmConfig ||
+    !text.trim() ||
+    translating ||
+    (manualMode ? !manualParts || manualParts.length === 0 : !spacyReady)
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
   const hiddenUnits = preview ? Math.max(0, preview.units.length - previewUnits.length) : 0
@@ -379,18 +446,46 @@ const SentenceEditorPage: React.FC = () => {
               <Field
                 label={t('library.translationLabel')}
                 labelExtra={t('common.optional')}
-                hint={llmConfig ? t('library.translationAutoHint') : undefined}
+                hint={
+                  llmConfig ? (
+                    t('library.translationAutoHint')
+                  ) : (
+                    <>
+                      {t('library.llmRequired')}{' '}
+                      <button
+                        type="button"
+                        className={s.LinkButton}
+                        onClick={() => openSettings('models')}
+                      >
+                        {t('library.openSettings')}
+                      </button>
+                    </>
+                  )
+                }
                 htmlFor="sentence-editor-translation"
               >
-                <Input
-                  id="sentence-editor-translation"
-                  value={translation}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder={t('library.translationPlaceholder')}
-                  onChange={(event) => setTranslation(event.target.value)}
-                />
+                <div className={s.TranslationRow}>
+                  <Input
+                    id="sentence-editor-translation"
+                    value={translation}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder={t('library.translationPlaceholder')}
+                    onChange={(event) => setTranslation(event.target.value)}
+                  />
+                  <Button
+                    variant="soft"
+                    size="sm"
+                    loading={translating}
+                    disabled={aiGenerateDisabled}
+                    onClick={handleAiGenerate}
+                  >
+                    <Sparkles size={14} />
+                    {translating ? t('library.generating') : t('library.aiGenerate')}
+                  </Button>
+                </div>
+                {translateError && <p className={s.GenerateError}>{translateError}</p>}
               </Field>
 
               <Field

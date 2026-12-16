@@ -98,6 +98,7 @@ class SentenceCreate(BaseModel):
     collection_id: int | None = None
     llm: LLMConfig | None = None
     chunks: list[str] | None = Field(default=None, max_length=100)
+    chunk_translations: list[str | None] | None = Field(default=None, max_length=100)
 
 
 class SentenceUpdate(BaseModel):
@@ -108,6 +109,18 @@ class SentenceUpdate(BaseModel):
     collection_id: int | None = None
     llm: LLMConfig | None = None
     chunks: list[str] | None = Field(default=None, max_length=100)
+    chunk_translations: list[str | None] | None = Field(default=None, max_length=100)
+
+
+class SentenceTranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    chunks: list[str] | None = Field(default=None, max_length=100)
+    llm: LLMConfig
+
+
+class SentenceTranslationOut(BaseModel):
+    translation: str
+    chunk_translations: list[str | None]
 
 
 class ChunkRequest(BaseModel):

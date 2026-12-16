@@ -40,6 +40,8 @@ from .schemas import (
     SentenceCreate,
     SentenceOut,
     SentenceReviewRequest,
+    SentenceTranslateRequest,
+    SentenceTranslationOut,
     SentenceUpdate,
     TTSRequest,
     VoicesResponse,
@@ -316,6 +318,35 @@ async def preview_chunks(payload: ChunkRequest) -> ChunkResponse:
     )
 
 
+def _provided_chunk_translations(
+    payload: SentenceCreate | SentenceUpdate,
+    chunks: list[dict[str, object]],
+) -> list[str | None] | None:
+    values = payload.chunk_translations
+    if values is None or len(values) != len(chunks):
+        return None
+    return [value.strip() if isinstance(value, str) and value.strip() else None for value in values]
+
+
+@app.post("/sentences/translate", response_model=SentenceTranslationOut)
+async def translate_sentence_preview(payload: SentenceTranslateRequest) -> SentenceTranslationOut:
+    text = _normalise_text(payload.text)
+    if payload.chunks is not None:
+        chunks, _ = await run_in_threadpool(_manual_chunks_and_units, text, payload.chunks)
+    else:
+        chunks, _ = await run_in_threadpool(_chunks_and_units, text)
+    translated, chunk_translations = await run_in_threadpool(
+        translate_sentence,
+        text,
+        [chunk["text"] for chunk in chunks],
+        payload.llm,
+    )
+    return SentenceTranslationOut(
+        translation=translated,
+        chunk_translations=chunk_translations,
+    )
+
+
 @app.post("/sentences", response_model=SentenceOut, status_code=201)
 async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     text = _normalise_text(payload.text)
@@ -326,13 +357,17 @@ async def create_sentence(payload: SentenceCreate) -> SentenceOut:
         chunks, units = await run_in_threadpool(_chunks_and_units, text)
     translation = (payload.translation or "").strip() or None
     if payload.llm is not None and chunks:
-        translated, chunk_translations = await run_in_threadpool(
-            translate_sentence,
-            text,
-            [chunk["text"] for chunk in chunks],
-            payload.llm,
-        )
-        translation = translation or translated
+        provided = _provided_chunk_translations(payload, chunks)
+        if provided is not None and translation:
+            chunk_translations = provided
+        else:
+            translated, chunk_translations = await run_in_threadpool(
+                translate_sentence,
+                text,
+                [chunk["text"] for chunk in chunks],
+                payload.llm,
+            )
+            translation = translation or translated
         for chunk, chunk_translation in zip(chunks, chunk_translations, strict=False):
             chunk["translation"] = chunk_translation
     record = storage.create_sentence(
@@ -392,13 +427,17 @@ async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> Sentence
     ):
         source_chunks = chunks if chunks is not None else current["chunks"]
         source_text = text if text is not None else current["text"]
-        translated, chunk_translations = await run_in_threadpool(
-            translate_sentence,
-            source_text,
-            [chunk["text"] for chunk in source_chunks],
-            payload.llm,
-        )
-        translation = translation or translated
+        provided = _provided_chunk_translations(payload, source_chunks)
+        if provided is not None and translation:
+            chunk_translations = provided
+        else:
+            translated, chunk_translations = await run_in_threadpool(
+                translate_sentence,
+                source_text,
+                [chunk["text"] for chunk in source_chunks],
+                payload.llm,
+            )
+            translation = translation or translated
         translation_changed = True
         if chunks is not None:
             for chunk, chunk_translation in zip(chunks, chunk_translations, strict=False):

@@ -14,6 +14,7 @@ import type {
   ReviewItem,
   Sentence,
   SentenceLLMConfig,
+  SentenceTranslation,
   VoicesResponse,
   Word,
   WordDetail,
@@ -144,6 +145,16 @@ export const api = {
     request<ChunkResponse>('/chunk', {
       method: 'POST',
       body: JSON.stringify({ text, chunks: chunks ?? null }),
+    }),
+
+  translateSentence: (payload: {
+    text: string
+    chunks?: string[] | null
+    llm: SentenceLLMConfig
+  }) =>
+    request<SentenceTranslation>('/sentences/translate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   listSentences: () => request<Sentence[]>('/sentences'),
