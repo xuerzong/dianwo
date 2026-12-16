@@ -22,6 +22,7 @@
     "models:kokoro": "cd api && uv run dianwo-download kokoro --precision int8",
     "sidecar": "cd api && ./build_sidecar.sh",
     "models:bundle": "node scripts/models-bundle.mjs",
+    "sync:cf": "node scripts/sync2cf.mjs",
     "release": "node scripts/models-bundle.mjs && node scripts/updater-config.mjs && npm run sidecar && tauri build --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json",
     "format": "prettier --write .",
     "icons:macos": "node scripts/build-macos-icon.mjs",

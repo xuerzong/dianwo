@@ -14,6 +14,9 @@ dist-ssr
 out
 next-env.d.ts
 *.local
+.env
+.env.*
+!.env.example
 
 # Python backend
 api/.venv
@@ -47,3 +50,6 @@ desktop/resources/kokoro/
 
 # Generated updater config
 desktop/tauri.updater.conf.json
+
+# Generated during web build
+web/public/latest.json

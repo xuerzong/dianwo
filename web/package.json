@@ -4,13 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../scripts/fetch-latest-json.mjs",
     "dev": "next dev --webpack",
+    "prebuild": "node ../scripts/fetch-latest-json.mjs",
     "build": "next build --webpack",
     "preview": "npx serve out"
   },
   "dependencies": {
     "@dianwo/constants": "*",
     "@dianwo/ui": "*",
+    "@tanstack/react-query": "^5.108.7",
     "next": "^16.5.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

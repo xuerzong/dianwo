@@ -17,7 +17,7 @@ import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import styles from './page.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
-const releasesUrl = `${repositoryUrl}/releases/latest`
+const downloadUrl = '/download'
 
 const HomePage: React.FC = () => {
   const windowRef = useReflectiveCard<HTMLDivElement>()
@@ -31,7 +31,7 @@ const HomePage: React.FC = () => {
             <span>Dianwo 英语</span>
           </a>
 
-          <a href={releasesUrl} className={styles.NavCta}>
+          <a href={downloadUrl} className={styles.NavCta}>
             下载应用
           </a>
         </nav>
@@ -47,7 +47,7 @@ const HomePage: React.FC = () => {
             <p className={styles.HeroSub}>Dianwo 英语是一款开源的、由 AI 驱动的英语学习软件</p>
 
             <div className={styles.HeroActions}>
-              <a href={releasesUrl} className={styles.PrimaryButton}>
+              <a href={downloadUrl} className={styles.PrimaryButton}>
                 <LuDownload />
                 下载应用
               </a>

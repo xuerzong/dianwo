@@ -1,0 +1,372 @@
+.Page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  color: var(--ink);
+}
+
+.NavWrap {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 1rem 1rem 0;
+}
+
+.Nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 70rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background-color: rgba(var(--color-neutral-50) / 0.82);
+  box-shadow: 0 0.5rem 1.875rem -0.75rem rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(1rem);
+  -webkit-backdrop-filter: blur(1rem);
+}
+
+.Brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-left: 0.25rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: bold;
+  letter-spacing: -0.02em;
+}
+
+.BrandMark {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+}
+
+.NavLinks {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.NavLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: bold;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+.NavLink:hover {
+  background-color: rgb(var(--color-neutral-200) / 0.6);
+  color: var(--ink);
+}
+
+.Main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 9rem 1.5rem 4rem;
+  text-align: center;
+}
+
+.Eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--color-blue-200);
+  border-radius: 62.5rem;
+  background-color: rgb(var(--color-blue-50));
+  color: rgb(var(--color-blue-700));
+  font-size: 0.75rem;
+  font-weight: bold;
+
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+.Title {
+  margin: 1.25rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.Subtitle {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.VersionBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background-color: rgb(var(--color-neutral-50));
+  box-shadow: 0 0.25rem 1rem -0.5rem rgba(0, 0, 0, 0.2);
+}
+
+.VersionLabel {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.VersionValue {
+  color: rgb(var(--color-blue-700));
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: bold;
+}
+
+.DownloadGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 48rem;
+  margin-top: 2.5rem;
+  text-align: left;
+}
+
+.PlatformCard {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background-color: rgb(var(--color-neutral-50));
+  box-shadow: 0 1.5rem 3rem -1.5rem rgba(0, 0, 0, 0.25);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+.PlatformCard[data-active='true'] {
+  border-color: rgb(var(--color-blue-400));
+  box-shadow:
+    0 1.5rem 3rem -1.5rem rgba(var(--color-blue-800) / 0.35),
+    0 0 0 1px rgb(var(--color-blue-300));
+  transform: translateY(-0.125rem);
+}
+
+.PlatformHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.RecommendBadge {
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-blue-200);
+  border-radius: 62.5rem;
+  background-color: rgb(var(--color-blue-50));
+  color: rgb(var(--color-blue-700));
+  font-size: 0.625rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.PlatformIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  background-color: rgb(var(--color-blue-50));
+  color: rgb(var(--color-blue-600));
+
+  svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+.PlatformName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: bold;
+  line-height: 1.2;
+}
+
+.PlatformMeta {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.PlatformDesc {
+  margin: 1rem 0 1.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+.DownloadButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background-color: rgb(var(--color-blue-600));
+  color: rgb(var(--color-white));
+  font-size: 0.875rem;
+  font-weight: bold;
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.DownloadButton:hover {
+  background-color: rgb(var(--color-blue-700));
+  transform: scale(1.02);
+}
+
+.DownloadButton:active {
+  transform: scale(0.98);
+}
+
+.Footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+
+  svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+
+.RetryButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.FootnoteLink {
+  color: var(--accent);
+  font-weight: bold;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.Footer {
+  padding: 0 1.5rem 2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.FooterInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+
+  p {
+    margin: 0;
+  }
+}
+
+.FooterBrand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: bold;
+
+  img {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 0.25rem;
+  }
+}
+
+.FooterYear {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-weight: normal;
+}
+
+@media (max-width: 760px) {
+  .Nav {
+    gap: 0.75rem;
+  }
+
+  .NavLink {
+    padding: 0.5rem;
+  }
+
+  .Main {
+    padding: 8rem 1.25rem 3rem;
+  }
+
+  .DownloadGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .Footnote {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .FooterInner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
