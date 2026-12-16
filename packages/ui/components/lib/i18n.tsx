@@ -6,6 +6,8 @@ export interface UiMessages {
   'common.noResults': string
   'common.decrease': string
   'common.increase': string
+  'common.showPassword': string
+  'common.hidePassword': string
 }
 
 const defaultMessages: UiMessages = {
@@ -14,6 +16,8 @@ const defaultMessages: UiMessages = {
   'common.noResults': '没有找到结果',
   'common.decrease': '减少',
   'common.increase': '增加',
+  'common.showPassword': '显示密码',
+  'common.hidePassword': '隐藏密码',
 }
 
 const UiMessagesContext = createContext<UiMessages>(defaultMessages)

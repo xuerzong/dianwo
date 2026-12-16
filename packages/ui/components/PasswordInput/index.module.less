@@ -1,0 +1,52 @@
+.Root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.Input {
+  padding-right: 3rem;
+}
+
+.Toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: rgb(var(--color-neutral-500));
+  background-color: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover:not(:disabled) {
+    color: rgb(var(--color-neutral-700));
+    background-color: rgb(var(--color-neutral-100));
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+:global(html.dark) .Toggle {
+  color: rgb(var(--color-neutral-400));
+
+  &:hover:not(:disabled) {
+    color: rgb(var(--color-neutral-200));
+    background-color: rgb(var(--color-neutral-700));
+  }
+}

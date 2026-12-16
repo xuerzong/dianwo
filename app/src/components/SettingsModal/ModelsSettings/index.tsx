@@ -2,7 +2,7 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { Gauge, LoaderCircle, Volume2 } from 'lucide-react'
-import { Button, Field, Input } from '@dianwo/ui'
+import { Button, Field, Input, PasswordInput } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
@@ -52,6 +52,54 @@ export const ModelsSettings: React.FC = () => {
 
       <div className={s.SubSection}>
         <div className={s.SubHead}>
+          <h4>{t('models.llmTitle')}</h4>
+          <p>{t('models.llmDesc')}</p>
+        </div>
+
+        <Field
+          label={t('models.llmBaseUrl')}
+          htmlFor="llm-base-url"
+          hint={t('models.llmBaseUrlHint')}
+        >
+          <Input
+            id="llm-base-url"
+            value={settings.llmBaseUrl}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="https://api.openai.com/v1"
+            onChange={(event) => updateSettings({ llmBaseUrl: event.target.value })}
+          />
+        </Field>
+
+        <Field label={t('models.llmApiKey')} htmlFor="llm-api-key" hint={t('models.llmApiKeyHint')}>
+          <PasswordInput
+            id="llm-api-key"
+            value={settings.llmApiKey}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="sk-..."
+            onChange={(event) => updateSettings({ llmApiKey: event.target.value })}
+          />
+        </Field>
+
+        <Field label={t('models.llmModel')} htmlFor="llm-model" hint={t('models.llmModelHint')}>
+          <Input
+            id="llm-model"
+            value={settings.llmModel}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="gpt-4o-mini"
+            onChange={(event) => updateSettings({ llmModel: event.target.value })}
+          />
+        </Field>
+      </div>
+
+      <div className={s.SubSection}>
+        <div className={s.SubHead}>
           <h4>{t('settings.kokoroSettings')}</h4>
         </div>
 
@@ -86,55 +134,6 @@ export const ModelsSettings: React.FC = () => {
             {testing ? t('models.testing') : t('models.testVoice')}
           </Button>
         </div>
-      </div>
-
-      <div className={s.SubSection}>
-        <div className={s.SubHead}>
-          <h4>{t('models.llmTitle')}</h4>
-          <p>{t('models.llmDesc')}</p>
-        </div>
-
-        <Field
-          label={t('models.llmBaseUrl')}
-          htmlFor="llm-base-url"
-          hint={t('models.llmBaseUrlHint')}
-        >
-          <Input
-            id="llm-base-url"
-            value={settings.llmBaseUrl}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="https://api.openai.com/v1"
-            onChange={(event) => updateSettings({ llmBaseUrl: event.target.value })}
-          />
-        </Field>
-
-        <Field label={t('models.llmApiKey')} htmlFor="llm-api-key" hint={t('models.llmApiKeyHint')}>
-          <Input
-            id="llm-api-key"
-            type="password"
-            value={settings.llmApiKey}
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="sk-..."
-            onChange={(event) => updateSettings({ llmApiKey: event.target.value })}
-          />
-        </Field>
-
-        <Field label={t('models.llmModel')} htmlFor="llm-model" hint={t('models.llmModelHint')}>
-          <Input
-            id="llm-model"
-            value={settings.llmModel}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="gpt-4o-mini"
-            onChange={(event) => updateSettings({ llmModel: event.target.value })}
-          />
-        </Field>
       </div>
 
       {modelsLoading && (
