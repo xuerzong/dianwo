@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from urllib.request import Request
 
 import pytest
 
@@ -44,12 +45,15 @@ def test_translate_sentence_uses_configured_api(monkeypatch: pytest.MonkeyPatch)
     payload = json.dumps(
         {"choices": [{"message": {"content": '{"translation": "嗨", "chunks": ["嗨"]}'}}]}
     ).encode()
+    captured: dict[str, object] = {}
 
-    monkeypatch.setattr(
-        translation.urllib.request,
-        "urlopen",
-        lambda *_, **__: FakeResponse(payload),
-    )
+    def fake_urlopen(request: Request, *_: object, **__: object) -> FakeResponse:
+        data = request.data
+        assert isinstance(data, bytes)
+        captured["data"] = json.loads(data)
+        return FakeResponse(payload)
+
+    monkeypatch.setattr(translation.urllib.request, "urlopen", fake_urlopen)
     config = LLMConfig(
         base_url="https://example.test/v1",
         api_key="secret",
@@ -58,6 +62,7 @@ def test_translate_sentence_uses_configured_api(monkeypatch: pytest.MonkeyPatch)
     sentence, chunks = translation.translate_sentence("Hi", ["Hi"], config)
     assert sentence == "嗨"
     assert chunks == ["嗨"]
+    assert captured["data"]["thinking"] == {"type": "disabled"}
 
 
 class FakeResponse:

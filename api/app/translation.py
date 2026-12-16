@@ -95,6 +95,7 @@ def translate_sentence(
             },
         ],
         "temperature": 0,
+        "thinking": {"type": "disabled"},
     }
     request = urllib.request.Request(
         _endpoint(config.base_url),

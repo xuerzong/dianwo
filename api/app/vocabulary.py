@@ -225,6 +225,7 @@ def _request_content(word: str, system_prompt: str, config: LLMConfig) -> str:
             {"role": "user", "content": json.dumps({"word": word}, ensure_ascii=False)},
         ],
         "temperature": 0.2,
+        "thinking": {"type": "disabled"},
     }
     request = urllib.request.Request(
         _endpoint(config.base_url),
