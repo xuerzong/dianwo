@@ -29,6 +29,11 @@ export const KeyboardSettings: React.FC = () => {
     [settings.keyboardColors, settings.keyboardTheme]
   )
 
+  const activeKeyboardColors =
+    settings.keyboardTheme === 'custom'
+      ? settings.keyboardColors
+      : (PRESET_KEYBOARD_COLORS[settings.keyboardTheme] ?? DEFAULT_KEYBOARD_COLORS)
+
   const keyboardThemeOptions = KEYBOARD_THEME_NAMES.map((name) => ({
     name,
     label: THEMES[name].label,
@@ -68,24 +73,18 @@ export const KeyboardSettings: React.FC = () => {
   ]
 
   const selectKeyboardTheme = (theme: KeyboardThemeName) => {
-    updateSettings({
-      keyboardTheme: theme,
-      keyboardColors: PRESET_KEYBOARD_COLORS[theme],
-    })
+    updateSettings({ keyboardTheme: theme })
   }
 
   const selectCustomKeyboard = () => {
     if (settings.keyboardTheme === 'custom') return
-    updateSettings({
-      keyboardTheme: 'custom',
-      keyboardColors: PRESET_KEYBOARD_COLORS[settings.keyboardTheme] ?? DEFAULT_KEYBOARD_COLORS,
-    })
+    updateSettings({ keyboardTheme: 'custom' })
   }
 
   const changeKeyboardColor = (key: KeyboardColorKey, value: string) => {
     updateSettings({
       keyboardTheme: 'custom',
-      keyboardColors: { ...settings.keyboardColors, [key]: value },
+      keyboardColors: { ...activeKeyboardColors, [key]: value },
     })
   }
 
@@ -164,7 +163,7 @@ export const KeyboardSettings: React.FC = () => {
         </div>
         <div className={s.KeyboardColorList}>
           {keyboardColorFields.map((field) => {
-            const value = settings.keyboardColors[field.key]
+            const value = activeKeyboardColors[field.key]
             return (
               <label key={field.key} className={s.KeyboardColorItem}>
                 <span className={s.KeyboardColorText}>
