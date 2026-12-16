@@ -1,0 +1,70 @@
+.Root {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.Box {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: var(--border-width) solid rgb(var(--color-neutral-300));
+  border-radius: var(--border-radius-xs);
+  background-color: var(--background-color);
+  color: rgb(var(--color-white));
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+
+  &:hover:not(:disabled) {
+    border-color: rgb(var(--color-primary-500));
+  }
+
+  &:focus-visible {
+    border-color: rgb(var(--color-primary-500));
+    box-shadow: 0 0 0 0.125rem rgb(var(--color-primary-500) / 0.2);
+  }
+
+  &[data-state='checked'] {
+    border-color: rgb(var(--color-primary-600));
+    background-color: rgb(var(--color-primary-600));
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.Indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+}
+
+:global(html.dark) .Box {
+  border-color: rgb(var(--color-neutral-600));
+  background-color: rgb(var(--color-neutral-800));
+
+  &:hover:not(:disabled) {
+    border-color: rgb(var(--color-primary-400));
+  }
+
+  &[data-state='checked'] {
+    border-color: rgb(var(--color-primary-500));
+    background-color: rgb(var(--color-primary-500));
+  }
+}

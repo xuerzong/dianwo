@@ -5,7 +5,7 @@ import { check, type Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { ArrowUpCircle, Download, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@dianwo/ui'
+import { Button, Checkbox } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
 import { formatDate, formatPercent } from '@/utils'
@@ -113,17 +113,16 @@ export const UpdateSettings: React.FC = () => {
         </Button>
       </div>
 
-      <label className={s.ToggleRow}>
-        <input
-          type="checkbox"
-          checked={settings.autoCheckUpdates}
-          onChange={(event) => updateSettings({ autoCheckUpdates: event.target.checked })}
-        />
+      <Checkbox
+        className={s.ToggleRow}
+        checked={settings.autoCheckUpdates}
+        onCheckedChange={(checked) => updateSettings({ autoCheckUpdates: checked })}
+      >
         <span>
           <strong>{t('updates.autoCheck')}</strong>
           <small>{t('updates.autoCheckDesc')}</small>
         </span>
-      </label>
+      </Checkbox>
 
       {error && <p className={s.Error}>{error}</p>}
 

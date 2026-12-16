@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogClose,
   DialogContent,
@@ -57,53 +58,48 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
               <section className={s.Module}>
                 <h4 className={s.ModuleTitle}>{t('words.kindWord')}</h4>
                 <div className={s.Toggles}>
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.phonetic}
-                      onChange={(event) => update({ phonetic: event.target.checked })}
-                    />
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.phonetic}
+                    onCheckedChange={(checked) => update({ phonetic: checked })}
+                  >
                     {t('words.optPhonetic')}
-                  </label>
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.meaning}
-                      onChange={(event) => update({ meaning: event.target.checked })}
-                    />
+                  </Checkbox>
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.meaning}
+                    onCheckedChange={(checked) => update({ meaning: checked })}
+                  >
                     {t('words.optMeaning')}
-                  </label>
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.inflections}
-                      onChange={(event) => update({ inflections: event.target.checked })}
-                    />
+                  </Checkbox>
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.inflections}
+                    onCheckedChange={(checked) => update({ inflections: checked })}
+                  >
                     {t('words.optInflections')}
-                  </label>
+                  </Checkbox>
                 </div>
               </section>
 
               <section className={s.Module}>
                 <h4 className={s.ModuleTitle}>{t('words.kindPhrase')}</h4>
                 <div className={s.Toggles}>
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.collocations}
-                      onChange={(event) => update({ collocations: event.target.checked })}
-                    />
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.collocations}
+                    onCheckedChange={(checked) => update({ collocations: checked })}
+                  >
                     {t('words.optCollocations')}
-                  </label>
+                  </Checkbox>
                   {draft.collocations && (
-                    <label className={s.Toggle}>
-                      <input
-                        type="checkbox"
-                        checked={draft.collocation_examples}
-                        onChange={(event) => update({ collocation_examples: event.target.checked })}
-                      />
+                    <Checkbox
+                      className={s.Toggle}
+                      checked={draft.collocation_examples}
+                      onCheckedChange={(checked) => update({ collocation_examples: checked })}
+                    >
                       {t('words.optCollocationExamples')}
-                    </label>
+                    </Checkbox>
                   )}
                 </div>
                 {draft.collocations && (
@@ -131,14 +127,13 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
                   </div>
                 )}
                 {draft.collocations && draft.collocation_examples && (
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.overwrite_examples}
-                      onChange={(event) => update({ overwrite_examples: event.target.checked })}
-                    />
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.overwrite_examples}
+                    onCheckedChange={(checked) => update({ overwrite_examples: checked })}
+                  >
                     {t('words.overwriteExamples')}
-                  </label>
+                  </Checkbox>
                 )}
               </section>
             </>
@@ -147,28 +142,26 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
               <section className={s.Module}>
                 <h4 className={s.ModuleTitle}>{t('words.optMeaning')}</h4>
                 <div className={s.Toggles}>
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.meaning}
-                      onChange={(event) => update({ meaning: event.target.checked })}
-                    />
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.meaning}
+                    onCheckedChange={(checked) => update({ meaning: checked })}
+                  >
                     {t('words.optMeaning')}
-                  </label>
+                  </Checkbox>
                 </div>
               </section>
 
               <section className={s.Module}>
                 <h4 className={s.ModuleTitle}>{t('words.optExamples')}</h4>
                 <div className={s.Toggles}>
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.examples}
-                      onChange={(event) => update({ examples: event.target.checked })}
-                    />
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.examples}
+                    onCheckedChange={(checked) => update({ examples: checked })}
+                  >
                     {t('words.optExamples')}
-                  </label>
+                  </Checkbox>
                 </div>
                 {draft.examples && (
                   <div className={s.OptionNumber}>
@@ -183,14 +176,13 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
                   </div>
                 )}
                 {draft.examples && (
-                  <label className={s.Toggle}>
-                    <input
-                      type="checkbox"
-                      checked={draft.overwrite_examples}
-                      onChange={(event) => update({ overwrite_examples: event.target.checked })}
-                    />
+                  <Checkbox
+                    className={s.Toggle}
+                    checked={draft.overwrite_examples}
+                    onCheckedChange={(checked) => update({ overwrite_examples: checked })}
+                  >
                     {t('words.overwriteExamples')}
-                  </label>
+                  </Checkbox>
                 )}
               </section>
             </>
