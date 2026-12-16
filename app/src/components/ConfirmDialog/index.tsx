@@ -1,8 +1,14 @@
 import type React from 'react'
-import { Dialog } from 'radix-ui'
-import { AlertTriangle, LoaderCircle, X } from 'lucide-react'
-import { Button } from '@dianwo/ui'
-import { useDialogZIndex } from '@/hooks/useDialogZIndex'
+import { AlertTriangle, LoaderCircle } from 'lucide-react'
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '@dianwo/ui'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'
@@ -31,39 +37,31 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
 }) => {
   const t = useTranslate()
-  const zIndex = useDialogZIndex(open)
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={s.Overlay} style={{ zIndex }} />
-        <Dialog.Content className={s.Dialog} style={{ zIndex: zIndex + 1 }}>
-          <div className={cx(s.Icon, danger && s.IconDanger)}>
-            <AlertTriangle size={22} />
-          </div>
+    <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
+      <DialogContent size="md" className={s.Dialog}>
+        <div className={cx(s.Icon, danger && s.IconDanger)}>
+          <AlertTriangle size={22} />
+        </div>
 
-          <Dialog.Title className={s.Title}>{title}</Dialog.Title>
-          <Dialog.Description className={description ? s.Description : 'sr-only'}>
-            {description ?? title}
-          </Dialog.Description>
+        <DialogTitle className={s.Title}>{title}</DialogTitle>
+        <DialogDescription className={description ? s.Description : 'sr-only'}>
+          {description ?? title}
+        </DialogDescription>
 
-          <Dialog.Close asChild>
-            <button className={s.Close} aria-label={t('common.close')} disabled={busy}>
-              <X size={16} />
-            </button>
-          </Dialog.Close>
+        <DialogClose className={s.Close} aria-label={t('common.close')} disabled={busy} />
 
-          <div className={s.Actions}>
-            <Button variant="ghost" onClick={onCancel} disabled={busy}>
-              {cancelLabel ?? t('common.cancel')}
-            </Button>
-            <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
-              {busy && <LoaderCircle size={15} className={s.Spin} />}
-              {confirmLabel}
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <DialogFooter align="center" className={s.Actions}>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            {cancelLabel ?? t('common.cancel')}
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
+            {busy && <LoaderCircle size={15} className={s.Spin} />}
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

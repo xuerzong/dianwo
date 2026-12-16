@@ -1,10 +1,18 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { Dialog } from 'radix-ui'
-import { Check, FolderPlus, LoaderCircle, Palette, Pencil, X } from 'lucide-react'
+import { Check, FolderPlus, LoaderCircle, Palette, Pencil } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
-import { Button, Input } from '@dianwo/ui'
-import { useDialogZIndex } from '@/hooks/useDialogZIndex'
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from '@dianwo/ui'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import { cx } from '@/utils'
@@ -35,7 +43,6 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   onSaved,
 }) => {
   const t = useTranslate()
-  const zIndex = useDialogZIndex(open)
   const editing = Boolean(collection)
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
@@ -89,89 +96,82 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   const isCustom = !COLORS.some((value) => value.toLowerCase() === color.toLowerCase())
 
   return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={s.Overlay} style={{ zIndex }} />
-        <Dialog.Content className={s.Dialog} style={{ zIndex: zIndex + 1 }}>
-          <header className={s.Header}>
-            <div>
-              <Dialog.Title className={s.Title}>
-                {editing ? <Pencil size={18} /> : <FolderPlus size={18} />}
-                {editing ? t('library.collectionEdit') : t('library.collectionNew')}
-              </Dialog.Title>
-              <Dialog.Description className={s.Description}>
-                {editing ? t('library.collectionEditDesc') : t('library.collectionNewDesc')}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <Button variant="ghost" icon size="sm" aria-label={t('common.close')} disabled={busy}>
-                <X size={16} />
-              </Button>
-            </Dialog.Close>
-          </header>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent size="md" className={s.Dialog}>
+        <DialogHeader className={s.Header}>
+          <div>
+            <DialogTitle>
+              {editing ? <Pencil size={18} /> : <FolderPlus size={18} />}
+              {editing ? t('library.collectionEdit') : t('library.collectionNew')}
+            </DialogTitle>
+            <DialogDescription>
+              {editing ? t('library.collectionEditDesc') : t('library.collectionNewDesc')}
+            </DialogDescription>
+          </div>
+          <DialogClose aria-label={t('common.close')} disabled={busy} />
+        </DialogHeader>
 
-          <form className={s.Body} onSubmit={handleSubmit}>
-            <Input
-              autoFocus
-              value={name}
-              maxLength={50}
-              placeholder={t('library.collectionNamePlaceholder')}
-              aria-label={t('library.collectionName')}
-              onChange={(event) => setName(event.target.value)}
-            />
+        <form className={s.Body} onSubmit={handleSubmit}>
+          <Input
+            autoFocus
+            value={name}
+            maxLength={50}
+            placeholder={t('library.collectionNamePlaceholder')}
+            aria-label={t('library.collectionName')}
+            onChange={(event) => setName(event.target.value)}
+          />
 
-            <div className={s.ColorField}>
-              <span className={s.ColorLabel}>
-                {t('library.collectionColor')}
-                <span className={s.ColorValue}>{color.toUpperCase()}</span>
-              </span>
-              <div className={s.ColorRow}>
-                {COLORS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={cx(s.ColorSwatch, color.toLowerCase() === value && s.ColorActive)}
-                    style={{ backgroundColor: value }}
-                    aria-label={value}
-                    onClick={() => setColor(value)}
-                  >
-                    {color.toLowerCase() === value && <Check size={13} />}
-                  </button>
-                ))}
-                <label
-                  className={cx(s.ColorCustom, isCustom && s.ColorActive)}
-                  style={isCustom ? { backgroundColor: color } : undefined}
-                  title={t('library.collectionColorCustom')}
+          <div className={s.ColorField}>
+            <span className={s.ColorLabel}>
+              {t('library.collectionColor')}
+              <span className={s.ColorValue}>{color.toUpperCase()}</span>
+            </span>
+            <div className={s.ColorRow}>
+              {COLORS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={cx(s.ColorSwatch, color.toLowerCase() === value && s.ColorActive)}
+                  style={{ backgroundColor: value }}
+                  aria-label={value}
+                  onClick={() => setColor(value)}
                 >
-                  {isCustom ? <Check size={13} /> : <Palette size={15} />}
-                  <input
-                    type="color"
-                    value={color}
-                    aria-label={t('library.collectionColorCustom')}
-                    onChange={(event) => setColor(event.target.value.toLowerCase())}
-                  />
-                </label>
-              </div>
-            </div>
-
-            {error && <p className={s.Error}>{error}</p>}
-            <div className={s.Actions}>
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={busy}
-                onClick={() => handleOpenChange(false)}
+                  {color.toLowerCase() === value && <Check size={13} />}
+                </button>
+              ))}
+              <label
+                className={cx(s.ColorCustom, isCustom && s.ColorActive)}
+                style={isCustom ? { backgroundColor: color } : undefined}
+                title={t('library.collectionColorCustom')}
               >
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-                {busy && <LoaderCircle size={15} className={s.Spin} />}
-                {editing ? t('common.save') : t('common.create')}
-              </Button>
+                {isCustom ? <Check size={13} /> : <Palette size={15} />}
+                <input
+                  type="color"
+                  value={color}
+                  aria-label={t('library.collectionColorCustom')}
+                  onChange={(event) => setColor(event.target.value.toLowerCase())}
+                />
+              </label>
             </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </div>
+
+          {error && <p className={s.Error}>{error}</p>}
+          <DialogFooter className={s.Actions}>
+            <Button
+              variant="ghost"
+              type="button"
+              disabled={busy}
+              onClick={() => handleOpenChange(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
+              {busy && <LoaderCircle size={15} className={s.Spin} />}
+              {editing ? t('common.save') : t('common.create')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

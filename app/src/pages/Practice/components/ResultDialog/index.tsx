@@ -1,10 +1,8 @@
 import type React from 'react'
-import { Dialog } from 'radix-ui'
 import { FaBoltLightning } from 'react-icons/fa6'
 import { TargetIcon } from 'lucide-react'
-import { Button, DialogContent, DialogOverlay } from '@dianwo/ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo/ui'
 import { getCdnUrl } from '@/lib/cdn'
-import { useDialogZIndex } from '@/hooks/useDialogZIndex'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'
@@ -29,48 +27,44 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   maxComboCount = 0,
 }) => {
   const t = useTranslate()
-  const zIndex = useDialogZIndex(Boolean(open))
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <DialogOverlay zIndex={zIndex} />
-        <DialogContent
-          className={s.ResultDialog}
-          zIndex={zIndex + 1}
-          onInteractOutside={(event) => event.preventDefault()}
-          onEscapeKeyDown={(event) => event.preventDefault()}
-        >
-          <Dialog.Description className="sr-only">{t('practice.resultTitle')}</Dialog.Description>
-          <img src={getCdnUrl('/imgs/partying-face.png')} className={s.ResultDialogIcon} alt="" />
-          <Dialog.Title className={s.ResultDialogTitle}>{t('practice.resultTitle')}</Dialog.Title>
-          <div className={s.Result}>
-            <div className={cx(s.ResultAccuracyRate, s.ResultData)}>
-              <div className={s.ResultDataKey}>{t('practice.resultAccuracy')}</div>
-              <div className={s.ResultDataValue}>
-                <TargetIcon className={s.ResultDataIcon} />
-                <span>{correctRate}%</span>
-              </div>
-            </div>
-            <div className={cx(s.ResultComboCount, s.ResultData)}>
-              <div className={s.ResultDataKey}>{t('practice.resultMaxCombo')}</div>
-              <div className={s.ResultDataValue}>
-                <FaBoltLightning className={s.ResultDataIcon} />
-                <span>{maxComboCount}</span>
-              </div>
+    <Dialog open={Boolean(open)} onOpenChange={onOpenChange}>
+      <DialogContent
+        size="sm"
+        className={s.ResultDialog}
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+      >
+        <DialogDescription className="sr-only">{t('practice.resultTitle')}</DialogDescription>
+        <img src={getCdnUrl('/imgs/partying-face.png')} className={s.ResultDialogIcon} alt="" />
+        <DialogTitle className={s.ResultDialogTitle}>{t('practice.resultTitle')}</DialogTitle>
+        <div className={s.Result}>
+          <div className={cx(s.ResultAccuracyRate, s.ResultData)}>
+            <div className={s.ResultDataKey}>{t('practice.resultAccuracy')}</div>
+            <div className={s.ResultDataValue}>
+              <TargetIcon className={s.ResultDataIcon} />
+              <span>{correctRate}%</span>
             </div>
           </div>
+          <div className={cx(s.ResultComboCount, s.ResultData)}>
+            <div className={s.ResultDataKey}>{t('practice.resultMaxCombo')}</div>
+            <div className={s.ResultDataValue}>
+              <FaBoltLightning className={s.ResultDataIcon} />
+              <span>{maxComboCount}</span>
+            </div>
+          </div>
+        </div>
 
-          <div className={s.ResultDialogActions}>
-            <Button variant="primary" onClick={onContinue}>
-              {continueLabel ?? t('practice.resultContinue')}
-            </Button>
-            <Button variant="secondary" onClick={onOk}>
-              {t('common.back')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <div className={s.ResultDialogActions}>
+          <Button variant="primary" onClick={onContinue}>
+            {continueLabel ?? t('practice.resultContinue')}
+          </Button>
+          <Button variant="secondary" onClick={onOk}>
+            {t('common.back')}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

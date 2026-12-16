@@ -1,9 +1,14 @@
 import type React from 'react'
 import { useEffect } from 'react'
-import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, Volume2, X } from 'lucide-react'
-import { Dialog } from 'radix-ui'
-import { Button } from '@dianwo/ui'
-import { useDialogZIndex } from '@/hooks/useDialogZIndex'
+import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, Volume2 } from 'lucide-react'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@dianwo/ui'
 import { useTranslate } from '@/services/i18n'
 import type { SettingsTab } from '@/types'
 import { cx } from '@/utils'
@@ -28,7 +33,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
 }) => {
   const t = useTranslate()
-  const zIndex = useDialogZIndex(open)
   const tabs: Array<{
     key: SettingsTab
     label: string
@@ -50,45 +54,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [open])
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={s.Overlay} style={{ zIndex }} />
-        <Dialog.Content className={s.Dialog} style={{ zIndex: zIndex + 1 }}>
-          <Dialog.Description className="sr-only">{t('settings.title')}</Dialog.Description>
-          <header className={s.Header}>
-            <Dialog.Title className={s.Title}>{t('settings.title')}</Dialog.Title>
-            <Dialog.Close asChild>
-              <Button variant="ghost" icon size="sm" aria-label={t('settings.close')}>
-                <X size={16} />
-              </Button>
-            </Dialog.Close>
-          </header>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent size="xl" className={s.Dialog}>
+        <DialogDescription className="sr-only">{t('settings.title')}</DialogDescription>
+        <DialogHeader className={s.Header}>
+          <DialogTitle className={s.Title}>{t('settings.title')}</DialogTitle>
+          <DialogClose aria-label={t('settings.close')} />
+        </DialogHeader>
 
-          <div className={s.Body}>
-            <nav className={s.Sider} aria-label={t('settings.title')}>
-              {tabs.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={cx(s.Tab, tab === key && s.TabActive)}
-                  onClick={() => onTabChange(key)}
-                >
-                  <Icon />
-                  {label}
-                </button>
-              ))}
-            </nav>
+        <div className={s.Body}>
+          <nav className={s.Sider} aria-label={t('settings.title')}>
+            {tabs.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                className={cx(s.Tab, tab === key && s.TabActive)}
+                onClick={() => onTabChange(key)}
+              >
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </nav>
 
-            <div className={s.Content}>
-              {tab === 'appearance' && <AppearanceSettings />}
-              {tab === 'sound' && <SoundSettings />}
-              {tab === 'models' && <ModelsSettings />}
-              {tab === 'keyboard' && <KeyboardSettings />}
-              {tab === 'updates' && <UpdateSettings />}
-            </div>
+          <div className={s.Content}>
+            {tab === 'appearance' && <AppearanceSettings />}
+            {tab === 'sound' && <SoundSettings />}
+            {tab === 'models' && <ModelsSettings />}
+            {tab === 'keyboard' && <KeyboardSettings />}
+            {tab === 'updates' && <UpdateSettings />}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

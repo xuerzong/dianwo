@@ -31,31 +31,12 @@
   color: rgb(var(--color-neutral-500));
 }
 
-.Overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 400;
-  background: rgba(var(--color-black) / 0.5);
-  backdrop-filter: blur(0.5rem);
-  -webkit-backdrop-filter: blur(0.5rem);
-}
-
 .Dialog {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: 401;
   display: flex;
-  width: min(32rem, calc(100vw - 2rem));
-  max-height: min(36rem, 70vh);
   flex-direction: column;
+  max-height: min(36rem, 70vh);
+  padding: 0;
   overflow: hidden;
-  border: var(--border-width) solid var(--border-color);
-  border-radius: var(--border-radius-lg);
-  background-color: var(--background-color);
-  box-shadow: 0 1.5rem 5rem rgba(0, 0, 0, 0.28);
-  outline: none;
-  transform: translate(-50%, -50%);
 }
 
 .Command {

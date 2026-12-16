@@ -2,8 +2,24 @@ export { Button } from './Button'
 export type { ButtonProps } from './Button'
 export { CommandSelect } from './CommandSelect'
 export type { CommandSelectOption } from './CommandSelect'
-export { DialogContent, DialogOverlay } from './Dialog'
-export type { DialogContentProps } from './Dialog'
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './Dialog'
+export type {
+  DialogCloseProps,
+  DialogContentProps,
+  DialogDescriptionProps,
+  DialogFooterProps,
+  DialogHeaderProps,
+  DialogProps,
+  DialogTitleProps,
+} from './Dialog'
 export {
   DropdownMenu,
   DropdownMenuContent,

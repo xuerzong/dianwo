@@ -1,80 +1,5 @@
 @import '../../styles/variables.less';
 
-.Overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  background: rgba(var(--color-black) / 0.5);
-  backdrop-filter: blur(0.5rem);
-  -webkit-backdrop-filter: blur(0.5rem);
-}
-
-@keyframes dialog-pop {
-  0% {
-    transform: translate(-50%, -50%) scale(0.94);
-    opacity: 0;
-  }
-
-  60% {
-    transform: translate(-50%, -50%) scale(1.02);
-  }
-
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-  }
-}
-
-.Dialog {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 301;
-  width: min(28.75rem, calc(100vw - 2rem));
-  padding: 1.25rem;
-  border-radius: var(--border-radius-lg);
-  border: var(--border-width) solid var(--border-color);
-  background: var(--background-color);
-  box-shadow: 0 1.5rem 5rem rgba(var(--color-black) / 0.28);
-  outline: none;
-  animation: dialog-pop 0.18s ease both;
-}
-
-.Head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.Title {
-  color: var(--text);
-  font-size: 1rem;
-  font-weight: bold;
-}
-
-.Description {
-  margin-top: 0.25rem;
-  color: rgb(var(--color-neutral-500));
-  font-size: 0.75rem;
-}
-
-.Close {
-  display: grid;
-  place-items: center;
-  width: 1.875rem;
-  height: 1.875rem;
-  flex-shrink: 0;
-  border-radius: 0.625rem;
-  color: var(--muted);
-
-  &:hover {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-}
-
 .CollectionRow {
   display: flex;
   align-items: center;
@@ -231,7 +156,6 @@
 }
 
 :global(html.dark) {
-  .Description,
   .OptionText small {
     color: rgb(var(--color-neutral-400));
   }
