@@ -42,10 +42,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -62,7 +62,7 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: api/uv.lock
@@ -95,7 +95,7 @@ jobs:
         run: node scripts/updater-config.mjs
 
       - name: Cache PyInstaller build
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: api/build
           key: pyinstaller-${{ runner.os }}-${{ hashFiles('api/uv.lock', 'api/app/**', 'api/entry.py', 'api/build_sidecar.sh') }}
