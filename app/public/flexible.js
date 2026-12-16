@@ -2,6 +2,7 @@
   var docEl = document.documentElement
   var dpr = window.devicePixelRatio || 1
   var originWidth = 1200
+  var originHeight = 800
 
   // adjust body font size
   function setBodyFontSize() {
@@ -15,8 +16,9 @@
 
   // set 1rem = viewWidth / 10
   function setRemUnit() {
-    var rem = (docEl.clientWidth / originWidth) * 16
-    docEl.style.fontSize = rem + 'px'
+    var hRem = (docEl.clientHeight / originHeight) * 16
+    var wRem = (docEl.clientWidth / originWidth) * 16
+    docEl.style.fontSize = Math.min(hRem, wRem) + 'px'
   }
 
   setRemUnit()
