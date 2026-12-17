@@ -3,8 +3,10 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '@dianwo/ui'
 import { FaApple, FaWindows } from 'react-icons/fa6'
 import { LuArrowLeft, LuDownload, LuGithub, LuMonitor } from 'react-icons/lu'
+import ThemeToggle from '@/components/ThemeToggle'
 import { fetchLatestRelease } from '@/services/latestRelease'
 import styles from './page.module.less'
 
@@ -55,14 +57,19 @@ const DownloadPage: React.FC = () => {
           </a>
 
           <div className={styles.NavLinks}>
-            <a href="/" className={styles.NavLink}>
-              <LuArrowLeft />
-              返回首页
-            </a>
-            <a href={repositoryUrl} className={styles.NavLink} target="_blank" rel="noreferrer">
-              <LuGithub />
-              GitHub
-            </a>
+            <Button asChild variant="ghost" size="sm" className={styles.NavLink}>
+              <a href="/">
+                <LuArrowLeft />
+                返回首页
+              </a>
+            </Button>
+            <Button asChild variant="ghost" size="sm" className={styles.NavLink}>
+              <a href={repositoryUrl} target="_blank" rel="noreferrer">
+                <LuGithub />
+                GitHub
+              </a>
+            </Button>
+            <ThemeToggle />
           </div>
         </nav>
       </header>
@@ -102,10 +109,12 @@ const DownloadPage: React.FC = () => {
             <p className={styles.PlatformDesc}>
               适用于 M1、M2、M3、M4 等 Apple Silicon 芯片的 Mac，下载 DMG 安装包。
             </p>
-            <a href={macUrl} className={styles.DownloadButton}>
-              <FaApple />
-              下载 Mac 版
-            </a>
+            <Button asChild block className={styles.DownloadButton}>
+              <a href={macUrl}>
+                <FaApple />
+                下载 Mac 版
+              </a>
+            </Button>
           </article>
 
           <article
@@ -125,10 +134,12 @@ const DownloadPage: React.FC = () => {
             <p className={styles.PlatformDesc}>
               适用于 64 位 Windows 10/11，下载安装程序后按提示完成安装。
             </p>
-            <a href={windowsUrl} className={styles.DownloadButton}>
-              <FaWindows />
-              下载 Windows 版
-            </a>
+            <Button asChild block className={styles.DownloadButton}>
+              <a href={windowsUrl}>
+                <FaWindows />
+                下载 Windows 版
+              </a>
+            </Button>
           </article>
         </section>
 
@@ -136,15 +147,16 @@ const DownloadPage: React.FC = () => {
           {releaseQuery.isError ? (
             <>
               版本信息读取失败，按钮将跳转到 GitHub Releases。
-              <button
+              <Button
                 type="button"
-                className={styles.RetryButton}
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   releaseQuery.refetch()
                 }}
               >
                 重试
-              </button>
+              </Button>
             </>
           ) : (
             <>

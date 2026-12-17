@@ -1,18 +1,64 @@
 @import '@dianwo/ui/colors.css';
 
 :root {
-  --paper: rgb(var(--color-neutral-50));
-  --paper-2: rgb(var(--color-neutral-100));
-  --ink: rgb(var(--color-neutral-800));
-  --ink-2: rgb(var(--color-neutral-700));
-  --muted: rgb(var(--color-neutral-500));
+  --border-radius-2xl: 1.5rem;
+  --border-radius-xl: 1.25rem;
+  --border-radius-lg: 1rem;
+  --border-radius: 0.75rem;
+  --border-radius-sm: 0.5rem;
+  --border-radius-xs: 0.25rem;
+  --border-width: 1px;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 1.5rem 5rem rgba(var(--color-black) / 0.18);
+
+  --paper: var(--page-background);
+  --paper-2: var(--surface-2);
+  --ink: var(--text);
+  --ink-2: var(--text-2);
   --line: var(--border-color);
-  --accent: rgb(var(--color-blue-600));
-  --accent-2: rgb(var(--color-blue-300));
-  --font-sans: var(--font-figtree), -apple-system, BlinkMacSystemFont, 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --accent: rgb(var(--color-primary-600));
+  --accent-border: rgb(var(--color-blue-200));
+  --faint: rgb(var(--color-neutral-400));
+  --pending-bg: rgb(var(--color-neutral-200));
+  --nav-bg: rgb(var(--color-neutral-50) / 0.82);
+  --shadow-nav: 0 0.5rem 1.875rem -0.75rem rgba(var(--color-black) / 0.15);
+  --shadow-badge: 0 0.25rem 1rem -0.5rem rgba(var(--color-black) / 0.2);
+  --shadow-card: 0 1.5rem 3rem -1.5rem rgba(var(--color-black) / 0.25);
+  --shadow-active: 0 1.5rem 3rem -1.5rem rgba(var(--color-blue-800) / 0.35);
+  --window-shadow: 0 2.5rem 5rem -1.25rem rgba(var(--color-black) / 0.35);
+  --window-inset: inset 0 0 0 1px rgba(var(--color-white) / 0.6);
+  --sheen-strong: rgba(var(--color-white) / 0.55);
+  --sheen-mid: rgba(var(--color-white) / 0.16);
+  --sheen-clear: rgba(var(--color-white) / 0);
+
+  --font-sans:
+    var(--font-figtree), -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
   --font-display: var(--font-sans);
   --font-mono: var(--font-sans);
+
+  color-scheme: light;
+}
+
+html.dark {
+  --shadow-lg: 0 1.5rem 5rem rgba(var(--color-black) / 0.5);
+  --accent: rgb(var(--color-primary-400));
+  --accent-border: rgb(var(--color-blue-800));
+  --faint: rgb(var(--color-neutral-500));
+  --pending-bg: rgb(var(--color-neutral-700));
+  --nav-bg: rgb(var(--color-neutral-900) / 0.82);
+  --shadow-nav: 0 0.5rem 1.875rem -0.75rem rgba(var(--color-black) / 0.5);
+  --shadow-badge: 0 0.25rem 1rem -0.5rem rgba(var(--color-black) / 0.5);
+  --shadow-card: 0 1.5rem 3rem -1.5rem rgba(var(--color-black) / 0.5);
+  --shadow-active: 0 1.5rem 3rem -1.5rem rgba(var(--color-black) / 0.6);
+  --window-shadow: 0 2.5rem 5rem -1.25rem rgba(var(--color-black) / 0.6);
+  --window-inset: inset 0 0 0 1px rgba(var(--color-white) / 0.08);
+  --sheen-strong: rgba(var(--color-white) / 0.22);
+  --sheen-mid: rgba(var(--color-white) / 0.08);
+  --sheen-clear: rgba(var(--color-white) / 0);
+
+  color-scheme: dark;
 }
 
 * {
@@ -20,8 +66,8 @@
 }
 
 html {
-  background-color: var(--paper);
-  color: var(--ink);
+  background-color: var(--page-background);
+  color: var(--text);
   scroll-behavior: smooth;
 }
 
@@ -29,8 +75,8 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: clip;
-  background-color: var(--paper);
-  color: var(--ink);
+  background-color: var(--page-background);
+  color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -40,6 +86,10 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+button {
+  font: inherit;
 }
 
 img,

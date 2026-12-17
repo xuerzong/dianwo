@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type React from 'react'
 import { Figtree } from 'next/font/google'
 import Script from 'next/script'
+import { themeInitScript } from '@/lib/theme'
 import Providers from './providers'
 import './globals.css'
 
@@ -25,7 +26,10 @@ interface RootLayoutProps {
 
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
   return (
-    <html lang="zh-CN" className={figtree.variable}>
+    <html lang="zh-CN" className={figtree.variable} suppressHydrationWarning>
+      <head>
+        <script id="theme-init" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         <Script
           defer
