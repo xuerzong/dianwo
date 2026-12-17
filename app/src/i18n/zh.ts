@@ -106,6 +106,7 @@ const zh = {
   'collections.words': '单词',
   'collections.phrases': '短语',
   'collections.newCard': '新建卡牌',
+  'collections.loadMore': '加载更多',
   'collections.newSentence': '新建句子',
   'collections.newWord': '新建单词',
   'collections.newPhrase': '新建短语',

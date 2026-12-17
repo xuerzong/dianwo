@@ -29,6 +29,10 @@ import s from './index.module.less'
 
 type CardFilter = 'all' | 'sentence' | 'word' | 'phrase'
 
+type CollectionListItem = { type: 'sentence'; sentence: Sentence } | { type: 'word'; word: Word }
+
+const PAGE_SIZE = 20
+
 const stateLabel = (word: Word, t: ReturnType<typeof useTranslate>): string => {
   if (word.state === 'unadded') return t('words.stateUnadded')
   if (word.state === 'learning') return t('words.stateLearning')
@@ -46,6 +50,7 @@ const CollectionDetailPage: React.FC = () => {
   const [sentences, setSentences] = useState<Sentence[]>([])
   const [words, setWords] = useState<Word[]>([])
   const [filter, setFilter] = useState<CardFilter>('all')
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -57,6 +62,7 @@ const CollectionDetailPage: React.FC = () => {
       return
     }
     setLoading(true)
+    setVisibleCount(PAGE_SIZE)
     try {
       const [nextCollection, nextSentences, nextWords] = await Promise.all([
         api.getCollection(collectionId),
@@ -91,14 +97,30 @@ const CollectionDetailPage: React.FC = () => {
     phrase: phraseCount,
   }
 
-  const visibleSentences = filter === 'all' || filter === 'sentence' ? sentences : []
-  const visibleWords =
-    filter === 'all' || filter === 'word' || filter === 'phrase'
-      ? words.filter((word) => {
-          if (filter === 'all') return true
-          return word.kind === filter
-        })
-      : []
+  const items = useMemo<CollectionListItem[]>(() => {
+    const sentenceItems: CollectionListItem[] =
+      filter === 'all' || filter === 'sentence'
+        ? sentences.map((sentence) => {
+            return { type: 'sentence' as const, sentence }
+          })
+        : []
+    const wordItems: CollectionListItem[] =
+      filter === 'all' || filter === 'word' || filter === 'phrase'
+        ? words
+            .filter((word) => {
+              if (filter === 'all') {
+                return true
+              }
+              return word.kind === filter
+            })
+            .map((word) => {
+              return { type: 'word' as const, word }
+            })
+        : []
+    return [...sentenceItems, ...wordItems]
+  }, [filter, sentences, words])
+  const visibleItems = items.slice(0, visibleCount)
+  const hasMore = visibleCount < items.length
 
   const filters: Array<{ key: CardFilter; label: string }> = [
     { key: 'all', label: t('collections.all') },
@@ -188,7 +210,10 @@ const CollectionDetailPage: React.FC = () => {
         <Select
           value={filter}
           aria-label={t('common.select')}
-          onChange={(event) => setFilter(event.target.value as CardFilter)}
+          onChange={(event) => {
+            setFilter(event.target.value as CardFilter)
+            setVisibleCount(PAGE_SIZE)
+          }}
         >
           {filters.map((item) => (
             <option key={item.key} value={item.key}>
@@ -206,52 +231,75 @@ const CollectionDetailPage: React.FC = () => {
         </div>
       ) : (
         <div className={s.List}>
-          {visibleSentences.map((sentence) => (
-            <article
-              key={`sentence-${sentence.id}`}
-              className={s.Row}
-              role="button"
-              tabIndex={0}
-              onClick={() => navigate(`/sentences/${sentence.id}`)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') navigate(`/sentences/${sentence.id}`)
-              }}
-            >
-              <span className={s.Kind}>{t('collections.sentenceBadge')}</span>
-              <div className={s.RowMain}>
-                <strong className={s.RowTitle}>{sentence.text}</strong>
-                <span className={s.RowSub}>
-                  {sentence.translation || t('review.noTranslation')}
+          {visibleItems.map((item) => {
+            if (item.type === 'sentence') {
+              const sentence = item.sentence
+              return (
+                <article
+                  key={`sentence-${sentence.id}`}
+                  className={s.Row}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`/sentences/${sentence.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') navigate(`/sentences/${sentence.id}`)
+                  }}
+                >
+                  <span className={cx(s.Kind, s.KindSentence)}>
+                    {t('collections.sentenceBadge')}
+                  </span>
+                  <div className={s.RowMain}>
+                    <strong className={s.RowTitle}>{sentence.text}</strong>
+                    <span className={s.RowSub}>
+                      {sentence.translation || t('review.noTranslation')}
+                    </span>
+                  </div>
+                  <ChevronRight className={s.Chevron} />
+                </article>
+              )
+            }
+            const word = item.word
+            return (
+              <article
+                key={`word-${word.id}`}
+                className={s.Row}
+                role="button"
+                tabIndex={0}
+                onClick={() => navigate(`/words/${word.id}`)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') navigate(`/words/${word.id}`)
+                }}
+              >
+                <span className={cx(s.Kind, word.kind === 'phrase' ? s.KindPhrase : s.KindWord)}>
+                  {word.kind === 'phrase'
+                    ? t('collections.phraseBadge')
+                    : t('collections.wordBadge')}
                 </span>
-              </div>
-              <ChevronRight className={s.Chevron} />
-            </article>
-          ))}
-          {visibleWords.map((word) => (
-            <article
-              key={`word-${word.id}`}
-              className={s.Row}
-              role="button"
-              tabIndex={0}
-              onClick={() => navigate(`/words/${word.id}`)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') navigate(`/words/${word.id}`)
-              }}
-            >
-              <span className={cx(s.Kind, word.kind === 'phrase' && s.KindPhrase)}>
-                {word.kind === 'phrase' ? t('collections.phraseBadge') : t('collections.wordBadge')}
-              </span>
-              <div className={s.RowMain}>
-                <strong className={s.RowTitle}>{word.display}</strong>
-                <span className={s.RowSub}>
-                  {word.meaning || t('words.noMeaning')}
-                  {word.due ? ` · ${formatDate(word.due)}` : ''}
-                </span>
-              </div>
-              <span className={cx(s.State, s[`State_${word.state}`])}>{stateLabel(word, t)}</span>
-              <ChevronRight className={s.Chevron} />
-            </article>
-          ))}
+                <div className={s.RowMain}>
+                  <strong className={s.RowTitle}>{word.display}</strong>
+                  <span className={s.RowSub}>
+                    {word.meaning || t('words.noMeaning')}
+                    {word.due ? ` · ${formatDate(word.due)}` : ''}
+                  </span>
+                </div>
+                <span className={cx(s.State, s[`State_${word.state}`])}>{stateLabel(word, t)}</span>
+                <ChevronRight className={s.Chevron} />
+              </article>
+            )
+          })}
+        </div>
+      )}
+
+      {hasMore && (
+        <div className={s.LoadMore}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setVisibleCount((count) => count + PAGE_SIZE)
+            }}
+          >
+            {t('collections.loadMore')}
+          </Button>
         </div>
       )}
 
