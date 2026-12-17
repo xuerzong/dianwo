@@ -10,7 +10,8 @@ pub struct KokoroModel {
 
 impl KokoroModel {
     pub fn load(model_path: &Path) -> Result<Self, String> {
-        let session = Session::builder()
+        let environment = ort::init().build().map_err(|error| error.to_string())?;
+        let session = Session::builder(&environment)
             .map_err(|error| error.to_string())?
             .commit_from_file(model_path)
             .map_err(|error| error.to_string())?;

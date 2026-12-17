@@ -109,6 +109,15 @@ jobs:
           cd api
           ./build_sidecar.sh
 
+      - name: Prepare Windows ONNX Runtime DLL
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          npm run build
+          cargo build --release --target x86_64-pc-windows-msvc --manifest-path desktop/Cargo.toml
+          ls -la desktop/target/x86_64-pc-windows-msvc/release/*.dll
+          cp desktop/target/x86_64-pc-windows-msvc/release/DirectML.dll desktop/DirectML.dll
+
       - name: Build and upload release
         uses: tauri-apps/tauri-action@v1
         env:
