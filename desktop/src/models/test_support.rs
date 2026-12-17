@@ -15,7 +15,6 @@ use super::DownloadManager;
 use crate::config::{
     AppConfig, KOKORO_VOICES_FILE, SPACY_MODEL_NAME, SPACY_WHEEL_FILE, model_filename,
 };
-use crate::python::PythonClient;
 use crate::tts::TtsService;
 
 pub(super) fn test_config(dir: &TempDir, mirror_url: &str) -> Arc<AppConfig> {
@@ -27,9 +26,9 @@ pub(super) fn test_config(dir: &TempDir, mirror_url: &str) -> Arc<AppConfig> {
 }
 
 pub(super) fn test_manager(config: Arc<AppConfig>) -> DownloadManager {
-    let python = PythonClient::new();
+    let chunker = crate::chunker::ChunkerService::for_tests(config.clone());
     let tts = TtsService::new(config.clone());
-    DownloadManager::new(config, python, tts)
+    DownloadManager::new(config, chunker, tts)
 }
 
 pub(super) fn spacy_wheel_bytes() -> Vec<u8> {

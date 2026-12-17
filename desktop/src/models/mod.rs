@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::chunker::ChunkerService;
 use crate::config::AppConfig;
-use crate::python::PythonClient;
 use crate::tts::TtsService;
 use crate::util::now_iso;
 
@@ -54,7 +54,7 @@ struct Task {
 
 struct Inner {
     config: Arc<AppConfig>,
-    python: PythonClient,
+    chunker: ChunkerService,
     tts: TtsService,
     client: reqwest::Client,
     state: Mutex<DownloadStatus>,
@@ -66,7 +66,7 @@ pub struct DownloadManager {
 }
 
 impl DownloadManager {
-    pub fn new(config: Arc<AppConfig>, python: PythonClient, tts: TtsService) -> Self {
+    pub fn new(config: Arc<AppConfig>, chunker: ChunkerService, tts: TtsService) -> Self {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(60))
             .connect_timeout(Duration::from_secs(15))
@@ -75,7 +75,7 @@ impl DownloadManager {
         Self {
             inner: Arc::new(Inner {
                 config,
-                python,
+                chunker,
                 tts,
                 client,
                 state: Mutex::new(DownloadStatus::idle()),

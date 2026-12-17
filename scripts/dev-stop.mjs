@@ -34,7 +34,6 @@ if (process.platform === 'win32') {
   }
   run("pkill -f 'dianwo-desktop/node_modules/.bin/vite'")
   run("pkill -f 'target/debug/dianwo-desktop'")
-  run("pkill -f 'api/.venv/bin/python -m app'")
 }
 
 console.log('已停止本地开发进程。')

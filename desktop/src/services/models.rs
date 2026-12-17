@@ -37,7 +37,7 @@ mod tests {
 
     #[test]
     fn download_status_and_parameter_validation() {
-        let (_dir, state) = setup_without_python();
+        let (_dir, state) = setup_without_models();
         let status = models::download_status(&state);
         assert_eq!(status.status, "idle");
         assert_eq!(status.downloaded, 0);
@@ -61,7 +61,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn start_download_with_models_present_skips_network() {
-        let (dir, state) = setup_without_python();
+        let (dir, state) = setup_without_models();
         let (model_path, voices_path) = state.config.kokoro_paths(None);
         std::fs::write(&model_path, b"model").unwrap();
         std::fs::write(&voices_path, b"voices").unwrap();

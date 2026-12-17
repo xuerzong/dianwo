@@ -26,9 +26,8 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     strategy:
       fail-fast: false
-      # Intel macOS is intentionally not built: PyTorch 2.15 and ONNX Runtime
-      # 1.32 only publish arm64 macOS wheels. Windows ARM64 is also skipped
-      # because PyTorch has no win_arm64 wheels for the Python sidecar.
+      # Intel macOS is intentionally not built: ONNX Runtime 1.32 only
+      # publishes arm64 macOS binaries.
       matrix:
         include:
           - name: macOS arm64
@@ -61,12 +60,6 @@ jobs:
           workspaces: desktop -> target
           key: ${{ matrix.target }}
 
-      - name: Setup uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: api/uv.lock
-
       - name: Check updater signing keys
         shell: bash
         env:
@@ -93,21 +86,6 @@ jobs:
         env:
           TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY || secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: node scripts/updater-config.mjs
-
-      - name: Cache PyInstaller build
-        uses: actions/cache@v5
-        with:
-          path: api/build
-          key: pyinstaller-${{ runner.os }}-${{ hashFiles('api/uv.lock', 'api/app/**', 'api/entry.py', 'api/build_sidecar.sh') }}
-          restore-keys: pyinstaller-${{ runner.os }}-
-
-      - name: Build Python sidecar
-        shell: bash
-        env:
-          UV_PYTHON: '3.13'
-        run: |
-          cd api
-          ./build_sidecar.sh
 
       - name: Prepare Windows ONNX Runtime DLL
         if: runner.os == 'Windows'

@@ -17,12 +17,9 @@
     "web:build": "npm --workspace web run build",
     "web:preview": "npm --workspace web run preview",
     "tauri": "tauri",
-    "backend": "cd api && uv run dianwo-backend",
-    "backend:sync": "cd api && uv sync",
-    "sidecar": "cd api && ./build_sidecar.sh",
     "sync:cf": "node scripts/sync2cf.mjs",
     "sync:models": "node scripts/sync-models2cf.mjs",
-    "release": "node scripts/updater-config.mjs && npm run sidecar && tauri build --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json",
+    "release": "node scripts/updater-config.mjs && tauri build --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json",
     "format": "prettier --write .",
     "icons:macos": "node scripts/build-macos-icon.mjs",
     "dev:stop": "node scripts/dev-stop.mjs"

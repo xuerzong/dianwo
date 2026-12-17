@@ -5,8 +5,6 @@ use crate::config::{
     SPACY_RELEASE_URL, SPACY_WHEEL_FILE, model_filename,
 };
 
-use crate::python::ReloadModelsRequest;
-
 use super::{DownloadManager, Task};
 
 pub(super) fn resolve_kokoro_precision(config: &AppConfig, precision: Option<&str>) -> String {
@@ -82,14 +80,7 @@ impl DownloadManager {
             "spacy" => {
                 let _ = fs::remove_dir_all(&config.spacy_dir);
                 let _ = fs::create_dir_all(&config.spacy_dir);
-                let _ = self
-                    .inner
-                    .python
-                    .reload_models(&ReloadModelsRequest {
-                        spacy_changed: true,
-                        ..Default::default()
-                    })
-                    .await;
+                self.inner.chunker.reset();
                 Ok(())
             }
             other => Err(format!("未知模型类型：{other}")),

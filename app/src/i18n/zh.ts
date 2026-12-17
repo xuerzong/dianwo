@@ -75,7 +75,7 @@ const zh = {
   'boot.logPath': '日志：{path}',
 
   'library.heroTitle': '把一句话，拆成可以练习的小块',
-  'library.heroDesc': '输入英文句子，本地 spaCy 会按语法成分切分；练习时先打片段，再逐段连起来。',
+  'library.heroDesc': '输入英文句子，本地语法分析会按语法成分切分；练习时先打片段，再逐段连起来。',
   'library.newTitle': '新建句子',
   'library.editTitle': '编辑句子',
   'library.saveChanges': '保存修改',
