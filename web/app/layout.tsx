@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import type React from 'react'
 import { Figtree } from 'next/font/google'
+import Script from 'next/script'
 import Providers from './providers'
 import './globals.css'
 
@@ -26,6 +27,12 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
   return (
     <html lang="zh-CN" className={figtree.variable}>
       <body>
+        <Script
+          defer
+          src="https://cloud.umami.is/script.js"
+          data-website-id="30256d56-a513-49e0-b5ed-f5a3768fd56e"
+          strategy="afterInteractive"
+        />
         <Providers>{children}</Providers>
       </body>
     </html>
