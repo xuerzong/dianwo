@@ -61,7 +61,10 @@
 .List {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+  overflow: hidden;
 }
 
 .Row {
@@ -69,14 +72,16 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 0.875rem;
-  border: var(--border-width) solid var(--border-color);
-  border-radius: var(--border-radius);
-  background-color: var(--background-color);
+  background-color: transparent;
   cursor: pointer;
-  transition: border-color 0.15s;
+  transition: background-color 0.15s;
+
+  & + & {
+    border-top: var(--border-width) solid var(--border-color);
+  }
 
   &:hover {
-    border-color: rgb(var(--color-primary-600));
+    background-color: rgb(var(--color-neutral-100));
   }
 }
 
@@ -199,6 +204,10 @@
   .RowSub,
   .Empty {
     color: rgb(var(--color-neutral-400));
+  }
+
+  .Row:hover {
+    background-color: rgb(var(--color-neutral-700));
   }
 
   .Error {
