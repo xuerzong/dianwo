@@ -21,13 +21,16 @@ import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
-import { translateSentence } from '@/services/llm'
+import { translateChineseToEnglish, translateSentence } from '@/services/llm'
 import type { Chunk, CreateSentencePayload, Sentence, Word } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
 import s from './index.module.less'
 
 const MAX_TEXT_LENGTH = 500
+const MAX_TRANSLATION_LENGTH = 1000
 const MAX_PREVIEW_UNITS = 8
+
+type TranslationDirection = 'en_zh' | 'zh_en'
 
 const parseManualParts = (value: string): string[] =>
   value
@@ -49,6 +52,7 @@ const SentenceEditorPage: React.FC = () => {
       manual?: boolean
       addToCard?: boolean
       skipLlm?: boolean
+      direction?: TranslationDirection
     } | null
   ).current
   const isEditing = id !== undefined
@@ -63,6 +67,9 @@ const SentenceEditorPage: React.FC = () => {
   const spacyReady = models?.spacy.available ?? false
 
   const queryClient = useQueryClient()
+  const [direction, setDirection] = useState<TranslationDirection>(
+    isEditing ? 'en_zh' : (draft?.direction ?? 'en_zh')
+  )
   const [text, setText] = useState(draft?.text ?? '')
   const [translation, setTranslation] = useState(draft?.translation ?? '')
   const [collectionId, setCollectionId] = useState('')
@@ -71,6 +78,7 @@ const SentenceEditorPage: React.FC = () => {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [translateError, setTranslateError] = useState<string | null>(null)
   const [translatedChunks, setTranslatedChunks] = useState<Array<string | null> | null>(null)
+  const isZhEn = !isEditing && direction === 'zh_en'
 
   const sentenceQuery = useQuery({
     queryKey: ['sentence', sentenceId],
@@ -170,6 +178,7 @@ const SentenceEditorPage: React.FC = () => {
           ? (draft?.text ?? '')
           : ''
     )
+    setDirection(isEditing ? 'en_zh' : (draft?.direction ?? 'en_zh'))
     setSaveError(null)
   }, [defaultCollectionId, draft, isEditing, loading, sentence])
 
@@ -242,7 +251,7 @@ const SentenceEditorPage: React.FC = () => {
   useEffect(() => {
     setTranslatedChunks(null)
     setTranslateError(null)
-  }, [text, manualMode, manualText])
+  }, [direction, text, manualMode, manualText])
 
   const translateMutation = useMutation({
     mutationFn: async () => {
@@ -279,6 +288,34 @@ const SentenceEditorPage: React.FC = () => {
   })
   const translating = translateMutation.isPending
 
+  const generateEnglishMutation = useMutation({
+    mutationFn: async () => {
+      if (!llmConfig) {
+        throw new Error(t('library.llmRequired'))
+      }
+      const chinese = translation.trim()
+      if (!chinese) {
+        throw new Error(t('library.needChinese'))
+      }
+      return translateChineseToEnglish(chinese, llmConfig)
+    },
+    onSuccess: (english) => {
+      setText(english)
+      if (manualMode) {
+        setManualText('')
+      }
+      setTranslateError(null)
+    },
+    onError: (error) => {
+      setTranslateError(
+        t('library.generateEnglishFailed', {
+          message: error instanceof Error ? error.message : t('common.unknown'),
+        })
+      )
+    },
+  })
+  const generatingEnglish = generateEnglishMutation.isPending
+
   const saveMutation = useMutation({
     mutationFn: async ({
       payload,
@@ -288,19 +325,35 @@ const SentenceEditorPage: React.FC = () => {
       needsChunkTranslation: boolean
     }) => {
       let nextPayload = payload
-      if (
+      const needsEnglishBackfill = isZhEn && !nextPayload.text.trim()
+      if (needsEnglishBackfill) {
+        if (!llmConfig) {
+          throw new Error(t('library.llmRequired'))
+        }
+        const chinese = nextPayload.translation?.trim()
+        if (!chinese) {
+          throw new Error(t('library.needChinese'))
+        }
+        const english = await translateChineseToEnglish(chinese, llmConfig)
+        if (english.length > MAX_TEXT_LENGTH) {
+          throw new Error(t('library.sentenceTooLong'))
+        }
+        nextPayload = { ...nextPayload, text: english }
+      }
+      const needsAutoTranslation =
         !draft?.skipLlm &&
-        llmConfig &&
-        (!payload.translation || (needsChunkTranslation && payload.chunk_translations == null))
-      ) {
+        llmConfig !== null &&
+        (!nextPayload.translation ||
+          (needsChunkTranslation && nextPayload.chunk_translations == null))
+      if (needsAutoTranslation) {
         const chunkTexts =
-          payload.chunks && payload.chunks.length > 0
-            ? payload.chunks
-            : (await api.previewChunks(payload.text, null)).chunks.map((chunk) => chunk.text)
-        const generated = await translateSentence(payload.text, chunkTexts, llmConfig)
+          nextPayload.chunks && nextPayload.chunks.length > 0
+            ? nextPayload.chunks
+            : (await api.previewChunks(nextPayload.text, null)).chunks.map((chunk) => chunk.text)
+        const generated = await translateSentence(nextPayload.text, chunkTexts, llmConfig)
         nextPayload = {
-          ...payload,
-          translation: payload.translation || generated.translation,
+          ...nextPayload,
+          translation: nextPayload.translation || generated.translation,
           chunk_translations: generated.chunk_translations,
         }
       }
@@ -351,12 +404,30 @@ const SentenceEditorPage: React.FC = () => {
 
   const handleSave = () => {
     const trimmed = text.trim()
-    if (!trimmed) {
+    const chineseTrimmed = translation.trim()
+    if (isZhEn) {
+      if (!chineseTrimmed) {
+        setSaveError(t('library.needChinese'))
+        return
+      }
+      if (chineseTrimmed.length > MAX_TRANSLATION_LENGTH) {
+        setSaveError(t('library.translationTooLong'))
+        return
+      }
+      if (!trimmed && !llmConfig) {
+        setSaveError(t('library.needEnglish'))
+        return
+      }
+    } else if (!trimmed) {
       setSaveError(t('library.needText'))
       return
     }
     if (trimmed.length > MAX_TEXT_LENGTH) {
       setSaveError(t('library.sentenceTooLong'))
+      return
+    }
+    if (!isZhEn && chineseTrimmed.length > MAX_TRANSLATION_LENGTH) {
+      setSaveError(t('library.translationTooLong'))
       return
     }
     const manualParts = manualMode ? parseManualParts(manualText) : null
@@ -367,11 +438,11 @@ const SentenceEditorPage: React.FC = () => {
 
     const textChanged = Boolean(sentence) && trimmed !== sentence?.text
     const translationUntouched =
-      Boolean(sentence) && translation.trim() === (sentence?.translation ?? '').trim()
-    const autoTranslate = textChanged && translationUntouched && llmConfig !== null
+      Boolean(sentence) && chineseTrimmed === (sentence?.translation ?? '').trim()
+    const autoTranslate = !isZhEn && textChanged && translationUntouched && llmConfig !== null
     const payload: CreateSentencePayload = {
       text: trimmed,
-      translation: autoTranslate ? null : translation.trim() || null,
+      translation: autoTranslate ? null : chineseTrimmed || null,
       collection_id: collectionId ? Number(collectionId) : null,
       chunks: manualParts && manualParts.length > 0 ? manualParts : null,
       chunk_translations: draft?.skipLlm ? null : translatedChunks,
@@ -379,7 +450,7 @@ const SentenceEditorPage: React.FC = () => {
     const needsChunkTranslation =
       !draft?.skipLlm &&
       llmConfig !== null &&
-      (!isEditing || textChanged || Boolean(manualParts && manualParts.length > 0))
+      (isZhEn || !isEditing || textChanged || Boolean(manualParts && manualParts.length > 0))
 
     setSaveError(null)
     saveMutation.mutate({ payload, needsChunkTranslation })
@@ -405,11 +476,29 @@ const SentenceEditorPage: React.FC = () => {
     translateMutation.mutate()
   }
 
+  const handleGenerateEnglish = () => {
+    if (!llmConfig) {
+      setTranslateError(t('library.llmRequired'))
+      return
+    }
+    if (!translation.trim()) {
+      setTranslateError(t('library.needChinese'))
+      return
+    }
+    if (translation.trim().length > MAX_TRANSLATION_LENGTH) {
+      setTranslateError(t('library.translationTooLong'))
+      return
+    }
+    setTranslateError(null)
+    generateEnglishMutation.mutate()
+  }
+
   const aiGenerateDisabled =
     !llmConfig ||
     !text.trim() ||
     translating ||
     (manualMode ? !manualParts || manualParts.length === 0 : !spacyReady)
+  const generateEnglishDisabled = !llmConfig || !translation.trim() || generatingEnglish
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
   const hiddenUnits = preview ? Math.max(0, preview.units.length - previewUnits.length) : 0
@@ -457,78 +546,198 @@ const SentenceEditorPage: React.FC = () => {
         {!loading && !loadError && (
           <>
             <div className={s.Body}>
-              <Field
-                label={t('library.textLabel')}
-                labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
-                htmlFor="sentence-editor-text"
-              >
-                <Textarea
-                  id="sentence-editor-text"
-                  value={text}
-                  autoFocus
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder={t('library.textPlaceholder')}
-                  onChange={(event) => {
-                    setText(event.target.value)
-                    if (manualMode) {
-                      setManualText('')
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                      event.preventDefault()
-                      handleSave()
-                    }
-                  }}
-                />
-              </Field>
+              {!isEditing && (
+                <Field
+                  label={t('library.directionLabel')}
+                  hint={isZhEn ? t('library.directionZhEnHint') : t('library.directionEnZhHint')}
+                >
+                  <div className={s.DirectionGroup}>
+                    <button
+                      type="button"
+                      className={cx(
+                        s.DirectionOption,
+                        direction === 'en_zh' && s.DirectionOptionActive
+                      )}
+                      onClick={() => setDirection('en_zh')}
+                    >
+                      {t('library.directionEnZh')}
+                    </button>
+                    <button
+                      type="button"
+                      className={cx(
+                        s.DirectionOption,
+                        direction === 'zh_en' && s.DirectionOptionActive
+                      )}
+                      onClick={() => setDirection('zh_en')}
+                    >
+                      {t('library.directionZhEn')}
+                    </button>
+                  </div>
+                </Field>
+              )}
 
-              <Field
-                label={t('library.translationLabel')}
-                labelExtra={t('common.optional')}
-                hint={
-                  llmConfig ? (
-                    t('library.translationAutoHint')
-                  ) : (
-                    <>
-                      {t('library.llmRequired')}{' '}
-                      <button
-                        type="button"
-                        className={s.LinkButton}
-                        onClick={() => openSettings('models')}
-                      >
-                        {t('library.openSettings')}
-                      </button>
-                    </>
-                  )
-                }
-                htmlFor="sentence-editor-translation"
-              >
-                <div className={s.TranslationRow}>
-                  <Input
-                    id="sentence-editor-translation"
-                    value={translation}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder={t('library.translationPlaceholder')}
-                    onChange={(event) => setTranslation(event.target.value)}
-                  />
-                  <Button
-                    variant="soft"
-                    size="sm"
-                    loading={translating}
-                    disabled={aiGenerateDisabled}
-                    onClick={handleAiGenerate}
+              {isZhEn ? (
+                <>
+                  <Field
+                    label={t('library.chineseTextLabel')}
+                    labelExtra={`${translation.length}/${MAX_TRANSLATION_LENGTH}`}
+                    htmlFor="sentence-editor-chinese"
                   >
-                    <Sparkles />
-                    {translating ? t('library.generating') : t('library.aiGenerate')}
-                  </Button>
-                </div>
-                {translateError && <p className={s.GenerateError}>{translateError}</p>}
-              </Field>
+                    <Textarea
+                      id="sentence-editor-chinese"
+                      value={translation}
+                      autoFocus
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder={t('library.chineseTextPlaceholder')}
+                      onChange={(event) => {
+                        setTranslation(event.target.value)
+                        if (manualMode) {
+                          setManualText('')
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                          event.preventDefault()
+                          handleSave()
+                        }
+                      }}
+                    />
+                  </Field>
+
+                  <Field
+                    label={t('library.textLabel')}
+                    labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
+                    hint={
+                      llmConfig ? (
+                        t('library.englishAutoHint')
+                      ) : (
+                        <>
+                          {t('library.llmRequired')}{' '}
+                          <button
+                            type="button"
+                            className={s.LinkButton}
+                            onClick={() => openSettings('models')}
+                          >
+                            {t('library.openSettings')}
+                          </button>
+                        </>
+                      )
+                    }
+                    htmlFor="sentence-editor-text"
+                  >
+                    <div className={s.TranslationRow}>
+                      <Input
+                        id="sentence-editor-text"
+                        value={text}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder={t('library.textPlaceholder')}
+                        onChange={(event) => {
+                          setText(event.target.value)
+                          if (manualMode) {
+                            setManualText('')
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                            event.preventDefault()
+                            handleSave()
+                          }
+                        }}
+                      />
+                      <Button
+                        variant="soft"
+                        size="sm"
+                        loading={generatingEnglish}
+                        disabled={generateEnglishDisabled}
+                        onClick={handleGenerateEnglish}
+                      >
+                        <Sparkles />
+                        {generatingEnglish ? t('library.generating') : t('library.aiGenerate')}
+                      </Button>
+                    </div>
+                    {translateError && <p className={s.GenerateError}>{translateError}</p>}
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field
+                    label={t('library.textLabel')}
+                    labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
+                    htmlFor="sentence-editor-text"
+                  >
+                    <Textarea
+                      id="sentence-editor-text"
+                      value={text}
+                      autoFocus
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder={t('library.textPlaceholder')}
+                      onChange={(event) => {
+                        setText(event.target.value)
+                        if (manualMode) {
+                          setManualText('')
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                          event.preventDefault()
+                          handleSave()
+                        }
+                      }}
+                    />
+                  </Field>
+
+                  <Field
+                    label={t('library.translationLabel')}
+                    labelExtra={t('common.optional')}
+                    hint={
+                      llmConfig ? (
+                        t('library.translationAutoHint')
+                      ) : (
+                        <>
+                          {t('library.llmRequired')}{' '}
+                          <button
+                            type="button"
+                            className={s.LinkButton}
+                            onClick={() => openSettings('models')}
+                          >
+                            {t('library.openSettings')}
+                          </button>
+                        </>
+                      )
+                    }
+                    htmlFor="sentence-editor-translation"
+                  >
+                    <div className={s.TranslationRow}>
+                      <Input
+                        id="sentence-editor-translation"
+                        value={translation}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder={t('library.translationPlaceholder')}
+                        onChange={(event) => setTranslation(event.target.value)}
+                      />
+                      <Button
+                        variant="soft"
+                        size="sm"
+                        loading={translating}
+                        disabled={aiGenerateDisabled}
+                        onClick={handleAiGenerate}
+                      >
+                        <Sparkles />
+                        {translating ? t('library.generating') : t('library.aiGenerate')}
+                      </Button>
+                    </div>
+                    {translateError && <p className={s.GenerateError}>{translateError}</p>}
+                  </Field>
+                </>
+              )}
 
               <Field
                 label={t('library.collectionLabel')}
@@ -593,7 +802,11 @@ const SentenceEditorPage: React.FC = () => {
                   </div>
                 )}
 
-                {!text.trim() && <p className={s.PreviewEmpty}>{t('library.previewEmpty')}</p>}
+                {!text.trim() && (
+                  <p className={s.PreviewEmpty}>
+                    {isZhEn ? t('library.previewNeedEnglish') : t('library.previewEmpty')}
+                  </p>
+                )}
                 {text.trim() && !manualMode && !spacyReady && !modelsLoading && (
                   <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
                 )}

@@ -147,6 +147,37 @@ const parseTranslation = (content: string, chunkCount: number): SentenceTranslat
   }
 }
 
+const chineseToEnglishSystemPrompt =
+  '你是英语教学应用里的翻译引擎。请把用户给出的中文句子翻译成自然、地道的英文。' +
+  '只返回一个 JSON 对象，格式为 {"translation": "英文句子"}，' +
+  '不要输出任何额外说明或 Markdown 代码块。'
+
+const parseChineseToEnglish = (content: string): string => {
+  const raw = parseModelJson(content, '大模型返回的内容不是有效的 JSON。', '大模型返回格式不正确。')
+  const translation = raw.translation
+  if (typeof translation !== 'string' || !translation.trim()) {
+    throw new Error('大模型没有返回英文句子。')
+  }
+  return translation.trim()
+}
+
+export const translateChineseToEnglish = async (
+  text: string,
+  config: SentenceLLMConfig
+): Promise<string> => {
+  const body = {
+    model: config.model,
+    messages: [
+      { role: 'system', content: chineseToEnglishSystemPrompt },
+      { role: 'user', content: JSON.stringify({ sentence: text }) },
+    ],
+    temperature: 0,
+    thinking: { type: 'disabled' },
+  }
+  const content = await chatCompletion(config, body, 30)
+  return parseChineseToEnglish(content)
+}
+
 export const translateSentence = async (
   text: string,
   chunks: string[],
