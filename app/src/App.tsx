@@ -17,7 +17,7 @@ import { useZIndexStore } from '@/stores/zIndex'
 
 const App: React.FC = () => {
   const { state, retry } = useBackend()
-  const modelBootstrap = useModelBootstrap(state.status === 'ready' ? state.url : null)
+  const modelBootstrap = useModelBootstrap(state.status === 'ready')
   const nextZIndex = useZIndexStore((store) => store.nextZIndex)
 
   useEffect(() => {
@@ -73,7 +73,7 @@ const App: React.FC = () => {
     content = <BootScreen status="models" download={modelBootstrap.download} />
   } else {
     content = (
-      <AppProvider backendUrl={state.url ?? ''} backendInfo={state.info}>
+      <AppProvider backendInfo={state.info}>
         <SettingsModalProvider>
           <UpdateChecker />
           <RouterProvider router={router} />

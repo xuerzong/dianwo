@@ -1,3 +1,11 @@
 pub mod backend;
+pub mod collections;
 pub mod fonts;
 pub mod llm;
+pub mod media;
+pub mod meta;
+pub mod models;
+pub mod reviews;
+pub mod sentences;
+pub mod stats;
+pub mod words;

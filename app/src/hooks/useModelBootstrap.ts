@@ -17,13 +17,12 @@ const errorMessage = (error: unknown, fallbackKey: 'error.modelsStatus' | 'error
   return translate(fallbackKey)
 }
 
-export const useModelBootstrap = (backendUrl: string | null) => {
-  const enabled = Boolean(backendUrl)
+export const useModelBootstrap = (enabled: boolean) => {
   const queryClient = useQueryClient()
   const ensuredRef = useRef(false)
 
   const modelsQuery = useQuery({
-    queryKey: ['model-bootstrap-models', backendUrl],
+    queryKey: ['model-bootstrap-models'],
     queryFn: () => api.modelsStatus(),
     enabled,
     retry: false,
@@ -37,7 +36,7 @@ export const useModelBootstrap = (backendUrl: string | null) => {
   const ready = modelsReady(modelsQuery.data)
 
   const downloadQuery = useQuery({
-    queryKey: ['model-bootstrap-download', backendUrl],
+    queryKey: ['model-bootstrap-download'],
     queryFn: () => api.downloadStatus(),
     enabled: enabled && !ready,
     retry: false,
@@ -55,7 +54,7 @@ export const useModelBootstrap = (backendUrl: string | null) => {
       return api.startDownload({ kind: 'all', precision: 'fp16' })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['model-bootstrap-download', backendUrl] })
+      queryClient.invalidateQueries({ queryKey: ['model-bootstrap-download'] })
     },
   })
   const startDownload = startMutation.mutate
@@ -79,10 +78,10 @@ export const useModelBootstrap = (backendUrl: string | null) => {
       // The job may already be running; refetching below picks up its status.
     }
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['model-bootstrap-models', backendUrl] }),
-      queryClient.invalidateQueries({ queryKey: ['model-bootstrap-download', backendUrl] }),
+      queryClient.invalidateQueries({ queryKey: ['model-bootstrap-models'] }),
+      queryClient.invalidateQueries({ queryKey: ['model-bootstrap-download'] }),
     ])
-  }, [backendUrl, queryClient, startMutation])
+  }, [queryClient, startMutation])
 
   const download: DownloadStatus | null = downloadQuery.data ?? null
   let status: ModelBootstrapStatus = 'checking'

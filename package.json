@@ -19,7 +19,6 @@
     "tauri": "tauri",
     "backend": "cd api && uv run dianwo-backend",
     "backend:sync": "cd api && uv sync",
-    "models:kokoro": "cd api && uv run dianwo-download kokoro --precision fp16",
     "sidecar": "cd api && ./build_sidecar.sh",
     "sync:cf": "node scripts/sync2cf.mjs",
     "sync:models": "node scripts/sync-models2cf.mjs",

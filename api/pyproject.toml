@@ -14,12 +14,10 @@ dependencies = [
     "spacy>=3.8,<4.0",
     "kokoro-onnx>=0.6.1,<0.7.0",
     "numpy>=2.0,<3.0",
-    "fsrs>=6.3,<7",
 ]
 
 [project.scripts]
 dianwo-backend = "app.__main__:main"
-dianwo-download = "app.download:main"
 
 [dependency-groups]
 dev = [

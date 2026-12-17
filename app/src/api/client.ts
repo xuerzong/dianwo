@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { translate } from '@/services/i18n'
+import type { MessageKey } from '@/services/i18n'
 import type {
   ActivityDay,
   BackendInfo,
@@ -42,15 +43,35 @@ export class ApiError extends Error {
   }
 }
 
-const DEFAULT_BACKEND_URL = 'http://127.0.0.1:43123'
+interface CommandErrorPayload {
+  status?: number
+  detail?: string
+  code?: string
+}
+
+const isCommandError = (error: unknown): error is CommandErrorPayload => {
+  return typeof error === 'object' && error !== null && 'detail' in error
+}
+
+const mapInvokeError = (error: unknown, networkKey: MessageKey = 'error.network'): ApiError => {
+  if (isCommandError(error)) {
+    const status = typeof error.status === 'number' ? error.status : 0
+    const detail = error.detail || translate('error.http', { status })
+    return new ApiError(detail, status, error.code)
+  }
+  backendUnreachableHandler?.()
+  return new ApiError(translate(networkKey), 0, 'network_error')
+}
+
+const call = async <T>(name: string, args?: Record<string, unknown>): Promise<T> => {
+  try {
+    return await invoke<T>(name, args)
+  } catch (error) {
+    throw mapInvokeError(error)
+  }
+}
 
 let backendInfoPromise: Promise<BackendInfo | null> | null = null
-let resolvedUrl: string | null = null
-
-export const resetBackendResolution = (): void => {
-  backendInfoPromise = null
-  resolvedUrl = null
-}
 
 export const getBackendInfo = async (): Promise<BackendInfo | null> => {
   if (!backendInfoPromise) {
@@ -66,176 +87,89 @@ export const getBackendInfo = async (): Promise<BackendInfo | null> => {
   return backendInfoPromise
 }
 
-export const resolveBackendUrl = async (): Promise<string> => {
-  if (resolvedUrl) return resolvedUrl
-
-  const envUrl = import.meta.env.VITE_BACKEND_URL as string | undefined
-  if (envUrl) {
-    resolvedUrl = envUrl.replace(/\/+$/, '')
-    return resolvedUrl
-  }
-
-  const info = await getBackendInfo()
-  if (info?.error) {
-    throw new ApiError(info.error, 0, 'backend_spawn_failed')
-  }
-  resolvedUrl = (info?.url || DEFAULT_BACKEND_URL).replace(/\/+$/, '')
-  return resolvedUrl
-}
-
-const errorFrom = async (response: Response): Promise<ApiError> => {
-  let detail = translate('error.http', { status: response.status })
-  let code: string | undefined
-  try {
-    const body = (await response.json()) as { detail?: unknown; code?: unknown }
-    if (typeof body.detail === 'string') detail = body.detail
-    if (typeof body.code === 'string') code = body.code
-  } catch {
-    // Keep the generic message.
-  }
-  return new ApiError(detail, response.status, code)
-}
-
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const base = await resolveBackendUrl()
-  let response: Response
-  try {
-    response = await fetch(`${base}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
-    })
-  } catch {
-    backendUnreachableHandler?.()
-    throw new ApiError(translate('error.network', { base }), 0, 'network_error')
-  }
-  if (!response.ok) throw await errorFrom(response)
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
-}
-
 export const api = {
-  health: () => request<HealthResponse>('/health'),
+  health: () => call<HealthResponse>('health'),
 
-  modelsStatus: () => request<ModelStatus>('/models/status'),
+  modelsStatus: () => call<ModelStatus>('models_status'),
 
-  downloadStatus: () => request<DownloadStatus>('/models/download/status'),
+  downloadStatus: () => call<DownloadStatus>('download_status'),
 
   startDownload: (payload: {
     kind: 'kokoro' | 'spacy' | 'all'
     precision?: 'int8' | 'full' | 'fp16'
   }) =>
-    request<DownloadStatus>('/models/download', {
-      method: 'POST',
-      body: JSON.stringify(payload),
+    call<DownloadStatus>('start_download', {
+      kind: payload.kind,
+      precision: payload.precision ?? null,
     }),
 
-  voices: () => request<VoicesResponse>('/voices'),
+  voices: () => call<VoicesResponse>('voices'),
 
-  statsOverview: () => request<DashboardStats>('/stats/overview'),
+  statsOverview: () => call<DashboardStats>('dashboard_stats'),
 
-  activity: (year?: number) => request<ActivityDay[]>(`/stats/activity${query({ year })}`),
+  activity: (year?: number) => call<ActivityDay[]>('activity_for_year', { year: year ?? null }),
 
   previewChunks: (text: string, chunks?: string[] | null) =>
-    request<ChunkResponse>('/chunk', {
-      method: 'POST',
-      body: JSON.stringify({ text, chunks: chunks ?? null }),
-    }),
+    call<ChunkResponse>('preview_chunks', { text, chunks: chunks ?? null }),
 
-  listSentences: () => request<Sentence[]>('/sentences'),
+  listSentences: () => call<Sentence[]>('list_sentences'),
 
-  listCollections: () => request<Collection[]>('/collections'),
+  listCollections: () => call<Collection[]>('list_collections'),
 
-  getCollection: (id: number) => request<Collection>(`/collections/${id}`),
+  getCollection: (id: number) => call<Collection>('get_collection', { collectionId: id }),
 
   createCollection: (name: string, color?: string) =>
-    request<Collection>('/collections', {
-      method: 'POST',
-      body: JSON.stringify({ name, color }),
-    }),
+    call<Collection>('create_collection', { payload: { name, color } }),
 
   updateCollection: (id: number, payload: { name: string; color?: string }) =>
-    request<Collection>(`/collections/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+    call<Collection>('update_collection', { collectionId: id, payload }),
 
-  deleteCollection: (id: number) => request<void>(`/collections/${id}`, { method: 'DELETE' }),
+  deleteCollection: (id: number) => call<void>('delete_collection', { collectionId: id }),
 
-  getSentence: (id: number) => request<Sentence>(`/sentences/${id}`),
+  getSentence: (id: number) => call<Sentence>('get_sentence', { sentenceId: id }),
 
   createSentence: (payload: CreateSentencePayload) =>
-    request<Sentence>('/sentences', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    call<Sentence>('create_sentence', { payload }),
 
   updateSentence: (id: number, payload: Partial<CreateSentencePayload>) =>
-    request<Sentence>(`/sentences/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+    call<Sentence>('update_sentence', { sentenceId: id, payload }),
 
-  deleteSentence: (id: number) => request<void>(`/sentences/${id}`, { method: 'DELETE' }),
+  deleteSentence: (id: number) => call<void>('delete_sentence', { sentenceId: id }),
 
-  addSentenceCard: (id: number) => request<Sentence>(`/sentences/${id}/card`, { method: 'POST' }),
+  addSentenceCard: (id: number) => call<Sentence>('add_sentence_card', { sentenceId: id }),
 
-  removeSentenceCard: (id: number) => request<void>(`/sentences/${id}/card`, { method: 'DELETE' }),
+  removeSentenceCard: (id: number) => call<void>('remove_sentence_card', { sentenceId: id }),
 
   recordPractice: (id: number, payload: PracticePayload) =>
-    request<Sentence>(`/sentences/${id}/practice`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    call<Sentence>('record_practice', { sentenceId: id, payload }),
 
   synthesize: async (payload: {
     text: string
     voice?: string | null
     speed?: number | null
   }): Promise<Blob> => {
-    const base = await resolveBackendUrl()
-    let response: Response
     try {
-      response = await fetch(`${base}/tts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-    } catch {
-      backendUnreachableHandler?.()
-      throw new ApiError(translate('error.speechNetwork'), 0, 'network_error')
+      const bytes = await invoke<ArrayBuffer>('synthesize', { payload })
+      return new Blob([bytes], { type: 'audio/wav' })
+    } catch (error) {
+      throw mapInvokeError(error, 'error.speechNetwork')
     }
-    if (!response.ok) throw await errorFrom(response)
-    return response.blob()
   },
-}
-
-const query = (params: Record<string, string | number | undefined | null>): string => {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
-  }
-  const value = search.toString()
-  return value ? `?${value}` : ''
 }
 
 export const wordsApi = {
   list: (params?: { query?: string; collection_id?: number | null; kind?: WordKind }) =>
-    request<Word[]>(
-      `/words${query({
-        query: params?.query,
-        collection_id: params?.collection_id,
-        kind: params?.kind,
-      })}`
-    ),
+    call<Word[]>('list_words', {
+      query: params?.query ?? null,
+      collectionId: params?.collection_id ?? null,
+      kind: params?.kind ?? null,
+    }),
 
-  stats: () => request<WordStats>('/words/stats'),
+  stats: () => call<WordStats>('word_stats'),
 
-  queue: (limit = 20) => request<WordReviewQueueItem[]>(`/words/review/queue?limit=${limit}`),
+  queue: (limit = 20) => call<WordReviewQueueItem[]>('word_review_queue', { limit }),
 
-  get: (id: number) => request<WordDetail>(`/words/${id}`),
+  get: (id: number) => call<WordDetail>('get_word', { wordId: id }),
 
   create: (payload: {
     word: string
@@ -246,11 +180,7 @@ export const wordsApi = {
     examples?: WordDetails['examples']
     kind?: WordKind
     collection_id?: number | null
-  }) =>
-    request<WordDetail>('/words', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => call<WordDetail>('create_word', { payload }),
 
   update: (
     id: number,
@@ -262,39 +192,27 @@ export const wordsApi = {
       examples?: WordDetails['examples']
       collection_id?: number | null
     }
-  ) =>
-    request<WordDetail>(`/words/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+  ) => call<WordDetail>('update_word', { wordId: id, payload }),
 
-  remove: (id: number) => request<void>(`/words/${id}`, { method: 'DELETE' }),
+  remove: (id: number) => call<void>('delete_word', { wordId: id }),
 
-  addCard: (id: number) => request<Word>(`/words/${id}/card`, { method: 'POST' }),
+  addCard: (id: number) => call<Word>('add_word_card', { wordId: id }),
 
-  removeCard: (id: number) => request<void>(`/words/${id}/card`, { method: 'DELETE' }),
+  removeCard: (id: number) => call<void>('remove_word_card', { wordId: id }),
 
   review: (id: number, rating: 1 | 2 | 3 | 4) =>
-    request<Word>(`/words/${id}/review`, {
-      method: 'POST',
-      body: JSON.stringify({ rating }),
-    }),
+    call<Word>('review_word', { wordId: id, rating }),
 }
 
 export const reviewApi = {
   queue: (params?: { collection_id?: number | null; limit?: number }) =>
-    request<ReviewItem[]>(
-      `/review/queue${query({
-        collection_id: params?.collection_id,
-        limit: params?.limit,
-      })}`
-    ),
+    call<ReviewItem[]>('review_queue', {
+      collectionId: params?.collection_id ?? null,
+      limit: params?.limit ?? 20,
+    }),
 
   rateWord: (id: number, rating: 1 | 2 | 3 | 4) => wordsApi.review(id, rating),
 
   rateSentence: (id: number, rating: 1 | 2 | 3 | 4) =>
-    request<Sentence>(`/sentences/${id}/review`, {
-      method: 'POST',
-      body: JSON.stringify({ rating }),
-    }),
+    call<Sentence>('review_sentence', { sentenceId: id, rating }),
 }

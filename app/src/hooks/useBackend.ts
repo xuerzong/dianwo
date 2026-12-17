@@ -3,13 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import {
-  ApiError,
-  getBackendInfo,
-  resetBackendResolution,
-  resolveBackendUrl,
-  setBackendUnreachableHandler,
-} from '@/api/client'
+import { ApiError, getBackendInfo, setBackendUnreachableHandler } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
 import { sleep } from '@/utils'
@@ -18,14 +12,12 @@ export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
 
 export interface BackendRuntimeState {
   status: BackendConnectionStatus
-  url: string | null
   info: BackendInfo | null
   error: string | null
 }
 
 const INITIAL_STATE: BackendRuntimeState = {
   status: 'connecting',
-  url: null,
   info: null,
   error: null,
 }
@@ -35,6 +27,15 @@ const HEALTH_RESTART_COOLDOWN = 10_000
 const HEALTH_FAILURES_BEFORE_RESTART = 2
 
 const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+const probeHealth = async (): Promise<boolean> => {
+  try {
+    await invoke<HealthResponse>('health')
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const useBackend = () => {
   const [state, setState] = useState<BackendRuntimeState>(INITIAL_STATE)
@@ -49,60 +50,37 @@ export const useBackend = () => {
 
   const connect = useCallback(async (silent = false) => {
     const id = ++connectId.current
-
     if (!silent) {
       setState((previous) => ({ ...previous, status: 'connecting', error: null }))
     }
-    resetBackendResolution()
+    if (!isTauri()) {
+      setState({ status: 'error', info: null, error: translate('error.backendStart') })
+      return
+    }
 
     let info: BackendInfo | null = null
     try {
       info = await getBackendInfo()
     } catch {
-      // Ignore: resolveBackendUrl will produce a useful error.
+      // Ignore: connect will report a useful error below.
     }
-
-    let url: string
-    try {
-      url = await resolveBackendUrl()
-    } catch (error) {
-      if (id !== connectId.current) return
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : translate('error.backendStart')
-      setState({ status: 'error', url: info?.url ?? null, info, error: message })
+    if (id !== connectId.current) return
+    if (info?.error) {
+      setState({ status: 'error', info, error: info.error })
       return
     }
-
-    if (id !== connectId.current) return
     setState((previous) =>
       silent
-        ? { ...previous, url, info }
-        : { ...previous, status: 'connecting', url, info, error: null }
+        ? { ...previous, info }
+        : { ...previous, status: 'connecting', info, error: null }
     )
 
     for (let attempt = 0; attempt < 90; attempt += 1) {
       if (id !== connectId.current) return
-
-      const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), 1600)
-      try {
-        const response = await fetch(`${url}/health`, {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        if (response.ok) {
-          if (id !== connectId.current) return
-          setState({ status: 'ready', url, info, error: null })
-          return
-        }
-      } catch {
-        // The backend may still be starting; retry below.
-      } finally {
-        window.clearTimeout(timer)
+      if (await probeHealth()) {
+        if (id !== connectId.current) return
+        setState({ status: 'ready', info, error: null })
+        return
       }
       await sleep(400)
     }
@@ -110,28 +88,9 @@ export const useBackend = () => {
     if (id !== connectId.current) return
     setState({
       status: 'error',
-      url,
       info,
-      error: translate('error.backendNoResponse', { url }),
+      error: translate('error.backendNoResponse', { url: '本地服务' }),
     })
-  }, [])
-
-  const probeHealth = useCallback(async (): Promise<boolean> => {
-    const url = stateRef.current.url
-    if (!url) return false
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => controller.abort(), 1500)
-    try {
-      const response = await fetch(`${url}/health`, {
-        signal: controller.signal,
-        cache: 'no-store',
-      })
-      return response.ok
-    } catch {
-      return false
-    } finally {
-      window.clearTimeout(timer)
-    }
   }, [])
 
   const requestRestart = useCallback(
@@ -147,32 +106,24 @@ export const useBackend = () => {
       } catch {
         // The command is unavailable outside the desktop shell.
       } finally {
-        resetBackendResolution()
         await connect(true)
         restarting.current = false
       }
     },
-    [connect, probeHealth]
+    [connect]
   )
 
   const healthQuery = useQuery({
-    queryKey: ['backend-health', state.url],
+    queryKey: ['backend-health'],
     queryFn: async () => {
-      if (!state.url) throw new Error('missing backend url')
-      const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), 4000)
       try {
-        const response = await fetch(`${state.url}/health`, {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return (await response.json()) as HealthResponse
-      } finally {
-        window.clearTimeout(timer)
+        return await invoke<HealthResponse>('health')
+      } catch (error) {
+        if (error && typeof error === 'object') throw new ApiError(translate('error.network'))
+        throw error
       }
     },
-    enabled: state.status === 'ready' && Boolean(state.url),
+    enabled: state.status === 'ready',
     refetchInterval: HEALTH_POLL_INTERVAL,
     refetchIntervalInBackground: true,
     retry: false,

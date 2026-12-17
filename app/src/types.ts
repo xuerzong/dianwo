@@ -128,8 +128,6 @@ export interface HealthResponse {
 }
 
 export interface BackendInfo {
-  url: string
-  port: number
   dataDir: string
   modelDir: string
   logPath: string

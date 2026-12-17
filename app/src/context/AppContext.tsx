@@ -102,7 +102,6 @@ const loadSettings = (): AppSettings => {
 }
 
 interface AppContextValue {
-  backendUrl: string
   backendInfo: BackendInfo | null
   models: ModelStatus | null
   voices: VoicesResponse | null
@@ -118,12 +117,10 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null)
 
 interface AppProviderProps {
-  backendUrl: string
   backendInfo: BackendInfo | null
 }
 
 export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = ({
-  backendUrl,
   backendInfo,
   children,
 }) => {
@@ -235,7 +232,6 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
 
   const value = useMemo<AppContextValue>(
     () => ({
-      backendUrl,
       backendInfo,
       models,
       voices,
@@ -249,7 +245,6 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
     }),
     [
       backendInfo,
-      backendUrl,
       models,
       modelsError,
       modelsLoading,
