@@ -131,11 +131,21 @@
   margin-top: auto;
 }
 
-:global(html.dark) .NavItem:hover {
-  border-color: rgb(var(--color-neutral-700));
-  background-color: rgb(var(--color-neutral-700));
-}
+:global(html.dark) {
+  .Sidebar {
+    background-color: var(--background-color);
+  }
 
-:global(html.dark) .Toggle:hover {
-  background-color: rgb(var(--color-neutral-700));
+  .Main {
+    background-color: var(--page-background);
+  }
+
+  .NavItem:hover {
+    border-color: rgb(var(--color-neutral-700));
+    background-color: rgb(var(--color-neutral-700));
+  }
+
+  .Toggle:hover {
+    background-color: rgb(var(--color-neutral-700));
+  }
 }
