@@ -13,12 +13,16 @@ const lastSegmentIndex = new Map<string, number>()
 
 export const loadSwitchBuffer = (url: string) => {
   const cached = bufferCache.get(url)
-  if (cached) return cached
+  if (cached) {
+    return cached
+  }
 
   const promise = fetch(url)
     .then((response) => (response.ok ? response.arrayBuffer() : null))
     .then((buffer) => {
-      if (!buffer || typeof OfflineAudioContext === 'undefined') return null
+      if (!buffer || typeof OfflineAudioContext === 'undefined') {
+        return null
+      }
       return new OfflineAudioContext(1, 1, 44100).decodeAudioData(buffer)
     })
     .catch(() => null)
@@ -63,11 +67,13 @@ export const useKeyboardSound = ({
   enabledRef.current = enableSound
 
   useEffect(() => {
-    if (!enableSound) return
+    if (!enableSound) {
+      return
+    }
 
     let cancelled = false
 
-    void loadSwitchBuffer(soundUrl).then((buffer) => {
+    loadSwitchBuffer(soundUrl).then((buffer) => {
       if (!cancelled && buffer) {
         bufferRef.current = { url: soundUrl, buffer }
       }
@@ -79,19 +85,23 @@ export const useKeyboardSound = ({
   }, [enableSound, soundUrl])
 
   const getContext = useCallback(() => {
-    if (typeof window === 'undefined') return null
+    if (typeof window === 'undefined') {
+      return null
+    }
 
     if (!contextRef.current) {
       const AudioContextClass =
         window.AudioContext ??
         (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
 
-      if (!AudioContextClass) return null
+      if (!AudioContextClass) {
+        return null
+      }
       contextRef.current = new AudioContextClass()
     }
 
     if (contextRef.current.state === 'suspended') {
-      void contextRef.current.resume()
+      contextRef.current.resume()
     }
 
     return contextRef.current
@@ -99,13 +109,19 @@ export const useKeyboardSound = ({
 
   const createOutput = useCallback(
     (pan: number, level: number) => {
-      if (!enabledRef.current || level <= 0) return null
+      if (!enabledRef.current || level <= 0) {
+        return null
+      }
 
       const loaded = bufferRef.current
-      if (!loaded || loaded.url !== soundUrl) return null
+      if (!loaded || loaded.url !== soundUrl) {
+        return null
+      }
 
       const context = getContext()
-      if (!context) return null
+      if (!context) {
+        return null
+      }
 
       const gain = context.createGain()
       gain.gain.value = Math.min(1, level)
@@ -127,7 +143,9 @@ export const useKeyboardSound = ({
     (code: string, phase: 'down' | 'up') => {
       const meta = KEY_META[code]
       const output = createOutput(meta?.x ?? 0.5, volumeRef.current)
-      if (!output) return
+      if (!output) {
+        return
+      }
 
       const sprite = SWITCH_SPRITES[switchTypeRef.current] ?? SWITCH_SPRITES.linear
       const special = sprite.keys[code]?.[phase]
@@ -148,7 +166,9 @@ export const useKeyboardSound = ({
   const playDetent = useCallback(
     (level: number) => {
       const output = createOutput(CONTROL_X, level * 0.45)
-      if (!output) return
+      if (!output) {
+        return
+      }
 
       const sprite = SWITCH_SPRITES[switchTypeRef.current] ?? SWITCH_SPRITES.linear
       const segment = pickSegment(sprite.up, 'detent')
@@ -163,7 +183,7 @@ export const useKeyboardSound = ({
 
   useEffect(() => {
     return () => {
-      void contextRef.current?.close()
+      contextRef.current?.close()
       contextRef.current = null
     }
   }, [])
@@ -175,7 +195,9 @@ export const playWensityKeyboardSample = async (
   volume: number,
   switchType: SwitchType = 'linear'
 ) => {
-  if (volume <= 0) return
+  if (volume <= 0) {
+    return
+  }
 
   const AudioContextClass =
     window.AudioContext ??
@@ -186,7 +208,7 @@ export const playWensityKeyboardSample = async (
   }
 
   const context = new AudioContextClass()
-  void context.resume().catch(() => {})
+  context.resume().catch(() => {})
 
   try {
     const buffer = await loadSwitchBuffer(WENSITY_SOUND_URL)

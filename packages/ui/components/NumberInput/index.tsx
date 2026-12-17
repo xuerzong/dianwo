@@ -51,7 +51,9 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         aria-label={ariaLabel}
         onChange={(event) => {
           const next = Number(event.target.value)
-          if (Number.isFinite(next)) onChange(clamp(next))
+          if (Number.isFinite(next)) {
+            onChange(clamp(next))
+          }
         }}
       />
       <button

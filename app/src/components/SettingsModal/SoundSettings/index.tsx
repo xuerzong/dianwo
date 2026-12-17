@@ -38,7 +38,9 @@ export const SoundSettings: React.FC = () => {
   const kokoroReady = models?.kokoro.available ?? false
 
   useEffect(() => {
-    if (!testError) return
+    if (!testError) {
+      return
+    }
     toast.error(testError, { id: 'models-test-error' })
   }, [testError])
 

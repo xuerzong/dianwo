@@ -151,15 +151,23 @@ const PracticePage: React.FC = () => {
   }, [sentenceId])
 
   useEffect(() => {
-    if (audioPrepared) return
-    if (loading) return
+    if (audioPrepared) {
+      return
+    }
+    if (loading) {
+      return
+    }
     if (!sentence) {
       setAudioPrepared(true)
       fullscreenLoader.hidden()
       return
     }
-    if (sentence.id !== sentenceId) return
-    if (modelsLoading) return
+    if (sentence.id !== sentenceId) {
+      return
+    }
+    if (modelsLoading) {
+      return
+    }
     if (!ttsReady) {
       setAudioPrepared(true)
       fullscreenLoader.hidden()
@@ -178,13 +186,17 @@ const PracticePage: React.FC = () => {
     fullscreenLoader.progress(0, total)
     const tasks = initialTexts.map((text) =>
       prefetch(text).finally(() => {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         completed += 1
         fullscreenLoader.progress(completed, total)
       })
     )
     Promise.all(tasks).finally(() => {
-      if (cancelled) return
+      if (cancelled) {
+        return
+      }
       setAudioPrepared(true)
       fullscreenLoader.hidden()
     })
@@ -195,14 +207,20 @@ const PracticePage: React.FC = () => {
   }, [audioPrepared, audioTexts, loading, modelsLoading, prefetch, sentence, sentenceId, ttsReady])
 
   useEffect(() => {
-    if (!audioPrepared || !ttsReady) return
+    if (!audioPrepared || !ttsReady) {
+      return
+    }
     const remainingTexts = audioTexts.slice(AUDIO_PREFETCH_BATCH_SIZE)
-    if (!remainingTexts.length) return
+    if (!remainingTexts.length) {
+      return
+    }
 
     let cancelled = false
     const run = async () => {
       for (let start = 0; start < remainingTexts.length; start += AUDIO_PREFETCH_BATCH_SIZE) {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         const batch = remainingTexts.slice(start, start + AUDIO_PREFETCH_BATCH_SIZE)
         await Promise.all(batch.map((text) => prefetch(text)))
       }
@@ -224,13 +242,17 @@ const PracticePage: React.FC = () => {
     api
       .listSentences()
       .then((list) => {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         setCollectionSentenceIds(
           list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
         )
       })
       .catch(() => {
-        if (!cancelled) setCollectionSentenceIds([])
+        if (!cancelled) {
+          setCollectionSentenceIds([])
+        }
       })
 
     return () => {
@@ -255,12 +277,16 @@ const PracticePage: React.FC = () => {
     api
       .getSentence(sentenceId)
       .then((next) => {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         setSentence(next)
         resetSession(next)
       })
       .catch((error) => {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         setSentence(null)
         const status = error instanceof ApiError ? error.status : 0
         setNotFound(status === 404)
@@ -273,7 +299,9 @@ const PracticePage: React.FC = () => {
         )
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       })
 
     return () => {
@@ -282,15 +310,23 @@ const PracticePage: React.FC = () => {
   }, [resetSession, sentenceId, t])
 
   useEffect(() => {
-    if (!audioPrepared || !sentence || resultOpen || loading) return
+    if (!audioPrepared || !sentence || resultOpen || loading) {
+      return
+    }
     const unit = sentence.units[index]
-    if (unit && ttsReady) play(unit.text)
+    if (unit && ttsReady) {
+      play(unit.text)
+    }
   }, [audioPrepared, index, loading, play, resultOpen, sentence, ttsReady])
 
   useEffect(() => {
-    if (!audioPrepared || !sentence) return
+    if (!audioPrepared || !sentence) {
+      return
+    }
     const next = sentence.units[index + 1]
-    if (next && ttsReady) prefetch(next.text)
+    if (next && ttsReady) {
+      prefetch(next.text)
+    }
   }, [audioPrepared, index, prefetch, sentence, ttsReady])
 
   const markHinted = useCallback((unitIndex: number) => {
@@ -302,7 +338,9 @@ const PracticePage: React.FC = () => {
   }, [])
 
   const playWordSuccessAudio = () => {
-    if (!settings.soundEnabled) return
+    if (!settings.soundEnabled) {
+      return
+    }
     const audio = wordSuccessAudioRef.current
     if (audio) {
       audio.volume = Math.min(1, Math.max(0, settings.successVolume))
@@ -312,7 +350,9 @@ const PracticePage: React.FC = () => {
   }
 
   const playSuccessAudio = () => {
-    if (!settings.soundEnabled) return
+    if (!settings.soundEnabled) {
+      return
+    }
     const audio = successAudioRef.current
     if (audio) {
       audio.volume = Math.min(1, Math.max(0, settings.completeVolume))
@@ -322,7 +362,9 @@ const PracticePage: React.FC = () => {
   }
 
   const playFailAudio = () => {
-    if (!settings.soundEnabled) return
+    if (!settings.soundEnabled) {
+      return
+    }
     const audio = failAudioRef.current
     if (audio) {
       audio.volume = Math.min(1, Math.max(0, settings.failureVolume))
@@ -332,7 +374,9 @@ const PracticePage: React.FC = () => {
   }
 
   const handlePlayCurrentWordAudio = () => {
-    if (!currentUnit || !ttsReady) return
+    if (!currentUnit || !ttsReady) {
+      return
+    }
     play(currentUnit.text)
   }
 
@@ -348,7 +392,9 @@ const PracticePage: React.FC = () => {
       zIndex: 1001,
     })
 
-    if (!sentence) return
+    if (!sentence) {
+      return
+    }
     const passed = finalResults.filter(
       (result) => result.completed && result.errors === 0 && !result.hinted
     ).length
@@ -363,7 +409,9 @@ const PracticePage: React.FC = () => {
   }
 
   const handleWordSuccess = () => {
-    if (!currentUnit || resultOpen) return
+    if (!currentUnit || resultOpen) {
+      return
+    }
     const current = resultsRef.current[index]
     const firstTry = !hint && !current?.hinted && (current?.errors ?? 0) === 0
     const nextCombo = firstTry ? combo + 1 : 0
@@ -401,13 +449,19 @@ const PracticePage: React.FC = () => {
   const handleToggleHint = () => {
     const next = !hint
     setHint(next)
-    if (next) markHinted(index)
+    if (next) {
+      markHinted(index)
+    }
   }
 
   const handleContinue = () => {
-    if (!sentence) return
+    if (!sentence) {
+      return
+    }
     resetSession(sentence)
-    if (sentence.units[0] && ttsReady) play(sentence.units[0].text)
+    if (sentence.units[0] && ttsReady) {
+      play(sentence.units[0].text)
+    }
   }
 
   const handleResultContinue = async () => {
@@ -415,7 +469,9 @@ const PracticePage: React.FC = () => {
       handleContinue()
       return
     }
-    if (!sentence) return
+    if (!sentence) {
+      return
+    }
 
     let ids = collectionSentenceIds
     if (ids === null) {
@@ -438,17 +494,23 @@ const PracticePage: React.FC = () => {
   }
 
   useKeyPress(['ctrl.singlequote', 'meta.singlequote'], () => {
-    if (resultOpen || leaveOpen) return
+    if (resultOpen || leaveOpen) {
+      return
+    }
     handlePlayCurrentWordAudio()
   })
 
   useKeyPress(['ctrl.semicolon', 'meta.semicolon'], () => {
-    if (resultOpen || leaveOpen) return
+    if (resultOpen || leaveOpen) {
+      return
+    }
     handleToggleHint()
   })
 
   useKeyPress(['enter'], () => {
-    if (resultOpen) handleResultContinue()
+    if (resultOpen) {
+      handleResultContinue()
+    }
   })
 
   const commands = [

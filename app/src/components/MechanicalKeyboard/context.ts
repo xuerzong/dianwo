@@ -16,7 +16,9 @@ export const createKeyStore = (): KeyStore => {
   return {
     get: (id) => active.has(id),
     set: (id, value) => {
-      if (active.has(id) === value) return
+      if (active.has(id) === value) {
+        return
+      }
 
       if (value) {
         active.add(id)
@@ -38,7 +40,9 @@ export const createKeyStore = (): KeyStore => {
 
       return () => {
         bucket.delete(listener)
-        if (bucket.size === 0) listeners.delete(id)
+        if (bucket.size === 0) {
+          listeners.delete(id)
+        }
       }
     },
   }

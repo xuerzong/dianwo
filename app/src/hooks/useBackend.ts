@@ -64,28 +64,34 @@ export const useBackend = () => {
     } catch {
       // Ignore: connect will report a useful error below.
     }
-    if (id !== connectId.current) return
+    if (id !== connectId.current) {
+      return
+    }
     if (info?.error) {
       setState({ status: 'error', info, error: info.error })
       return
     }
     setState((previous) =>
-      silent
-        ? { ...previous, info }
-        : { ...previous, status: 'connecting', info, error: null }
+      silent ? { ...previous, info } : { ...previous, status: 'connecting', info, error: null }
     )
 
     for (let attempt = 0; attempt < 90; attempt += 1) {
-      if (id !== connectId.current) return
+      if (id !== connectId.current) {
+        return
+      }
       if (await probeHealth()) {
-        if (id !== connectId.current) return
+        if (id !== connectId.current) {
+          return
+        }
         setState({ status: 'ready', info, error: null })
         return
       }
       await sleep(400)
     }
 
-    if (id !== connectId.current) return
+    if (id !== connectId.current) {
+      return
+    }
     setState({
       status: 'error',
       info,
@@ -95,9 +101,15 @@ export const useBackend = () => {
 
   const requestRestart = useCallback(
     async (force = false) => {
-      if (!isTauri() || restarting.current) return
-      if (Date.now() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) return
-      if (!force && (await probeHealth())) return
+      if (!isTauri() || restarting.current) {
+        return
+      }
+      if (Date.now() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) {
+        return
+      }
+      if (!force && (await probeHealth())) {
+        return
+      }
 
       restarting.current = true
       lastRestartAt.current = Date.now()
@@ -119,7 +131,9 @@ export const useBackend = () => {
       try {
         return await invoke<HealthResponse>('health')
       } catch (error) {
-        if (error && typeof error === 'object') throw new ApiError(translate('error.network'))
+        if (error && typeof error === 'object') {
+          throw new ApiError(translate('error.network'))
+        }
         throw error
       }
     },
@@ -132,13 +146,13 @@ export const useBackend = () => {
 
   useEffect(() => {
     if (healthQuery.isError && healthQuery.failureCount >= HEALTH_FAILURES_BEFORE_RESTART) {
-      void requestRestart(true)
+      requestRestart(true)
     }
   }, [healthQuery.failureCount, healthQuery.isError, requestRestart])
 
   useEffect(() => {
     setBackendUnreachableHandler(() => {
-      void requestRestart()
+      requestRestart()
     })
     return () => setBackendUnreachableHandler(null)
   }, [requestRestart])
@@ -155,7 +169,7 @@ export const useBackend = () => {
   }, [connect])
 
   useEffect(() => {
-    void connect()
+    connect()
   }, [connect])
 
   useEffect(() => {
@@ -163,7 +177,7 @@ export const useBackend = () => {
     let unlisten: UnlistenFn | undefined
 
     listen<BackendInfo>('backend-restarted', () => {
-      void connect(stateRef.current.status === 'ready')
+      connect(stateRef.current.status === 'ready')
     })
       .then((dispose) => {
         if (disposed) {

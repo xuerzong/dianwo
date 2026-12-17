@@ -37,17 +37,27 @@ export const fullscreenLoader = {
     })
   },
   hidden() {
-    if (!state.visible) return
+    if (!state.visible) {
+      return
+    }
     update({ visible: false })
   },
   progress(done: number, total: number) {
-    if (!state.visible) return
-    if (state.done === done && state.total === total) return
+    if (!state.visible) {
+      return
+    }
+    if (state.done === done && state.total === total) {
+      return
+    }
     update({ done, total })
   },
   setLabel(label: string | null) {
-    if (!state.visible) return
-    if (state.label === label) return
+    if (!state.visible) {
+      return
+    }
+    if (state.label === label) {
+      return
+    }
     update({ label })
   },
   subscribe(listener: () => void) {

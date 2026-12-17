@@ -56,7 +56,9 @@ export const WordInput: React.FC<WordInputProps> = ({
   }, [answerArr])
 
   useEffect(() => {
-    if (disableKeyEvent) return
+    if (disableKeyEvent) {
+      return
+    }
 
     const updateValues = (next: typeof valuesRef.current) => {
       valuesRef.current = next
@@ -64,7 +66,9 @@ export const WordInput: React.FC<WordInputProps> = ({
     }
 
     const event = (event: KeyboardEvent) => {
-      if (document.body.dataset.modalOpen === 'true') return
+      if (document.body.dataset.modalOpen === 'true') {
+        return
+      }
       // console.log('key', event.key, 'code', event.code, event.ctrlKey, event.metaKey)
       if (event.code === 'Space') {
         setActiveIndex((pre) => Math.min(pre + 1, answerLen - 1))

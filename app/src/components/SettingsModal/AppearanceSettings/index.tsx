@@ -20,10 +20,14 @@ export const AppearanceSettings: React.FC = () => {
     setFontsLoading(true)
     getSystemFonts()
       .then((next) => {
-        if (!cancelled) setFonts(next)
+        if (!cancelled) {
+          setFonts(next)
+        }
       })
       .finally(() => {
-        if (!cancelled) setFontsLoading(false)
+        if (!cancelled) {
+          setFontsLoading(false)
+        }
       })
     return () => {
       cancelled = true

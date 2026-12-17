@@ -37,7 +37,9 @@ import { useKeyboardSound } from './useKeyboardSound'
 import s from './index.module.less'
 
 const isEditableTarget = (target: EventTarget | null) => {
-  if (!(target instanceof HTMLElement)) return false
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
 
   return (
     target.tagName === 'INPUT' ||
@@ -68,7 +70,7 @@ export interface MechanicalKeyboardProps {
   onKeyEvent?: (event: MechanicalKeyboardKeyEvent) => void
 }
 
-const KeyboardLeds = () => {
+const KeyboardLeds: React.FC = () => {
   const { theme, store } = useMechanicalKeyboard()
   const capsLock = useKeyState(store, CAPS_LOCK_STATE)
   const activity = useKeyState(store, ACTIVITY_STATE)
@@ -101,7 +103,7 @@ const KeyboardLeds = () => {
   )
 }
 
-const KeycapDefs = () => {
+const KeycapDefs: React.FC = () => {
   const { ids, theme } = useMechanicalKeyboard()
 
   return (
@@ -143,7 +145,7 @@ const KeycapDefs = () => {
   )
 }
 
-const KeyboardCase = () => {
+const KeyboardCase: React.FC = () => {
   const { ids, theme } = useMechanicalKeyboard()
   const darkCase = luminance(theme.case.bottom) < 0.4
   const plate = {
@@ -341,10 +343,14 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
 
   const dispatchSyntheticKeyEvent = useCallback(
     (code: string, phase: 'down' | 'up') => {
-      if (!emitKeyEvents) return
+      if (!emitKeyEvents) {
+        return
+      }
 
       const key = getKeyValue(code)
-      if (!key) return
+      if (!key) {
+        return
+      }
 
       document.dispatchEvent(
         new KeyboardEvent(phase === 'down' ? 'keydown' : 'keyup', {
@@ -360,8 +366,12 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
 
   const press = useCallback(
     (code: string, source: KeySource) => {
-      if (disabledRef.current) return
-      if (pressedSourcesRef.current.has(code)) return
+      if (disabledRef.current) {
+        return
+      }
+      if (pressedSourcesRef.current.has(code)) {
+        return
+      }
 
       pressedSourcesRef.current.set(code, source)
       store.set(code, true)
@@ -395,7 +405,9 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
 
   const release = useCallback(
     (code: string, source: KeySource) => {
-      if (pressedSourcesRef.current.get(code) !== source) return
+      if (pressedSourcesRef.current.get(code) !== source) {
+        return
+      }
 
       pressedSourcesRef.current.delete(code)
       store.set(code, false)
@@ -416,7 +428,9 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
   }, [clearActive, disabled])
 
   useEffect(() => {
-    if (disabled || !physicalKeysEnabled) return
+    if (disabled || !physicalKeysEnabled) {
+      return
+    }
 
     const updateCapsLock = (event: KeyboardEvent) => {
       if (typeof event.getModifierState === 'function') {
@@ -425,16 +439,24 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (document.body.dataset.modalOpen === 'true') return
-      if (!event.isTrusted || event.isComposing || event.repeat) return
-      if (isEditableTarget(event.target)) return
+      if (document.body.dataset.modalOpen === 'true') {
+        return
+      }
+      if (!event.isTrusted || event.isComposing || event.repeat) {
+        return
+      }
+      if (isEditableTarget(event.target)) {
+        return
+      }
 
       updateCapsLock(event)
       press(event.code, 'physical')
     }
 
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (!event.isTrusted || event.isComposing) return
+      if (!event.isTrusted || event.isComposing) {
+        return
+      }
 
       updateCapsLock(event)
       release(event.code, 'physical')
@@ -444,7 +466,9 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
         ![...pressedSourcesRef.current.keys()].some((code) => SHIFT_CODES.has(code))
       ) {
         for (const [code, source] of [...pressedSourcesRef.current]) {
-          if (source === 'physical') release(code, 'physical')
+          if (source === 'physical') {
+            release(code, 'physical')
+          }
         }
       }
     }
@@ -484,7 +508,9 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
     (nextVolume: number) => {
       const next = Math.round(clamp(nextVolume) * 100) / 100
       const previous = volumeRef.current
-      if (next === previous) return
+      if (next === previous) {
+        return
+      }
 
       const stepOf = (value: number) => Math.floor(value * VOLUME_STEPS + 1e-6)
       volumeRef.current = next

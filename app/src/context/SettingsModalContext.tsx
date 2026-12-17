@@ -39,6 +39,8 @@ export const SettingsModalProvider: React.FC<
 
 export const useSettingsModal = (): SettingsModalContextValue => {
   const value = useContext(SettingsModalContext)
-  if (!value) throw new Error('useSettingsModal must be used inside <SettingsModalProvider>')
+  if (!value) {
+    throw new Error('useSettingsModal must be used inside <SettingsModalProvider>')
+  }
   return value
 }

@@ -50,14 +50,18 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      return
+    }
     setName(collection?.name ?? '')
     setColor(collection?.color?.toLowerCase() ?? COLORS[0])
     setError(null)
   }, [collection, open])
 
   const handleOpenChange = (next: boolean) => {
-    if (busy) return
+    if (busy) {
+      return
+    }
     if (!next) {
       setName('')
       setColor(COLORS[0])
@@ -69,7 +73,9 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed) return
+    if (!trimmed) {
+      return
+    }
     setBusy(true)
     setError(null)
     try {

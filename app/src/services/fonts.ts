@@ -42,7 +42,9 @@ const normalise = (fonts: SystemFonts): SystemFonts => {
 
   for (const item of [fallbackFont('Lato'), ...entries]) {
     const font = typeof item === 'string' ? fallbackFont(item) : item
-    if (!font?.name || font.name.startsWith('.')) continue
+    if (!font?.name || font.name.startsWith('.')) {
+      continue
+    }
     byName.set(font.name, {
       name: font.name,
       aliases: font.aliases.length > 0 ? font.aliases : [font.name],
@@ -58,7 +60,9 @@ let fontsPromise: Promise<SystemFonts> | null = null
 
 const loadSystemFonts = async (): Promise<SystemFonts> => {
   const fonts = await invoke<SystemFonts>('list_system_fonts')
-  if (!fonts.all.length) return fallbackFonts()
+  if (!fonts.all.length) {
+    return fallbackFonts()
+  }
   return normalise(fonts)
 }
 

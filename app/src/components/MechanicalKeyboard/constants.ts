@@ -231,8 +231,12 @@ export const SHIFT_CODES = new Set([
 ])
 
 export const getKeyVariantName = (code: string): keyof KeyboardTheme['variants'] => {
-  if (code === 'Escape') return 'accent'
-  if (MODIFIER_CODES.has(code)) return 'dark'
+  if (code === 'Escape') {
+    return 'accent'
+  }
+  if (MODIFIER_CODES.has(code)) {
+    return 'dark'
+  }
   return 'light'
 }
 
@@ -553,9 +557,15 @@ const namedKeys: Record<string, string> = {
 }
 
 export const getKeyValue = (code: string): string | null => {
-  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase()
-  if (/^Digit[0-9]$/.test(code)) return code.slice(5)
-  if (/^F[0-9]{1,2}$/.test(code)) return code
+  if (/^Key[A-Z]$/.test(code)) {
+    return code.slice(3).toLowerCase()
+  }
+  if (/^Digit[0-9]$/.test(code)) {
+    return code.slice(5)
+  }
+  if (/^F[0-9]{1,2}$/.test(code)) {
+    return code
+  }
   return punctuationKeys[code] ?? namedKeys[code] ?? null
 }
 

@@ -48,7 +48,9 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
 
   useEffect(() => {
     const element = ref.current
-    if (!element) return
+    if (!element) {
+      return
+    }
 
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
@@ -65,8 +67,12 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
   }, [])
 
   const handlePointerDown = (event: React.PointerEvent<SVGGElement>) => {
-    if (disabled) return
-    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (disabled) {
+      return
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return
+    }
 
     event.preventDefault()
 
@@ -87,7 +93,9 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
 
   const handlePointerMove = (event: React.PointerEvent<SVGGElement>) => {
     const drag = dragRef.current
-    if (!drag) return
+    if (!drag) {
+      return
+    }
 
     const dx = event.clientX - drag.cx
     const dy = event.clientY - drag.cy
@@ -99,8 +107,12 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
     const nextAngle = (Math.atan2(dx, -dy) * 180) / Math.PI
     if (drag.angle !== null) {
       let delta = nextAngle - drag.angle
-      if (delta > 180) delta -= 360
-      if (delta < -180) delta += 360
+      if (delta > 180) {
+        delta -= 360
+      }
+      if (delta < -180) {
+        delta += 360
+      }
       drag.value = clamp(drag.value + delta / KNOB_DEGREES)
       onChange(drag.value)
     }
@@ -113,7 +125,9 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<SVGGElement>) => {
-    if (disabled) return
+    if (disabled) {
+      return
+    }
 
     const next =
       event.key === 'ArrowUp' || event.key === 'ArrowRight'
@@ -126,7 +140,9 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
               ? 1
               : null
 
-    if (next === null) return
+    if (next === null) {
+      return
+    }
 
     event.preventDefault()
     event.stopPropagation()

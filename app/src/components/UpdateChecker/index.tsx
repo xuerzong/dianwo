@@ -12,13 +12,17 @@ export const UpdateChecker: React.FC = () => {
   const t = useTranslate()
 
   useEffect(() => {
-    if (!settings.autoCheckUpdates) return
+    if (!settings.autoCheckUpdates) {
+      return
+    }
 
     let cancelled = false
     const timer = window.setTimeout(() => {
       check({ timeout: 20000 })
         .then((update) => {
-          if (cancelled || !update) return
+          if (cancelled || !update) {
+            return
+          }
           toast(t('updates.available', { version: update.version }), {
             id: 'update-available',
             description: t('updates.availableToastDesc', { version: update.version }),

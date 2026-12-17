@@ -34,7 +34,9 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
   const [draft, setDraft] = useState(options)
 
   useEffect(() => {
-    if (open) setDraft(options)
+    if (open) {
+      setDraft(options)
+    }
   }, [open, options])
 
   const update = (patch: Partial<WordGenerateOptions>) => {

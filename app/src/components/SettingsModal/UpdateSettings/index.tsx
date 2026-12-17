@@ -60,7 +60,9 @@ export const UpdateSettings: React.FC = () => {
   }, [t])
 
   const install = useCallback(async () => {
-    if (!update) return
+    if (!update) {
+      return
+    }
     setInstalling(true)
     setError(null)
     setProgress(null)
@@ -106,7 +108,7 @@ export const UpdateSettings: React.FC = () => {
           variant="secondary"
           loading={checking}
           disabled={installing}
-          onClick={() => void checkForUpdates()}
+          onClick={() => checkForUpdates()}
         >
           {!checking && <RefreshCw />}
           {checking ? t('updates.checking') : t('updates.check')}
@@ -170,7 +172,7 @@ export const UpdateSettings: React.FC = () => {
             </div>
           )}
 
-          <Button variant="primary" loading={installing} onClick={() => void install()}>
+          <Button variant="primary" loading={installing} onClick={() => install()}>
             {!installing && <Download />}
             {installing ? t('updates.installing') : t('updates.download')}
           </Button>

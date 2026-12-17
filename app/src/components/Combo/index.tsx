@@ -25,9 +25,15 @@ export const Combo: React.FC<ComboProps> = ({ value }) => {
   }, [value, preValue])
 
   const color = useMemo(() => {
-    if (value <= 4) return 'rgb(var(--color-orange-300))'
-    if (value <= 8) return 'rgb(var(--color-orange-400))'
-    if (value <= 12) return 'rgb(var(--color-orange-500))'
+    if (value <= 4) {
+      return 'rgb(var(--color-orange-300))'
+    }
+    if (value <= 8) {
+      return 'rgb(var(--color-orange-400))'
+    }
+    if (value <= 12) {
+      return 'rgb(var(--color-orange-500))'
+    }
     return 'rgb(var(--color-amber-600))'
   }, [value])
 

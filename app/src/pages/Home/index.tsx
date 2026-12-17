@@ -74,7 +74,7 @@ const HomePage: React.FC = () => {
   }, [t])
 
   useEffect(() => {
-    void load()
+    load()
   }, [load])
 
   const week = useMemo(() => buildWeekActivity(stats?.activity ?? []), [stats?.activity])

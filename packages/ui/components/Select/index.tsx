@@ -30,7 +30,9 @@ export const Select: React.FC<SelectProps> = ({
   ...props
 }) => {
   const options = Children.toArray(children).flatMap((child) => {
-    if (!isValidElement(child) || child.type !== 'option') return []
+    if (!isValidElement(child) || child.type !== 'option') {
+      return []
+    }
 
     const optionProps = child.props as React.OptionHTMLAttributes<HTMLOptionElement>
     const rawValue = optionProps.value ?? ''

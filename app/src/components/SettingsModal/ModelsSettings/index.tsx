@@ -12,7 +12,9 @@ export const ModelsSettings: React.FC = () => {
   const { modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
 
   useEffect(() => {
-    if (!modelsError) return
+    if (!modelsError) {
+      return
+    }
     toast.error(modelsError, {
       id: 'models-status-error',
       action: {

@@ -7,7 +7,9 @@ export type MessageParams = Record<string, string | number>
 
 export const translate = (key: MessageKey, params?: MessageParams): string => {
   let value: string = zh[key] ?? key
-  if (!params) return value
+  if (!params) {
+    return value
+  }
   for (const [name, replacement] of Object.entries(params)) {
     value = value.split(`{${name}}`).join(String(replacement))
   }
