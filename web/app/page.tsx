@@ -13,7 +13,9 @@ import {
   LuMinus,
   LuSettings,
 } from 'react-icons/lu'
+import { Button } from '@dianwo/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
+import ThemeToggle from '@/components/ThemeToggle'
 import styles from './page.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
@@ -31,9 +33,12 @@ const HomePage: React.FC = () => {
             <span>Dianwo 英语</span>
           </a>
 
-          <a href={downloadUrl} className={styles.NavCta}>
-            下载应用
-          </a>
+          <div className={styles.NavActions}>
+            <Button asChild size="sm">
+              <a href={downloadUrl}>下载应用</a>
+            </Button>
+            <ThemeToggle />
+          </div>
         </nav>
       </header>
 
@@ -47,14 +52,18 @@ const HomePage: React.FC = () => {
             <p className={styles.HeroSub}>Dianwo 英语是一款开源的、由 AI 驱动的英语学习软件</p>
 
             <div className={styles.HeroActions}>
-              <a href={downloadUrl} className={styles.PrimaryButton}>
-                <LuDownload />
-                下载应用
-              </a>
-              <a href={repositoryUrl} className={styles.SecondaryButton}>
-                <LuGithub />
-                GitHub
-              </a>
+              <Button asChild size="lg">
+                <a href={downloadUrl}>
+                  <LuDownload />
+                  下载应用
+                </a>
+              </Button>
+              <Button asChild variant="secondary" size="lg">
+                <a href={repositoryUrl} target="_blank" rel="noreferrer">
+                  <LuGithub />
+                  GitHub
+                </a>
+              </Button>
             </div>
 
             <p className={styles.HeroMeta}>
@@ -150,7 +159,9 @@ const HomePage: React.FC = () => {
                       })}
                     </div>
 
-                    <div className={styles.HomeStartButton}>开始学习</div>
+                    <Button block size="sm" tabIndex={-1} className={styles.HomeStartButton}>
+                      开始学习
+                    </Button>
                   </div>
                 </div>
               </div>

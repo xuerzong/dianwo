@@ -26,8 +26,8 @@
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 1rem;
-  background-color: rgba(var(--color-neutral-50) / 0.82);
-  box-shadow: 0 0.5rem 1.875rem -0.75rem rgba(0, 0, 0, 0.15);
+  background-color: var(--nav-bg);
+  box-shadow: var(--shadow-nav);
   backdrop-filter: blur(1rem);
   -webkit-backdrop-filter: blur(1rem);
 }
@@ -52,31 +52,18 @@
 .NavLinks {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-}
+  gap: 0.25rem;
 
-.NavLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: bold;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+  .NavLink {
+    gap: 0.375rem;
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
 
-  svg {
-    width: 0.875rem;
-    height: 0.875rem;
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
   }
-}
-
-.NavLink:hover {
-  background-color: rgb(var(--color-neutral-200) / 0.6);
-  color: var(--ink);
 }
 
 .Main {
@@ -94,10 +81,10 @@
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0.75rem;
-  border: 1px solid var(--color-blue-200);
+  border: 1px solid var(--accent-border);
   border-radius: 62.5rem;
-  background-color: rgb(var(--color-blue-50));
-  color: rgb(var(--color-blue-700));
+  background-color: var(--primary-soft);
+  color: var(--primary-strong);
   font-size: 0.75rem;
   font-weight: bold;
 
@@ -132,8 +119,8 @@
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background-color: rgb(var(--color-neutral-50));
-  box-shadow: 0 0.25rem 1rem -0.5rem rgba(0, 0, 0, 0.2);
+  background-color: var(--background-color);
+  box-shadow: var(--shadow-badge);
 }
 
 .VersionLabel {
@@ -142,7 +129,7 @@
 }
 
 .VersionValue {
-  color: rgb(var(--color-blue-700));
+  color: var(--primary-strong);
   font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: bold;
@@ -164,8 +151,8 @@
   padding: 1.5rem;
   border: 1px solid var(--line);
   border-radius: 1.25rem;
-  background-color: rgb(var(--color-neutral-50));
-  box-shadow: 0 1.5rem 3rem -1.5rem rgba(0, 0, 0, 0.25);
+  background-color: var(--background-color);
+  box-shadow: var(--shadow-card);
   transition:
     border-color 0.15s,
     box-shadow 0.15s,
@@ -173,10 +160,10 @@
 }
 
 .PlatformCard[data-active='true'] {
-  border-color: rgb(var(--color-blue-400));
+  border-color: var(--accent);
   box-shadow:
-    0 1.5rem 3rem -1.5rem rgba(var(--color-blue-800) / 0.35),
-    0 0 0 1px rgb(var(--color-blue-300));
+    var(--shadow-active),
+    0 0 0 1px var(--accent-border);
   transform: translateY(-0.125rem);
 }
 
@@ -189,10 +176,10 @@
 .RecommendBadge {
   margin-left: auto;
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--color-blue-200);
+  border: 1px solid var(--accent-border);
   border-radius: 62.5rem;
-  background-color: rgb(var(--color-blue-50));
-  color: rgb(var(--color-blue-700));
+  background-color: var(--primary-soft);
+  color: var(--primary-strong);
   font-size: 0.625rem;
   font-weight: bold;
   white-space: nowrap;
@@ -205,8 +192,8 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 0.75rem;
-  background-color: rgb(var(--color-blue-50));
-  color: rgb(var(--color-blue-600));
+  background-color: var(--primary-soft);
+  color: var(--accent);
 
   svg {
     width: 1.5rem;
@@ -236,34 +223,7 @@
 }
 
 .DownloadButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
   margin-top: auto;
-  padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
-  background-color: rgb(var(--color-blue-600));
-  color: rgb(var(--color-white));
-  font-size: 0.875rem;
-  font-weight: bold;
-  transition:
-    transform 0.15s,
-    background-color 0.15s;
-
-  svg {
-    width: 1rem;
-    height: 1rem;
-  }
-}
-
-.DownloadButton:hover {
-  background-color: rgb(var(--color-blue-700));
-  transform: scale(1.02);
-}
-
-.DownloadButton:active {
-  transform: scale(0.98);
 }
 
 .Footnote {
@@ -278,17 +238,6 @@
     width: 0.875rem;
     height: 0.875rem;
   }
-}
-
-.RetryButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: bold;
-  cursor: pointer;
 }
 
 .FootnoteLink {
@@ -348,8 +297,10 @@
     gap: 0.75rem;
   }
 
-  .NavLink {
-    padding: 0.5rem;
+  .NavLinks {
+    .NavLink {
+      padding: 0 0.375rem;
+    }
   }
 
   .Main {
