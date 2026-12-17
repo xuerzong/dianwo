@@ -1,8 +1,17 @@
-# Dianwo 英语
+<h1 align="center">Dianwo 英语</h1>
 
-一款由 AI 驱动的英语学习软件
+<p align="center">
+   一款由 AI 驱动的英语学习软件
+</p>
 
-https://github.com/user-attachments/assets/7609cfa9-b66b-49ba-b293-9c58936e477c
+
+<p align="center">
+  <img width="640" height="auto" alt="Demo" src="https://github.com/user-attachments/assets/3251f993-5d7e-42c5-b1ce-dbd49fa9726a" />
+</p>
+
+## Demo
+
+[https://github.com/user-attachments/assets/7609cfa9-b66b-49ba-b293-9c58936e477c](https://github.com/user-attachments/assets/6db370f0-ab5d-4677-a99a-538a1e873b0b)
 
 ## ✨ 功能特性
 
