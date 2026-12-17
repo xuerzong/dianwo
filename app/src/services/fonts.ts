@@ -74,9 +74,13 @@ export const getSystemFonts = (): Promise<SystemFonts> => {
 
 const quote = (value: string): string => JSON.stringify(value)
 
+export const buildFontStack = (name: string, aliases: string[] = []): string => {
+  const families = Array.from(new Set([name, ...aliases].filter(Boolean)))
+  return families.map(quote).join(', ')
+}
+
 export const resolveFontStack = async (name: string): Promise<string> => {
   const fonts = await getSystemFonts()
   const font = fonts.all.find((entry) => entry.name === name)
-  const aliases = font ? [name, ...font.aliases.filter((alias) => alias !== name)] : [name]
-  return aliases.map(quote).join(', ')
+  return buildFontStack(name, font?.aliases)
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { LoaderCircle, Monitor, Moon, Sun } from 'lucide-react'
 import { Field, Select } from '@dianwo/ui'
 import { useApp } from '@/context/AppContext'
-import { getSystemFonts } from '@/services/fonts'
+import { buildFontStack, getSystemFonts } from '@/services/fonts'
 import { useTranslate } from '@/services/i18n'
 import type { SystemFonts, ThemeMode } from '@/types'
 import { cx } from '@/utils'
@@ -109,7 +109,7 @@ export const AppearanceSettings: React.FC = () => {
               <option
                 key={font.name}
                 value={font.name}
-                style={{ fontFamily: JSON.stringify(font.name) }}
+                style={{ fontFamily: buildFontStack(font.name, font.aliases) }}
               >
                 {font.name}
               </option>
