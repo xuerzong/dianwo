@@ -25,7 +25,6 @@
 
 .Hero {
   padding: 1.25rem;
-  border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius-lg);
   background-color: var(--surface-2);
 }
@@ -45,7 +44,7 @@
 
 .Translation {
   margin-top: 0.625rem;
-  color: rgb(var(--color-neutral-600));
+  color: var(--text-2);
   font-size: 1rem;
   line-height: 1.6;
 }
@@ -54,7 +53,7 @@
   padding: 0.125rem 0.5rem;
   border-radius: 62.5rem;
   background-color: rgba(var(--color-neutral-600) / 0.2);
-  color: rgb(var(--color-neutral-600));
+  color: var(--text-2);
   font-size: 0.75rem;
   font-weight: bold;
   white-space: nowrap;
@@ -76,7 +75,7 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 0.75rem;
-  color: rgb(var(--color-neutral-500));
+  color: var(--text-2);
   font-size: 0.75rem;
 }
 
@@ -98,7 +97,7 @@
 }
 
 .Muted {
-  color: rgb(var(--color-neutral-500));
+  color: var(--text-2);
   font-size: 0.875rem;
 }
 
@@ -113,7 +112,6 @@
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.5rem;
-  border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius-sm);
   background-color: var(--surface-2);
   color: var(--text-2);
@@ -196,12 +194,6 @@
 }
 
 :global(html.dark) {
-  .Translation,
-  .HeroMeta,
-  .Muted {
-    color: rgb(var(--color-neutral-400));
-  }
-
   .ChunkRole {
     color: rgb(var(--color-primary-300));
   }
@@ -209,19 +201,5 @@
   .Error {
     background-color: rgb(var(--color-red-950));
     color: rgb(var(--color-red-300));
-  }
-}
-
-@media (max-width: @bp-medium) {
-  .Page {
-    padding: 0.75rem 0.75rem 2rem;
-  }
-
-  .Hero {
-    padding: 1rem;
-  }
-
-  .SentenceLine h1 {
-    font-size: 1.5rem;
   }
 }
