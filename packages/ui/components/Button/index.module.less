@@ -18,9 +18,12 @@
   white-space: nowrap;
   user-select: none;
   cursor: pointer;
+  box-shadow: none;
   transition:
     color 0.2s,
-    background-color 0.2s;
+    background-color 0.2s,
+    box-shadow 0.15s,
+    transform 0.1s;
 
   &:hover:not(:disabled) {
     background-color: var(--btn-hover-bg, var(--btn-bg, var(--background-color)));
@@ -39,9 +42,50 @@
 }
 
 .Primary {
-  --btn-bg: rgb(var(--color-primary-600));
-  --btn-hover-bg: rgb(var(--color-primary-700));
+  --btn-brand: rgb(var(--color-primary-600));
+  --btn-bg: var(--btn-brand);
   --btn-color: rgb(var(--color-white));
+
+  // 旧 WebView 兜底；支持 color-mix 时从 --btn-brand 推导明暗，外部可覆盖 --btn-brand 换色
+  --btn-top: var(--btn-brand);
+  --btn-highlight: rgb(var(--color-white) / 0.3);
+  --btn-ring: var(--btn-brand);
+  --btn-focus-ring: var(--btn-brand);
+
+  @supports (color: color-mix(in oklch, red, white)) {
+    --btn-top: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 15%);
+    --btn-highlight: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 30%);
+    --btn-ring: color-mix(in oklch, var(--btn-brand), rgb(var(--color-black)) 10%);
+    --btn-focus-ring: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 60%);
+  }
+
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(to bottom, var(--btn-top), var(--btn-bg));
+  box-shadow:
+    inset 0 1px 0 0 var(--btn-highlight),
+    0 0 0 1px var(--btn-ring),
+    0 1px 2px rgb(var(--color-black) / 0.08);
+
+  &:hover:not(:disabled) {
+    background-color: var(--btn-bg);
+    background-image: linear-gradient(to bottom, var(--btn-highlight), var(--btn-bg));
+  }
+
+  &:active:not(:disabled) {
+    background-color: var(--btn-bg);
+    background-image: linear-gradient(to bottom, var(--btn-top), var(--btn-bg));
+    box-shadow:
+      inset 0 1px 2px rgb(var(--color-black) / 0.18),
+      0 0 0 1px var(--btn-ring);
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    box-shadow:
+      inset 0 1px 0 0 var(--btn-highlight),
+      0 0 0 1px var(--btn-ring),
+      0 0 0 3px var(--btn-focus-ring);
+  }
 }
 
 .Secondary {
