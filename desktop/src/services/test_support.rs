@@ -1,9 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use axum::body::Body;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -16,6 +14,7 @@ use crate::models::DownloadManager;
 use crate::python::PythonClient;
 use crate::state::AppState;
 use crate::storage::Storage;
+use crate::tts::TtsService;
 
 pub(super) struct MockPython {
     pub(super) reloads: Mutex<Vec<Value>>,
@@ -94,29 +93,6 @@ async fn mock_chunk(State(_state): State<Arc<MockPython>>, Json(payload): Json<V
     .into_response()
 }
 
-async fn mock_tts(Json(payload): Json<Value>) -> Response {
-    let text = payload.get("text").and_then(Value::as_str).unwrap_or("");
-    if text.is_empty() {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({"detail": "empty text"})),
-        )
-            .into_response();
-    }
-    if text == "boom" {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"detail": "还没有下载 Kokoro 语音模型。", "code": "tts_unavailable"})),
-        )
-            .into_response();
-    }
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(CONTENT_TYPE, "audio/wav")
-        .body(Body::from("RIFF-mock-audio"))
-        .unwrap()
-}
-
 async fn mock_reload(
     State(state): State<Arc<MockPython>>,
     Json(payload): Json<Value>,
@@ -131,7 +107,6 @@ pub(super) async fn spawn_mock_python() -> (String, Arc<MockPython>) {
     });
     let router = Router::new()
         .route("/chunk", post(mock_chunk))
-        .route("/tts", post(mock_tts))
         .route("/internal/models/reload", post(mock_reload))
         .route(
             "/health",
@@ -184,12 +159,14 @@ fn build_state(config: Arc<AppConfig>, python_url: &str) -> AppState {
     storage.initialize().expect("initialise");
     let python = PythonClient::new();
     python.set_base_url(python_url);
-    let downloads = DownloadManager::new(config.clone(), python.clone());
+    let tts = TtsService::new(config.clone());
+    let downloads = DownloadManager::new(config.clone(), python.clone(), tts.clone());
     AppState {
         config,
         storage,
         downloads,
         python,
+        tts,
     }
 }
 

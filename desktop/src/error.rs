@@ -52,23 +52,6 @@ impl ApiError {
             }
         }
     }
-
-    pub fn from_tts_python(error: PythonError) -> Self {
-        match error {
-            PythonError::Status {
-                status,
-                detail,
-                code,
-            } => Self::new(status, detail, code.as_deref()),
-            PythonError::Network(_) => {
-                Self::new(503, "语音服务暂不可用。", Some("tts_unavailable"))
-            }
-            PythonError::Parse(message) => {
-                eprintln!("[tts] Invalid response from Python backend: {message}");
-                Self::new(503, "语音服务返回了无效响应。", Some("tts_unavailable"))
-            }
-        }
-    }
 }
 
 impl From<StorageError> for ApiError {

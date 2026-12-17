@@ -1,4 +1,4 @@
-"""Pydantic request/response models for the NLP/TTS sidecar API."""
+"""Pydantic request/response models for the NLP sidecar API."""
 
 from __future__ import annotations
 
@@ -37,36 +37,13 @@ class ChunkResponse(BaseModel):
     sentence_count: int = 1
 
 
-class TTSRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
-    voice: str | None = None
-    speed: float | None = Field(default=None, ge=0.5, le=2.0)
-
-
-class VoicesResponse(BaseModel):
-    voices: list[str]
-    default_voice: str
-    default_speed: float
-
-
 class HealthResponse(BaseModel):
     status: str = "ok"
     version: str
     backend: str = "dianwo"
     spacy_available: bool
     spacy_loaded: bool
-    tts_available: bool
-    tts_loaded: bool
-
-
-class ModelStatus(BaseModel):
-    data_dir: str
-    model_dir: str
-    spacy: dict[str, object]
-    kokoro: dict[str, object]
 
 
 class ReloadModelsRequest(BaseModel):
     spacy_changed: bool = False
-    kokoro_changed: bool = False
-    kokoro_precision: str | None = None

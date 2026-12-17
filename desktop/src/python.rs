@@ -32,10 +32,6 @@ impl std::fmt::Display for PythonError {
 pub struct ReloadModelsRequest {
     #[serde(default)]
     pub spacy_changed: bool,
-    #[serde(default)]
-    pub kokoro_changed: bool,
-    #[serde(default)]
-    pub kokoro_precision: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -130,28 +126,6 @@ impl PythonClient {
     pub async fn chunk(&self, payload: &ChunkRequest) -> Result<ChunkResponse, PythonError> {
         let response = self.send_post("/chunk", payload).await?;
         Self::parse_json(response).await
-    }
-
-    pub async fn synthesize(
-        &self,
-        text: &str,
-        voice: Option<&str>,
-        speed: Option<f64>,
-    ) -> Result<Vec<u8>, PythonError> {
-        let payload = serde_json::json!({
-            "text": text,
-            "voice": voice,
-            "speed": speed
-        });
-        let response = self.send_post("/tts", &payload).await?;
-        if !response.status().is_success() {
-            return Err(Self::status_error(response).await);
-        }
-        response
-            .bytes()
-            .await
-            .map(|bytes| bytes.to_vec())
-            .map_err(|error| PythonError::Parse(error.to_string()))
     }
 
     pub async fn reload_models(&self, payload: &ReloadModelsRequest) -> Result<(), PythonError> {

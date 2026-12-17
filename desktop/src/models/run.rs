@@ -112,12 +112,7 @@ impl DownloadManager {
         if matches!(kind, "all" | "kokoro") {
             let resolved = resolve_kokoro_precision(&self.inner.config, precision);
             self.inner.config.set_kokoro_precision(&resolved);
-            self.notify_python(ReloadModelsRequest {
-                kokoro_changed: true,
-                kokoro_precision: Some(resolved),
-                ..Default::default()
-            })
-            .await;
+            self.inner.tts.reset();
         }
 
         let final_total = overall_total.unwrap_or(completed_base);

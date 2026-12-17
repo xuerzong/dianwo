@@ -32,6 +32,8 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 fsrs = "6"
 chrono = { version = "0.4", features = ["serde"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+ort = "=2.0.0-rc.13"
+espeak-ng = { version = "0.3.0", default-features = false, features = ["bundled-data-en"] }
 
 [dev-dependencies]
 tempfile = "3"

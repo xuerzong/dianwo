@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::AppConfig;
 use crate::python::PythonClient;
+use crate::tts::TtsService;
 use crate::util::now_iso;
 
 const USER_AGENT: &str = "dianwo-desktop/0.1";
@@ -54,6 +55,7 @@ struct Task {
 struct Inner {
     config: Arc<AppConfig>,
     python: PythonClient,
+    tts: TtsService,
     client: reqwest::Client,
     state: Mutex<DownloadStatus>,
 }
@@ -64,7 +66,7 @@ pub struct DownloadManager {
 }
 
 impl DownloadManager {
-    pub fn new(config: Arc<AppConfig>, python: PythonClient) -> Self {
+    pub fn new(config: Arc<AppConfig>, python: PythonClient, tts: TtsService) -> Self {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(60))
             .connect_timeout(Duration::from_secs(15))
@@ -74,6 +76,7 @@ impl DownloadManager {
             inner: Arc::new(Inner {
                 config,
                 python,
+                tts,
                 client,
                 state: Mutex::new(DownloadStatus::idle()),
             }),

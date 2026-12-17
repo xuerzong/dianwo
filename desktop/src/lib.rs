@@ -8,6 +8,7 @@ mod python;
 mod services;
 mod state;
 mod storage;
+mod tts;
 mod util;
 mod validate;
 
@@ -135,12 +136,15 @@ pub fn run() {
                 eprintln!("[storage] failed to initialise database: {error}");
             }
             let python = python::PythonClient::new();
-            let downloads = models::DownloadManager::new(config.clone(), python.clone());
+            let tts = tts::TtsService::new(config.clone());
+            let downloads =
+                models::DownloadManager::new(config.clone(), python.clone(), tts.clone());
             let state = AppState {
                 config,
                 storage,
                 downloads: downloads.clone(),
                 python,
+                tts,
             };
             let python_shared_url = state.python.shared_base_url();
             let manager = backend::BackendManager::new(

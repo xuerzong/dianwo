@@ -14,8 +14,6 @@ uv run pyinstaller \
   --onefile \
   --noupx \
   --name dianwo-backend \
-  --collect-all kokoro_onnx \
-  --collect-all espeakng_loader \
   --collect-all spacy \
   --collect-all thinc \
   --exclude-module tkinter \

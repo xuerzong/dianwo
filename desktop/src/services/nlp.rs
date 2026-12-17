@@ -36,9 +36,18 @@ pub async fn synthesize(
     voice: Option<&str>,
     speed: Option<f64>,
 ) -> Result<Vec<u8>, ApiError> {
-    state
-        .python
-        .synthesize(text, voice, speed)
+    let service = state.tts.clone();
+    let text = text.to_string();
+    let voice = voice.map(str::to_string);
+    tokio::task::spawn_blocking(move || service.synthesize(&text, voice.as_deref(), speed))
         .await
-        .map_err(ApiError::from_tts_python)
+        .map_err(|error| ApiError::new(422, format!("语音合成失败：{error}"), Some("tts_failed")))?
+        .map_err(|error| match error {
+            crate::tts::TtsError::Unavailable(message) => {
+                ApiError::new(503, message, Some("tts_unavailable"))
+            }
+            crate::tts::TtsError::Failed(message) => {
+                ApiError::new(422, message, Some("tts_failed"))
+            }
+        })
 }

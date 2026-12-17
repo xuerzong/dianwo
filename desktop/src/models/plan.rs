@@ -4,6 +4,7 @@ use crate::config::{
     AppConfig, KOKORO_DEFAULT_PRECISION, KOKORO_RELEASE_URL, KOKORO_VOICES_FILE, SPACY_MODEL_NAME,
     SPACY_RELEASE_URL, SPACY_WHEEL_FILE, model_filename,
 };
+
 use crate::python::ReloadModelsRequest;
 
 use super::{DownloadManager, Task};
@@ -73,16 +74,9 @@ impl DownloadManager {
         let config = self.inner.config.clone();
         match kind {
             "kokoro" => {
+                self.inner.tts.reset();
                 let _ = fs::remove_dir_all(&config.kokoro_dir);
                 let _ = fs::create_dir_all(&config.kokoro_dir);
-                let _ = self
-                    .inner
-                    .python
-                    .reload_models(&ReloadModelsRequest {
-                        kokoro_changed: true,
-                        ..Default::default()
-                    })
-                    .await;
                 Ok(())
             }
             "spacy" => {
