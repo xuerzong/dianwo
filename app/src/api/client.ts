@@ -13,13 +13,10 @@ import type {
   PracticePayload,
   ReviewItem,
   Sentence,
-  SentenceLLMConfig,
-  SentenceTranslation,
   VoicesResponse,
   Word,
   WordDetail,
   WordDetails,
-  WordGenerateOptions,
   WordKind,
   WordReviewQueueItem,
   WordStats,
@@ -147,16 +144,6 @@ export const api = {
       body: JSON.stringify({ text, chunks: chunks ?? null }),
     }),
 
-  translateSentence: (payload: {
-    text: string
-    chunks?: string[] | null
-    llm: SentenceLLMConfig
-  }) =>
-    request<SentenceTranslation>('/sentences/translate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
   listSentences: () => request<Sentence[]>('/sentences'),
 
   listCollections: () => request<Collection[]>('/collections'),
@@ -250,20 +237,8 @@ export const wordsApi = {
 
   get: (id: number) => request<WordDetail>(`/words/${id}`),
 
-  preview: (payload: {
-    word: string
-    llm: SentenceLLMConfig
-    kind?: WordKind
-    options?: WordGenerateOptions
-  }) =>
-    request<WordDetails>('/words/preview', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
   create: (payload: {
     word: string
-    llm?: SentenceLLMConfig | null
     phonetic?: string | null
     meaning?: string | null
     inflections?: WordDetails['inflections']
@@ -275,12 +250,6 @@ export const wordsApi = {
     request<WordDetail>('/words', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
-
-  generate: (id: number, llm: SentenceLLMConfig) =>
-    request<WordDetail>(`/words/${id}/generate`, {
-      method: 'POST',
-      body: JSON.stringify({ llm }),
     }),
 
   update: (

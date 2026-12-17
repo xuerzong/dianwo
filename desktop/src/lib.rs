@@ -15,7 +15,7 @@ use std::os::unix::process::CommandExt;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager, RunEvent};
 
 const HEALTH_INTERVAL: Duration = Duration::from_secs(5);
@@ -247,6 +247,58 @@ fn load_system_fonts() -> SystemFonts {
 #[tauri::command]
 fn list_system_fonts() -> SystemFonts {
     SYSTEM_FONTS.get_or_init(load_system_fonts).clone()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LlmChatRequest {
+    url: String,
+    api_key: String,
+    body: serde_json::Value,
+    timeout_secs: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LlmHttpResponse {
+    status: u16,
+    body: String,
+}
+
+#[tauri::command]
+async fn llm_chat_completion(request: LlmChatRequest) -> Result<LlmHttpResponse, String> {
+    let url = reqwest::Url::parse(&request.url)
+        .map_err(|error| format!("大模型接口地址无效：{error}"))?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("大模型接口地址必须以 http:// 或 https:// 开头。".to_string());
+    }
+
+    let timeout = Duration::from_secs(request.timeout_secs.unwrap_or(60).clamp(5, 180));
+    let client = reqwest::Client::builder()
+        .timeout(timeout)
+        .connect_timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|error| format!("无法初始化大模型请求：{error}"))?;
+
+    let response = client
+        .post(url)
+        .header(
+            reqwest::header::AUTHORIZATION,
+            format!("Bearer {}", request.api_key),
+        )
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header(reqwest::header::ACCEPT, "application/json")
+        .json(&request.body)
+        .send()
+        .await
+        .map_err(|error| format!("无法连接大模型接口：{error}"))?;
+
+    let status = response.status().as_u16();
+    let body = response
+        .text()
+        .await
+        .map_err(|error| format!("读取大模型响应失败：{error}"))?;
+    Ok(LlmHttpResponse { status, body })
 }
 
 #[tauri::command]
@@ -712,7 +764,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             backend_info,
             restart_backend,
-            list_system_fonts
+            list_system_fonts,
+            llm_chat_completion
         ])
         .setup(|app| {
             let manager = BackendManager::new(spawn_backend(app.handle(), None));

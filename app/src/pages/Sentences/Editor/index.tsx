@@ -21,6 +21,7 @@ import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
+import { translateSentence } from '@/services/llm'
 import type { Chunk, CreateSentencePayload, Sentence, Word } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
 import s from './index.module.less'
@@ -244,15 +245,24 @@ const SentenceEditorPage: React.FC = () => {
   }, [text, manualMode, manualText])
 
   const translateMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!llmConfig) {
         throw new Error(t('library.llmRequired'))
       }
-      return api.translateSentence({
-        text: text.trim(),
-        chunks: manualParts && manualParts.length > 0 ? manualParts : null,
-        llm: llmConfig,
-      })
+      const trimmed = text.trim()
+      const parts = manualMode ? parseManualParts(manualText) : null
+      if (manualMode && (!parts || parts.length === 0)) {
+        throw new Error(t('library.manualEmpty'))
+      }
+      const chunkResponse = await api.previewChunks(
+        trimmed,
+        parts && parts.length > 0 ? parts : null
+      )
+      return translateSentence(
+        trimmed,
+        chunkResponse.chunks.map((chunk) => chunk.text),
+        llmConfig
+      )
     },
     onSuccess: (result) => {
       setTranslation(result.translation)
@@ -270,9 +280,33 @@ const SentenceEditorPage: React.FC = () => {
   const translating = translateMutation.isPending
 
   const saveMutation = useMutation({
-    mutationFn: async ({ payload }: { payload: CreateSentencePayload }) => {
+    mutationFn: async ({
+      payload,
+      needsChunkTranslation,
+    }: {
+      payload: CreateSentencePayload
+      needsChunkTranslation: boolean
+    }) => {
+      let nextPayload = payload
+      if (
+        !draft?.skipLlm &&
+        llmConfig &&
+        (!payload.translation || (needsChunkTranslation && payload.chunk_translations == null))
+      ) {
+        const chunkTexts =
+          payload.chunks && payload.chunks.length > 0
+            ? payload.chunks
+            : (await api.previewChunks(payload.text, null)).chunks.map((chunk) => chunk.text)
+        const generated = await translateSentence(payload.text, chunkTexts, llmConfig)
+        nextPayload = {
+          ...payload,
+          translation: payload.translation || generated.translation,
+          chunk_translations: generated.chunk_translations,
+        }
+      }
+
       if (isEditing && sentence) {
-        await api.updateSentence(sentence.id, payload)
+        await api.updateSentence(sentence.id, nextPayload)
         if (draft?.addToCard) {
           await api.addSentenceCard(sentence.id)
         }
@@ -280,7 +314,7 @@ const SentenceEditorPage: React.FC = () => {
       }
 
       const created = await api.createSentence({
-        ...payload,
+        ...nextPayload,
         voice: settings.voice,
         speed: settings.speed,
       })
@@ -339,13 +373,16 @@ const SentenceEditorPage: React.FC = () => {
       text: trimmed,
       translation: autoTranslate ? null : translation.trim() || null,
       collection_id: collectionId ? Number(collectionId) : null,
-      llm: draft?.skipLlm ? null : llmConfig,
       chunks: manualParts && manualParts.length > 0 ? manualParts : null,
       chunk_translations: draft?.skipLlm ? null : translatedChunks,
     }
+    const needsChunkTranslation =
+      !draft?.skipLlm &&
+      llmConfig !== null &&
+      (!isEditing || textChanged || Boolean(manualParts && manualParts.length > 0))
 
     setSaveError(null)
-    saveMutation.mutate({ payload })
+    saveMutation.mutate({ payload, needsChunkTranslation })
   }
 
   const handleAiGenerate = () => {

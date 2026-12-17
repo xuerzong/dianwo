@@ -84,19 +84,12 @@ class CollectionUpdate(BaseModel):
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
-class LLMConfig(BaseModel):
-    base_url: str = Field(min_length=1, max_length=500)
-    api_key: str = Field(min_length=1, max_length=500)
-    model: str = Field(min_length=1, max_length=200)
-
-
 class SentenceCreate(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     translation: str | None = Field(default=None, max_length=1000)
     voice: str | None = None
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     collection_id: int | None = None
-    llm: LLMConfig | None = None
     chunks: list[str] | None = Field(default=None, max_length=100)
     chunk_translations: list[str | None] | None = Field(default=None, max_length=100)
 
@@ -107,20 +100,8 @@ class SentenceUpdate(BaseModel):
     voice: str | None = None
     speed: float | None = Field(default=None, ge=0.5, le=2.0)
     collection_id: int | None = None
-    llm: LLMConfig | None = None
     chunks: list[str] | None = Field(default=None, max_length=100)
     chunk_translations: list[str | None] | None = Field(default=None, max_length=100)
-
-
-class SentenceTranslateRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=500)
-    chunks: list[str] | None = Field(default=None, max_length=100)
-    llm: LLMConfig
-
-
-class SentenceTranslationOut(BaseModel):
-    translation: str
-    chunk_translations: list[str | None]
 
 
 class ChunkRequest(BaseModel):
@@ -162,19 +143,6 @@ class WordCollocation(BaseModel):
     example: str | None = None
     example_translation: str | None = None
     examples: list[WordExample] = Field(default_factory=list)
-
-
-class WordGenerateOptions(BaseModel):
-    phonetic: bool = True
-    meaning: bool = True
-    inflections: bool = True
-    collocations: bool = True
-    collocation_examples: bool = True
-    collocation_limit: int = Field(default=5, ge=1, le=10)
-    examples_per_collocation: int = Field(default=1, ge=1, le=3)
-    examples: bool = True
-    example_limit: int = Field(default=3, ge=1, le=6)
-    overwrite_examples: bool = False
 
 
 class WordOut(BaseModel):
@@ -222,24 +190,8 @@ class WordStatsOut(BaseModel):
     review: int
 
 
-class WordDetailsOut(BaseModel):
-    phonetic: str | None = None
-    meaning: str | None = None
-    inflections: list[WordInflection] = Field(default_factory=list)
-    collocations: list[WordCollocation] = Field(default_factory=list)
-    examples: list[WordExample] = Field(default_factory=list)
-
-
-class WordPreviewRequest(BaseModel):
-    word: str = Field(min_length=1, max_length=100)
-    llm: LLMConfig
-    kind: Literal["word", "phrase"] = "word"
-    options: WordGenerateOptions = Field(default_factory=WordGenerateOptions)
-
-
 class WordCreate(BaseModel):
     word: str = Field(min_length=1, max_length=100)
-    llm: LLMConfig | None = None
     phonetic: str | None = Field(default=None, max_length=100)
     meaning: str | None = Field(default=None, max_length=1000)
     inflections: list[WordInflection] | None = None
@@ -247,12 +199,6 @@ class WordCreate(BaseModel):
     examples: list[WordExample] | None = None
     kind: Literal["word", "phrase"] = "word"
     collection_id: int | None = None
-    options: WordGenerateOptions = Field(default_factory=WordGenerateOptions)
-
-
-class WordGenerate(BaseModel):
-    llm: LLMConfig
-    options: WordGenerateOptions = Field(default_factory=WordGenerateOptions)
 
 
 class WordUpdate(BaseModel):

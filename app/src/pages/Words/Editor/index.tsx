@@ -10,6 +10,7 @@ import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
+import { generateWordDetails } from '@/services/llm'
 import type {
   SentenceLLMConfig,
   WordCollocation,
@@ -166,12 +167,7 @@ const WordEditorPage: React.FC = () => {
       if (!llm) {
         throw new Error(t('words.llmRequired'))
       }
-      return wordsApi.preview({
-        word: word.trim(),
-        llm,
-        kind,
-        options,
-      })
+      return generateWordDetails(word.trim(), llm, kind, options)
     },
     onSuccess: (details, options) => {
       if (options.phonetic) {

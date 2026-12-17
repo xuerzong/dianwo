@@ -40,29 +40,18 @@ from .schemas import (
     SentenceCreate,
     SentenceOut,
     SentenceReviewRequest,
-    SentenceTranslateRequest,
-    SentenceTranslationOut,
     SentenceUpdate,
     TTSRequest,
     VoicesResponse,
     WordCreate,
     WordDetailOut,
-    WordDetailsOut,
-    WordGenerate,
     WordOut,
-    WordPreviewRequest,
     WordReviewQueueItem,
     WordReviewRequest,
     WordStatsOut,
     WordUpdate,
 )
-from .translation import TranslationError, translate_sentence
 from .tts import TTSError, TTSUnavailable, tts
-from .vocabulary import (
-    WordGenerationError,
-    generate_phrase_details,
-    generate_word_details,
-)
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL.upper(), logging.INFO),
@@ -163,14 +152,6 @@ async def tts_error_handler(_: Request, exc: TTSError) -> JSONResponse:
     return JSONResponse(
         status_code=422,
         content={"detail": str(exc), "code": "tts_failed"},
-    )
-
-
-@app.exception_handler(TranslationError)
-async def translation_error_handler(_: Request, exc: TranslationError) -> JSONResponse:
-    return JSONResponse(
-        status_code=502,
-        content={"detail": str(exc), "code": "translation_failed"},
     )
 
 
@@ -338,25 +319,6 @@ def _provided_chunk_translations(
     return [value.strip() if isinstance(value, str) and value.strip() else None for value in values]
 
 
-@app.post("/sentences/translate", response_model=SentenceTranslationOut)
-async def translate_sentence_preview(payload: SentenceTranslateRequest) -> SentenceTranslationOut:
-    text = _normalise_text(payload.text)
-    if payload.chunks is not None:
-        chunks, _ = await run_in_threadpool(_manual_chunks_and_units, text, payload.chunks)
-    else:
-        chunks, _ = await run_in_threadpool(_chunks_and_units, text)
-    translated, chunk_translations = await run_in_threadpool(
-        translate_sentence,
-        text,
-        [chunk["text"] for chunk in chunks],
-        payload.llm,
-    )
-    return SentenceTranslationOut(
-        translation=translated,
-        chunk_translations=chunk_translations,
-    )
-
-
 @app.post("/sentences", response_model=SentenceOut, status_code=201)
 async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     text = _normalise_text(payload.text)
@@ -370,20 +332,11 @@ async def create_sentence(payload: SentenceCreate) -> SentenceOut:
     else:
         chunks, units = await run_in_threadpool(_chunks_and_units, text)
     translation = (payload.translation or "").strip() or None
-    if payload.llm is not None and chunks:
+    if chunks and payload.chunk_translations is not None:
         provided = _provided_chunk_translations(payload, chunks)
-        if provided is not None and translation:
-            chunk_translations = provided
-        else:
-            translated, chunk_translations = await run_in_threadpool(
-                translate_sentence,
-                text,
-                [chunk["text"] for chunk in chunks],
-                payload.llm,
-            )
-            translation = translation or translated
-        for chunk, chunk_translation in zip(chunks, chunk_translations, strict=False):
-            chunk["translation"] = chunk_translation
+        if provided is not None:
+            for chunk, chunk_translation in zip(chunks, provided, strict=False):
+                chunk["translation"] = chunk_translation
     record = storage.create_sentence(
         text=text,
         translation=translation,
@@ -443,25 +396,13 @@ async def update_sentence(sentence_id: int, payload: SentenceUpdate) -> Sentence
     ):
         raise storage.DuplicateInCollection("sentence", next_text)
 
-    if payload.llm is not None and (
-        chunks is not None or (translation_changed and not translation)
-    ):
+    if payload.chunk_translations is not None:
         source_chunks = chunks if chunks is not None else current["chunks"]
-        source_text = text if text is not None else current["text"]
         provided = _provided_chunk_translations(payload, source_chunks)
-        if provided is not None and translation:
-            chunk_translations = provided
-        else:
-            translated, chunk_translations = await run_in_threadpool(
-                translate_sentence,
-                source_text,
-                [chunk["text"] for chunk in source_chunks],
-                payload.llm,
-            )
-            translation = translation or translated
-        translation_changed = True
-        if chunks is not None:
-            for chunk, chunk_translation in zip(chunks, chunk_translations, strict=False):
+        if provided is not None:
+            if chunks is None:
+                chunks = [dict(chunk) for chunk in current["chunks"]]
+            for chunk, chunk_translation in zip(chunks, provided, strict=False):
                 chunk["translation"] = chunk_translation
 
     record = storage.update_sentence(
@@ -527,16 +468,6 @@ def _generated_at() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _generation_details(word: str, llm, kind: str = "word", options=None) -> dict:
-    if llm is None:
-        return {}
-    generate = generate_phrase_details if kind == "phrase" else generate_word_details
-    try:
-        return generate(word, llm, options)
-    except WordGenerationError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
 @app.get("/words", response_model=list[WordOut])
 def list_words(
     query: str | None = None,
@@ -569,14 +500,6 @@ def _payload_details(payload: WordCreate | WordUpdate) -> dict:
     }
 
 
-@app.post("/words/preview", response_model=WordDetailsOut)
-def preview_word(payload: WordPreviewRequest) -> WordDetailsOut:
-    word = payload.word.strip()
-    if not word:
-        raise HTTPException(status_code=400, detail="单词不能为空。")
-    return WordDetailsOut(**_generation_details(word, payload.llm, payload.kind, payload.options))
-
-
 @app.post("/words", response_model=WordDetailOut, status_code=201)
 def create_word(payload: WordCreate) -> WordDetailOut:
     word = payload.word.strip()
@@ -589,9 +512,6 @@ def create_word(payload: WordCreate) -> WordDetailOut:
             raise storage.DuplicateInCollection(duplicate_kind, word)
     details = _payload_details(payload)
     has_details = any(value is not None for value in details.values())
-    if not has_details and payload.llm is not None:
-        details = _generation_details(word, payload.llm, payload.kind, payload.options)
-        has_details = True
     record = storage.create_word(
         text=word,
         **details,
@@ -629,18 +549,6 @@ def get_word(word_id: int) -> WordDetailOut:
     if record is None:
         raise HTTPException(status_code=404, detail="单词不存在。")
     return WordDetailOut(**record)
-
-
-@app.post("/words/{word_id}/generate", response_model=WordDetailOut)
-def generate_word(word_id: int, payload: WordGenerate) -> WordDetailOut:
-    record = storage.get_word(word_id)
-    if record is None:
-        raise HTTPException(status_code=404, detail="单词不存在。")
-    details = _generation_details(record["display"], payload.llm, record["kind"], payload.options)
-    updated = storage.update_word(word_id, **details, generated_at=_generated_at())
-    if updated is None:
-        raise HTTPException(status_code=404, detail="单词不存在。")
-    return WordDetailOut(**updated)
 
 
 @app.patch("/words/{word_id}", response_model=WordDetailOut)

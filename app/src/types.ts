@@ -172,7 +172,6 @@ export interface CreateSentencePayload {
   voice?: string | null
   speed?: number
   collection_id?: number | null
-  llm?: SentenceLLMConfig | null
   chunks?: string[] | null
   chunk_translations?: Array<string | null> | null
 }
