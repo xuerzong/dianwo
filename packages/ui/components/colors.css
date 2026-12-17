@@ -97,7 +97,7 @@
   --surface-3: rgb(var(--color-primary-50));
   --border: var(--border-color);
   --border-strong: rgb(var(--color-neutral-300));
-  --text: rgb(var(--color-neutral-800));
+  --text: rgb(var(--color-neutral-950));
   --text-2: rgb(var(--color-neutral-700));
   --muted: rgb(var(--color-neutral-500));
   --primary: rgb(var(--color-primary-600));
@@ -115,10 +115,10 @@ html.dark {
   --border-color: #333;
   --background-color: rgb(var(--color-neutral-800));
   --page-background: rgb(var(--color-neutral-900));
-  --surface-2: rgb(var(--color-neutral-900));
+  --surface-2: rgb(var(--color-neutral-800));
   --surface-3: rgb(var(--color-primary-950));
   --border-strong: rgb(var(--color-neutral-600));
-  --text: rgb(var(--color-neutral-100));
+  --text: rgb(var(--color-neutral-50));
   --text-2: rgb(var(--color-neutral-300));
   --muted: rgb(var(--color-neutral-400));
   --primary: rgb(var(--color-primary-600));
