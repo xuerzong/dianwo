@@ -32,7 +32,9 @@ const sizeMotion: Record<FolderSize, { hoverY: number; hoverBackY: number }> = {
 
 const parseHex = (hex: string): [number, number, number] | null => {
   const value = hex.replace('#', '')
-  if (!/^[0-9a-f]{6}$/i.test(value)) return null
+  if (!/^[0-9a-f]{6}$/i.test(value)) {
+    return null
+  }
   return [
     parseInt(value.slice(0, 2), 16),
     parseInt(value.slice(2, 4), 16),
@@ -70,14 +72,14 @@ const palette = (color: string) => {
   }
 }
 
-const FolderComponent = ({
+const FolderComponent: React.FC<FolderProps> = ({
   color = '#3d8bff',
   label,
   size = 'lg',
   onOpen,
   className,
   style,
-}: FolderProps) => {
+}) => {
   const theme = palette(color)
   const motionValues = sizeMotion[size]
 
@@ -107,7 +109,9 @@ const FolderComponent = ({
       }
       onClick={onOpen}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
+        if (event.key !== 'Enter' && event.key !== ' ') {
+          return
+        }
         event.preventDefault()
         onOpen?.()
       }}

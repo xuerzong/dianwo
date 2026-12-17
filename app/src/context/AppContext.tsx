@@ -63,7 +63,9 @@ const normalizeKeyboardColors = (value: unknown): KeyboardColors => {
 const loadSettings = (): AppSettings => {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY)
-    if (!raw) return DEFAULT_SETTINGS
+    if (!raw) {
+      return DEFAULT_SETTINGS
+    }
     const parsed = JSON.parse(raw) as Partial<AppSettings>
     return {
       voice: DEFAULT_SETTINGS.voice,
@@ -146,7 +148,9 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
     }
 
     apply()
-    if (settings.theme !== 'system') return
+    if (settings.theme !== 'system') {
+      return
+    }
 
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
@@ -222,10 +226,18 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((previous) => {
       const next = { ...previous, ...patch }
-      if (next.speed < 0.5) next.speed = 0.5
-      if (next.speed > 2) next.speed = 2
-      if (next.keyboardVolume < 0) next.keyboardVolume = 0
-      if (next.keyboardVolume > 1) next.keyboardVolume = 1
+      if (next.speed < 0.5) {
+        next.speed = 0.5
+      }
+      if (next.speed > 2) {
+        next.speed = 2
+      }
+      if (next.keyboardVolume < 0) {
+        next.keyboardVolume = 0
+      }
+      if (next.keyboardVolume > 1) {
+        next.keyboardVolume = 1
+      }
       return next
     })
   }, [])
@@ -262,6 +274,8 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
 
 export const useApp = (): AppContextValue => {
   const value = useContext(AppContext)
-  if (!value) throw new Error('useApp must be used inside <AppProvider>')
+  if (!value) {
+    throw new Error('useApp must be used inside <AppProvider>')
+  }
   return value
 }

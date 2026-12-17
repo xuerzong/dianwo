@@ -39,10 +39,14 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
     async (text: string) => {
       const key = `${voice}|${speed}|${text}`
       const existing = cache.current.get(key)
-      if (existing) return existing
+      if (existing) {
+        return existing
+      }
 
       const inFlight = pending.current.get(key)
-      if (inFlight) return inFlight
+      if (inFlight) {
+        return inFlight
+      }
 
       const promise = (async () => {
         const blob = await api.synthesize({ text, voice, speed })
@@ -60,12 +64,18 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
 
   const play = useCallback(
     async (text: string, options: PlaybackOptions = {}) => {
-      if (!text.trim()) return
+      if (!text.trim()) {
+        return
+      }
       setError(null)
-      if (!options.silent) setLoading(true)
+      if (!options.silent) {
+        setLoading(true)
+      }
       try {
         const url = await load(text)
-        if (!mounted.current) return
+        if (!mounted.current) {
+          return
+        }
         const audio = audioRef.current ?? new Audio()
         audioRef.current = audio
         audio.pause()
@@ -73,7 +83,9 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
         audio.currentTime = 0
         await audio.play()
       } catch (cause) {
-        if (!mounted.current) return
+        if (!mounted.current) {
+          return
+        }
         const message =
           cause instanceof ApiError
             ? cause.message
@@ -82,7 +94,9 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
               : translate('error.playback')
         setError(message)
       } finally {
-        if (mounted.current && !options.silent) setLoading(false)
+        if (mounted.current && !options.silent) {
+          setLoading(false)
+        }
       }
     },
     [load]
@@ -90,7 +104,9 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
 
   const prefetch = useCallback(
     async (text: string) => {
-      if (!text.trim()) return
+      if (!text.trim()) {
+        return
+      }
       try {
         await load(text)
       } catch {

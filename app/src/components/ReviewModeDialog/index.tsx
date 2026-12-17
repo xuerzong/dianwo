@@ -34,15 +34,21 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
   const [selectedCollection, setSelectedCollection] = useState('all')
 
   useEffect(() => {
-    if (!open || collectionId !== null) return
+    if (!open || collectionId !== null) {
+      return
+    }
     let cancelled = false
     api
       .listCollections()
       .then((items) => {
-        if (!cancelled) setCollections(items)
+        if (!cancelled) {
+          setCollections(items)
+        }
       })
       .catch(() => {
-        if (!cancelled) setCollections([])
+        if (!cancelled) {
+          setCollections([])
+        }
       })
     return () => {
       cancelled = true
@@ -53,7 +59,9 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
     const targetCollection =
       collectionId ?? (selectedCollection === 'all' ? null : Number(selectedCollection))
     const params = new URLSearchParams()
-    if (targetCollection) params.set('collection', String(targetCollection))
+    if (targetCollection) {
+      params.set('collection', String(targetCollection))
+    }
     params.set('limit', String(count))
     onOpenChange(false)
     navigate(`/${mode}?${params.toString()}`)

@@ -77,7 +77,9 @@ export const KeyboardSettings: React.FC = () => {
   }
 
   const selectCustomKeyboard = () => {
-    if (settings.keyboardTheme === 'custom') return
+    if (settings.keyboardTheme === 'custom') {
+      return
+    }
     updateSettings({ keyboardTheme: 'custom' })
   }
 

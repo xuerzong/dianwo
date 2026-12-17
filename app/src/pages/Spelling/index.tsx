@@ -176,7 +176,7 @@ const SpellingPage: React.FC = () => {
   }, [collectionId, limit, singleWordId, t])
 
   useEffect(() => {
-    void loadQueue()
+    loadQueue()
   }, [loadQueue])
 
   useEffect(() => {
@@ -215,13 +215,17 @@ const SpellingPage: React.FC = () => {
     Promise.all(
       initialTexts.map((text) =>
         prefetch(text).finally(() => {
-          if (cancelled) return
+          if (cancelled) {
+            return
+          }
           completed += 1
           fullscreenLoader.progress(completed, total)
         })
       )
     ).finally(() => {
-      if (cancelled) return
+      if (cancelled) {
+        return
+      }
       setAudioReady(true)
       fullscreenLoader.hidden()
     })
@@ -233,14 +237,20 @@ const SpellingPage: React.FC = () => {
   }, [audioTexts, loading, prefetch, steps, ttsReady])
 
   useEffect(() => {
-    if (!audioReady || !ttsReady) return
+    if (!audioReady || !ttsReady) {
+      return
+    }
     const remainingTexts = audioTexts.slice(AUDIO_PREFETCH_BATCH_SIZE)
-    if (!remainingTexts.length) return
+    if (!remainingTexts.length) {
+      return
+    }
 
     let cancelled = false
     const run = async () => {
       for (let start = 0; start < remainingTexts.length; start += AUDIO_PREFETCH_BATCH_SIZE) {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         const batch = remainingTexts.slice(start, start + AUDIO_PREFETCH_BATCH_SIZE)
         await Promise.all(batch.map((text) => prefetch(text)))
       }
@@ -253,8 +263,12 @@ const SpellingPage: React.FC = () => {
   }, [audioReady, audioTexts, prefetch, ttsReady])
 
   useEffect(() => {
-    if (!audioReady || resultOpen || leaveOpen) return
-    if (currentStep && ttsReady) play(currentStep.text)
+    if (!audioReady || resultOpen || leaveOpen) {
+      return
+    }
+    if (currentStep && ttsReady) {
+      play(currentStep.text)
+    }
   }, [audioReady, currentStep, leaveOpen, play, resultOpen, ttsReady])
 
   const markHinted = useCallback((stepIndex: number) => {
@@ -266,7 +280,9 @@ const SpellingPage: React.FC = () => {
   }, [])
 
   const playWordSuccessAudio = () => {
-    if (!settings.soundEnabled) return
+    if (!settings.soundEnabled) {
+      return
+    }
     const audio = wordSuccessAudioRef.current
     if (audio) {
       audio.volume = Math.min(1, Math.max(0, settings.successVolume))
@@ -276,7 +292,9 @@ const SpellingPage: React.FC = () => {
   }
 
   const playSuccessAudio = () => {
-    if (!settings.soundEnabled) return
+    if (!settings.soundEnabled) {
+      return
+    }
     const audio = successAudioRef.current
     if (audio) {
       audio.volume = Math.min(1, Math.max(0, settings.completeVolume))
@@ -286,7 +304,9 @@ const SpellingPage: React.FC = () => {
   }
 
   const playFailAudio = () => {
-    if (!settings.soundEnabled) return
+    if (!settings.soundEnabled) {
+      return
+    }
     const audio = failAudioRef.current
     if (audio) {
       audio.volume = Math.min(1, Math.max(0, settings.failureVolume))
@@ -297,7 +317,9 @@ const SpellingPage: React.FC = () => {
 
   const rateCard = (itemIndex: number, finalResults: StepResult[]) => {
     const item = items[itemIndex]
-    if (!item) return
+    if (!item) {
+      return
+    }
     const cardResults = finalResults.filter(
       (_, resultIndex) => steps[resultIndex]?.itemIndex === itemIndex
     )
@@ -308,7 +330,7 @@ const SpellingPage: React.FC = () => {
       item.type === 'word'
         ? reviewApi.rateWord(item.word.id, rating)
         : reviewApi.rateSentence(item.sentence.id, rating)
-    void request.catch((nextError) =>
+    request.catch((nextError) =>
       setSubmitError(
         t('spell.submitFailed', {
           message: nextError instanceof Error ? nextError.message : t('common.unknown'),
@@ -330,7 +352,9 @@ const SpellingPage: React.FC = () => {
   }
 
   const handleWordSuccess = () => {
-    if (!currentStep || resultOpen) return
+    if (!currentStep || resultOpen) {
+      return
+    }
     const current = resultsRef.current[index]
     const firstTry = !hint && !current?.hinted && (current?.errors ?? 0) === 0
     const nextCombo = firstTry ? combo + 1 : 0
@@ -368,18 +392,24 @@ const SpellingPage: React.FC = () => {
     setResults(next)
     setCombo(0)
     playFailAudio()
-    if (currentStep) void play(currentStep.text)
+    if (currentStep) {
+      play(currentStep.text)
+    }
   }
 
   const handleToggleHint = () => {
     const next = !hint
     setHint(next)
-    if (next) markHinted(index)
+    if (next) {
+      markHinted(index)
+    }
   }
 
   const handlePlayCurrentAudio = () => {
-    if (!currentStep) return
-    void play(currentStep.text)
+    if (!currentStep) {
+      return
+    }
+    play(currentStep.text)
   }
 
   const exit = () => {
@@ -393,17 +423,23 @@ const SpellingPage: React.FC = () => {
   }
 
   useKeyPress(['ctrl.singlequote', 'meta.singlequote'], () => {
-    if (resultOpen || leaveOpen) return
+    if (resultOpen || leaveOpen) {
+      return
+    }
     handlePlayCurrentAudio()
   })
 
   useKeyPress(['ctrl.semicolon', 'meta.semicolon'], () => {
-    if (resultOpen || leaveOpen) return
+    if (resultOpen || leaveOpen) {
+      return
+    }
     handleToggleHint()
   })
 
   useKeyPress(['enter'], () => {
-    if (resultOpen) exit()
+    if (resultOpen) {
+      exit()
+    }
   })
 
   const commands = [

@@ -67,7 +67,9 @@ const CollectionsPage: React.FC = () => {
   }
 
   const handleDelete = async () => {
-    if (!deleteTarget) return
+    if (!deleteTarget) {
+      return
+    }
     setDeleting(true)
     try {
       await api.deleteCollection(deleteTarget.id)
@@ -139,7 +141,9 @@ const CollectionsPage: React.FC = () => {
       <ReviewModeDialog
         open={reviewTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setReviewTarget(null)
+          if (!open) {
+            setReviewTarget(null)
+          }
         }}
         collectionId={reviewTarget?.id ?? null}
       />
@@ -150,7 +154,9 @@ const CollectionsPage: React.FC = () => {
         open={editTarget !== null}
         collection={editTarget}
         onOpenChange={(open) => {
-          if (!open) setEditTarget(null)
+          if (!open) {
+            setEditTarget(null)
+          }
         }}
         onSaved={handleUpdated}
       />

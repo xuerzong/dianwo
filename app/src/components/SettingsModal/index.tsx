@@ -46,7 +46,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   ]
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      return
+    }
     document.body.dataset.modalOpen = 'true'
     return () => {
       delete document.body.dataset.modalOpen

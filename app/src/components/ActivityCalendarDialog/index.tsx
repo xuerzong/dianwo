@@ -26,7 +26,9 @@ export const ActivityCalendarDialog: React.FC<ActivityCalendarDialogProps> = ({
   })
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      return
+    }
     const today = new Date()
     setCursor({ year: today.getFullYear(), month: today.getMonth() })
   }, [open])
@@ -121,7 +123,7 @@ export const ActivityCalendarDialog: React.FC<ActivityCalendarDialogProps> = ({
         {activityQuery.isError && (
           <div className={s.ErrorRow}>
             <p className={s.Error}>{t('calendar.loadFailed')}</p>
-            <Button variant="secondary" size="sm" onClick={() => void activityQuery.refetch()}>
+            <Button variant="secondary" size="sm" onClick={() => activityQuery.refetch()}>
               {t('common.retry')}
             </Button>
           </div>

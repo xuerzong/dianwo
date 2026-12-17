@@ -22,13 +22,12 @@ const legendStyle: React.CSSProperties = {
 
 const CORNER = 6
 
-const KeyLegend = ({
-  face,
-  legend,
-}: {
+interface KeyLegendProps {
   face: { x: number; y: number; w: number; h: number }
   legend: KeyLegendData
-}) => {
+}
+
+const KeyLegend: React.FC<KeyLegendProps> = ({ face, legend }) => {
   const centerX = face.x + face.w / 2
   const centerY = face.y + face.h / 2
 
@@ -196,8 +195,12 @@ export const Keycap: React.FC<KeycapProps> = memo(({ placed }) => {
   }
 
   const handlePointerDown = (event: React.PointerEvent<SVGGElement>) => {
-    if (disabled) return
-    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (disabled) {
+      return
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return
+    }
 
     event.preventDefault()
 

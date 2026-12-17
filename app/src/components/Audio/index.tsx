@@ -15,7 +15,9 @@ export const Audio = forwardRef<HTMLAudioElement, React.ComponentProps<'audio'>>
     }
     setPortalEle(ele)
   }, [])
-  if (!portalEle) return null
+  if (!portalEle) {
+    return null
+  }
   return createPortal(
     <audio
       id={`audio_${id}`}

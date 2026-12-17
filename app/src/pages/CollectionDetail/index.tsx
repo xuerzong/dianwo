@@ -34,9 +34,15 @@ type CollectionListItem = { type: 'sentence'; sentence: Sentence } | { type: 'wo
 const PAGE_SIZE = 20
 
 const stateLabel = (word: Word, t: ReturnType<typeof useTranslate>): string => {
-  if (word.state === 'unadded') return t('words.stateUnadded')
-  if (word.state === 'learning') return t('words.stateLearning')
-  if (word.state === 'relearning') return t('words.stateRelearning')
+  if (word.state === 'unadded') {
+    return t('words.stateUnadded')
+  }
+  if (word.state === 'learning') {
+    return t('words.stateLearning')
+  }
+  if (word.state === 'relearning') {
+    return t('words.stateRelearning')
+  }
   return t('words.stateReview')
 }
 
@@ -85,7 +91,7 @@ const CollectionDetailPage: React.FC = () => {
   }, [collectionId, t])
 
   useEffect(() => {
-    void load()
+    load()
   }, [load])
 
   const phraseCount = useMemo(() => words.filter((word) => word.kind === 'phrase').length, [words])
@@ -242,7 +248,9 @@ const CollectionDetailPage: React.FC = () => {
                   tabIndex={0}
                   onClick={() => navigate(`/sentences/${sentence.id}`)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') navigate(`/sentences/${sentence.id}`)
+                    if (event.key === 'Enter') {
+                      navigate(`/sentences/${sentence.id}`)
+                    }
                   }}
                 >
                   <span className={cx(s.Kind, s.KindSentence)}>
@@ -267,7 +275,9 @@ const CollectionDetailPage: React.FC = () => {
                 tabIndex={0}
                 onClick={() => navigate(`/words/${word.id}`)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') navigate(`/words/${word.id}`)
+                  if (event.key === 'Enter') {
+                    navigate(`/words/${word.id}`)
+                  }
                 }}
               >
                 <span className={cx(s.Kind, word.kind === 'phrase' ? s.KindPhrase : s.KindWord)}>

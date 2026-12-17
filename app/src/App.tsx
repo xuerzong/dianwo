@@ -33,7 +33,9 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const handleBackspace = (event: KeyboardEvent) => {
-      if (event.key !== 'Backspace') return
+      if (event.key !== 'Backspace') {
+        return
+      }
       const target = event.target as HTMLElement | null
       const tag = target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {

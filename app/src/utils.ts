@@ -22,10 +22,14 @@ export const prepareWords = (text: string): PracticeWord[] => {
   const words: PracticeWord[] = []
   for (const raw of rawWords) {
     const match = raw.match(/^([^A-Za-z0-9]*)([A-Za-z0-9][A-Za-z0-9'’\-]*)([^A-Za-z0-9]*)$/)
-    if (!match) continue
+    if (!match) {
+      continue
+    }
     const [, leading, target, trailing] = match
     const normalized = target.replace(/’/g, "'")
-    if (!normalized) continue
+    if (!normalized) {
+      continue
+    }
     words.push({
       target: normalized.toLowerCase(),
       display: normalized,
@@ -39,20 +43,28 @@ export const prepareWords = (text: string): PracticeWord[] => {
 export const countWords = (text: string): number => prepareWords(text).length
 
 export const formatPercent = (value: number | null | undefined): string => {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined) {
+    return '—'
+  }
   return `${Math.round(value * 100)}%`
 }
 
 export const formatDuration = (seconds: number): string => {
-  if (!Number.isFinite(seconds) || seconds <= 0) return translate('time.zeroSeconds')
-  if (seconds < 60) return translate('time.seconds', { value: Math.round(seconds) })
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return translate('time.zeroSeconds')
+  }
+  if (seconds < 60) {
+    return translate('time.seconds', { value: Math.round(seconds) })
+  }
   const minutes = Math.floor(seconds / 60)
   const rest = Math.round(seconds % 60)
   return translate('time.minutesSeconds', { minutes, seconds: rest })
 }
 
 export const formatBytes = (bytes: number | null | undefined): string => {
-  if (!bytes) return '0 B'
+  if (!bytes) {
+    return '0 B'
+  }
   const units = ['B', 'KB', 'MB', 'GB']
   let value = bytes
   let index = 0
@@ -64,9 +76,13 @@ export const formatBytes = (bytes: number | null | undefined): string => {
 }
 
 export const formatDate = (value: string | null | undefined): string => {
-  if (!value) return translate('library.neverPracticed')
+  if (!value) {
+    return translate('library.neverPracticed')
+  }
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
   return new Intl.DateTimeFormat('zh-CN', {
     month: 'numeric',
     day: 'numeric',

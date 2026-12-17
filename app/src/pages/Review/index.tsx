@@ -52,7 +52,7 @@ const ReviewPage: React.FC = () => {
   }, [collectionId, limit, t])
 
   useEffect(() => {
-    void loadQueue()
+    loadQueue()
   }, [loadQueue])
 
   const exit = useCallback(() => {
@@ -69,7 +69,9 @@ const ReviewPage: React.FC = () => {
 
   const rate = useCallback(
     async (rating: RatingValue) => {
-      if (!current || submitting) return
+      if (!current || submitting) {
+        return
+      }
       setSubmitting(true)
       try {
         if (current.type === 'word') {
@@ -100,9 +102,13 @@ const ReviewPage: React.FC = () => {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (loading || done || !current || submitting) return
+      if (loading || done || !current || submitting) {
+        return
+      }
       const target = event.target as HTMLElement | null
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') {
+        return
+      }
       if (!revealed && (event.code === 'Space' || event.key === 'Enter')) {
         event.preventDefault()
         setRevealed(true)
@@ -110,7 +116,7 @@ const ReviewPage: React.FC = () => {
       }
       if (revealed && ['1', '2', '3', '4'].includes(event.key)) {
         event.preventDefault()
-        void rate(Number(event.key) as RatingValue)
+        rate(Number(event.key) as RatingValue)
       }
     }
     window.addEventListener('keydown', handler)
@@ -166,7 +172,7 @@ const ReviewPage: React.FC = () => {
             <Button variant="primary" onClick={exit}>
               {t('common.back')}
             </Button>
-            <Button variant="secondary" onClick={() => void loadQueue()}>
+            <Button variant="secondary" onClick={() => loadQueue()}>
               <RotateCcw />
               {t('review.restart')}
             </Button>
@@ -294,7 +300,7 @@ const ReviewPage: React.FC = () => {
                   variant="primary"
                   className={rating.className}
                   loading={submitting}
-                  onClick={() => void rate(rating.value)}
+                  onClick={() => rate(rating.value)}
                 >
                   {rating.label}
                   <span className={s.KeyHint}>{rating.value}</span>

@@ -19,7 +19,9 @@ export const useDialogZIndex = (open: boolean): number => {
   const [zIndex, setZIndex] = useState(0)
 
   useLayoutEffect(() => {
-    if (open) setZIndex(nextZIndex())
+    if (open) {
+      setZIndex(nextZIndex())
+    }
   }, [nextZIndex, open])
 
   return zIndex
