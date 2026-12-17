@@ -540,7 +540,31 @@ class ChunkerService:
         return spacy_models_present()
 
     def warm_up(self) -> None:
-        self._get_pipeline()
+        nlp = self._get_pipeline()
+        # First real inference initialises parser/tokenizer caches; do it here
+        # so the first user request only pays request time, not cold start.
+        with self._process_lock:
+            nlp("Warm up the spaCy pipeline.")
+
+    def warm_up_in_background(self) -> None:
+        if not self.available:
+            return
+        thread = threading.Thread(
+            target=self._warm_up_background,
+            daemon=True,
+            name="chunker-warm-up",
+        )
+        thread.start()
+
+    def _warm_up_background(self) -> None:
+        try:
+            logger.info("Warming up spaCy pipeline")
+            self.warm_up()
+            logger.info("spaCy pipeline warmed up")
+        except ChunkerUnavailable:
+            logger.info("spaCy model is not ready; skipping warm-up")
+        except Exception:  # noqa: BLE001 - warm-up is best-effort
+            logger.exception("spaCy pipeline warm-up failed")
 
     def reset(self) -> None:
         with self._load_lock:

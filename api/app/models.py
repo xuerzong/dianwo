@@ -351,6 +351,8 @@ class DownloadManager:
                 error=None,
                 finished_at=_now(),
             )
+            if spacy_models_present():
+                chunker_service.warm_up_in_background()
         except Exception as exc:  # noqa: BLE001 - reported through the job state
             logger.exception("Model download failed")
             self._update(

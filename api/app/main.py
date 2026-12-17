@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -86,11 +86,12 @@ def _ensure_collection(collection_id: int | None) -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
     storage.initialise()
     logger.info("Data directory: %s", DATA_DIR)
     logger.info("Model directory: %s", MODEL_DIR)
     downloads.ensure_models()
+    chunker.warm_up_in_background()
     yield
 
 
