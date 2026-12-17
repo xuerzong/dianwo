@@ -2,7 +2,7 @@
 
 一款由 AI 驱动的英语学习软件
 
-<video src="https://github.com/user-attachments/assets/7609cfa9-b66b-49ba-b293-9c58936e477c"></video>
+https://github.com/user-attachments/assets/7609cfa9-b66b-49ba-b293-9c58936e477c
 
 ## ✨ 功能特性
 
