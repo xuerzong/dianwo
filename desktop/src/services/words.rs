@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn word_create_details_and_collection_moves() {
-        let (_dir, state) = setup_without_python();
+        let (_dir, state) = setup_without_models();
         let collection_id = create_collection(&state, "Deck");
         let other_id = create_collection(&state, "Other");
 
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn word_cards_reviews_and_deletes() {
-        let (_dir, state) = setup_without_python();
+        let (_dir, state) = setup_without_models();
         let collection_id = create_collection(&state, "Deck");
         let word = words::create(
             &state,

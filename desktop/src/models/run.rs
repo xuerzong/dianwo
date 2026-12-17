@@ -1,16 +1,9 @@
-use crate::python::ReloadModelsRequest;
 use crate::util::now_iso;
 
 use super::DownloadManager;
 use super::plan::resolve_kokoro_precision;
 
 impl DownloadManager {
-    pub(super) async fn notify_python(&self, payload: ReloadModelsRequest) {
-        if let Err(error) = self.inner.python.reload_models(&payload).await {
-            eprintln!("[models] Could not notify Python backend: {error}");
-        }
-    }
-
     pub(super) async fn run(&self, kind: String, precision: Option<String>) {
         let result = self.run_inner(&kind, precision.as_deref()).await;
         if let Err(error) = result {
@@ -100,11 +93,8 @@ impl DownloadManager {
                 })
                 .await
                 .map_err(|error| error.to_string())??;
-                self.notify_python(ReloadModelsRequest {
-                    spacy_changed: true,
-                    ..Default::default()
-                })
-                .await;
+                self.inner.chunker.reset();
+                self.inner.chunker.warm_up_in_background();
             }
             completed_base += completed_size;
         }

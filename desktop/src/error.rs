@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::python::PythonError;
+use crate::chunker::ChunkerError;
 use crate::storage::StorageError;
 
 #[derive(Debug, Clone, Serialize)]
@@ -36,20 +36,12 @@ impl ApiError {
         Self::new(409, detail, code)
     }
 
-    pub fn from_chunk_python(error: PythonError) -> Self {
+    pub fn from_chunker(error: ChunkerError) -> Self {
         match error {
-            PythonError::Status {
-                status,
-                detail,
-                code,
-            } => Self::new(status, detail, code.as_deref()),
-            PythonError::Network(_) => {
-                Self::new(503, "分词服务暂不可用。", Some("chunker_unavailable"))
+            ChunkerError::Unavailable(message) => {
+                Self::new(503, message, Some("chunker_unavailable"))
             }
-            PythonError::Parse(message) => {
-                eprintln!("[chunk] Invalid response from Python backend: {message}");
-                Self::new(503, "分词服务返回了无效响应。", Some("chunker_unavailable"))
-            }
+            ChunkerError::Failed(message) => Self::new(422, message, Some("chunking_failed")),
         }
     }
 }

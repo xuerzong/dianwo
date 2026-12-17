@@ -394,7 +394,9 @@ mod tests {
     #[test]
     #[ignore]
     fn synthesizes_reference_text_with_local_models() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../api/models");
+        let root = std::env::var_os("DIANWO_MODEL_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../models"));
         let config = Arc::new(AppConfig::for_test(
             std::env::temp_dir().join("dianwo-tts-integration-data"),
             root,

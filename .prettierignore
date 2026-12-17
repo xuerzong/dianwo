@@ -9,20 +9,15 @@ out
 next-env.d.ts
 desktop/target
 desktop/gen
-desktop/binaries
-api/dist
-api/build
 
-# Python environment and caches
-api/.venv
+# Python caches
 **/__pycache__
 **/*.pyc
 **/.pytest_cache
 **/.ruff_cache
 
 # Downloaded models and local data
-api/models
-api/data
+models
 *.db
 *.db-shm
 *.db-wal
@@ -31,7 +26,6 @@ api/data
 # Lockfiles
 package-lock.json
 desktop/Cargo.lock
-api/uv.lock
 
 # Local editor / OS files
 .DS_Store

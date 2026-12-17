@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn collection_crud_and_validation() {
-        let (_dir, state) = setup_without_python();
+        let (_dir, state) = setup_without_models();
         assert!(collections::list(&state).expect("list").is_empty());
 
         let created = collections::create(

@@ -178,21 +178,23 @@ const files = [
     name: 'kokoro-v1.0.fp16.onnx',
     candidates: [
       join(root, 'desktop/resources/kokoro/kokoro-v1.0.fp16.onnx'),
-      join(root, 'api/models/kokoro/kokoro-v1.0.fp16.onnx'),
+      join(root, 'models/kokoro/kokoro-v1.0.fp16.onnx'),
     ],
   },
   {
     name: 'voices-v1.0.bin',
     candidates: [
       join(root, 'desktop/resources/kokoro/voices-v1.0.bin'),
-      join(root, 'api/models/kokoro/voices-v1.0.bin'),
+      join(root, 'models/kokoro/voices-v1.0.bin'),
     ],
   },
   {
     name: spacyWheelName,
-    candidates: [spacyWheelOverride, join(root, 'api/models/spacy', spacyWheelName)].filter(
-      Boolean
-    ),
+    candidates: [
+      spacyWheelOverride,
+      join(root, 'desktop/resources/spacy', spacyWheelName),
+      join(root, 'models/spacy', spacyWheelName),
+    ].filter(Boolean),
     downloadUrl: spacyWheelUrl,
   },
 ]
@@ -207,7 +209,7 @@ const main = async () => {
       if (!sourcePath) {
         if (!file.downloadUrl) {
           throw new Error(
-            `找不到本地文件 ${file.name}，请检查 desktop/resources/kokoro/ 或 api/models/kokoro/`
+            `找不到本地文件 ${file.name}，请检查 desktop/resources 或 models/ 目录`
           )
         }
         sourcePath = join(tempDir, file.name)

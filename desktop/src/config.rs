@@ -209,7 +209,7 @@ impl AppConfig {
         sources
     }
 
-    /// Mirrors `chunker.spacy_model_path` in the Python backend.
+    /// Mirrors `chunker.spacy_model_path` from the former Python backend.
     pub fn spacy_model_path(&self) -> Option<PathBuf> {
         find_pipeline_dir(&self.spacy_dir)
     }

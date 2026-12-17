@@ -1,10 +1,9 @@
-mod backend;
+mod chunker;
 mod commands;
 mod config;
 mod error;
 mod json_fields;
 mod models;
-mod python;
 mod services;
 mod state;
 mod storage;
@@ -17,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use serde::Serialize;
-use tauri::{Manager, RunEvent};
+use tauri::Manager;
 
 use crate::state::AppState;
 
@@ -135,28 +134,19 @@ pub fn run() {
             if let Err(error) = storage.initialize() {
                 eprintln!("[storage] failed to initialise database: {error}");
             }
-            let python = python::PythonClient::new();
+            let chunker = chunker::ChunkerService::new(config.clone());
             let tts = tts::TtsService::new(config.clone());
             let downloads =
-                models::DownloadManager::new(config.clone(), python.clone(), tts.clone());
+                models::DownloadManager::new(config.clone(), chunker.clone(), tts.clone());
             let state = AppState {
                 config,
                 storage,
                 downloads: downloads.clone(),
-                python,
+                chunker,
                 tts,
             };
-            let python_shared_url = state.python.shared_base_url();
-            let manager = backend::BackendManager::new(
-                backend::spawn_backend(app.handle(), None, &python_shared_url),
-                python_shared_url,
-            );
-            if let Some(error) = &manager.info().error {
-                eprintln!("{error}");
-            }
+            state.chunker.warm_up_in_background();
             app.manage(state);
-            app.manage(manager);
-            backend::start_health_monitor(app.handle().clone());
             tauri::async_runtime::spawn(async move {
                 downloads.ensure_models(None);
             });
@@ -165,11 +155,5 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app_handle, event| {
-        if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
-            if let Some(state) = app_handle.try_state::<backend::BackendManager>() {
-                state.shutdown();
-            }
-        }
-    });
+    app.run(|_, _| {});
 }

@@ -7,7 +7,7 @@ const FNV_MASK = 0xffffffffffffffffn
 
 /**
  * Lowercase, collapse whitespace and trim edge punctuation.
- * Mirrors `normalise_text` in `api/app/storage.py`.
+ * Mirrors `normalise_text` in `desktop/src/storage/mod.rs`.
  */
 export const normaliseText = (text: string): string => {
   const collapsed = text.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -24,7 +24,7 @@ export const normaliseText = (text: string): string => {
 
 /**
  * 64-bit FNV-1a hash of the normalised text, mirroring `text_hash` in
- * `api/app/storage.py` so words/sentences can be matched across the API.
+ * `desktop/src/storage/` so words/sentences can be matched consistently.
  */
 export const textHash = (text: string): string => {
   const bytes = new TextEncoder().encode(normaliseText(text))

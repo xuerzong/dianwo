@@ -6,11 +6,19 @@ pub async fn preview_chunks(
     state: &AppState,
     payload: &ChunkRequest,
 ) -> Result<ChunkResponse, ApiError> {
-    state
-        .python
-        .chunk(payload)
+    chunk_response(state, payload.text.clone(), payload.chunks.clone()).await
+}
+
+async fn chunk_response(
+    state: &AppState,
+    text: String,
+    chunks: Option<Vec<String>>,
+) -> Result<ChunkResponse, ApiError> {
+    let service = state.chunker.clone();
+    tokio::task::spawn_blocking(move || service.chunk_request(&text, chunks.as_deref()))
         .await
-        .map_err(ApiError::from_chunk_python)
+        .map_err(|error| ApiError::new(422, format!("分词失败：{error}"), Some("chunking_failed")))?
+        .map_err(ApiError::from_chunker)
 }
 
 pub(crate) async fn request_chunks(
@@ -18,15 +26,7 @@ pub(crate) async fn request_chunks(
     text: &str,
     chunks: Option<Vec<String>>,
 ) -> Result<(Vec<Chunk>, Vec<Unit>), ApiError> {
-    let payload = ChunkRequest {
-        text: text.to_string(),
-        chunks,
-    };
-    let response = state
-        .python
-        .chunk(&payload)
-        .await
-        .map_err(ApiError::from_chunk_python)?;
+    let response = chunk_response(state, text.to_string(), chunks).await?;
     Ok((response.chunks, response.units))
 }
 
