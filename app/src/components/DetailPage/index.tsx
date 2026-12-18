@@ -30,7 +30,6 @@ interface DetailPageProps {
   actionsDisabled?: boolean
   actions?: DetailPageAction[]
   titleLine?: React.ReactNode
-  titleAlign?: 'start' | 'center'
   subtitle?: React.ReactNode
   meta?: React.ReactNode
   heroActions?: React.ReactNode
@@ -45,7 +44,6 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   actionsDisabled = false,
   actions,
   titleLine,
-  titleAlign = 'start',
   subtitle,
   meta,
   heroActions,
@@ -112,9 +110,7 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
       </header>
 
       <section className={cx(s.Hero, heroBordered && s.HeroBordered)}>
-        <div className={cx(s.TitleLine, titleAlign === 'center' ? s.TitleCenter : s.TitleStart)}>
-          {titleLine}
-        </div>
+        <div className={s.TitleLine}>{titleLine}</div>
         {subtitle}
         {meta && <div className={s.Meta}>{meta}</div>}
         {heroActions && <div className={s.HeroActions}>{heroActions}</div>}
