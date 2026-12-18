@@ -12,22 +12,30 @@
 
 .Header {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-end;
   gap: 1rem;
   flex-wrap: wrap;
 }
 
-.Title {
-  font-size: 1.5rem;
-  font-weight: bold;
+.Toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+
+  > button {
+    width: 12rem;
+    height: 2.5rem;
+    border-radius: 62.5rem;
+    font-size: 0.875rem;
+  }
 }
 
-.Subtitle {
-  margin-top: 0.25rem;
+.SortLabel {
+  flex-shrink: 0;
   color: var(--muted);
   font-size: 0.875rem;
-  line-height: 1.6;
 }
 
 .Loading {
