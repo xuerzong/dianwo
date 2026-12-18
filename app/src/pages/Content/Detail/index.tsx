@@ -494,7 +494,6 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
       actionsDisabled={toggleMutation.isPending || deleteMutation.isPending}
       actions={actions}
       titleLine={titleLine}
-      titleAlign={word ? 'center' : 'start'}
       heroBordered={Boolean(word)}
       meta={meta}
       heroActions={heroActions}
