@@ -291,9 +291,13 @@ export const themeColors = {
   ...colors,
   primary: colors.blue,
   secondary: colors.neutral,
+  white: '#ffffff',
+  black: '#000000',
 }
 
 export type ThemeColor = keyof typeof themeColors
+
+type ColorMap = Record<string, string | Record<string, string>>
 
 const hexToRgb = (hex: string) => {
   const value = hex.replace('#', '')
@@ -313,9 +317,14 @@ const hexToRgb = (hex: string) => {
   }
 }
 
-export const colorsToRgbVars = (cs: Record<string, Record<string, string>> = themeColors) => {
+export const colorsToRgbVars = (cs: ColorMap = themeColors) => {
   let result = ''
   Object.entries(cs).forEach(([ck, cv]) => {
+    if (typeof cv === 'string') {
+      const rgb = hexToRgb(cv)
+      result += `--color-${ck}:${rgb.r} ${rgb.g} ${rgb.b};`
+      return
+    }
     Object.entries(cv).forEach(([k, v]) => {
       const rgb = hexToRgb(v)
       result += `--color-${ck}-${k}:${rgb.r} ${rgb.g} ${rgb.b};`
@@ -325,13 +334,11 @@ export const colorsToRgbVars = (cs: Record<string, Record<string, string>> = the
   return result
 }
 
-export const getColorCssVars = (cs: Record<string, Record<string, string>> = themeColors) => {
+export const getColorCssVars = (cs: ColorMap = themeColors) => {
   return `:root{${colorsToRgbVars(cs)}}`
 }
 
-export const embedColorRgbVarsToHead = (
-  cs: Record<string, Record<string, string>> = themeColors
-) => {
+export const embedColorRgbVarsToHead = (cs: ColorMap = themeColors) => {
   const styleEle = document.createElement('style')
   styleEle.innerHTML = getColorCssVars(cs)
   document.head.appendChild(styleEle)

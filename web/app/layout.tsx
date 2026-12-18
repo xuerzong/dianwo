@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type React from 'react'
 import { Figtree } from 'next/font/google'
 import Script from 'next/script'
+import { getColorCssVars, themeColors } from '@dianwo/constants'
 import { themeInitScript } from '@/lib/theme'
 import Providers from './providers'
 import './globals.css'
@@ -28,6 +29,10 @@ const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
   return (
     <html lang="zh-CN" className={figtree.variable} suppressHydrationWarning>
       <head>
+        <style
+          id="theme-colors"
+          dangerouslySetInnerHTML={{ __html: getColorCssVars(themeColors) }}
+        />
         <script id="theme-init" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
