@@ -7,11 +7,13 @@ import {
   FileText,
   Languages,
   LoaderCircle,
+  Pencil,
   Play,
   Plus,
   Quote,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { api, wordsApi } from '@/api/client'
 import {
   Button,
@@ -21,6 +23,7 @@ import {
   DropdownMenuTrigger,
   Select,
 } from '@dianwo/ui'
+import { CollectionDialog } from '@/components/CollectionDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Sentence, Word } from '@/types'
@@ -60,6 +63,7 @@ const CollectionDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(collectionId)) {
@@ -165,7 +169,20 @@ const CollectionDetailPage: React.FC = () => {
           </Button>
           <span className={s.Dot} style={{ backgroundColor: collection.color }} />
           <div className={s.TitleRow}>
-            <h1 className={s.Title}>{collection.name}</h1>
+            <div className={s.TitleLine}>
+              <h1 className={s.Title}>{collection.name}</h1>
+              <Button
+                variant="ghost"
+                icon
+                size="sm"
+                className={s.EditButton}
+                aria-label={t('common.edit')}
+                title={t('common.edit')}
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil className={s.EditIcon} />
+              </Button>
+            </div>
             <p className={s.Subtitle}>
               {t('collections.counts', {
                 sentences: sentences.length,
@@ -317,6 +334,16 @@ const CollectionDetailPage: React.FC = () => {
         open={reviewOpen}
         onOpenChange={setReviewOpen}
         collectionId={collection.id}
+      />
+
+      <CollectionDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        collection={collection}
+        onSaved={(saved) => {
+          setCollection(saved)
+          toast.success(t('common.saveSuccess'))
+        }}
       />
     </div>
   )
