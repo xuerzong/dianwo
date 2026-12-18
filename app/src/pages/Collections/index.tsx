@@ -6,9 +6,7 @@ import { toast } from 'sonner'
 import { api, ApiError } from '@/api/client'
 import { Button, Select } from '@dianwo/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
-import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { CollectionFolder } from '@/components/CollectionFolder'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'
@@ -22,10 +20,6 @@ const CollectionsPage: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [sortBy, setSortBy] = useState<CollectionSort>('name')
   const [createOpen, setCreateOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null)
-  const [editTarget, setEditTarget] = useState<Collection | null>(null)
-  const [deleting, setDeleting] = useState(false)
-  const [reviewTarget, setReviewTarget] = useState<Collection | null>(null)
 
   const loadCollections = useCallback(async () => {
     setLoading(true)
@@ -71,43 +65,6 @@ const CollectionsPage: React.FC = () => {
     setCreateOpen(false)
     toast.success(t('collections.created'), { description: collection.name })
     loadCollections()
-  }
-
-  const handleUpdated = (collection: Collection) => {
-    setEditTarget(null)
-    toast.success(t('collections.updated'), { description: collection.name })
-    loadCollections()
-  }
-
-  const handlePractice = (collection: Collection) => {
-    if (collection.sentence_count === 0 && collection.word_count === 0) {
-      toast.error(t('collections.practiceEmpty'), { description: collection.name })
-      return
-    }
-    setReviewTarget(collection)
-  }
-
-  const handleDelete = async () => {
-    if (!deleteTarget) {
-      return
-    }
-    setDeleting(true)
-    try {
-      await api.deleteCollection(deleteTarget.id)
-      setCollections((previous) => previous.filter((item) => item.id !== deleteTarget.id))
-      toast.success(t('collections.deleted'), { description: deleteTarget.name })
-      setDeleteTarget(null)
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t('library.collectionDeleteFailed', {
-              message: error instanceof Error ? error.message : t('common.unknown'),
-            })
-      )
-    } finally {
-      setDeleting(false)
-    }
   }
 
   return (
@@ -161,49 +118,12 @@ const CollectionsPage: React.FC = () => {
               key={collection.id}
               collection={collection}
               onOpen={() => navigate(`/collections/${collection.id}`)}
-              onPractice={() => handlePractice(collection)}
-              onEdit={() => setEditTarget(collection)}
-              onDelete={() => setDeleteTarget(collection)}
             />
           ))}
         </div>
       )}
 
-      <ReviewModeDialog
-        open={reviewTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setReviewTarget(null)
-          }
-        }}
-        collectionId={reviewTarget?.id ?? null}
-      />
-
       <CollectionDialog open={createOpen} onOpenChange={setCreateOpen} onSaved={handleCreated} />
-
-      <CollectionDialog
-        open={editTarget !== null}
-        collection={editTarget}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditTarget(null)
-          }
-        }}
-        onSaved={handleUpdated}
-      />
-
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        title={t('library.collectionDeleteTitle')}
-        description={t('library.collectionDeleteConfirm', {
-          name: deleteTarget?.name ?? '',
-        })}
-        confirmLabel={t('common.delete')}
-        danger
-        busy={deleting}
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={handleDelete}
-      />
     </div>
   )
 }
