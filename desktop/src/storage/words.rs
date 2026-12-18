@@ -244,7 +244,7 @@ impl Storage {
         let transaction = connection.transaction()?;
         let existing = transaction
             .query_row(
-                "SELECT id, display, text_hash, kind FROM words WHERE id = ?",
+                "SELECT id, display, text_hash, kind, collection_id FROM words WHERE id = ?",
                 [word_id],
                 |row| {
                     Ok((
@@ -252,14 +252,15 @@ impl Storage {
                         row.get::<_, String>("display")?,
                         row.get::<_, String>("text_hash")?,
                         row.get::<_, Option<String>>("kind")?,
+                        row.get::<_, Option<i64>>("collection_id")?,
                     ))
                 },
             )
             .ok();
-        let Some((existing_id, display, hash, row_kind)) = existing else {
+        let Some((existing_id, display, hash, row_kind, current_collection)) = existing else {
             return Ok(None);
         };
-        if patch.collection_changed {
+        if patch.collection_changed && patch.collection_id != current_collection {
             if let Some(collection_id) = patch.collection_id {
                 let duplicate = transaction
                     .query_row(

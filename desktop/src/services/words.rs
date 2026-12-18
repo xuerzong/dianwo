@@ -133,12 +133,14 @@ pub fn update(state: &AppState, word_id: i64, payload: Value) -> Result<Word, Ap
     let inflections = field_typed_list::<WordInflection>(&fields, "inflections")?;
     let collocations = field_typed_list::<WordCollocation>(&fields, "collocations")?;
     let examples = field_typed_list::<WordExample>(&fields, "examples")?;
-    let collection_changed = fields.contains_key("collection_id");
+    let mut collection_changed = fields.contains_key("collection_id");
     let collection_id = field_i64(&fields, "collection_id")?;
     if collection_changed {
         ensure_collection(state, collection_id)?;
-        if let Some(collection_id) = collection_id {
-            if let Some(current) = state.storage.get_word(word_id)? {
+        if let Some(current) = state.storage.get_word(word_id)? {
+            if current.collection_id == collection_id {
+                collection_changed = false;
+            } else if let Some(collection_id) = collection_id {
                 if let Some(kind) = state.storage.word_kind_in_collection(
                     &current.display,
                     collection_id,
