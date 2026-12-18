@@ -23,6 +23,7 @@ const zh = {
   'common.unknown': '未知',
   'common.showPassword': '显示密码',
   'common.hidePassword': '隐藏密码',
+  'common.playAudio': '播放发音',
   'error.network': '无法连接本地服务。请稍后重试。',
   'error.backendNoResponse': '本地服务没有响应（{url}）。请稍后重试或查看日志。',
   'error.backendStart': '本地服务启动失败。',

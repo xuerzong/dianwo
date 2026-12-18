@@ -17,6 +17,7 @@ import { api, ApiError, wordsApi } from '@/api/client'
 import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
 import { HoverPopover } from '@/components/HoverPopover'
 import { useGoBack } from '@/hooks/useGoBack'
+import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { textHash } from '@/lib/textHash'
@@ -65,6 +66,11 @@ const SentenceEditorPage: React.FC = () => {
   const { models, modelsLoading, settings } = useApp()
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
+  const {
+    play,
+    loading: audioLoading,
+    ttsReady,
+  } = usePlayText()
 
   const queryClient = useQueryClient()
   const [direction, setDirection] = useState<TranslationDirection>(
@@ -838,6 +844,9 @@ const SentenceEditorPage: React.FC = () => {
                                 done={added}
                                 onAction={() => openChunkDraft(chunk)}
                                 onView={viewPath ? () => navigate(viewPath) : undefined}
+                                onPlay={() => play(text)}
+                                playDisabled={!ttsReady}
+                                playLoading={audioLoading}
                               >
                                 <span>{chunk.text}</span>
                               </HoverPopover>

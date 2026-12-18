@@ -14,7 +14,9 @@ import {
 } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
+import { PronunciationButton } from '@/components/PronunciationButton'
 import { useGoBack } from '@/hooks/useGoBack'
+import { usePlayText } from '@/hooks/usePlayText'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type {
@@ -62,6 +64,11 @@ const WordDetailPage: React.FC = () => {
   const queryClient = useQueryClient()
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const {
+    play,
+    loading: audioLoading,
+    ttsReady,
+  } = usePlayText()
 
   const wordQuery = useQuery({
     queryKey: ['word', wordId],
@@ -270,6 +277,7 @@ const WordDetailPage: React.FC = () => {
       <section className={s.Hero}>
         <div className={s.WordLine}>
           <h1>{word.display}</h1>
+          <PronunciationButton text={word.display} />
           {word.kind === 'phrase' && <span className={s.Kind}>{t('words.phraseBadge')}</span>}
           {word.phonetic && <span className={s.Phonetic}>{word.phonetic}</span>}
           <span className={cx(s.State, s[`State_${word.state}`])}>{stateLabel(word.state, t)}</span>
@@ -327,6 +335,9 @@ const WordDetailPage: React.FC = () => {
                         done={added}
                         onAction={() => openInflectionDraft(inflection)}
                         onView={entry ? () => navigate(`/words/${entry.id}`) : undefined}
+                        onPlay={() => play(inflection.form)}
+                        playDisabled={!ttsReady}
+                        playLoading={audioLoading}
                       >
                         <strong>{inflection.form}</strong>
                       </HoverPopover>
@@ -355,6 +366,9 @@ const WordDetailPage: React.FC = () => {
                           done={added}
                           onAction={() => openPhraseDraft(collocation)}
                           onView={entry ? () => navigate(`/words/${entry.id}`) : undefined}
+                          onPlay={() => play(collocation.phrase)}
+                          playDisabled={!ttsReady}
+                          playLoading={audioLoading}
                         >
                           <strong>{collocation.phrase}</strong>
                         </HoverPopover>
@@ -385,6 +399,9 @@ const WordDetailPage: React.FC = () => {
                                 onView={
                                   entry ? () => navigate(`/sentences/${entry.id}`) : undefined
                                 }
+                                onPlay={() => play(example.sentence)}
+                                playDisabled={!ttsReady}
+                                playLoading={audioLoading}
                               >
                                 <span>{example.sentence}</span>
                               </HoverPopover>
@@ -420,6 +437,9 @@ const WordDetailPage: React.FC = () => {
                         done={added}
                         onAction={() => openExampleDraft(example)}
                         onView={entry ? () => navigate(`/sentences/${entry.id}`) : undefined}
+                        onPlay={() => play(example.sentence)}
+                        playDisabled={!ttsReady}
+                        playLoading={audioLoading}
                       >
                         <span>{example.sentence}</span>
                       </HoverPopover>
