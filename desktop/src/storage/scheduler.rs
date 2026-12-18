@@ -40,9 +40,7 @@ impl ReviewLogData {
 impl Storage {
     pub(super) fn insert_card(
         connection: &Connection,
-        table: &str,
-        column: &str,
-        item_id: i64,
+        content_id: i64,
         now: &str,
     ) -> Result<(), StorageError> {
         let created = now_utc();
@@ -58,13 +56,11 @@ impl Storage {
         let card_json = serde_json::to_string(&card)
             .map_err(|error| StorageError::Invalid(format!("卡片序列化失败：{error}")))?;
         connection.execute(
-            &format!(
-                "INSERT INTO {table} (
-                    {column}, card_json, due, state, reps, lapses, last_review,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, 0, 0, NULL, ?, ?)"
-            ),
-            (item_id, &card_json, &card.due, card.state, now, now),
+            "UPDATE contents SET
+                card_json = ?, due = ?, state = ?, reps = 0, lapses = 0,
+                last_review = NULL, updated_at = ?
+             WHERE id = ?",
+            (&card_json, &card.due, card.state, now, content_id),
         )?;
         Ok(())
     }
@@ -260,15 +256,14 @@ impl Storage {
     pub(super) fn review_card(
         &self,
         connection: &Connection,
-        table: &str,
-        column: &str,
-        item_id: i64,
+        content_id: i64,
         rating: i64,
     ) -> Result<Option<ReviewLogData>, StorageError> {
         let row = connection
             .query_row(
-                &format!("SELECT card_json, reps, lapses FROM {table} WHERE {column} = ?"),
-                [item_id],
+                "SELECT card_json, reps, lapses FROM contents
+                 WHERE id = ? AND due IS NOT NULL",
+                [content_id],
                 |row| {
                     Ok((
                         row.get::<_, String>("card_json")?,
@@ -295,12 +290,10 @@ impl Storage {
         let card_json = serde_json::to_string(&reviewed)
             .map_err(|error| StorageError::Invalid(format!("卡片序列化失败：{error}")))?;
         connection.execute(
-            &format!(
-                "UPDATE {table} SET
-                    card_json = ?, due = ?, state = ?, reps = ?, lapses = ?,
-                    last_review = ?, updated_at = ?
-                 WHERE {column} = ?"
-            ),
+            "UPDATE contents SET
+                card_json = ?, due = ?, state = ?, reps = ?, lapses = ?,
+                last_review = ?, updated_at = ?
+             WHERE id = ?",
             (
                 &card_json,
                 &reviewed.due,
@@ -309,7 +302,7 @@ impl Storage {
                 next_lapses,
                 &reviewed.last_review,
                 now_iso(),
-                item_id,
+                content_id,
             ),
         )?;
         Ok(Some(review_log))

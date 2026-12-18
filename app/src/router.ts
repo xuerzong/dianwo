@@ -19,12 +19,11 @@ export const router = createHashRouter([
       { index: true, element: createElement(HomePage) },
       { path: 'collections', element: createElement(CollectionsPage) },
       { path: 'collections/:id', element: createElement(CollectionDetailPage) },
+      { path: 'contents/:id', element: createElement(ContentDetailPage) },
       { path: 'words/new', element: createElement(WordEditorPage) },
       { path: 'words/:id/edit', element: createElement(WordEditorPage) },
-      { path: 'words/:id', element: createElement(ContentDetailPage, { kind: 'word' }) },
       { path: 'sentences/new', element: createElement(SentenceEditorPage) },
       { path: 'sentences/:id/edit', element: createElement(SentenceEditorPage) },
-      { path: 'sentences/:id', element: createElement(ContentDetailPage, { kind: 'sentence' }) },
 
       {
         path: '*',

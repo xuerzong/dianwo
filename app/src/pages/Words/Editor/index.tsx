@@ -4,7 +4,7 @@ import { ArrowLeft, AlertCircle, LoaderCircle, Plus, Save, Sparkles, Trash2 } fr
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { api, ApiError, wordsApi } from '@/api/client'
+import { api, ApiError, contentsApi } from '@/api/client'
 import { Button, CommandSelect, Field, Input, Textarea } from '@dianwo/ui'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
@@ -19,6 +19,7 @@ import type {
   WordInflection,
   WordKind,
 } from '@/types'
+import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 const normalizeCollocation = (collocation: WordCollocation): WordCollocation => ({
@@ -110,8 +111,8 @@ const WordEditorPage: React.FC = () => {
   const queryClient = useQueryClient()
 
   const wordQuery = useQuery({
-    queryKey: ['word', wordId],
-    queryFn: () => wordsApi.get(wordId),
+    queryKey: ['content', wordId],
+    queryFn: () => contentsApi.get(wordId),
     enabled: isEditing && Number.isFinite(wordId),
     retry: false,
   })
@@ -144,19 +145,20 @@ const WordEditorPage: React.FC = () => {
     if (!next) {
       return
     }
-    setWord(next.display)
-    setPhonetic(next.phonetic ?? '')
-    setMeaning(next.meaning ?? '')
-    setKind(next.kind)
-    setInflections(next.inflections)
-    setCollocations(next.collocations.map(normalizeCollocation))
-    setExamples(next.examples)
-    setCollectionId(next.collection_id ? String(next.collection_id) : '')
+    const parsed = parseContent(next)
+    setWord(parsed.text)
+    setPhonetic(parsed.meta.phonetic ?? '')
+    setMeaning(parsed.translation ?? '')
+    setKind(parsed.kind === 'phrase' ? 'phrase' : 'word')
+    setInflections(parsed.meta.inflections)
+    setCollocations(parsed.meta.collocations.map(normalizeCollocation))
+    setExamples(parsed.meta.examples)
+    setCollectionId(parsed.collection_id ? String(parsed.collection_id) : '')
   }, [wordQuery.data])
 
   const goBack = useCallback(() => {
     if (isEditing && Number.isFinite(wordId)) {
-      navigate(`/words/${wordId}`)
+      navigate(`/contents/${wordId}`)
       return
     }
     navigate(collectionId ? `/collections/${collectionId}` : '/collections')
@@ -248,33 +250,45 @@ const WordEditorPage: React.FC = () => {
       }
     }) => {
       if (isEditing) {
-        await wordsApi.update(wordId, payload)
+        await contentsApi.update(wordId, {
+          translation: payload.meaning,
+          phonetic: payload.phonetic,
+          inflections: payload.inflections,
+          collocations: payload.collocations,
+          examples: payload.examples,
+          collection_id: payload.collection_id,
+        })
         if (draft?.addToCard) {
-          await wordsApi.addCard(wordId)
+          await contentsApi.addCard(wordId)
         }
         return wordId
       }
-      const created = await wordsApi.create({
-        word: target,
-        ...payload,
+      const created = await contentsApi.create({
         kind,
+        text: target,
+        translation: payload.meaning,
+        phonetic: payload.phonetic,
+        inflections: payload.inflections,
+        collocations: payload.collocations,
+        examples: payload.examples,
+        collection_id: payload.collection_id,
       })
       if (draft?.addToCard) {
-        await wordsApi.addCard(created.id)
+        await contentsApi.addCard(created.id)
       }
       return created.id
     },
     onSuccess: (id) => {
-      queryClient.invalidateQueries({ queryKey: ['words'] })
-      queryClient.invalidateQueries({ queryKey: ['word', id] })
+      queryClient.invalidateQueries({ queryKey: ['contents'] })
+      queryClient.invalidateQueries({ queryKey: ['content', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
         toast.success(t('common.saveSuccess'))
-        navigate(`/words/${wordId}`)
+        navigate(`/contents/${wordId}`)
       } else if (collectionId) {
         navigate(`/collections/${collectionId}`)
       } else {
-        navigate(`/words/${id}`)
+        navigate(`/contents/${id}`)
       }
     },
     onError: (nextError) => {

@@ -33,28 +33,6 @@ export interface Unit {
   chunk_indexes: number[]
 }
 
-export interface Sentence {
-  id: number
-  text: string
-  text_hash: string | null
-  translation: string | null
-  voice: string | null
-  speed: number
-  collection_id: number | null
-  chunks: Chunk[]
-  units: Unit[]
-  practice_count: number
-  last_practiced_at: string | null
-  best_accuracy: number | null
-  state: WordState
-  due: string | null
-  reps: number
-  lapses: number
-  last_review: string | null
-  created_at: string
-  updated_at: string
-}
-
 export interface Collection {
   id: number
   name: string
@@ -164,14 +142,24 @@ export interface SentenceLLMConfig {
   model: string
 }
 
-export interface CreateSentencePayload {
+export type ContentKind = 'word' | 'phrase' | 'sentence'
+
+export interface ContentPayload {
   text: string
   translation?: string | null
-  voice?: string | null
-  speed?: number
   collection_id?: number | null
   chunks?: string[] | null
   chunk_translations?: Array<string | null> | null
+  phonetic?: string | null
+  upos?: string | null
+  language?: string | null
+  inflections?: WordInflection[] | null
+  collocations?: WordCollocation[] | null
+  examples?: WordExample[] | null
+}
+
+export interface CreateContentPayload extends ContentPayload {
+  kind: ContentKind
 }
 
 export interface SentenceTranslation {
@@ -226,21 +214,36 @@ export interface WordDetails {
   examples: WordExample[]
 }
 
-export interface Word {
+export interface ContentMeta {
+  language?: string | null
+  phonetic?: string | null
+  upos?: string | null
+  generated_at?: string | null
+  inflections?: WordInflection[]
+  collocations?: WordCollocation[]
+  examples?: WordExample[]
+  chunks?: Chunk[]
+  units?: Unit[]
+}
+
+export interface ContentReview {
+  rating: number
+  reviewed_at: string
+}
+
+export interface Content {
   id: number
-  lemma: string
-  display: string
-  text_hash: string | null
-  upos: string | null
-  phonetic: string | null
-  meaning: string | null
-  inflections: WordInflection[]
-  collocations: WordCollocation[]
-  examples: WordExample[]
-  generated_at: string | null
-  kind: WordKind
+  kind: ContentKind
   collection_id: number | null
   collection_name: string | null
+  text: string
+  lemma: string | null
+  text_hash: string | null
+  translation: string | null
+  practice_count: number
+  last_practiced_at: string | null
+  best_accuracy: number | null
+  meta: ContentMeta
   state: WordState
   due: string | null
   reps: number
@@ -248,20 +251,10 @@ export interface Word {
   last_review: string | null
   created_at: string
   updated_at: string
+  reviews?: ContentReview[]
 }
 
-export interface WordReview {
-  rating: number
-  reviewed_at: string
-}
-
-export interface WordDetail extends Word {
-  reviews: WordReview[]
-}
-
-export type WordReviewQueueItem = Word
-
-export interface WordStats {
+export interface ContentStats {
   total: number
   unadded: number
   due: number
@@ -285,5 +278,3 @@ export interface DashboardStats {
   reviews_today: number
   activity: ActivityDay[]
 }
-
-export type ReviewItem = { type: 'word'; word: Word } | { type: 'sentence'; sentence: Sentence }

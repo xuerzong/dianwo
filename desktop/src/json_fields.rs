@@ -21,20 +21,6 @@ pub fn field_string(
     }
 }
 
-pub fn field_f64(
-    fields: &serde_json::Map<String, Value>,
-    key: &str,
-) -> Result<Option<f64>, ApiError> {
-    match fields.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Number(number)) => number
-            .as_f64()
-            .map(Some)
-            .ok_or_else(|| ApiError::validation(format!("字段 {key} 必须是数字。"))),
-        Some(_) => Err(ApiError::validation(format!("字段 {key} 必须是数字。"))),
-    }
-}
-
 pub fn field_i64(
     fields: &serde_json::Map<String, Value>,
     key: &str,

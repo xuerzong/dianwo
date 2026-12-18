@@ -1,316 +1,250 @@
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 
-use super::sentences::{SENTENCE_SELECT, sentence_from_row};
+use super::contents::{CONTENT_SELECT, content_from_row};
 use super::types::*;
-use super::words::{WORD_SELECT, word_from_row};
 use super::{Storage, StorageError};
 use crate::util::now_iso;
 
 impl Storage {
-    pub fn create_word_card(&self, word_id: i64) -> Result<Option<Word>, StorageError> {
+    pub fn create_content_card(&self, content_id: i64) -> Result<Option<Content>, StorageError> {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
-            .query_row("SELECT id FROM words WHERE id = ?", [word_id], |row| {
-                row.get(0)
-            })
-            .ok();
-        if exists.is_none() {
-            return Ok(None);
-        }
-        let card: Option<i64> = transaction
+        let due: Option<Option<String>> = transaction
             .query_row(
-                "SELECT word_id FROM word_cards WHERE word_id = ?",
-                [word_id],
+                "SELECT due FROM contents WHERE id = ?",
+                [content_id],
                 |row| row.get(0),
             )
             .ok();
-        if card.is_none() {
-            Self::insert_card(&transaction, "word_cards", "word_id", word_id, &now_iso())?;
+        let Some(due) = due else {
+            return Ok(None);
+        };
+        if due.is_none() {
+            Self::insert_card(&transaction, content_id, &now_iso())?;
         }
         transaction.commit()?;
-        self.get_word(word_id)
+        self.get_content(content_id)
     }
 
-    pub fn delete_word_card(&self, word_id: i64) -> Result<bool, StorageError> {
-        self.initialize()?;
-        let connection = self.connect()?;
-        let changed = connection.execute("DELETE FROM word_cards WHERE word_id = ?", [word_id])?;
-        Ok(changed > 0)
-    }
-
-    pub fn review_word(&self, word_id: i64, rating: i64) -> Result<Option<Word>, StorageError> {
-        self.initialize()?;
-        let mut connection = self.connect()?;
-        let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
-            .query_row("SELECT id FROM words WHERE id = ?", [word_id], |row| {
-                row.get(0)
-            })
-            .ok();
-        if exists.is_none() {
-            return Ok(None);
-        }
-        let card: Option<i64> = transaction
-            .query_row(
-                "SELECT word_id FROM word_cards WHERE word_id = ?",
-                [word_id],
-                |row| row.get(0),
-            )
-            .ok();
-        if card.is_none() {
-            Self::insert_card(&transaction, "word_cards", "word_id", word_id, &now_iso())?;
-        }
-        let review_log =
-            self.review_card(&transaction, "word_cards", "word_id", word_id, rating)?;
-        if let Some(log) = review_log {
-            transaction.execute(
-                "INSERT INTO word_reviews (word_id, rating, review_json, reviewed_at) \
-                 VALUES (?, ?, ?, ?)",
-                (word_id, rating, log.to_json(), &log.review_datetime),
-            )?;
-        }
-        transaction.commit()?;
-        self.get_word(word_id)
-    }
-
-    pub fn create_sentence_card(&self, sentence_id: i64) -> Result<Option<Sentence>, StorageError> {
-        self.initialize()?;
-        let mut connection = self.connect()?;
-        let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
-            .query_row(
-                "SELECT id FROM sentences WHERE id = ?",
-                [sentence_id],
-                |row| row.get(0),
-            )
-            .ok();
-        if exists.is_none() {
-            return Ok(None);
-        }
-        let card: Option<i64> = transaction
-            .query_row(
-                "SELECT sentence_id FROM sentence_cards WHERE sentence_id = ?",
-                [sentence_id],
-                |row| row.get(0),
-            )
-            .ok();
-        if card.is_none() {
-            Self::insert_card(
-                &transaction,
-                "sentence_cards",
-                "sentence_id",
-                sentence_id,
-                &now_iso(),
-            )?;
-        }
-        transaction.commit()?;
-        self.get_sentence(sentence_id)
-    }
-
-    pub fn delete_sentence_card(&self, sentence_id: i64) -> Result<bool, StorageError> {
+    pub fn delete_content_card(&self, content_id: i64) -> Result<bool, StorageError> {
         self.initialize()?;
         let connection = self.connect()?;
         let changed = connection.execute(
-            "DELETE FROM sentence_cards WHERE sentence_id = ?",
-            [sentence_id],
+            "UPDATE contents SET
+                card_json = NULL, due = NULL, state = NULL, reps = 0, lapses = 0,
+                last_review = NULL, updated_at = ?
+             WHERE id = ? AND due IS NOT NULL",
+            (now_iso(), content_id),
         )?;
         Ok(changed > 0)
     }
 
-    pub fn review_sentence(
+    pub fn review_content(
         &self,
-        sentence_id: i64,
+        content_id: i64,
         rating: i64,
-    ) -> Result<Option<Sentence>, StorageError> {
+    ) -> Result<Option<Content>, StorageError> {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
+        let due: Option<Option<String>> = transaction
             .query_row(
-                "SELECT id FROM sentences WHERE id = ?",
-                [sentence_id],
+                "SELECT due FROM contents WHERE id = ?",
+                [content_id],
                 |row| row.get(0),
             )
             .ok();
-        if exists.is_none() {
+        let Some(due) = due else {
             return Ok(None);
+        };
+        if due.is_none() {
+            Self::insert_card(&transaction, content_id, &now_iso())?;
         }
-        let card: Option<i64> = transaction
-            .query_row(
-                "SELECT sentence_id FROM sentence_cards WHERE sentence_id = ?",
-                [sentence_id],
-                |row| row.get(0),
-            )
-            .ok();
-        if card.is_none() {
-            Self::insert_card(
-                &transaction,
-                "sentence_cards",
-                "sentence_id",
-                sentence_id,
-                &now_iso(),
-            )?;
-        }
-        let review_log = self.review_card(
-            &transaction,
-            "sentence_cards",
-            "sentence_id",
-            sentence_id,
-            rating,
-        )?;
+        let review_log = self.review_card(&transaction, content_id, rating)?;
         if let Some(log) = review_log {
             transaction.execute(
-                "INSERT INTO sentence_reviews (sentence_id, rating, review_json, reviewed_at) \
+                "INSERT INTO reviews (content_id, rating, review_json, reviewed_at) \
                  VALUES (?, ?, ?, ?)",
-                (sentence_id, rating, log.to_json(), &log.review_datetime),
+                (content_id, rating, log.to_json(), &log.review_datetime),
             )?;
         }
         transaction.commit()?;
-        self.get_sentence(sentence_id)
+        self.get_content(content_id)
     }
 
     pub fn review_queue_items(
         &self,
         collection_id: Option<i64>,
         limit: i64,
-    ) -> Result<Vec<ReviewQueueItem>, StorageError> {
+    ) -> Result<Vec<Content>, StorageError> {
         self.initialize()?;
         let now = now_iso();
         let limit = limit.clamp(1, 100);
         let connection = self.connect()?;
-
-        let word_clause = if collection_id.is_some() {
-            " AND w.collection_id = ?"
-        } else {
-            ""
-        };
-        let sentence_clause = if collection_id.is_some() {
-            " AND s.collection_id = ?"
+        let collection_clause = if collection_id.is_some() {
+            " AND c.collection_id = ?"
         } else {
             ""
         };
 
-        let mut word_params: Vec<Value> = Vec::new();
+        let mut due_values: Vec<Value> = vec![Value::Text(now)];
         if let Some(id) = collection_id {
-            word_params.push(Value::Integer(id));
+            due_values.push(Value::Integer(id));
         }
-        let mut sentence_params: Vec<Value> = Vec::new();
-        if let Some(id) = collection_id {
-            sentence_params.push(Value::Integer(id));
-        }
-
-        let mut due_words_stmt = connection.prepare(&format!(
-            "{WORD_SELECT} WHERE c.due <= ?{word_clause} ORDER BY c.due ASC LIMIT ?"
-        ))?;
-        let mut due_word_values: Vec<Value> = vec![Value::Text(now.clone())];
-        due_word_values.extend(word_params.iter().cloned());
-        due_word_values.push(Value::Integer(limit));
-        let due_words = due_words_stmt
-            .query_map(params_from_iter(due_word_values.iter()), word_from_row)?
+        due_values.push(Value::Integer(limit));
+        let due_sql = format!(
+            "{CONTENT_SELECT} WHERE c.due IS NOT NULL AND c.due <= ?{collection_clause} \
+             ORDER BY c.due ASC, c.id ASC LIMIT ?"
+        );
+        let mut due_statement = connection.prepare(&due_sql)?;
+        let items = due_statement
+            .query_map(params_from_iter(due_values.iter()), content_from_row)?
             .collect::<Result<Vec<_>, _>>()?;
-
-        let mut due_sentences_stmt = connection.prepare(&format!(
-            "{SENTENCE_SELECT} WHERE sc.due <= ?{sentence_clause} ORDER BY sc.due ASC LIMIT ?"
-        ))?;
-        let mut due_sentence_values: Vec<Value> = vec![Value::Text(now.clone())];
-        due_sentence_values.extend(sentence_params.iter().cloned());
-        due_sentence_values.push(Value::Integer(limit));
-        let due_sentences = due_sentences_stmt
-            .query_map(
-                params_from_iter(due_sentence_values.iter()),
-                sentence_from_row,
-            )?
-            .collect::<Result<Vec<_>, _>>()?;
-
-        let mut due_pairs: Vec<(String, String, ReviewQueueItem)> = Vec::new();
-        for word in due_words {
-            let due = word.due.clone().unwrap_or_default();
-            due_pairs.push((
-                due,
-                "word".to_string(),
-                ReviewQueueItem {
-                    kind: "word".to_string(),
-                    word: Some(word.without_reviews()),
-                    sentence: None,
-                },
-            ));
-        }
-        for sentence in due_sentences {
-            let due = sentence.due.clone().unwrap_or_default();
-            due_pairs.push((
-                due,
-                "sentence".to_string(),
-                ReviewQueueItem {
-                    kind: "sentence".to_string(),
-                    word: None,
-                    sentence: Some(sentence),
-                },
-            ));
-        }
-        due_pairs.sort_by(|left, right| left.0.cmp(&right.0));
-        let mut items: Vec<ReviewQueueItem> = due_pairs
-            .into_iter()
-            .take(limit as usize)
-            .map(|(_, _, item)| item)
-            .collect();
 
         let remaining = limit - items.len() as i64;
-        if remaining > 0 {
-            let mut new_words_stmt = connection.prepare(&format!(
-                "{WORD_SELECT} WHERE c.word_id IS NULL{word_clause} \
-                 ORDER BY w.created_at ASC, w.id ASC LIMIT ?"
-            ))?;
-            let mut new_word_values = word_params.clone();
-            new_word_values.push(Value::Integer(remaining));
-            let new_words = new_words_stmt
-                .query_map(params_from_iter(new_word_values.iter()), word_from_row)?
-                .collect::<Result<Vec<_>, _>>()?;
-
-            let mut new_sentences_stmt = connection.prepare(&format!(
-                "{SENTENCE_SELECT} WHERE sc.sentence_id IS NULL{sentence_clause} \
-                 ORDER BY s.created_at ASC, s.id ASC LIMIT ?"
-            ))?;
-            let mut new_sentence_values = sentence_params.clone();
-            new_sentence_values.push(Value::Integer(remaining));
-            let new_sentences = new_sentences_stmt
-                .query_map(
-                    params_from_iter(new_sentence_values.iter()),
-                    sentence_from_row,
-                )?
-                .collect::<Result<Vec<_>, _>>()?;
-
-            let mut new_pairs: Vec<(String, ReviewQueueItem)> = Vec::new();
-            for word in new_words {
-                new_pairs.push((
-                    word.created_at.clone(),
-                    ReviewQueueItem {
-                        kind: "word".to_string(),
-                        word: Some(word.without_reviews()),
-                        sentence: None,
-                    },
-                ));
-            }
-            for sentence in new_sentences {
-                new_pairs.push((
-                    sentence.created_at.clone(),
-                    ReviewQueueItem {
-                        kind: "sentence".to_string(),
-                        word: None,
-                        sentence: Some(sentence),
-                    },
-                ));
-            }
-            new_pairs.sort_by(|left, right| left.0.cmp(&right.0));
-            items.extend(
-                new_pairs
-                    .into_iter()
-                    .take(remaining as usize)
-                    .map(|(_, item)| item),
-            );
+        if remaining <= 0 {
+            return Ok(items);
         }
+
+        let mut new_values: Vec<Value> = Vec::new();
+        if let Some(id) = collection_id {
+            new_values.push(Value::Integer(id));
+        }
+        new_values.push(Value::Integer(remaining));
+        let new_sql = format!(
+            "{CONTENT_SELECT} WHERE c.due IS NULL{collection_clause} \
+             ORDER BY c.created_at ASC, c.id ASC LIMIT ?"
+        );
+        let mut new_statement = connection.prepare(&new_sql)?;
+        let mut items = items;
+        items.extend(
+            new_statement
+                .query_map(params_from_iter(new_values.iter()), content_from_row)?
+                .collect::<Result<Vec<_>, _>>()?,
+        );
         Ok(items)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::test_support::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn cards_reviews_queue_and_delete() {
+        let (_dir, storage) = setup();
+        let collection = create_collection(&storage, "Deck");
+        let word = create_word(&storage, "apple", Some(collection.id));
+        let sentence = create_sentence(&storage, "I eat an apple.", Some(collection.id));
+
+        let queue = storage
+            .review_queue_items(Some(collection.id), 10)
+            .expect("queue");
+        assert_eq!(queue.len(), 2);
+        assert!(queue.iter().any(|item| item.kind == ContentKind::Word));
+        assert!(queue.iter().any(|item| item.kind == ContentKind::Sentence));
+
+        let reviewed_sentence = storage
+            .review_content(sentence.id, 3)
+            .expect("review")
+            .expect("record");
+        assert_eq!(reviewed_sentence.reps, 1);
+        assert!(reviewed_sentence.due.is_some());
+        assert!(matches!(
+            reviewed_sentence.state.as_str(),
+            "learning" | "review"
+        ));
+        assert_eq!(
+            reviewed_sentence.reviews.as_deref().map(|rows| rows.len()),
+            Some(1)
+        );
+
+        let card = storage
+            .create_content_card(word.id)
+            .expect("card")
+            .expect("record");
+        assert_eq!(card.state, "learning");
+        let easy = storage
+            .review_content(word.id, 4)
+            .expect("review")
+            .expect("record");
+        assert_eq!(easy.state, "review");
+        assert_eq!(easy.lapses, 0);
+        let again = storage
+            .review_content(word.id, 1)
+            .expect("review")
+            .expect("record");
+        assert_eq!(again.state, "relearning");
+        assert_eq!(again.lapses, 1);
+        assert!(
+            storage
+                .review_queue_items(None, 10)
+                .expect("queue")
+                .is_empty()
+        );
+
+        assert!(
+            storage
+                .delete_content_card(sentence.id)
+                .expect("delete card")
+        );
+        assert_eq!(
+            storage
+                .get_content(sentence.id)
+                .expect("get")
+                .map(|record| record.state),
+            Some("unadded".to_string())
+        );
+        assert!(storage.delete_content(word.id).expect("delete"));
+        assert!(storage.get_content(word.id).expect("get").is_none());
+    }
+
+    #[test]
+    fn reviews_existing_python_card_json() {
+        let (dir, storage) = setup();
+        let word = create_word(&storage, "apple", None);
+        {
+            let connection = Connection::open(dir.path().join("dianwo.db")).expect("open");
+            connection
+                .execute(
+                    "UPDATE contents SET card_json = ?, due = ?, state = 2, reps = 3, lapses = 1, \
+                     last_review = ? WHERE id = ?",
+                    rusqlite::params![
+                        r#"{"card_id": 1234567890123, "state": 2, "step": null, "stability": 5.5, "difficulty": 4.2, "due": "2020-01-01T00:00:00+00:00", "last_review": "2019-12-01T00:00:00+00:00"}"#,
+                        "2020-01-01T00:00:00+00:00",
+                        "2019-12-01T00:00:00+00:00",
+                        word.id,
+                    ],
+                )
+                .expect("insert card");
+        }
+        let reviewed = storage
+            .review_content(word.id, 3)
+            .expect("review")
+            .expect("record");
+        assert_eq!(reviewed.reps, 4);
+        assert_eq!(reviewed.lapses, 1);
+        assert_eq!(reviewed.state, "review");
+        assert!(reviewed.due.is_some());
+        assert_eq!(reviewed.reviews.unwrap_or_default().len(), 1);
+
+        let connection = Connection::open(dir.path().join("dianwo.db")).expect("open");
+        let card_json: String = connection
+            .query_row(
+                "SELECT card_json FROM contents WHERE id = ?",
+                [word.id],
+                |row| row.get(0),
+            )
+            .expect("card json");
+        let parsed: serde_json::Value = serde_json::from_str(&card_json).expect("json");
+        assert_eq!(parsed["card_id"], 1234567890123_i64);
+        assert_eq!(parsed["state"], 2);
+        assert!(parsed["stability"].is_number());
+        assert!(parsed["difficulty"].is_number());
+        assert!(parsed["last_review"].is_string());
     }
 }

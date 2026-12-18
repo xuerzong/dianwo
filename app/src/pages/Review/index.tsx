@@ -2,12 +2,13 @@ import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, BookOpen, Check, LoaderCircle, RotateCcw, Sparkles } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { reviewApi } from '@/api/client'
+import { contentsApi } from '@/api/client'
 import { Button } from '@dianwo/ui'
 import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
-import type { ReviewItem, WordCollocation, WordExample } from '@/types'
+import type { Content, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
+import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 type RatingValue = 1 | 2 | 3 | 4
@@ -37,7 +38,7 @@ const ReviewPage: React.FC = () => {
   const limitParam = Number(searchParams.get('limit'))
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
 
-  const [items, setItems] = useState<ReviewItem[]>([])
+  const [items, setItems] = useState<Content[]>([])
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -53,7 +54,7 @@ const ReviewPage: React.FC = () => {
     setReviewed(0)
     setRevealed(false)
     try {
-      setItems(await reviewApi.queue({ collection_id: collectionId, limit }))
+      setItems(await contentsApi.queue({ collection_id: collectionId, limit }))
       setError(null)
     } catch (nextError) {
       setError(
@@ -75,12 +76,7 @@ const ReviewPage: React.FC = () => {
   }, [collectionId, navigate])
 
   const current = items[index] ?? null
-  const currentId =
-    current?.type === 'word'
-      ? current.word.id
-      : current?.type === 'sentence'
-        ? current.sentence.id
-        : null
+  const currentId = current?.id ?? null
 
   const rate = useCallback(
     async (rating: RatingValue) => {
@@ -89,11 +85,7 @@ const ReviewPage: React.FC = () => {
       }
       setSubmitting(true)
       try {
-        if (current.type === 'word') {
-          await reviewApi.rateWord(current.word.id, rating)
-        } else {
-          await reviewApi.rateSentence(current.sentence.id, rating)
-        }
+        await contentsApi.review(current.id, rating)
         setReviewed((value) => value + 1)
         if (index + 1 >= items.length) {
           setDone(true)
@@ -183,31 +175,36 @@ const ReviewPage: React.FC = () => {
       </div>
     )
   } else if (current) {
+    const isSentence = current.kind === 'sentence'
+    const parsed = parseContent(current)
+    const phonetic = parsed.meta.phonetic
+    const chunks = parsed.meta.chunks
+    const inflections = parsed.meta.inflections
+    const collocations = parsed.meta.collocations
+    const examples = parsed.meta.examples
     content = (
       <div className={s.Body} key={currentId}>
         <section className={s.Card}>
           <div className={s.CardTop}>
-            <span className={s.Type}>{t(`review.${current.type}`)}</span>
+            <span className={s.Type}>{t(isSentence ? 'review.sentence' : 'review.word')}</span>
             <span className={s.FrontHint}>
-              {t(current.type === 'word' ? 'review.frontWord' : 'review.frontSentence')}
+              {t(isSentence ? 'review.frontSentence' : 'review.frontWord')}
             </span>
-            <span className={current.type === 'word' ? s.Word : s.Sentence}>
-              {current.type === 'word' ? current.word.display : current.sentence.text}
-            </span>
+            <span className={isSentence ? s.Sentence : s.Word}>{current.text}</span>
           </div>
 
           {revealed && (
             <div className={s.Answer}>
-              {current.type === 'word' ? (
+              {!isSentence ? (
                 <>
-                  {current.word.phonetic && <p className={s.Phonetic}>{current.word.phonetic}</p>}
-                  <div className={s.Meaning}>{current.word.meaning || t('words.noMeaning')}</div>
+                  {phonetic && <p className={s.Phonetic}>{phonetic}</p>}
+                  <div className={s.Meaning}>{current.translation || t('words.noMeaning')}</div>
 
-                  {current.word.kind === 'word' ? (
+                  {current.kind === 'word' ? (
                     <>
-                      {current.word.inflections.length > 0 && (
+                      {inflections.length > 0 && (
                         <div className={s.Inflections}>
-                          {current.word.inflections.map((inflection) => (
+                          {inflections.map((inflection) => (
                             <span key={`${inflection.label}-${inflection.form}`}>
                               <small>{inflection.label}</small>
                               <strong>{inflection.form}</strong>
@@ -216,9 +213,9 @@ const ReviewPage: React.FC = () => {
                         </div>
                       )}
 
-                      {current.word.collocations.length > 0 && (
+                      {collocations.length > 0 && (
                         <div className={s.Collocations}>
-                          {current.word.collocations.slice(0, 2).map((collocation) => (
+                          {collocations.slice(0, 2).map((collocation) => (
                             <div key={collocation.phrase} className={s.Collocation}>
                               <div className={s.CollocationHead}>
                                 <BookOpen />
@@ -247,9 +244,9 @@ const ReviewPage: React.FC = () => {
                       )}
                     </>
                   ) : (
-                    current.word.examples.length > 0 && (
+                    examples.length > 0 && (
                       <div className={s.Collocations}>
-                        {current.word.examples.slice(0, 3).map((example) => (
+                        {examples.slice(0, 3).map((example) => (
                           <div key={example.sentence} className={s.Collocation}>
                             <p className={s.Example}>{example.sentence}</p>
                             {example.translation && (
@@ -264,11 +261,11 @@ const ReviewPage: React.FC = () => {
               ) : (
                 <>
                   <div className={s.Meaning}>
-                    {current.sentence.translation || t('review.noTranslation')}
+                    {current.translation || t('review.noTranslation')}
                   </div>
-                  {current.sentence.chunks.length > 0 && (
+                  {chunks.length > 0 && (
                     <div className={s.Chunks}>
-                      {current.sentence.chunks.map((chunk) => (
+                      {chunks.map((chunk) => (
                         <span key={chunk.index} className={s.Chunk}>
                           <small>{chunk.role_label}</small>
                           {chunk.text}

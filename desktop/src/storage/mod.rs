@@ -1,15 +1,13 @@
 pub mod types;
 
 mod collections;
+mod contents;
 mod error;
 mod hash;
 mod reviews;
 mod scheduler;
 mod schema;
-mod sentences;
 mod stats;
-mod word_queries;
-mod words;
 
 #[cfg(test)]
 mod test_support;
@@ -23,11 +21,10 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+pub use contents::{ContentPatch, NewContent};
 pub use error::StorageError;
 #[allow(unused_imports)]
 pub use hash::{normalise_text, text_hash};
-pub use sentences::{NewSentence, SentencePatch};
-pub use words::{NewWord, WordPatch};
 
 const CARD_STATES: [(i64, &str); 3] = [(1, "learning"), (2, "review"), (3, "relearning")];
 
@@ -66,6 +63,10 @@ impl Storage {
             initialized: Mutex::new(false),
             scheduler,
         }
+    }
+
+    pub(super) fn database_path(&self) -> &std::path::Path {
+        &self.db_path
     }
 
     pub(super) fn connect(&self) -> Result<Connection, StorageError> {

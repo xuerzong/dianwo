@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, wordsApi } from '@/api/client'
+import { contentsApi } from '@/api/client'
 import { Button } from '@dianwo/ui'
 import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -16,19 +16,15 @@ import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type {
   Chunk,
-  Sentence,
-  Word,
+  Content,
   WordCollocation,
   WordExample,
   WordInflection,
   WordState,
 } from '@/types'
 import { cx, formatDate, formatPercent, unitKindLabel } from '@/utils'
+import { parseContent } from '@/utils/content'
 import s from './index.module.less'
-
-interface ContentDetailPageProps {
-  kind: 'word' | 'sentence'
-}
 
 const stateLabel = (state: WordState, t: ReturnType<typeof useTranslate>): string => {
   if (state === 'unadded') {
@@ -78,13 +74,16 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
   return []
 }
 
-const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
+const editPathFor = (content: Content): string => {
+  return content.kind === 'sentence' ? `/sentences/${content.id}/edit` : `/words/${content.id}/edit`
+}
+
+const ContentDetailPage: React.FC = () => {
   const t = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { id } = useParams<{ id: string }>()
   const itemId = Number(id)
-  const isWord = kind === 'word'
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const {
@@ -93,130 +92,99 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
     ttsReady,
   } = usePlayText()
 
-  const wordQuery = useQuery({
-    queryKey: ['word', itemId],
-    queryFn: () => wordsApi.get(itemId),
-    enabled: isWord && Number.isFinite(itemId),
-  })
-  const sentenceQuery = useQuery({
-    queryKey: ['sentence', itemId],
-    queryFn: () => api.getSentence(itemId),
-    enabled: !isWord && Number.isFinite(itemId),
+  const contentQuery = useQuery({
+    queryKey: ['content', itemId],
+    queryFn: () => contentsApi.get(itemId),
+    enabled: Number.isFinite(itemId),
     retry: false,
   })
-  const collectionsQuery = useQuery({
-    queryKey: ['collections'],
-    queryFn: () => api.listCollections(),
-    enabled: !isWord,
-  })
-  const wordsQuery = useQuery({
-    queryKey: ['words'],
-    queryFn: () => wordsApi.list(),
-  })
-  const sentencesQuery = useQuery({
-    queryKey: ['sentences'],
-    queryFn: () => api.listSentences(),
+  const contentsQuery = useQuery({
+    queryKey: ['contents'],
+    queryFn: () => contentsApi.list(),
   })
 
-  const word = isWord ? (wordQuery.data ?? null) : null
-  const sentence = isWord ? null : (sentenceQuery.data ?? null)
-  const loading = isWord ? wordQuery.isLoading : sentenceQuery.isLoading
+  const content = contentQuery.data ?? null
+  const loading = contentQuery.isLoading
   let error = actionError
-  if (isWord) {
-    if (wordQuery.isError) {
-      error = t('words.loadFailed', { message: errorMessage(wordQuery.error, t) })
-    }
-  } else if (!Number.isFinite(itemId)) {
-    error = t('sentences.notFound')
-  } else if (sentenceQuery.isError) {
-    error = t('sentences.loadFailed', { message: errorMessage(sentenceQuery.error, t) })
+  if (!Number.isFinite(itemId)) {
+    error = t('practice.notFound')
+  } else if (contentQuery.isError) {
+    error = t('words.loadFailed', { message: errorMessage(contentQuery.error, t) })
   }
-  const collection = useMemo(
-    () => (collectionsQuery.data ?? []).find((item) => item.id === sentence?.collection_id),
-    [collectionsQuery.data, sentence?.collection_id]
-  )
-  const wordIndex = useMemo(
+  const isSentence = content?.kind === 'sentence'
+  const isPhrase = content?.kind === 'phrase'
+  const parsed = content ? parseContent(content) : null
+  const contentMeta = parsed?.meta
+  const phonetic = contentMeta?.phonetic ?? null
+  const generatedAt = contentMeta?.generated_at ?? null
+  const inflections = contentMeta?.inflections ?? []
+  const collocations = contentMeta?.collocations ?? []
+  const examples = contentMeta?.examples ?? []
+  const chunks = contentMeta?.chunks ?? []
+  const units = contentMeta?.units ?? []
+
+  const contentIndex = useMemo(
     () =>
-      new Map<string, Word>(
-        (wordsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.display), item])
+      new Map<string, Content>(
+        (contentsQuery.data ?? []).map((item) => [
+          item.text_hash ?? textHash(item.text),
+          item,
+        ])
       ),
-    [wordsQuery.data]
+    [contentsQuery.data]
   )
-  const sentenceIndex = useMemo(
-    () =>
-      new Map<string, Sentence>(
-        (sentencesQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
-      ),
-    [sentencesQuery.data]
-  )
-  const collectionId = word?.collection_id ?? sentence?.collection_id ?? null
+  const collectionId = content?.collection_id ?? null
   const collectionPath = collectionId ? `/collections/${collectionId}` : '/collections'
 
   const toggleMutation = useMutation({
     mutationFn: async () => {
-      if (word) {
-        if (word.state === 'unadded') {
-          await wordsApi.addCard(word.id)
-        } else {
-          await wordsApi.removeCard(word.id)
-        }
+      if (!content) {
         return
       }
-      if (!sentence) {
-        return
-      }
-      if (sentence.state === 'unadded') {
-        await api.addSentenceCard(sentence.id)
+      if (content.state === 'unadded') {
+        await contentsApi.addCard(content.id)
       } else {
-        await api.removeSentenceCard(sentence.id)
+        await contentsApi.removeCard(content.id)
       }
     },
     onSuccess: () => {
-      if (isWord) {
-        queryClient.invalidateQueries({ queryKey: ['word', itemId] })
-        queryClient.invalidateQueries({ queryKey: ['words'] })
-      } else {
-        queryClient.invalidateQueries({ queryKey: ['sentence', itemId] })
-        queryClient.invalidateQueries({ queryKey: ['sentences'] })
-        queryClient.invalidateQueries({ queryKey: ['collections'] })
-      }
+      queryClient.invalidateQueries({ queryKey: ['content', itemId] })
+      queryClient.invalidateQueries({ queryKey: ['contents'] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
       setActionError(null)
     },
     onError: (nextError) => {
+      if (!content) {
+        return
+      }
       const message = nextError instanceof Error ? nextError.message : t('common.unknown')
-      if (word) {
-        setActionError(
-          t(word.state === 'unadded' ? 'words.addCardFailed' : 'words.removeCardFailed', {
-            message,
-          })
-        )
-      } else if (sentence) {
+      if (content.kind === 'sentence') {
         setActionError(
           t(
-            sentence.state === 'unadded'
-              ? 'sentences.addCardFailed'
-              : 'sentences.removeCardFailed',
+            content.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed',
             { message }
           )
+        )
+      } else {
+        setActionError(
+          t(content.state === 'unadded' ? 'words.addCardFailed' : 'words.removeCardFailed', {
+            message,
+          })
         )
       }
     },
   })
 
   const deleteMutation = useMutation({
-    mutationFn: () => (isWord ? wordsApi.remove(itemId) : api.deleteSentence(itemId)),
+    mutationFn: () => contentsApi.remove(itemId),
     onSuccess: () => {
-      if (isWord) {
-        queryClient.invalidateQueries({ queryKey: ['words'] })
-      } else {
-        queryClient.invalidateQueries({ queryKey: ['sentences'] })
-        queryClient.invalidateQueries({ queryKey: ['collections'] })
-      }
+      queryClient.invalidateQueries({ queryKey: ['contents'] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
       navigate(collectionPath)
     },
     onError: (nextError) => {
       setActionError(
-        t(isWord ? 'words.deleteFailed' : 'sentences.deleteFailed', {
+        t(content?.kind === 'sentence' ? 'sentences.deleteFailed' : 'words.deleteFailed', {
           message: nextError instanceof Error ? nextError.message : t('common.unknown'),
         })
       )
@@ -224,14 +192,14 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
   })
 
   const openChunkDraft = (chunk: Chunk) => {
-    if (!sentence) {
+    if (!content) {
       return
     }
-    const text = chunk.text.trim()
-    const existing = wordIndex.get(textHash(text))
+    const chunkText = chunk.text.trim()
+    const existing = contentIndex.get(textHash(chunkText))
     if (existing) {
       if (existing.state === 'unadded') {
-        navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
+        navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
     }
@@ -240,20 +208,20 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
         word: chunk.text,
         kind: 'phrase',
         meaning: chunk.translation ?? '',
-        collectionId: sentence.collection_id,
+        collectionId: content.collection_id,
         addToCard: true,
       },
     })
   }
 
   const openInflectionDraft = (inflection: WordInflection) => {
-    if (!word) {
+    if (!content) {
       return
     }
-    const existing = wordIndex.get(textHash(inflection.form))
+    const existing = contentIndex.get(textHash(inflection.form))
     if (existing) {
       if (existing.state === 'unadded') {
-        navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
+        navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
     }
@@ -261,21 +229,23 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
       state: {
         word: inflection.form,
         kind: 'word',
-        meaning: word.meaning ? `${word.meaning}（${inflection.label}）` : inflection.label,
-        collectionId: word.collection_id,
+        meaning: content.translation
+          ? `${content.translation}（${inflection.label}）`
+          : inflection.label,
+        collectionId: content.collection_id,
         addToCard: true,
       },
     })
   }
 
   const openPhraseDraft = (collocation: WordCollocation) => {
-    if (!word) {
+    if (!content) {
       return
     }
-    const existing = wordIndex.get(textHash(collocation.phrase))
+    const existing = contentIndex.get(textHash(collocation.phrase))
     if (existing) {
       if (existing.state === 'unadded') {
-        navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
+        navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
     }
@@ -284,20 +254,20 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
         word: collocation.phrase,
         kind: 'phrase',
         meaning: collocation.meaning ?? '',
-        collectionId: word.collection_id,
+        collectionId: content.collection_id,
         addToCard: true,
       },
     })
   }
 
   const openExampleDraft = (example: WordExample) => {
-    if (!word) {
+    if (!content) {
       return
     }
-    const existing = sentenceIndex.get(textHash(example.sentence))
+    const existing = contentIndex.get(textHash(example.sentence))
     if (existing) {
       if (existing.state === 'unadded') {
-        navigate(`/sentences/${existing.id}/edit`, { state: { addToCard: true } })
+        navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
     }
@@ -305,7 +275,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
       state: {
         text: example.sentence,
         translation: example.translation ?? '',
-        collectionId: word.collection_id,
+        collectionId: content.collection_id,
         manual: true,
         addToCard: true,
         skipLlm: true,
@@ -315,17 +285,17 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
 
   const fallbackBreadcrumbs: BreadcrumbItem[] = [
     { label: t('collections.title'), to: '/collections' },
-    { label: isWord ? t('collections.words') : t('collections.sentences') },
+    { label: isSentence ? t('collections.sentences') : t('collections.words') },
   ]
 
-  if (!word && !sentence) {
+  if (!content) {
     return (
       <DetailPage loading={loading} found={false} breadcrumbs={fallbackBreadcrumbs} error={error} />
     )
   }
 
   const breadcrumbs: BreadcrumbItem[] = [{ label: t('collections.title'), to: '/collections' }]
-  const collectionName = word ? word.collection_name : (collection?.name ?? null)
+  const collectionName = content.collection_name
   if (collectionName) {
     breadcrumbs.push({
       label: collectionName,
@@ -334,11 +304,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
   } else {
     breadcrumbs.push({ label: t('collections.uncategorized') })
   }
-  if (word) {
-    breadcrumbs.push({ label: word.display })
-  } else if (sentence) {
-    breadcrumbs.push({ label: sentence.text })
-  }
+  breadcrumbs.push({ label: content.text })
 
   const cardActionLabel = (added: boolean): string => {
     if (added) {
@@ -347,18 +313,11 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
     return t('card.addToCard')
   }
 
-  const wordViewHandler = (entry: Word | undefined) => {
+  const contentViewHandler = (entry: Content | undefined) => {
     if (!entry) {
       return undefined
     }
-    return () => navigate(`/words/${entry.id}`)
-  }
-
-  const sentenceViewHandler = (entry: Sentence | undefined) => {
-    if (!entry) {
-      return undefined
-    }
-    return () => navigate(`/sentences/${entry.id}`)
+    return () => navigate(`/contents/${entry.id}`)
   }
 
   const pathViewHandler = (path: string | null) => {
@@ -375,20 +334,24 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
   let deleteTitle = ''
   let deleteDescription = ''
 
-  if (word) {
-    const unadded = word.state === 'unadded'
-    deleteTitle = t('words.deleteTitle')
-    deleteDescription = t('words.deleteConfirm', { word: word.display })
+  if (content) {
+    const unadded = content.state === 'unadded'
+    deleteTitle = t(isSentence ? 'sentences.deleteTitle' : 'words.deleteTitle')
+    deleteDescription = t(isSentence ? 'sentences.deleteConfirm' : 'words.deleteConfirm', {
+      [isSentence ? 'text' : 'word']: content.text,
+    })
     actions.push(
       {
         key: 'edit',
-        label: t('words.edit'),
+        label: t(isSentence ? 'common.edit' : 'words.edit'),
         icon: <Pencil />,
-        onSelect: () => navigate(`/words/${word.id}/edit`),
+        onSelect: () => navigate(editPathFor(content)),
       },
       {
         key: 'toggle',
-        label: unadded ? t('words.addToReview') : t('words.removeFromReview'),
+        label: unadded
+          ? t(isSentence ? 'sentences.addToReview' : 'words.addToReview')
+          : t(isSentence ? 'sentences.removeFromReview' : 'words.removeFromReview'),
         icon: unadded ? <Plus /> : <X />,
         onSelect: () => toggleMutation.mutate(),
       },
@@ -403,108 +366,60 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
     )
     titleLine = (
       <>
-        <h1 className={s.Title}>{word.display}</h1>
-        <PronunciationButton text={word.display} />
-        {word.kind === 'phrase' && <span className={s.Kind}>{t('words.phraseBadge')}</span>}
-        {word.phonetic && <span className={s.Phonetic}>{word.phonetic}</span>}
-        <span className={cx(s.State, s[`State_${word.state}`])}>{stateLabel(word.state, t)}</span>
-      </>
-    )
-    meta = (
-      <>
-        <span>
-          {t('words.reps')}：{word.reps}
-        </span>
-        <span>
-          {t('words.lapses')}：{word.lapses}
-        </span>
-        {word.due && <span>{t('words.dueAt', { value: formatDate(word.due) })}</span>}
-        {word.collection_name && (
-          <span>
-            {t('words.collectionLabel')}：{word.collection_name}
-          </span>
+        <h1 className={cx(s.Title, isSentence && s.SentenceTitle)}>{content.text}</h1>
+        <PronunciationButton text={content.text} />
+        {isPhrase && <span className={s.Kind}>{t('words.phraseBadge')}</span>}
+        {!isSentence && phonetic && (
+          <span className={s.Phonetic}>{phonetic}</span>
         )}
-        {word.generated_at && (
-          <span>{t('words.generatedAt', { value: formatDate(word.generated_at) })}</span>
-        )}
-      </>
-    )
-    heroActions = (
-      <Button variant="primary" onClick={() => navigate(`/spell?word=${word.id}`)}>
-        <Play />
-        {t('words.practice')}
-      </Button>
-    )
-  } else if (sentence) {
-    const unadded = sentence.state === 'unadded'
-    deleteTitle = t('sentences.deleteTitle')
-    deleteDescription = t('sentences.deleteConfirm', { text: sentence.text })
-    actions.push(
-      {
-        key: 'edit',
-        label: t('common.edit'),
-        icon: <Pencil />,
-        onSelect: () => navigate(`/sentences/${sentence.id}/edit`),
-      },
-      {
-        key: 'toggle',
-        label: unadded ? t('sentences.addToReview') : t('sentences.removeFromReview'),
-        icon: unadded ? <Plus /> : <X />,
-        onSelect: () => toggleMutation.mutate(),
-      },
-      {
-        key: 'delete',
-        label: t('common.delete'),
-        icon: <Trash2 />,
-        variant: 'danger',
-        separatorBefore: true,
-        onSelect: () => setDeleteOpen(true),
-      }
-    )
-    titleLine = (
-      <>
-        <h1 className={cx(s.Title, s.SentenceTitle)}>{sentence.text}</h1>
-        <PronunciationButton text={sentence.text} />
-        <span className={cx(s.State, s[`State_${sentence.state}`])}>
-          {stateLabel(sentence.state, t)}
+        <span className={cx(s.State, s[`State_${content.state}`])}>
+          {stateLabel(content.state, t)}
         </span>
       </>
     )
     meta = (
       <>
         <span>
-          {t('sentences.reps')}：{sentence.reps}
+          {t('words.reps')}：{content.reps}
         </span>
         <span>
-          {t('sentences.lapses')}：{sentence.lapses}
+          {t('words.lapses')}：{content.lapses}
         </span>
-        {sentence.due && (
-          <span>{t('sentences.dueAt', { value: formatDate(sentence.due) })}</span>
-        )}
+        {content.due && <span>{t('words.dueAt', { value: formatDate(content.due) })}</span>}
         <span>
-          {t('sentences.practiceCount')}：{sentence.practice_count}
+          {t('sentences.practiceCount')}：{content.practice_count}
         </span>
-        {sentence.best_accuracy !== null && (
+        {content.best_accuracy !== null && (
           <span>
-            {t('sentences.bestAccuracy')}：{formatPercent(sentence.best_accuracy)}
+            {t('sentences.bestAccuracy')}：{formatPercent(content.best_accuracy)}
           </span>
         )}
-        {sentence.last_practiced_at && (
+        {content.last_practiced_at && (
           <span>
-            {t('sentences.lastPracticedAt')}：{formatDate(sentence.last_practiced_at)}
+            {t('sentences.lastPracticedAt')}：{formatDate(content.last_practiced_at)}
           </span>
         )}
-        {collection && (
+        {content.collection_name && (
           <span>
-            {t('sentences.collectionLabel')}：{collection.name}
+            {t('words.collectionLabel')}：{content.collection_name}
+          </span>
+        )}
+        {generatedAt && (
+          <span>
+            {t('words.generatedAt', { value: formatDate(generatedAt) })}
           </span>
         )}
       </>
     )
-    heroActions = (
-      <Button variant="primary" onClick={() => navigate(`/practice/${sentence.id}`)}>
+    heroActions = isSentence ? (
+      <Button variant="primary" onClick={() => navigate(`/practice/${content.id}`)}>
         <Play />
         {t('sentences.practice')}
+      </Button>
+    ) : (
+      <Button variant="primary" onClick={() => navigate(`/spell?content=${content.id}`)}>
+        <Play />
+        {t('words.practice')}
       </Button>
     )
   }
@@ -519,25 +434,25 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
       meta={meta}
       heroActions={heroActions}
     >
-      {word && (
+      {content && !isSentence && (
         <>
           <section className={s.Section}>
             <h2>{t('words.meaning')}</h2>
-            <p className={word.meaning ? s.MeaningText : s.Muted}>
-              {word.meaning || t('words.noMeaning')}
+            <p className={content.translation ? s.MeaningText : s.Muted}>
+              {content.translation || t('words.noMeaning')}
             </p>
           </section>
 
-          {word.kind === 'word' && (
+          {content.kind === 'word' && (
             <>
               <section className={s.Section}>
                 <h2>{t('words.inflections')}</h2>
-                {word.inflections.length === 0 ? (
+                {inflections.length === 0 ? (
                   <p className={s.Muted}>{t('words.notGenerated')}</p>
                 ) : (
                   <div className={s.Inflections}>
-                    {word.inflections.map((inflection) => {
-                      const entry = wordIndex.get(textHash(inflection.form))
+                    {inflections.map((inflection) => {
+                      const entry = contentIndex.get(textHash(inflection.form))
                       const added = entry !== undefined
                       return (
                         <LabeledPill
@@ -549,7 +464,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
                             actionLabel={cardActionLabel(added)}
                             done={added}
                             onAction={() => openInflectionDraft(inflection)}
-                            onView={wordViewHandler(entry)}
+                            onView={contentViewHandler(entry)}
                             onPlay={() => play(inflection.form)}
                             playDisabled={!ttsReady}
                             playLoading={audioLoading}
@@ -565,12 +480,12 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
 
               <section className={s.Section}>
                 <h2>{t('words.collocations')}</h2>
-                {word.collocations.length === 0 ? (
+                {collocations.length === 0 ? (
                   <p className={s.Muted}>{t('words.notGenerated')}</p>
                 ) : (
                   <div className={s.Collocations}>
-                    {word.collocations.map((collocation) => {
-                      const entry = wordIndex.get(textHash(collocation.phrase))
+                    {collocations.map((collocation) => {
+                      const entry = contentIndex.get(textHash(collocation.phrase))
                       const added = entry !== undefined
                       return (
                         <article key={collocation.phrase} className={s.Collocation}>
@@ -580,7 +495,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
                               actionLabel={cardActionLabel(added)}
                               done={added}
                               onAction={() => openPhraseDraft(collocation)}
-                              onView={wordViewHandler(entry)}
+                              onView={contentViewHandler(entry)}
                               onPlay={() => play(collocation.phrase)}
                               playDisabled={!ttsReady}
                               playLoading={audioLoading}
@@ -592,7 +507,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
                             <p className={s.CollocationMeaning}>{collocation.meaning}</p>
                           )}
                           {collocationExamples(collocation).map((example, exampleIndex) => {
-                            const entry = sentenceIndex.get(textHash(example.sentence))
+                            const entry = contentIndex.get(textHash(example.sentence))
                             const added = entry !== undefined
                             return (
                               <div key={`${example.sentence}-${exampleIndex}`}>
@@ -601,7 +516,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
                                     actionLabel={cardActionLabel(added)}
                                     done={added}
                                     onAction={() => openExampleDraft(example)}
-                                    onView={sentenceViewHandler(entry)}
+                                    onView={contentViewHandler(entry)}
                                     onPlay={() => play(example.sentence)}
                                     playDisabled={!ttsReady}
                                     playLoading={audioLoading}
@@ -624,16 +539,16 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
             </>
           )}
 
-          {word.kind === 'phrase' && (
+          {isPhrase && (
             <section className={s.Section}>
               <h2>{t('words.examples')}</h2>
-              {word.examples.length === 0 && (
+              {examples.length === 0 && (
                 <p className={s.Muted}>{t('words.notGenerated')}</p>
               )}
-              {word.examples.length > 0 && (
+              {examples.length > 0 && (
                 <div className={s.Collocations}>
-                  {word.examples.map((example) => {
-                    const entry = sentenceIndex.get(textHash(example.sentence))
+                  {examples.map((example) => {
+                    const entry = contentIndex.get(textHash(example.sentence))
                     const added = entry !== undefined
                     return (
                       <article key={example.sentence} className={s.Collocation}>
@@ -642,7 +557,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
                             actionLabel={cardActionLabel(added)}
                             done={added}
                             onAction={() => openExampleDraft(example)}
-                            onView={sentenceViewHandler(entry)}
+                            onView={contentViewHandler(entry)}
                             onPlay={() => play(example.sentence)}
                             playDisabled={!ttsReady}
                             playLoading={audioLoading}
@@ -661,11 +576,11 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
             </section>
           )}
 
-          {word.reviews.length > 0 && (
+          {(parsed?.reviews ?? []).length > 0 && (
             <section className={s.Section}>
               <h2>{t('words.reps')}</h2>
               <div className={s.Reviews}>
-                {word.reviews.map((review) => (
+                {(parsed?.reviews ?? []).map((review) => (
                   <span
                     key={`${review.reviewed_at}-${review.rating}`}
                     className={s.Review}
@@ -680,37 +595,32 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
         </>
       )}
 
-      {sentence && (
+      {content && isSentence && (
         <>
           <section className={s.Section}>
             <h2>{t('words.meaning')}</h2>
-            <p className={sentence.translation ? s.MeaningText : s.Muted}>
-              {sentence.translation || t('sentences.noTranslation')}
+            <p className={content.translation ? s.MeaningText : s.Muted}>
+              {content.translation || t('sentences.noTranslation')}
             </p>
           </section>
 
           <section className={s.Section}>
             <h2>{t('sentences.chunks')}</h2>
-            {sentence.chunks.length === 0 && (
+            {chunks.length === 0 && (
               <p className={s.Muted}>{t('sentences.noChunks')}</p>
             )}
-            {sentence.chunks.length > 0 && (
+            {chunks.length > 0 && (
               <div className={s.Chunks}>
-                {sentence.chunks.map((chunk) => {
+                {chunks.map((chunk) => {
                   const chunkText = chunk.text.trim()
                   const hash = textHash(chunkText)
-                  const wordEntry = wordIndex.get(hash)
-                  const sentenceEntry = wordEntry ? undefined : sentenceIndex.get(hash)
-                  const added = wordEntry !== undefined || sentenceEntry !== undefined
-                  let viewPath: string | null = null
-                  if (wordEntry) {
-                    viewPath = `/words/${wordEntry.id}`
-                  } else if (sentenceEntry && sentenceEntry.id !== sentence.id) {
-                    viewPath = `/sentences/${sentenceEntry.id}`
-                  }
-                  let content: React.ReactNode = chunk.text
+                  const entry = contentIndex.get(hash)
+                  const added = entry !== undefined
+                  const viewPath =
+                    entry && entry.id !== content.id ? `/contents/${entry.id}` : null
+                  let chunkContent: React.ReactNode = chunk.text
                   if (chunkText) {
-                    content = (
+                    chunkContent = (
                       <HoverPopover
                         actionLabel={cardActionLabel(added)}
                         done={added}
@@ -726,7 +636,7 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
                   }
                   return (
                     <LabeledPill key={chunk.index} label={chunk.role_label}>
-                      {content}
+                      {chunkContent}
                     </LabeledPill>
                   )
                 })}
@@ -736,12 +646,12 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
 
           <section className={s.Section}>
             <h2>{t('sentences.units')}</h2>
-            {sentence.units.length === 0 && (
+            {units.length === 0 && (
               <p className={s.Muted}>{t('sentences.noUnits')}</p>
             )}
-            {sentence.units.length > 0 && (
+            {units.length > 0 && (
               <ol className={s.UnitList}>
-                {sentence.units.map((unit) => (
+                {units.map((unit) => (
                   <li key={unit.index} className={s.UnitItem}>
                     <span className={s.UnitIndex}>{unit.index + 1}</span>
                     <span className={s.UnitKind}>{unitKindLabel(unit.kind)}</span>

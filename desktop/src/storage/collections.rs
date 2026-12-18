@@ -6,8 +6,10 @@ use crate::util::now_iso;
 
 pub(super) const COLLECTION_SELECT: &str = r#"
     SELECT c.id, c.name, c.color, c.created_at, c.updated_at,
-           (SELECT COUNT(*) FROM sentences s WHERE s.collection_id = c.id) AS sentence_count,
-           (SELECT COUNT(*) FROM words w WHERE w.collection_id = c.id) AS word_count
+           (SELECT COUNT(*) FROM contents ct
+            WHERE ct.collection_id = c.id AND ct.kind = 'sentence') AS sentence_count,
+           (SELECT COUNT(*) FROM contents ct
+            WHERE ct.collection_id = c.id AND ct.kind IN ('word', 'phrase')) AS word_count
     FROM collections c
 "#;
 
@@ -102,10 +104,19 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let now = now_iso();
+        let exists: Option<i64> = transaction
+            .query_row(
+                "SELECT id FROM collections WHERE id = ?",
+                [collection_id],
+                |row| row.get(0),
+            )
+            .ok();
+        if exists.is_none() {
+            return Ok(false);
+        }
         transaction.execute(
-            "UPDATE sentences SET collection_id = NULL, updated_at = ? WHERE collection_id = ?",
-            (&now, collection_id),
+            "DELETE FROM contents WHERE collection_id = ?",
+            [collection_id],
         )?;
         let changed =
             transaction.execute("DELETE FROM collections WHERE id = ?", [collection_id])?;
@@ -118,11 +129,12 @@ impl Storage {
 mod tests {
     use super::*;
     use crate::storage::test_support::*;
-    use crate::storage::{NewSentence, SentencePatch};
+    use crate::storage::types::ContentKind;
+    use crate::storage::{ContentPatch, NewContent};
 
     #[test]
-    fn collection_crud_and_sentence_assignment() {
-        let (_dir, storage) = setup();
+    fn collection_crud_and_content_assignment() {
+        let (dir, storage) = setup();
         let collection = storage
             .create_collection("Daily English", "#3d8bff")
             .expect("create collection");
@@ -135,15 +147,18 @@ mod tests {
             Err(StorageError::CollectionNameTaken(_))
         ));
 
+        let meta = crate::storage::types::ContentMeta {
+            chunks: vec![chunk()],
+            units: vec![unit()],
+            ..Default::default()
+        };
         let created = storage
-            .create_sentence(NewSentence {
+            .create_content(NewContent {
+                kind: ContentKind::Sentence,
                 text: "I like apples.",
                 translation: Some("我喜欢苹果。"),
-                voice: Some("af_heart"),
-                speed: 1.0,
-                chunks: &[chunk()],
-                units: &[unit()],
                 collection_id: Some(collection.id),
+                meta: &meta,
             })
             .expect("create sentence");
         assert_eq!(created.collection_id, Some(collection.id));
@@ -153,9 +168,9 @@ mod tests {
         );
 
         let moved = storage
-            .update_sentence(
+            .update_content(
                 created.id,
-                SentencePatch {
+                ContentPatch {
                     collection_id: None,
                     collection_changed: true,
                     ..Default::default()
@@ -165,9 +180,9 @@ mod tests {
             .expect("record");
         assert_eq!(moved.collection_id, None);
         storage
-            .update_sentence(
+            .update_content(
                 created.id,
-                SentencePatch {
+                ContentPatch {
                     collection_id: Some(collection.id),
                     collection_changed: true,
                     ..Default::default()
@@ -193,6 +208,7 @@ mod tests {
             conflict,
             Err(StorageError::CollectionNameTaken(_))
         ));
+        storage.review_content(created.id, 3).expect("review");
         assert!(storage.delete_collection(collection.id).expect("delete"));
         assert!(
             storage
@@ -200,11 +216,16 @@ mod tests {
                 .expect("get")
                 .is_none()
         );
-        let current = storage
-            .get_sentence(created.id)
-            .expect("get")
-            .expect("record");
-        assert_eq!(current.collection_id, None);
+        assert!(storage.get_content(created.id).expect("get").is_none());
+        let connection = rusqlite::Connection::open(dir.path().join("dianwo.db")).expect("open");
+        let review_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM reviews WHERE content_id = ?",
+                [created.id],
+                |row| row.get(0),
+            )
+            .expect("review count");
+        assert_eq!(review_count, 0);
     }
 
     #[test]
@@ -212,16 +233,18 @@ mod tests {
         let (_dir, storage) = setup();
         let deck = create_collection(&storage, "Deck");
         let other = create_collection(&storage, "Other");
-
-        let sentence = create_sentence(&storage, "I eat an apple.", Some(deck.id));
-        let duplicate = storage.create_sentence(NewSentence {
+        let sentence_meta = crate::storage::types::ContentMeta {
+            chunks: vec![chunk()],
+            units: vec![unit()],
+            ..Default::default()
+        };
+        create_sentence(&storage, "I eat an apple.", Some(deck.id));
+        let duplicate = storage.create_content(NewContent {
+            kind: ContentKind::Sentence,
             text: "I eat an apple.",
             translation: None,
-            voice: None,
-            speed: 1.0,
-            chunks: &[chunk()],
-            units: &[unit()],
             collection_id: Some(deck.id),
+            meta: &sentence_meta,
         });
         assert!(matches!(
             duplicate,
@@ -229,9 +252,9 @@ mod tests {
         ));
 
         let other_sentence = create_sentence(&storage, "I eat an apple.", Some(other.id));
-        let move_duplicate = storage.update_sentence(
+        let move_duplicate = storage.update_content(
             other_sentence.id,
-            SentencePatch {
+            ContentPatch {
                 collection_id: Some(deck.id),
                 collection_changed: true,
                 ..Default::default()
@@ -243,7 +266,7 @@ mod tests {
         ));
         assert_eq!(
             storage
-                .get_sentence(other_sentence.id)
+                .get_content(other_sentence.id)
                 .expect("get")
                 .and_then(|record| record.collection_id),
             Some(other.id)
@@ -251,30 +274,30 @@ mod tests {
 
         let word = create_word(&storage, "apple", Some(deck.id));
         assert_eq!(word.collection_id, Some(deck.id));
-        let duplicate_word = storage.create_word(new_word("Apple", Some(deck.id), "word"));
+        let duplicate_word = storage.create_content(NewContent {
+            kind: ContentKind::Word,
+            text: "Apple",
+            translation: None,
+            collection_id: Some(deck.id),
+            meta: &crate::storage::types::ContentMeta::default(),
+        });
         assert!(matches!(
             duplicate_word,
             Err(StorageError::DuplicateInCollection { .. })
         ));
 
         let phrase = create_phrase(&storage, "look up", Some(deck.id));
-        assert_eq!(phrase.kind, "phrase");
-        let duplicate_phrase = storage.create_word(new_word("look up", Some(deck.id), "phrase"));
+        assert_eq!(phrase.kind, ContentKind::Phrase);
+        let duplicate_phrase = storage.create_content(NewContent {
+            kind: ContentKind::Phrase,
+            text: "look up",
+            translation: None,
+            collection_id: Some(deck.id),
+            meta: &crate::storage::types::ContentMeta::default(),
+        });
         assert!(matches!(
             duplicate_phrase,
             Err(StorageError::DuplicateInCollection { .. })
         ));
-
-        let updated = storage
-            .update_sentence(
-                sentence.id,
-                SentencePatch {
-                    speed: Some(1.2),
-                    ..Default::default()
-                },
-            )
-            .expect("update")
-            .expect("record");
-        assert_eq!(updated.speed, 1.2);
     }
 }

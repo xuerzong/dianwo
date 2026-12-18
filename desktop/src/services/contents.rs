@@ -1,0 +1,793 @@
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::config::normalise_whitespace;
+use crate::error::ApiError;
+use crate::json_fields::{
+    field_i64, field_optional_string_list, field_string, field_string_list, json_object,
+};
+use crate::state::AppState;
+use crate::storage::types::*;
+use crate::storage::{ContentPatch, NewContent, StorageError};
+use crate::util::now_iso;
+use crate::validate::{validate_rating, validate_str_len};
+
+use super::ensure_collection;
+use super::nlp::request_chunks;
+use super::types::{CreateContent, PracticeRequest};
+
+fn parse_kind(value: &str) -> Result<ContentKind, ApiError> {
+    ContentKind::parse(value)
+        .ok_or_else(|| ApiError::validation("内容类型只能是 word、phrase 或 sentence。"))
+}
+
+fn normalize_optional(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
+fn normalize_optional_string(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn apply_chunk_translations(chunks: &mut [Chunk], values: &[Option<String>]) {
+    for (chunk, value) in chunks.iter_mut().zip(values.iter()) {
+        chunk.translation = value
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+    }
+}
+
+fn parse_typed_list<T: DeserializeOwned>(
+    fields: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<Option<Vec<T>>, ApiError> {
+    if !fields.contains_key(key) {
+        return Ok(None);
+    }
+    if fields.get(key).is_some_and(Value::is_null) {
+        return Ok(Some(Vec::new()));
+    }
+    crate::json_fields::field_typed_list::<T>(fields, key)
+}
+
+pub fn list(
+    state: &AppState,
+    query: Option<String>,
+    collection_id: Option<i64>,
+    kind: Option<String>,
+) -> Result<Vec<Content>, ApiError> {
+    let kind = match kind.as_deref() {
+        None => None,
+        Some(value) => Some(parse_kind(value)?),
+    };
+    Ok(state
+        .storage
+        .list_contents(query.as_deref(), collection_id, kind, 500)?)
+}
+
+pub fn stats(state: &AppState, kind: Option<String>) -> Result<ContentStats, ApiError> {
+    let kind = match kind.as_deref() {
+        None => None,
+        Some(value) => Some(parse_kind(value)?),
+    };
+    Ok(state.storage.content_stats(kind)?)
+}
+
+pub fn get(state: &AppState, content_id: i64) -> Result<Content, ApiError> {
+    state
+        .storage
+        .get_content(content_id)?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))
+}
+
+fn create_lexical(
+    state: &AppState,
+    kind: ContentKind,
+    payload: CreateContent,
+) -> Result<Content, ApiError> {
+    validate_str_len(&payload.text, 1, 100, "单词")?;
+    if let Some(phonetic) = payload.phonetic.as_deref() {
+        validate_str_len(phonetic, 0, 100, "音标")?;
+    }
+    if let Some(translation) = payload.translation.as_deref() {
+        validate_str_len(translation, 0, 1000, "释义")?;
+    }
+    if let Some(upos) = payload.upos.as_deref() {
+        validate_str_len(upos, 0, 32, "词性")?;
+    }
+    let word = payload.text.trim().to_string();
+    if word.is_empty() {
+        return Err(ApiError::bad_request("单词不能为空。"));
+    }
+    ensure_collection(state, payload.collection_id)?;
+    let translation = normalize_optional(payload.translation.as_deref());
+    let has_details = payload.phonetic.is_some()
+        || payload.translation.is_some()
+        || payload.upos.is_some()
+        || payload.language.is_some()
+        || payload.inflections.is_some()
+        || payload.collocations.is_some()
+        || payload.examples.is_some();
+
+    if let Some(existing) = state.storage.find_lexical(&word)? {
+        if let Some(collection_id) = payload.collection_id {
+            if existing.collection_id == Some(collection_id) {
+                return Err(StorageError::DuplicateInCollection {
+                    kind: existing.kind.as_str().to_string(),
+                    text: word,
+                }
+                .into());
+            }
+        }
+        let collection_changed =
+            payload.collection_id.is_some() && existing.collection_id != payload.collection_id;
+        if !has_details && !collection_changed {
+            return Ok(existing);
+        }
+        let mut meta = existing.meta.clone();
+        if let Some(phonetic) = payload.phonetic.as_deref() {
+            meta.phonetic = normalize_optional(Some(phonetic));
+        }
+        if let Some(upos) = payload.upos.as_deref() {
+            meta.upos = normalize_optional(Some(upos));
+        }
+        if let Some(language) = payload.language.as_deref() {
+            meta.language = normalize_optional(Some(language)).or_else(|| Some("en".to_string()));
+        }
+        if let Some(inflections) = payload.inflections {
+            meta.inflections = inflections;
+        }
+        if let Some(collocations) = payload.collocations {
+            meta.collocations = collocations;
+        }
+        if let Some(examples) = payload.examples {
+            meta.examples = examples;
+        }
+        if has_details {
+            meta.generated_at = Some(now_iso());
+        }
+        let updated = state
+            .storage
+            .update_content(
+                existing.id,
+                ContentPatch {
+                    translation: translation.clone(),
+                    translation_changed: payload.translation.is_some(),
+                    collection_id: payload.collection_id,
+                    collection_changed,
+                    meta: Some(meta),
+                    ..Default::default()
+                },
+            )?
+            .ok_or_else(|| ApiError::not_found("内容不存在。"))?;
+        return Ok(updated);
+    }
+
+    let meta = ContentMeta {
+        language: Some(
+            normalize_optional(payload.language.as_deref()).unwrap_or_else(|| "en".to_string()),
+        ),
+        phonetic: normalize_optional(payload.phonetic.as_deref()),
+        upos: normalize_optional(payload.upos.as_deref()),
+        generated_at: has_details.then(now_iso),
+        inflections: payload.inflections.unwrap_or_default(),
+        collocations: payload.collocations.unwrap_or_default(),
+        examples: payload.examples.unwrap_or_default(),
+        ..Default::default()
+    };
+    Ok(state.storage.create_content(NewContent {
+        kind,
+        text: &word,
+        translation: translation.as_deref(),
+        collection_id: payload.collection_id,
+        meta: &meta,
+    })?)
+}
+
+async fn create_sentence(state: &AppState, payload: CreateContent) -> Result<Content, ApiError> {
+    validate_str_len(&payload.text, 1, 500, "句子")?;
+    if let Some(translation) = payload.translation.as_deref() {
+        validate_str_len(translation, 0, 1000, "翻译")?;
+    }
+    if let Some(chunks) = payload.chunks.as_ref() {
+        if chunks.len() > 100 {
+            return Err(ApiError::validation("分块数量不能超过 100。"));
+        }
+    }
+    if let Some(values) = payload.chunk_translations.as_ref() {
+        if values.len() > 100 {
+            return Err(ApiError::validation("分块翻译数量不能超过 100。"));
+        }
+    }
+    let text = normalise_whitespace(&payload.text);
+    ensure_collection(state, payload.collection_id)?;
+    if let Some(collection_id) = payload.collection_id {
+        if state.storage.content_exists_in_collection(
+            ContentKind::Sentence,
+            &text,
+            collection_id,
+            None,
+        )? {
+            return Err(StorageError::DuplicateInCollection {
+                kind: "sentence".to_string(),
+                text: text.clone(),
+            }
+            .into());
+        }
+    }
+    let (mut chunks, units) = request_chunks(state, &text, payload.chunks).await?;
+    let translation = normalize_optional(payload.translation.as_deref());
+    if !chunks.is_empty() {
+        if let Some(values) = payload.chunk_translations.as_deref() {
+            if values.len() == chunks.len() {
+                apply_chunk_translations(&mut chunks, values);
+            }
+        }
+    }
+    let meta = ContentMeta {
+        chunks,
+        units,
+        ..Default::default()
+    };
+    Ok(state.storage.create_content(NewContent {
+        kind: ContentKind::Sentence,
+        text: &text,
+        translation: translation.as_deref(),
+        collection_id: payload.collection_id,
+        meta: &meta,
+    })?)
+}
+
+pub async fn create(state: &AppState, payload: CreateContent) -> Result<Content, ApiError> {
+    let kind = parse_kind(&payload.kind)?;
+    match kind {
+        ContentKind::Sentence => create_sentence(state, payload).await,
+        ContentKind::Word | ContentKind::Phrase => create_lexical(state, kind, payload),
+    }
+}
+
+pub async fn update(
+    state: &AppState,
+    content_id: i64,
+    payload: Value,
+) -> Result<Content, ApiError> {
+    let fields = json_object(payload)?;
+    let current = state
+        .storage
+        .get_content(content_id)?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))?;
+    let raw_text = field_string(&fields, "text")?;
+    let text = if let Some(value) = raw_text {
+        if current.kind == ContentKind::Sentence {
+            validate_str_len(&value, 1, 500, "句子")?;
+            Some(normalise_whitespace(&value))
+        } else {
+            validate_str_len(&value, 1, 100, "单词")?;
+            let trimmed = value.trim().to_string();
+            if trimmed.is_empty() {
+                return Err(ApiError::bad_request("单词不能为空。"));
+            }
+            Some(trimmed)
+        }
+    } else {
+        None
+    };
+    let translation_value = field_string(&fields, "translation")?;
+    if let Some(value) = translation_value.as_deref() {
+        validate_str_len(value, 0, 1000, "翻译/释义")?;
+    }
+    let collection_id = field_i64(&fields, "collection_id")?;
+    let collection_changed =
+        fields.contains_key("collection_id") && collection_id != current.collection_id;
+    if collection_changed {
+        ensure_collection(state, collection_id)?;
+    }
+
+    if current.kind == ContentKind::Sentence {
+        return update_sentence(
+            state,
+            current,
+            fields,
+            text,
+            translation_value,
+            collection_id,
+            collection_changed,
+        )
+        .await;
+    }
+
+    let translation_changed = fields.contains_key("translation");
+    let translation = normalize_optional(translation_value.as_deref());
+    let mut meta = current.meta.clone();
+    let mut meta_changed = false;
+    if fields.contains_key("phonetic") {
+        let phonetic = field_string(&fields, "phonetic")?;
+        if let Some(value) = phonetic.as_deref() {
+            validate_str_len(value, 0, 100, "音标")?;
+        }
+        meta.phonetic = normalize_optional_string(phonetic);
+        meta_changed = true;
+    }
+    if fields.contains_key("upos") {
+        let upos = field_string(&fields, "upos")?;
+        if let Some(value) = upos.as_deref() {
+            validate_str_len(value, 0, 32, "词性")?;
+        }
+        meta.upos = normalize_optional_string(upos);
+        meta_changed = true;
+    }
+    if fields.contains_key("language") {
+        let language = field_string(&fields, "language")?;
+        meta.language = normalize_optional_string(language).or_else(|| Some("en".to_string()));
+        meta_changed = true;
+    }
+    if let Some(inflections) = parse_typed_list::<WordInflection>(&fields, "inflections")? {
+        meta.inflections = inflections;
+        meta_changed = true;
+    }
+    if let Some(collocations) = parse_typed_list::<WordCollocation>(&fields, "collocations")? {
+        meta.collocations = collocations;
+        meta_changed = true;
+    }
+    if let Some(examples) = parse_typed_list::<WordExample>(&fields, "examples")? {
+        meta.examples = examples;
+        meta_changed = true;
+    }
+
+    state
+        .storage
+        .update_content(
+            content_id,
+            ContentPatch {
+                text,
+                translation,
+                translation_changed,
+                collection_id,
+                collection_changed,
+                meta: meta_changed.then_some(meta),
+            },
+        )?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn update_sentence(
+    state: &AppState,
+    current: Content,
+    fields: serde_json::Map<String, Value>,
+    text: Option<String>,
+    translation_value: Option<String>,
+    collection_id: Option<i64>,
+    collection_changed: bool,
+) -> Result<Content, ApiError> {
+    let manual_chunks = field_string_list(&fields, "chunks")?;
+    if let Some(values) = manual_chunks.as_ref() {
+        if values.len() > 100 {
+            return Err(ApiError::validation("分块数量不能超过 100。"));
+        }
+    }
+    let chunk_translations = field_optional_string_list(&fields, "chunk_translations")?;
+    if let Some(values) = chunk_translations.as_ref() {
+        if values.len() > 100 {
+            return Err(ApiError::validation("分块翻译数量不能超过 100。"));
+        }
+    }
+    let text_changed = text.as_deref().is_some_and(|value| value != current.text);
+    let next_text = text.clone().unwrap_or_else(|| current.text.clone());
+    let next_collection = if collection_changed {
+        collection_id
+    } else {
+        current.collection_id
+    };
+    if (text_changed || collection_changed) && next_collection.is_some() {
+        if let Some(collection_id) = next_collection {
+            if state.storage.content_exists_in_collection(
+                ContentKind::Sentence,
+                &next_text,
+                collection_id,
+                Some(current.id),
+            )? {
+                return Err(StorageError::DuplicateInCollection {
+                    kind: "sentence".to_string(),
+                    text: next_text,
+                }
+                .into());
+            }
+        }
+    }
+
+    let mut chunks_for_patch: Option<Vec<Chunk>> = None;
+    let mut units_for_patch: Option<Vec<Unit>> = None;
+    let source_text_for_manual = text.clone().unwrap_or_else(|| current.text.clone());
+    if let Some(manual) = manual_chunks {
+        let (chunks, units) = request_chunks(state, &source_text_for_manual, Some(manual)).await?;
+        chunks_for_patch = Some(chunks);
+        units_for_patch = Some(units);
+    } else if text_changed {
+        if let Some(new_text) = text.as_deref() {
+            let (chunks, units) = request_chunks(state, new_text, None).await?;
+            chunks_for_patch = Some(chunks);
+            units_for_patch = Some(units);
+        }
+    }
+
+    let translation_changed = fields.contains_key("translation");
+    let mut translation_for_patch: Option<String> = None;
+    let mut translation_changed_flag = translation_changed;
+    if translation_changed {
+        translation_for_patch = normalize_optional(translation_value.as_deref());
+    } else if text_changed {
+        translation_changed_flag = true;
+    }
+
+    if let Some(values) = chunk_translations.as_deref() {
+        let source_chunks = chunks_for_patch
+            .clone()
+            .unwrap_or_else(|| current.meta.chunks.clone());
+        if values.len() == source_chunks.len() {
+            let mut updated = source_chunks;
+            apply_chunk_translations(&mut updated, values);
+            chunks_for_patch = Some(updated);
+        }
+    }
+
+    let mut meta = current.meta.clone();
+    if let Some(chunks) = chunks_for_patch {
+        meta.chunks = chunks;
+    }
+    if let Some(units) = units_for_patch {
+        meta.units = units;
+    }
+    state
+        .storage
+        .update_content(
+            current.id,
+            ContentPatch {
+                text,
+                translation: translation_for_patch,
+                translation_changed: translation_changed_flag,
+                collection_id,
+                collection_changed,
+                meta: Some(meta),
+            },
+        )?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))
+}
+
+pub fn delete(state: &AppState, content_id: i64) -> Result<(), ApiError> {
+    if state.storage.delete_content(content_id)? {
+        Ok(())
+    } else {
+        Err(ApiError::not_found("内容不存在。"))
+    }
+}
+
+pub fn add_card(state: &AppState, content_id: i64) -> Result<Content, ApiError> {
+    state
+        .storage
+        .create_content_card(content_id)?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))
+}
+
+pub fn remove_card(state: &AppState, content_id: i64) -> Result<(), ApiError> {
+    let _ = state.storage.delete_content_card(content_id)?;
+    Ok(())
+}
+
+pub fn review(state: &AppState, content_id: i64, rating: i64) -> Result<Content, ApiError> {
+    validate_rating(rating)?;
+    state
+        .storage
+        .review_content(content_id, rating)?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))
+}
+
+pub fn record_practice(
+    state: &AppState,
+    content_id: i64,
+    payload: PracticeRequest,
+) -> Result<Content, ApiError> {
+    if let Some(accuracy) = payload.accuracy {
+        if !accuracy.is_finite() || !(0.0..=1.0).contains(&accuracy) {
+            return Err(ApiError::validation("正确率需在 0.0 到 1.0 之间。"));
+        }
+    }
+    if let Some(duration) = payload.duration_seconds {
+        if !duration.is_finite() || duration < 0.0 {
+            return Err(ApiError::validation("练习时长不能为负数。"));
+        }
+    }
+    state
+        .storage
+        .record_practice(content_id, payload.accuracy, payload.duration_seconds)?
+        .ok_or_else(|| ApiError::not_found("内容不存在。"))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::services::contents;
+    use crate::services::test_support::*;
+    use crate::services::types::{CreateContent, PracticeRequest};
+    use crate::storage::types::{ContentKind, WordCollocation};
+    use serde_json::json;
+
+    fn lexical_payload(word: &str, kind: &str, collection_id: Option<i64>) -> CreateContent {
+        CreateContent {
+            kind: kind.to_string(),
+            text: word.to_string(),
+            translation: None,
+            collection_id,
+            chunks: None,
+            chunk_translations: None,
+            phonetic: None,
+            upos: None,
+            language: None,
+            inflections: None,
+            collocations: None,
+            examples: None,
+        }
+    }
+
+    fn sentence_payload(text: &str, collection_id: Option<i64>) -> CreateContent {
+        CreateContent {
+            kind: "sentence".to_string(),
+            text: text.to_string(),
+            translation: None,
+            collection_id,
+            chunks: None,
+            chunk_translations: None,
+            phonetic: None,
+            upos: None,
+            language: None,
+            inflections: None,
+            collocations: None,
+            examples: None,
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn lexical_create_update_cards_and_delete() {
+        let ctx = setup().await;
+        let state = &ctx.state;
+        let collection_id = create_collection(state, "Deck");
+        let other_id = create_collection(state, "Other");
+
+        let created = contents::create(
+            state,
+            CreateContent {
+                text: "  apple  ".to_string(),
+                phonetic: Some("/ˈæpəl/".to_string()),
+                translation: Some(" 苹果 ".to_string()),
+                collocations: Some(vec![WordCollocation {
+                    phrase: "eat an apple".to_string(),
+                    meaning: Some("吃苹果".to_string()),
+                    example: Some("I eat an apple.".to_string()),
+                    example_translation: Some("我吃一个苹果。".to_string()),
+                    examples: vec![],
+                }]),
+                collection_id: Some(collection_id),
+                ..lexical_payload("apple", "word", Some(collection_id))
+            },
+        )
+        .await
+        .expect("create");
+        assert_eq!(created.kind, ContentKind::Word);
+        assert_eq!(created.text, "apple");
+        assert_eq!(created.translation.as_deref(), Some("苹果"));
+        assert_eq!(created.meta.phonetic.as_deref(), Some("/ˈæpəl/"));
+        assert_eq!(created.meta.collocations[0].phrase, "eat an apple");
+        assert_eq!(created.collection_id, Some(collection_id));
+        assert_eq!(created.collection_name.as_deref(), Some("Deck"));
+        assert!(created.meta.generated_at.is_some());
+        assert_eq!(created.reviews.as_deref(), Some(&[][..]));
+        let word_id = created.id;
+
+        let duplicate = expect_err(
+            contents::create(
+                state,
+                CreateContent {
+                    collection_id: Some(collection_id),
+                    ..lexical_payload("Apple", "word", Some(collection_id))
+                },
+            )
+            .await,
+        );
+        assert_eq!(duplicate.status, 409);
+        assert_eq!(duplicate.code.as_deref(), Some("duplicate_in_collection"));
+        assert!(duplicate.detail.contains("单词"));
+
+        let blank = expect_err(contents::create(state, lexical_payload("   ", "word", None)).await);
+        assert_eq!(blank.status, 400);
+
+        let bad_kind = expect_err(
+            contents::create(
+                state,
+                CreateContent {
+                    kind: "other".to_string(),
+                    ..lexical_payload("ok", "word", None)
+                },
+            )
+            .await,
+        );
+        assert_eq!(bad_kind.status, 422);
+
+        let moved = contents::create(
+            state,
+            CreateContent {
+                collection_id: Some(other_id),
+                ..lexical_payload("apple", "word", Some(other_id))
+            },
+        )
+        .await
+        .expect("move existing");
+        assert_eq!(moved.id, word_id);
+        assert_eq!(moved.collection_id, Some(other_id));
+
+        let listed = contents::list(state, Some("app".to_string()), None, None).expect("list");
+        assert_eq!(listed.len(), 1);
+        assert!(listed[0].reviews.is_none());
+        let filtered = contents::list(state, None, Some(collection_id), None).expect("list");
+        assert!(filtered.is_empty());
+        let bad_filter = expect_err(contents::list(state, None, None, Some("bad".to_string())));
+        assert_eq!(bad_filter.status, 422);
+
+        let stats = contents::stats(state, None).expect("stats");
+        assert_eq!(stats.total, 1);
+        assert_eq!(stats.unadded, 1);
+
+        let updated = contents::update(state, word_id, json!({"translation": ""}))
+            .await
+            .expect("update");
+        assert_eq!(updated.translation, None);
+        assert_eq!(updated.meta.phonetic.as_deref(), Some("/ˈæpəl/"));
+
+        let card = contents::add_card(state, word_id).expect("card");
+        assert_eq!(card.state, "learning");
+        let reviewed = contents::review(state, word_id, 3).expect("review");
+        assert_eq!(reviewed.reps, 1);
+        assert_eq!(reviewed.reviews.as_ref().map(|rows| rows.len()), Some(1));
+        assert!(
+            state
+                .storage
+                .review_queue_items(None, 20)
+                .expect("queue")
+                .is_empty()
+        );
+
+        contents::remove_card(state, word_id).expect("remove card");
+        contents::delete(state, word_id).expect("delete");
+        let missing = expect_err(contents::get(state, word_id));
+        assert_eq!(missing.status, 404);
+        assert_eq!(missing.detail, "内容不存在。");
+        assert_eq!(expect_err(contents::review(state, word_id, 3)).status, 404);
+        assert_eq!(expect_err(contents::add_card(state, word_id)).status, 404);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sentence_create_update_and_practice() {
+        let ctx = setup().await;
+        let state = &ctx.state;
+        let collection_id = create_collection(state, "Deck");
+
+        let created = contents::create(
+            state,
+            CreateContent {
+                text: "  I like   apples.  ".to_string(),
+                translation: Some("  我喜欢苹果。  ".to_string()),
+                collection_id: Some(collection_id),
+                ..sentence_payload("I like apples.", Some(collection_id))
+            },
+        )
+        .await
+        .expect("create");
+        assert_eq!(created.kind, ContentKind::Sentence);
+        assert_eq!(created.text, "I like apples.");
+        assert_eq!(created.translation.as_deref(), Some("我喜欢苹果。"));
+        assert_eq!(created.meta.chunks.len(), 1);
+        assert_eq!(created.meta.chunks[0].text, "I like apples.");
+        assert_eq!(created.state, "unadded");
+
+        let duplicate = expect_err(
+            contents::create(
+                state,
+                sentence_payload("i like   apples", Some(collection_id)),
+            )
+            .await,
+        );
+        assert_eq!(duplicate.status, 409);
+        assert_eq!(duplicate.code.as_deref(), Some("duplicate_in_collection"));
+        assert!(duplicate.detail.contains("句子"));
+
+        let manual = contents::create(
+            state,
+            CreateContent {
+                text: "I like apples.".to_string(),
+                chunks: Some(vec!["I like".to_string(), "apples.".to_string()]),
+                chunk_translations: Some(vec![
+                    Some("我喜欢".to_string()),
+                    Some(" 苹果。 ".to_string()),
+                ]),
+                ..sentence_payload("I like apples.", None)
+            },
+        )
+        .await
+        .expect("manual");
+        assert_eq!(manual.meta.chunks[0].translation.as_deref(), Some("我喜欢"));
+        assert_eq!(manual.meta.chunks[1].translation.as_deref(), Some("苹果。"));
+
+        let missing =
+            expect_err(contents::create(state, sentence_payload("Hello.", Some(9999))).await);
+        assert_eq!(missing.status, 404);
+        assert_eq!(missing.detail, "集合不存在。");
+
+        let created_id = created.id;
+        let patched = contents::update(
+            state,
+            created_id,
+            json!({
+                "text": "  I love apples.  ",
+                "chunks": ["I love", "apples."],
+                "chunk_translations": ["我爱", "苹果。"]
+            }),
+        )
+        .await
+        .expect("update");
+        assert_eq!(patched.text, "I love apples.");
+        assert_eq!(patched.translation, None);
+        assert_eq!(patched.meta.chunks[0].translation.as_deref(), Some("我爱"));
+
+        let with_translation = contents::update(
+            state,
+            created_id,
+            json!({"translation": "我爱苹果。", "collection_id": null}),
+        )
+        .await
+        .expect("update");
+        assert_eq!(with_translation.translation.as_deref(), Some("我爱苹果。"));
+        assert_eq!(with_translation.collection_id, None);
+
+        let practised = contents::record_practice(
+            state,
+            created_id,
+            PracticeRequest {
+                accuracy: Some(0.8),
+                duration_seconds: Some(12.5),
+            },
+        )
+        .expect("practice");
+        assert_eq!(practised.practice_count, 1);
+        assert_eq!(practised.best_accuracy, Some(0.8));
+        let practised = contents::record_practice(
+            state,
+            created_id,
+            PracticeRequest {
+                accuracy: Some(0.5),
+                duration_seconds: None,
+            },
+        )
+        .expect("practice");
+        assert_eq!(practised.practice_count, 2);
+        assert_eq!(practised.best_accuracy, Some(0.8));
+
+        let bad_accuracy = expect_err(contents::record_practice(
+            state,
+            created_id,
+            PracticeRequest {
+                accuracy: Some(1.5),
+                duration_seconds: None,
+            },
+        ));
+        assert_eq!(bad_accuracy.status, 422);
+
+        contents::delete(state, created_id).expect("delete");
+        let missing = expect_err(contents::get(state, created_id));
+        assert_eq!(missing.status, 404);
+    }
+}

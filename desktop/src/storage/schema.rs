@@ -1,103 +1,210 @@
-use rusqlite::Connection;
+use std::collections::{HashMap, HashSet};
+use std::time::Duration as StdDuration;
+
+use rusqlite::{Connection, TransactionBehavior, params};
 
 use super::hash::text_hash;
-use super::{Storage, StorageError};
+use super::parse_json_list;
+use super::types::{
+    Chunk, ContentKind, ContentMeta, Unit, WordCollocation, WordExample, WordInflection,
+};
+use super::{Storage, StorageError, json_text};
 
 const SCHEMA_SQL: &str = include_str!("schema.sql");
 
-pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
-    let connection = storage.connect()?;
-    connection.execute_batch("PRAGMA journal_mode=WAL;")?;
-    connection.execute_batch(SCHEMA_SQL)?;
+const LEGACY_TABLES: [&str; 6] = [
+    "words",
+    "sentences",
+    "word_cards",
+    "sentence_cards",
+    "word_reviews",
+    "sentence_reviews",
+];
 
-    let collection_columns = table_columns(&connection, "collections")?;
+const KNOWN_TABLES: [&str; 10] = [
+    "collections",
+    "contents",
+    "reviews",
+    "cards",
+    "words",
+    "sentences",
+    "word_cards",
+    "sentence_cards",
+    "word_reviews",
+    "sentence_reviews",
+];
+
+pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
+    let mut connection = storage.connect()?;
+    if needs_migration(&connection)? {
+        backup_database(&connection, storage.database_path())?;
+    }
+    connection.execute_batch("PRAGMA journal_mode=WAL;")?;
+
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    ensure_content_card_columns(&transaction)?;
+    transaction.execute_batch(SCHEMA_SQL)?;
+
+    let collection_columns = table_columns(&transaction, "collections")?;
     if !collection_columns.iter().any(|column| column == "color") {
-        connection.execute_batch(
+        transaction.execute_batch(
             "ALTER TABLE collections ADD COLUMN color TEXT NOT NULL DEFAULT '#3d8bff'",
         )?;
     }
 
-    let sentence_columns = table_columns(&connection, "sentences")?;
-    if !sentence_columns
-        .iter()
-        .any(|column| column == "collection_id")
-    {
-        connection.execute_batch(
-            "ALTER TABLE sentences ADD COLUMN collection_id INTEGER \
-                 REFERENCES collections(id) ON DELETE SET NULL",
-        )?;
-    }
-    if !sentence_columns.iter().any(|column| column == "text_hash") {
-        connection
-            .execute_batch("ALTER TABLE sentences ADD COLUMN text_hash TEXT NOT NULL DEFAULT ''")?;
-    }
-
-    let word_columns = table_columns(&connection, "words")?;
-    if !word_columns
-        .iter()
-        .any(|column| column == "inflections_json")
-    {
-        connection.execute_batch(
-            "ALTER TABLE words ADD COLUMN inflections_json TEXT NOT NULL DEFAULT '[]'",
-        )?;
-    }
-    if !word_columns
-        .iter()
-        .any(|column| column == "collocations_json")
-    {
-        connection.execute_batch(
-            "ALTER TABLE words ADD COLUMN collocations_json TEXT NOT NULL DEFAULT '[]'",
-        )?;
-    }
-    if !word_columns.iter().any(|column| column == "generated_at") {
-        connection.execute_batch("ALTER TABLE words ADD COLUMN generated_at TEXT")?;
-    }
-    if !word_columns.iter().any(|column| column == "examples_json") {
-        connection.execute_batch(
-            "ALTER TABLE words ADD COLUMN examples_json TEXT NOT NULL DEFAULT '[]'",
-        )?;
-    }
-    if !word_columns.iter().any(|column| column == "kind") {
-        connection
-            .execute_batch("ALTER TABLE words ADD COLUMN kind TEXT NOT NULL DEFAULT 'word'")?;
-    }
-    if !word_columns.iter().any(|column| column == "collection_id") {
-        connection.execute_batch(
-            "ALTER TABLE words ADD COLUMN collection_id INTEGER \
-                 REFERENCES collections(id) ON DELETE SET NULL",
-        )?;
-    }
-    if !word_columns.iter().any(|column| column == "text_hash") {
-        connection
-            .execute_batch("ALTER TABLE words ADD COLUMN text_hash TEXT NOT NULL DEFAULT ''")?;
-    }
-    connection.execute_batch("DROP TABLE IF EXISTS word_occurrences")?;
-
-    for (table, source) in [("sentences", "text"), ("words", "display")] {
-        let rows = {
-            let sql = format!("SELECT id, {source} AS value FROM {table} WHERE text_hash = ''");
-            let mut statement = connection.prepare(&sql)?;
-            let mapped = statement.query_map([], |row| {
-                Ok((
-                    row.get::<_, i64>("id")?,
-                    row.get::<_, Option<String>>("value")?,
-                ))
-            })?;
-            mapped.collect::<Result<Vec<_>, _>>()?
-        };
-        for (id, value) in rows {
-            let digest = text_hash(value.as_deref().unwrap_or(""));
-            connection.execute(
-                &format!("UPDATE {table} SET text_hash = ? WHERE id = ?"),
-                (digest, id),
-            )?;
+    let content_columns = table_columns(&transaction, "contents")?;
+    for column in ["voice", "speed"] {
+        if content_columns.iter().any(|item| item == column) {
+            transaction.execute_batch(&format!("ALTER TABLE contents DROP COLUMN {column}"))?;
         }
-        connection.execute_batch(&format!(
-            "CREATE INDEX IF NOT EXISTS idx_{table}_text_hash ON {table}(text_hash)"
-        ))?;
     }
+
+    merge_existing_cards(&transaction)?;
+    migrate_legacy(&transaction)?;
+    backfill_content_text_hash(&transaction)?;
+    transaction.commit()?;
 
     let _ = connection.execute_batch("PRAGMA optimize;");
+    Ok(())
+}
+
+fn migration_backup_path(database_path: &std::path::Path) -> std::path::PathBuf {
+    let file_name = database_path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("dianwo.db");
+    database_path.with_file_name(format!("{file_name}.fbk"))
+}
+
+fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
+    let mut has_known_table = false;
+    for table in KNOWN_TABLES {
+        if table_exists(connection, table)? {
+            has_known_table = true;
+            break;
+        }
+    }
+    if !has_known_table {
+        return Ok(false);
+    }
+
+    for table in LEGACY_TABLES {
+        if table_exists(connection, table)? {
+            return Ok(true);
+        }
+    }
+    if table_exists(connection, "cards")? {
+        return Ok(true);
+    }
+    for table in ["collections", "contents", "reviews"] {
+        if !table_exists(connection, table)? {
+            return Ok(true);
+        }
+    }
+
+    let collection_columns = table_columns(connection, "collections")?;
+    if !collection_columns.iter().any(|column| column == "color") {
+        return Ok(true);
+    }
+
+    let content_columns = table_columns(connection, "contents")?;
+    for column in [
+        "card_json",
+        "due",
+        "state",
+        "reps",
+        "lapses",
+        "last_review",
+        "voice",
+        "speed",
+    ] {
+        let exists = content_columns.iter().any(|item| item == column);
+        if column == "voice" || column == "speed" {
+            if exists {
+                return Ok(true);
+            }
+        } else if !exists {
+            return Ok(true);
+        }
+    }
+
+    let empty_hash_count: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM contents WHERE text_hash = ''",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(empty_hash_count > 0)
+}
+
+fn backup_database(
+    connection: &Connection,
+    database_path: &std::path::Path,
+) -> Result<(), StorageError> {
+    let backup_path = migration_backup_path(database_path);
+    let temp_path = backup_path.with_file_name(format!(
+        "{}.tmp",
+        backup_path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("dianwo.db.fbk")
+    ));
+    if temp_path.exists() {
+        std::fs::remove_file(&temp_path)?;
+    }
+
+    {
+        let mut destination = Connection::open(&temp_path)?;
+        let backup = rusqlite::backup::Backup::new(connection, &mut destination)?;
+        backup.run_to_completion(100, StdDuration::from_millis(0), None)?;
+    }
+
+    if backup_path.exists() {
+        std::fs::remove_file(&backup_path)?;
+    }
+    std::fs::rename(&temp_path, &backup_path)?;
+    Ok(())
+}
+
+fn ensure_content_card_columns(connection: &Connection) -> Result<(), StorageError> {
+    if !table_exists(connection, "contents")? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, "contents")?;
+    let card_columns = [
+        ("card_json", "TEXT"),
+        ("due", "TEXT"),
+        ("state", "INTEGER"),
+        ("reps", "INTEGER NOT NULL DEFAULT 0"),
+        ("lapses", "INTEGER NOT NULL DEFAULT 0"),
+        ("last_review", "TEXT"),
+    ];
+    for (name, definition) in card_columns {
+        if !columns.iter().any(|column| column == name) {
+            connection.execute_batch(&format!(
+                "ALTER TABLE contents ADD COLUMN {name} {definition}"
+            ))?;
+        }
+    }
+    Ok(())
+}
+
+fn merge_existing_cards(connection: &Connection) -> Result<(), StorageError> {
+    if !table_exists(connection, "cards")? {
+        return Ok(());
+    }
+    connection.execute_batch(
+        r#"
+        UPDATE contents SET
+            card_json = (SELECT card_json FROM cards WHERE cards.content_id = contents.id),
+            due = (SELECT due FROM cards WHERE cards.content_id = contents.id),
+            state = (SELECT state FROM cards WHERE cards.content_id = contents.id),
+            reps = (SELECT reps FROM cards WHERE cards.content_id = contents.id),
+            lapses = (SELECT lapses FROM cards WHERE cards.content_id = contents.id),
+            last_review = (SELECT last_review FROM cards WHERE cards.content_id = contents.id)
+        WHERE EXISTS (SELECT 1 FROM cards WHERE cards.content_id = contents.id);
+        DROP TABLE cards;
+        "#,
+    )?;
     Ok(())
 }
 
@@ -110,12 +217,771 @@ pub(super) fn table_columns(
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
+fn table_exists(connection: &Connection, table: &str) -> Result<bool, StorageError> {
+    let count: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+        |row| row.get(0),
+    )?;
+    Ok(count > 0)
+}
+
+fn trim_option(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn select_expr(columns: &[String], name: &str, fallback: &str) -> String {
+    if columns.iter().any(|column| column == name) {
+        format!("{name} AS {name}")
+    } else {
+        format!("{fallback} AS {name}")
+    }
+}
+
+fn migrate_legacy(connection: &Connection) -> Result<(), StorageError> {
+    let has_legacy = LEGACY_TABLES
+        .iter()
+        .map(|table| table_exists(connection, table))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .any(|exists| exists);
+    if !has_legacy {
+        return Ok(());
+    }
+
+    let collection_ids = {
+        let mut statement = connection.prepare("SELECT id FROM collections")?;
+        let rows = statement.query_map([], |row| row.get::<_, i64>(0))?;
+        rows.collect::<Result<HashSet<_>, _>>()?
+    };
+
+    let mut word_map = HashMap::new();
+    let mut sentence_map = HashMap::new();
+    migrate_words(connection, &collection_ids, &mut word_map)?;
+    migrate_sentences(connection, &collection_ids, &mut sentence_map)?;
+    migrate_cards(connection, "word_cards", "word_id", &word_map)?;
+    migrate_cards(connection, "sentence_cards", "sentence_id", &sentence_map)?;
+    migrate_reviews(connection, "word_reviews", "word_id", &word_map)?;
+    migrate_reviews(connection, "sentence_reviews", "sentence_id", &sentence_map)?;
+
+    connection.execute_batch(
+        r#"
+        DROP TABLE IF EXISTS word_reviews;
+        DROP TABLE IF EXISTS sentence_reviews;
+        DROP TABLE IF EXISTS word_cards;
+        DROP TABLE IF EXISTS sentence_cards;
+        DROP TABLE IF EXISTS word_occurrences;
+        DROP TABLE IF EXISTS words;
+        DROP TABLE IF EXISTS sentences;
+        "#,
+    )?;
+    Ok(())
+}
+
+struct OldWord {
+    id: i64,
+    lemma: Option<String>,
+    display: Option<String>,
+    text_hash: Option<String>,
+    upos: Option<String>,
+    phonetic: Option<String>,
+    meaning: Option<String>,
+    inflections_json: Option<String>,
+    collocations_json: Option<String>,
+    examples_json: Option<String>,
+    generated_at: Option<String>,
+    collection_id: Option<i64>,
+    kind: Option<String>,
+    language: Option<String>,
+    created_at: Option<String>,
+    updated_at: Option<String>,
+}
+
+fn migrate_words(
+    connection: &Connection,
+    collection_ids: &HashSet<i64>,
+    mapping: &mut HashMap<i64, i64>,
+) -> Result<(), StorageError> {
+    if !table_exists(connection, "words")? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, "words")?;
+    let sql = format!(
+        "SELECT {} FROM words ORDER BY id ASC",
+        [
+            select_expr(&columns, "id", "0"),
+            select_expr(&columns, "lemma", "''"),
+            select_expr(&columns, "display", "''"),
+            select_expr(&columns, "text_hash", "''"),
+            select_expr(&columns, "upos", "NULL"),
+            select_expr(&columns, "phonetic", "NULL"),
+            select_expr(&columns, "meaning", "NULL"),
+            select_expr(&columns, "inflections_json", "'[]'"),
+            select_expr(&columns, "collocations_json", "'[]'"),
+            select_expr(&columns, "examples_json", "'[]'"),
+            select_expr(&columns, "generated_at", "NULL"),
+            select_expr(&columns, "collection_id", "NULL"),
+            select_expr(&columns, "kind", "'word'"),
+            select_expr(&columns, "language", "'en'"),
+            select_expr(&columns, "created_at", "''"),
+            select_expr(&columns, "updated_at", "''"),
+        ]
+        .join(", ")
+    );
+    let rows = {
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map([], |row| {
+            Ok(OldWord {
+                id: row.get("id")?,
+                lemma: row.get("lemma")?,
+                display: row.get("display")?,
+                text_hash: row.get("text_hash")?,
+                upos: row.get("upos")?,
+                phonetic: row.get("phonetic")?,
+                meaning: row.get("meaning")?,
+                inflections_json: row.get("inflections_json")?,
+                collocations_json: row.get("collocations_json")?,
+                examples_json: row.get("examples_json")?,
+                generated_at: row.get("generated_at")?,
+                collection_id: row.get("collection_id")?,
+                kind: row.get("kind")?,
+                language: row.get("language")?,
+                created_at: row.get("created_at")?,
+                updated_at: row.get("updated_at")?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+
+    for old in rows {
+        let display = old
+            .display
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_string();
+        if display.is_empty() {
+            continue;
+        }
+        let kind = match old.kind.as_deref() {
+            Some("phrase") => ContentKind::Phrase,
+            _ => ContentKind::Word,
+        };
+        let meta = ContentMeta {
+            language: trim_option(old.language).or_else(|| Some("en".to_string())),
+            phonetic: trim_option(old.phonetic),
+            upos: trim_option(old.upos),
+            generated_at: trim_option(old.generated_at),
+            inflections: parse_json_list::<WordInflection>(
+                old.inflections_json.as_deref().unwrap_or("[]"),
+            ),
+            collocations: parse_json_list::<WordCollocation>(
+                old.collocations_json.as_deref().unwrap_or("[]"),
+            ),
+            examples: parse_json_list::<WordExample>(old.examples_json.as_deref().unwrap_or("[]")),
+            ..Default::default()
+        };
+        let lemma = trim_option(old.lemma).unwrap_or_else(|| display.to_lowercase());
+        let hash = trim_option(old.text_hash).unwrap_or_else(|| text_hash(&display));
+        let translation = trim_option(old.meaning);
+        let collection_id = old.collection_id.filter(|id| collection_ids.contains(id));
+        let meta_json = json_text(&meta)?;
+        connection.execute(
+            r#"
+            INSERT INTO contents (
+                kind, collection_id, text, lemma, text_hash, translation,
+                practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+            "#,
+            params![
+                kind.as_str(),
+                collection_id,
+                &display,
+                &lemma,
+                &hash,
+                &translation,
+                &meta_json,
+                old.created_at.unwrap_or_default(),
+                old.updated_at.unwrap_or_default(),
+            ],
+        )?;
+        let new_id = connection.last_insert_rowid();
+        mapping.insert(old.id, new_id);
+    }
+    Ok(())
+}
+
+struct OldSentence {
+    id: i64,
+    text: Option<String>,
+    translation: Option<String>,
+    collection_id: Option<i64>,
+    chunks_json: Option<String>,
+    units_json: Option<String>,
+    practice_count: Option<i64>,
+    last_practiced_at: Option<String>,
+    best_accuracy: Option<f64>,
+    text_hash: Option<String>,
+    created_at: Option<String>,
+    updated_at: Option<String>,
+}
+
+fn migrate_sentences(
+    connection: &Connection,
+    collection_ids: &HashSet<i64>,
+    mapping: &mut HashMap<i64, i64>,
+) -> Result<(), StorageError> {
+    if !table_exists(connection, "sentences")? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, "sentences")?;
+    let sql = format!(
+        "SELECT {} FROM sentences ORDER BY id ASC",
+        [
+            select_expr(&columns, "id", "0"),
+            select_expr(&columns, "text", "''"),
+            select_expr(&columns, "translation", "NULL"),
+            select_expr(&columns, "collection_id", "NULL"),
+            select_expr(&columns, "chunks_json", "'[]'"),
+            select_expr(&columns, "units_json", "'[]'"),
+            select_expr(&columns, "practice_count", "0"),
+            select_expr(&columns, "last_practiced_at", "NULL"),
+            select_expr(&columns, "best_accuracy", "NULL"),
+            select_expr(&columns, "text_hash", "''"),
+            select_expr(&columns, "created_at", "''"),
+            select_expr(&columns, "updated_at", "''"),
+        ]
+        .join(", ")
+    );
+    let rows = {
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map([], |row| {
+            Ok(OldSentence {
+                id: row.get("id")?,
+                text: row.get("text")?,
+                translation: row.get("translation")?,
+                collection_id: row.get("collection_id")?,
+                chunks_json: row.get("chunks_json")?,
+                units_json: row.get("units_json")?,
+                practice_count: row.get("practice_count")?,
+                last_practiced_at: row.get("last_practiced_at")?,
+                best_accuracy: row.get("best_accuracy")?,
+                text_hash: row.get("text_hash")?,
+                created_at: row.get("created_at")?,
+                updated_at: row.get("updated_at")?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+
+    for old in rows {
+        let text = old
+            .text
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_string();
+        if text.is_empty() {
+            continue;
+        }
+        let meta = ContentMeta {
+            chunks: parse_json_list::<Chunk>(old.chunks_json.as_deref().unwrap_or("[]")),
+            units: parse_json_list::<Unit>(old.units_json.as_deref().unwrap_or("[]")),
+            ..Default::default()
+        };
+        let hash = trim_option(old.text_hash).unwrap_or_else(|| text_hash(&text));
+        let translation = trim_option(old.translation);
+        let collection_id = old.collection_id.filter(|id| collection_ids.contains(id));
+        let meta_json = json_text(&meta)?;
+        connection.execute(
+            r#"
+            INSERT INTO contents (
+                kind, collection_id, text, lemma, text_hash, translation,
+                practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
+            ) VALUES ('sentence', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+            "#,
+            params![
+                collection_id,
+                &text,
+                &hash,
+                &translation,
+                old.practice_count.unwrap_or(0),
+                &old.last_practiced_at,
+                old.best_accuracy,
+                &meta_json,
+                old.created_at.unwrap_or_default(),
+                old.updated_at.unwrap_or_default(),
+            ],
+        )?;
+        let new_id = connection.last_insert_rowid();
+        mapping.insert(old.id, new_id);
+    }
+    Ok(())
+}
+
+struct OldCard {
+    item_id: Option<i64>,
+    card_json: Option<String>,
+    due: Option<String>,
+    state: Option<i64>,
+    reps: Option<i64>,
+    lapses: Option<i64>,
+    last_review: Option<String>,
+}
+
+fn migrate_cards(
+    connection: &Connection,
+    source_table: &str,
+    id_column: &str,
+    mapping: &HashMap<i64, i64>,
+) -> Result<(), StorageError> {
+    if !table_exists(connection, source_table)? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, source_table)?;
+    let sql = format!(
+        "SELECT {} FROM {source_table} ORDER BY {id_column} ASC",
+        [
+            select_expr(&columns, id_column, "NULL"),
+            select_expr(&columns, "card_json", "'{}'"),
+            select_expr(&columns, "due", "''"),
+            select_expr(&columns, "state", "1"),
+            select_expr(&columns, "reps", "0"),
+            select_expr(&columns, "lapses", "0"),
+            select_expr(&columns, "last_review", "NULL"),
+        ]
+        .join(", ")
+    );
+    let rows = {
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map([], |row| {
+            Ok(OldCard {
+                item_id: row.get(id_column)?,
+                card_json: row.get("card_json")?,
+                due: row.get("due")?,
+                state: row.get("state")?,
+                reps: row.get("reps")?,
+                lapses: row.get("lapses")?,
+                last_review: row.get("last_review")?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    for row in rows {
+        let Some(new_id) = row.item_id.and_then(|id| mapping.get(&id).copied()) else {
+            continue;
+        };
+        connection.execute(
+            "UPDATE contents SET
+                card_json = ?, due = ?, state = ?, reps = ?, lapses = ?, last_review = ?
+             WHERE id = ?",
+            params![
+                row.card_json.unwrap_or_else(|| "{}".to_string()),
+                row.due.unwrap_or_default(),
+                row.state.unwrap_or(1),
+                row.reps.unwrap_or(0),
+                row.lapses.unwrap_or(0),
+                row.last_review,
+                new_id,
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+struct OldReview {
+    item_id: Option<i64>,
+    rating: Option<i64>,
+    review_json: Option<String>,
+    reviewed_at: Option<String>,
+}
+
+fn migrate_reviews(
+    connection: &Connection,
+    source_table: &str,
+    id_column: &str,
+    mapping: &HashMap<i64, i64>,
+) -> Result<(), StorageError> {
+    if !table_exists(connection, source_table)? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, source_table)?;
+    let order = if columns.iter().any(|column| column == "id") {
+        "ORDER BY id ASC"
+    } else {
+        "ORDER BY reviewed_at ASC"
+    };
+    let sql = format!(
+        "SELECT {} FROM {source_table} {order}",
+        [
+            select_expr(&columns, id_column, "NULL"),
+            select_expr(&columns, "rating", "0"),
+            select_expr(&columns, "review_json", "'{}'"),
+            select_expr(&columns, "reviewed_at", "''"),
+        ]
+        .join(", ")
+    );
+    let rows = {
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map([], |row| {
+            Ok(OldReview {
+                item_id: row.get(id_column)?,
+                rating: row.get("rating").ok(),
+                review_json: row.get("review_json")?,
+                reviewed_at: row.get("reviewed_at")?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    for row in rows {
+        let Some(new_id) = row.item_id.and_then(|id| mapping.get(&id).copied()) else {
+            continue;
+        };
+        connection.execute(
+            "INSERT INTO reviews (content_id, rating, review_json, reviewed_at) VALUES (?, ?, ?, ?)",
+            params![
+                new_id,
+                row.rating.unwrap_or(0),
+                row.review_json.unwrap_or_else(|| "{}".to_string()),
+                row.reviewed_at.unwrap_or_default(),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+fn backfill_content_text_hash(connection: &Connection) -> Result<(), StorageError> {
+    let rows = {
+        let mut statement =
+            connection.prepare("SELECT id, text FROM contents WHERE text_hash = ''")?;
+        let rows = statement.query_map([], |row| {
+            Ok((row.get::<_, i64>("id")?, row.get::<_, String>("text")?))
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    for (id, text) in rows {
+        connection.execute(
+            "UPDATE contents SET text_hash = ? WHERE id = ?",
+            (text_hash(&text), id),
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn initialise_migrates_old_sentence_table() {
+    fn initialises_merged_schema_and_backfills_hash() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("initialise");
+        assert!(!migration_backup_path(&database).exists());
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute(
+                    "INSERT INTO contents (kind, text, text_hash, created_at, updated_at) \
+                     VALUES ('sentence', 'Hello there.', '', 'now', 'now')",
+                    [],
+                )
+                .expect("insert content");
+        }
+        let reinitialised = Storage::new(database.clone());
+        reinitialised.initialize().expect("initialise again");
+        let connection = Connection::open(&database).expect("open");
+        let hash: String = connection
+            .query_row("SELECT text_hash FROM contents LIMIT 1", [], |row| {
+                row.get(0)
+            })
+            .expect("content hash");
+        assert_eq!(hash, text_hash("Hello there."));
+    }
+
+    #[test]
+    fn drops_voice_column_from_existing_contents() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("initialise");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch("ALTER TABLE contents ADD COLUMN voice TEXT")
+                .expect("add voice column");
+            connection
+                .execute_batch("ALTER TABLE contents ADD COLUMN speed REAL DEFAULT 1.0")
+                .expect("add speed column");
+        }
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("initialise again");
+        let connection = Connection::open(&database).expect("open");
+        let columns = table_columns(&connection, "contents").expect("columns");
+        assert!(!columns.iter().any(|column| column == "voice"));
+        assert!(!columns.iter().any(|column| column == "speed"));
+    }
+
+    #[test]
+    fn merges_existing_cards_table_into_contents() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("initialise");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch(
+                    r#"
+                    CREATE TABLE cards (
+                        content_id INTEGER PRIMARY KEY REFERENCES contents(id) ON DELETE CASCADE,
+                        card_json TEXT NOT NULL DEFAULT '{}',
+                        due TEXT NOT NULL,
+                        state INTEGER NOT NULL,
+                        reps INTEGER NOT NULL DEFAULT 0,
+                        lapses INTEGER NOT NULL DEFAULT 0,
+                        last_review TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    INSERT INTO contents (kind, text, text_hash, created_at, updated_at)
+                    VALUES ('word', 'apple', 'hash', 'now', 'now');
+                    INSERT INTO cards (content_id, card_json, due, state, reps, lapses, last_review, created_at, updated_at)
+                    VALUES (1, '{"card_id":1}', '2026-01-01T00:00:00+00:00', 2, 4, 2, '2025-12-01T00:00:00+00:00', 'now', 'now');
+                    "#,
+                )
+                .expect("intermediate schema");
+        }
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("merge cards");
+        let backup_path = migration_backup_path(&database);
+        assert!(backup_path.exists());
+        {
+            let backup = Connection::open(&backup_path).expect("open backup");
+            assert!(table_exists(&backup, "cards").expect("backup cards"));
+            let count: i64 = backup
+                .query_row("SELECT COUNT(*) FROM cards", [], |row| row.get(0))
+                .expect("backup card count");
+            assert_eq!(count, 1);
+        }
+        let connection = Connection::open(&database).expect("open");
+        assert!(!table_exists(&connection, "cards").expect("exists"));
+        let row = connection
+            .query_row(
+                "SELECT card_json, due, state, reps, lapses, last_review FROM contents WHERE id = 1",
+                [],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, i64>(4)?,
+                        row.get::<_, Option<String>>(5)?,
+                    ))
+                },
+            )
+            .expect("merged content");
+        assert_eq!(row.0, "{\"card_id\":1}");
+        assert_eq!(row.1, "2026-01-01T00:00:00+00:00");
+        assert_eq!(row.2, 2);
+        assert_eq!(row.3, 4);
+        assert_eq!(row.4, 2);
+        assert_eq!(row.5.as_deref(), Some("2025-12-01T00:00:00+00:00"));
+    }
+
+    #[test]
+    fn migrates_legacy_words_sentences_cards_and_reviews() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch(
+                    r#"
+                    CREATE TABLE collections (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE words (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        lemma TEXT NOT NULL,
+                        display TEXT NOT NULL,
+                        text_hash TEXT NOT NULL DEFAULT '',
+                        upos TEXT,
+                        phonetic TEXT,
+                        meaning TEXT,
+                        inflections_json TEXT NOT NULL DEFAULT '[]',
+                        collocations_json TEXT NOT NULL DEFAULT '[]',
+                        examples_json TEXT NOT NULL DEFAULT '[]',
+                        generated_at TEXT,
+                        collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
+                        kind TEXT NOT NULL DEFAULT 'word',
+                        language TEXT NOT NULL DEFAULT 'en',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        UNIQUE(lemma, language)
+                    );
+                    CREATE TABLE sentences (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        text TEXT NOT NULL,
+                        text_hash TEXT NOT NULL DEFAULT '',
+                        translation TEXT,
+                        voice TEXT,
+                        speed REAL NOT NULL DEFAULT 1.0,
+                        collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
+                        chunks_json TEXT NOT NULL,
+                        units_json TEXT NOT NULL,
+                        practice_count INTEGER NOT NULL DEFAULT 0,
+                        last_practiced_at TEXT,
+                        best_accuracy REAL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE word_cards (
+                        word_id INTEGER PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
+                        card_json TEXT NOT NULL,
+                        due TEXT NOT NULL,
+                        state INTEGER NOT NULL,
+                        reps INTEGER NOT NULL DEFAULT 0,
+                        lapses INTEGER NOT NULL DEFAULT 0,
+                        last_review TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE sentence_cards (
+                        sentence_id INTEGER PRIMARY KEY REFERENCES sentences(id) ON DELETE CASCADE,
+                        card_json TEXT NOT NULL,
+                        due TEXT NOT NULL,
+                        state INTEGER NOT NULL,
+                        reps INTEGER NOT NULL DEFAULT 0,
+                        lapses INTEGER NOT NULL DEFAULT 0,
+                        last_review TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE word_reviews (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        word_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+                        rating INTEGER NOT NULL,
+                        review_json TEXT NOT NULL,
+                        reviewed_at TEXT NOT NULL
+                    );
+                    CREATE TABLE sentence_reviews (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        sentence_id INTEGER NOT NULL REFERENCES sentences(id) ON DELETE CASCADE,
+                        rating INTEGER NOT NULL,
+                        review_json TEXT NOT NULL,
+                        reviewed_at TEXT NOT NULL
+                    );
+                    INSERT INTO collections (name, created_at, updated_at) VALUES ('Deck', 'c1', 'u1');
+                    INSERT INTO words (lemma, display, text_hash, meaning, phonetic, kind, created_at, updated_at)
+                    VALUES ('apple', 'apple', '', '苹果', '/ˈæpəl/', 'word', 'c-word', 'u-word');
+                    INSERT INTO sentences (text, translation, voice, speed, chunks_json, units_json, practice_count, created_at, updated_at)
+                    VALUES ('I like apples.', '我喜欢苹果。', 'af_heart', 1.2, '[{"index":0,"text":"I like","translation":null,"role":"main","role_label":"主干","start_char":0,"end_char":6}]', '[]', 2, 'c-sentence', 'u-sentence');
+                    INSERT INTO word_cards (word_id, card_json, due, state, reps, lapses, last_review, created_at, updated_at)
+                    VALUES (1, '{"card_id":1}', '2026-01-01T00:00:00+00:00', 2, 3, 1, '2025-12-01T00:00:00+00:00', 'c-card', 'u-card');
+                    INSERT INTO sentence_cards (sentence_id, card_json, due, state, reps, lapses, last_review, created_at, updated_at)
+                    VALUES (1, '{"card_id":2}', '2026-01-02T00:00:00+00:00', 1, 0, 0, NULL, 'c-scard', 'u-scard');
+                    INSERT INTO word_reviews (word_id, rating, review_json, reviewed_at) VALUES (1, 3, '{}', '2025-12-01T00:00:00+00:00');
+                    INSERT INTO sentence_reviews (sentence_id, rating, review_json, reviewed_at) VALUES (1, 4, '{}', '2025-12-02T00:00:00+00:00');
+                    "#,
+                )
+                .expect("legacy schema");
+        }
+
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("migrate");
+        let backup_path = migration_backup_path(&database);
+        assert!(backup_path.exists());
+        {
+            let backup = Connection::open(&backup_path).expect("open backup");
+            let word_count: i64 = backup
+                .query_row("SELECT COUNT(*) FROM words", [], |row| row.get(0))
+                .expect("backup words");
+            assert_eq!(word_count, 1);
+            assert!(!table_exists(&backup, "contents").expect("backup contents"));
+        }
+        let connection = Connection::open(&database).expect("open");
+
+        let mut statement = connection
+            .prepare("SELECT id, kind, text, lemma, translation, practice_count, meta FROM contents ORDER BY id")
+            .expect("prepare contents");
+        let rows = statement
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>("id")?,
+                    row.get::<_, String>("kind")?,
+                    row.get::<_, String>("text")?,
+                    row.get::<_, Option<String>>("lemma")?,
+                    row.get::<_, Option<String>>("translation")?,
+                    row.get::<_, i64>("practice_count")?,
+                    row.get::<_, String>("meta")?,
+                ))
+            })
+            .expect("query contents")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(rows.len(), 2);
+        let word = &rows[0];
+        assert_eq!(word.1, "word");
+        assert_eq!(word.2, "apple");
+        assert_eq!(word.3.as_deref(), Some("apple"));
+        assert_eq!(word.4.as_deref(), Some("苹果"));
+        assert_eq!(word.5, 0);
+        let word_meta: ContentMeta = serde_json::from_str(&word.6).expect("word meta");
+        assert_eq!(word_meta.phonetic.as_deref(), Some("/ˈæpəl/"));
+        assert_eq!(word_meta.language.as_deref(), Some("en"));
+
+        let sentence = &rows[1];
+        assert_eq!(sentence.1, "sentence");
+        assert_eq!(sentence.2, "I like apples.");
+        assert_eq!(sentence.4.as_deref(), Some("我喜欢苹果。"));
+        assert_eq!(sentence.5, 2);
+        let sentence_meta: ContentMeta = serde_json::from_str(&sentence.6).expect("sentence meta");
+        assert_eq!(sentence_meta.chunks.len(), 1);
+        assert_eq!(sentence_meta.chunks[0].text, "I like");
+
+        let cards: Vec<(i64, i64, i64, i64)> = connection
+            .prepare(
+                "SELECT id, state, reps, lapses FROM contents WHERE due IS NOT NULL ORDER BY id",
+            )
+            .expect("prepare cards")
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .expect("query cards")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("cards");
+        assert_eq!(cards, vec![(1, 2, 3, 1), (2, 1, 0, 0)]);
+
+        let review_count: i64 = connection
+            .query_row("SELECT COUNT(*) FROM reviews", [], |row| row.get(0))
+            .expect("reviews");
+        assert_eq!(review_count, 2);
+
+        for table in LEGACY_TABLES {
+            assert!(
+                !table_exists(&connection, table).expect("exists"),
+                "{table} should be dropped"
+            );
+        }
+        assert!(!table_exists(&connection, "cards").expect("exists"));
+        let collection_color: String = connection
+            .query_row("SELECT color FROM collections WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .expect("collection color");
+        assert_eq!(collection_color, "#3d8bff");
+    }
+
+    #[test]
+    fn failed_migration_rolls_back_and_keeps_backup() {
         let dir = tempfile::tempdir().expect("temp dir");
         let database = dir.path().join("dianwo.db");
         {
@@ -132,71 +998,42 @@ mod tests {
                     CREATE TABLE sentences (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         text TEXT NOT NULL,
-                        translation TEXT,
-                        voice TEXT,
-                        speed REAL NOT NULL DEFAULT 1.0,
-                        chunks_json TEXT NOT NULL,
-                        units_json TEXT NOT NULL,
-                        practice_count INTEGER NOT NULL DEFAULT 0,
-                        last_practiced_at TEXT,
-                        best_accuracy REAL,
+                        text_hash TEXT NOT NULL DEFAULT '',
+                        collection_id INTEGER,
+                        chunks_json TEXT NOT NULL DEFAULT '[]',
+                        units_json TEXT NOT NULL DEFAULT '[]',
                         created_at TEXT NOT NULL,
                         updated_at TEXT NOT NULL
                     );
+                    INSERT INTO collections (name, created_at, updated_at) VALUES ('Deck', 'c1', 'u1');
+                    INSERT INTO sentences (text, collection_id, chunks_json, units_json, created_at, updated_at)
+                    VALUES ('Duplicate sentence.', 1, '[]', '[]', 'now', 'now');
+                    INSERT INTO sentences (text, collection_id, chunks_json, units_json, created_at, updated_at)
+                    VALUES ('Duplicate sentence.', 1, '[]', '[]', 'now', 'now');
                     "#,
                 )
-                .expect("old schema");
+                .expect("duplicate legacy schema");
         }
-        let storage = Storage::new(database.clone());
-        storage.initialize().expect("initialise");
-        let connection = Connection::open(&database).expect("open");
-        let columns = table_columns(&connection, "sentences").expect("columns");
-        let collection_columns = table_columns(&connection, "collections").expect("columns");
-        assert!(columns.iter().any(|value| value == "collection_id"));
-        assert!(columns.iter().any(|value| value == "text_hash"));
-        assert!(collection_columns.iter().any(|value| value == "color"));
-    }
 
-    #[test]
-    fn text_hash_backfills_existing_rows() {
-        let dir = tempfile::tempdir().expect("temp dir");
-        let database = dir.path().join("dianwo.db");
         let storage = Storage::new(database.clone());
-        storage.initialize().expect("initialise");
+        assert!(storage.initialize().is_err());
+
+        let backup_path = migration_backup_path(&database);
+        assert!(backup_path.exists());
         {
-            let connection = Connection::open(&database).expect("open");
-            connection
-                .execute(
-                    "INSERT INTO sentences (text, translation, voice, speed, chunks_json, units_json, \
-                     created_at, updated_at) VALUES ('Hello there.', NULL, NULL, 1.0, '[]', '[]', \
-                     'now', 'now')",
-                    [],
-                )
-                .expect("insert sentence");
-            connection
-                .execute(
-                    "INSERT INTO words (lemma, display, created_at, updated_at) \
-                     VALUES ('look forward to', 'look forward to', 'now', 'now')",
-                    [],
-                )
-                .expect("insert word");
-            connection
-                .execute("UPDATE sentences SET text_hash = ''", [])
-                .expect("clear sentence hash");
-            connection
-                .execute("UPDATE words SET text_hash = ''", [])
-                .expect("clear word hash");
+            let backup = Connection::open(&backup_path).expect("open backup");
+            let count: i64 = backup
+                .query_row("SELECT COUNT(*) FROM sentences", [], |row| row.get(0))
+                .expect("backup sentences");
+            assert_eq!(count, 2);
         }
-        let reinitialised = Storage::new(database.clone());
-        reinitialised.initialize().expect("initialise again");
+
         let connection = Connection::open(&database).expect("open");
-        let sentence_hash: String = connection
-            .query_row("SELECT text_hash FROM sentences", [], |row| row.get(0))
-            .expect("sentence hash");
-        let word_hash: String = connection
-            .query_row("SELECT text_hash FROM words", [], |row| row.get(0))
-            .expect("word hash");
-        assert_eq!(sentence_hash, text_hash("Hello there."));
-        assert_eq!(word_hash, text_hash("look forward to"));
+        assert!(table_exists(&connection, "sentences").expect("sentences"));
+        let sentence_count: i64 = connection
+            .query_row("SELECT COUNT(*) FROM sentences", [], |row| row.get(0))
+            .expect("sentence count");
+        assert_eq!(sentence_count, 2);
+        assert!(!table_exists(&connection, "contents").expect("contents"));
     }
 }

@@ -34,50 +34,45 @@ pub(super) fn create_sentence(
     storage: &Storage,
     text: &str,
     collection_id: Option<i64>,
-) -> Sentence {
+) -> Content {
+    let meta = ContentMeta {
+        chunks: vec![chunk()],
+        units: vec![unit()],
+        ..Default::default()
+    };
     storage
-        .create_sentence(NewSentence {
+        .create_content(NewContent {
+            kind: ContentKind::Sentence,
             text,
             translation: None,
-            voice: None,
-            speed: 1.0,
-            chunks: &[chunk()],
-            units: &[unit()],
             collection_id,
+            meta: &meta,
         })
         .expect("create sentence")
 }
 
-pub(super) fn new_word<'a>(
-    text: &'a str,
-    collection_id: Option<i64>,
-    kind: &'a str,
-) -> NewWord<'a> {
-    NewWord {
-        text,
-        phonetic: None,
-        meaning: None,
-        inflections: None,
-        collocations: None,
-        examples: None,
-        generated_at: None,
-        collection_id,
-        kind,
-    }
-}
-
-pub(super) fn create_word(storage: &Storage, text: &str, collection_id: Option<i64>) -> Word {
+pub(super) fn create_word(storage: &Storage, text: &str, collection_id: Option<i64>) -> Content {
     storage
-        .create_word(new_word(text, collection_id, "word"))
+        .create_content(NewContent {
+            kind: ContentKind::Word,
+            text,
+            translation: None,
+            collection_id,
+            meta: &ContentMeta::default(),
+        })
         .expect("create word")
-        .expect("record")
 }
 
-pub(super) fn create_phrase(storage: &Storage, text: &str, collection_id: Option<i64>) -> Word {
+pub(super) fn create_phrase(storage: &Storage, text: &str, collection_id: Option<i64>) -> Content {
     storage
-        .create_word(new_word(text, collection_id, "phrase"))
+        .create_content(NewContent {
+            kind: ContentKind::Phrase,
+            text,
+            translation: None,
+            collection_id,
+            meta: &ContentMeta::default(),
+        })
         .expect("create phrase")
-        .expect("record")
 }
 
 pub(super) fn create_collection(storage: &Storage, name: &str) -> Collection {
