@@ -14,7 +14,9 @@ import {
 } from '@dianwo/ui'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HoverPopover } from '@/components/HoverPopover'
+import { PronunciationButton } from '@/components/PronunciationButton'
 import { useGoBack } from '@/hooks/useGoBack'
+import { usePlayText } from '@/hooks/usePlayText'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type { Chunk, Sentence, Word, WordState } from '@/types'
@@ -42,6 +44,11 @@ const SentenceDetailPage: React.FC = () => {
   const sentenceId = Number(id)
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const {
+    play,
+    loading: audioLoading,
+    ttsReady,
+  } = usePlayText()
 
   const sentenceQuery = useQuery({
     queryKey: ['sentence', sentenceId],
@@ -229,6 +236,7 @@ const SentenceDetailPage: React.FC = () => {
       <section className={s.Hero}>
         <div className={s.SentenceLine}>
           <h1>{sentence.text}</h1>
+          <PronunciationButton text={sentence.text} />
           <span className={cx(s.State, s[`State_${sentence.state}`])}>
             {stateLabel(sentence.state, t)}
           </span>
@@ -297,6 +305,9 @@ const SentenceDetailPage: React.FC = () => {
                       done={added}
                       onAction={() => openChunkDraft(chunk)}
                       onView={viewPath ? () => navigate(viewPath) : undefined}
+                      onPlay={() => play(chunkText)}
+                      playDisabled={!ttsReady}
+                      playLoading={audioLoading}
                     >
                       <span>{chunk.text}</span>
                     </HoverPopover>

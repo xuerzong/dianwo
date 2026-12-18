@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { CheckIcon, MenuIcon, PlusIcon } from 'lucide-react'
+import { CheckIcon, LoaderCircle, MenuIcon, PlusIcon, Volume2 } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@dianwo/ui'
 import { useTranslate } from '@/services/i18n'
+import { cx } from '@/utils'
 import s from './index.module.less'
 
 interface HoverPopoverProps {
@@ -17,6 +18,9 @@ interface HoverPopoverProps {
   block?: boolean
   viewLabel?: string
   onView?: () => void
+  onPlay?: () => void
+  playDisabled?: boolean
+  playLoading?: boolean
 }
 
 export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> = ({
@@ -27,6 +31,9 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
   block = false,
   viewLabel,
   onView,
+  onPlay,
+  playDisabled = false,
+  playLoading = false,
   children,
 }) => {
   const t = useTranslate()
@@ -58,6 +65,8 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
     onBlur: hide,
   }
 
+  const playItemDisabled = playDisabled || playLoading
+
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       {block ? (
@@ -79,6 +88,22 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
         onBlur={hide}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
+        {onPlay && (
+          <DropdownMenuItem
+            className={cx(playItemDisabled && s.DisabledItem)}
+            disabled={playItemDisabled}
+            onSelect={(event) => {
+              event.preventDefault()
+              if (playItemDisabled) {
+                return
+              }
+              onPlay()
+            }}
+          >
+            {playLoading ? <LoaderCircle className={s.Spin} /> : <Volume2 />}
+            {t('common.playAudio')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           variant={done ? 'success' : 'default'}
           onSelect={() => {

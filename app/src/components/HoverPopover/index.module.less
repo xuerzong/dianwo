@@ -21,3 +21,18 @@
     color: rgb(var(--color-primary-600));
   }
 }
+
+.DisabledItem {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.Spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
