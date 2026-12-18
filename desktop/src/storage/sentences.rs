@@ -92,6 +92,36 @@ impl Storage {
         }
     }
 
+    pub fn find_sentence_by_text(&self, text: &str) -> Result<Option<Sentence>, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let sql = format!("{SENTENCE_SELECT} WHERE s.text_hash = ? ORDER BY s.id ASC LIMIT 1");
+        let mut statement = connection.prepare(&sql)?;
+        let mut rows = statement.query_map([text_hash(text)], sentence_from_row)?;
+        match rows.next() {
+            Some(row) => Ok(Some(row?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn find_sentence_by_text_in_collection(
+        &self,
+        text: &str,
+        collection_id: i64,
+    ) -> Result<Option<Sentence>, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let sql = format!(
+            "{SENTENCE_SELECT} WHERE s.text_hash = ? AND s.collection_id = ? ORDER BY s.id ASC LIMIT 1"
+        );
+        let mut statement = connection.prepare(&sql)?;
+        let mut rows = statement.query_map((text_hash(text), collection_id), sentence_from_row)?;
+        match rows.next() {
+            Some(row) => Ok(Some(row?)),
+            None => Ok(None),
+        }
+    }
+
     pub fn sentence_exists_in_collection(
         &self,
         text: &str,

@@ -111,6 +111,21 @@ impl Storage {
         Ok(Some(word))
     }
 
+    pub fn get_word_by_text(&self, text: &str) -> Result<Option<Word>, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let identity = text_hash(text);
+        let sql = format!("{WORD_SELECT} WHERE w.text_hash = ? AND w.language = 'en' LIMIT 1");
+        let mut statement = connection.prepare(&sql)?;
+        let mut rows = statement.query_map([identity], word_from_row)?;
+        let mut word = match rows.next() {
+            Some(row) => row?,
+            None => return Ok(None),
+        };
+        word.reviews = Some(Self::load_word_reviews(&connection, word.id)?);
+        Ok(Some(word))
+    }
+
     pub fn create_word(&self, new: NewWord<'_>) -> Result<Option<Word>, StorageError> {
         self.initialize()?;
         let display = new.text.trim();

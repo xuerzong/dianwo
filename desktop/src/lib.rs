@@ -1,8 +1,11 @@
 mod chunker;
+mod cli;
 mod commands;
 mod config;
 mod error;
+mod importer;
 mod json_fields;
+mod mcp;
 mod models;
 mod services;
 mod state;
@@ -10,6 +13,10 @@ mod storage;
 mod tts;
 mod util;
 mod validate;
+
+pub fn try_run_cli() -> Option<i32> {
+    cli::try_run()
+}
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

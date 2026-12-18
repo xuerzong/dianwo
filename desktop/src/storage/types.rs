@@ -79,7 +79,7 @@ pub struct WordCollocation {
     pub meaning: Option<String>,
     #[serde(default)]
     pub example: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "exampleTranslation")]
     pub example_translation: Option<String>,
     #[serde(default)]
     pub examples: Vec<WordExample>,
