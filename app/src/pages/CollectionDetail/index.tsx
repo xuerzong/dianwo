@@ -164,7 +164,7 @@ const CollectionDetailPage: React.FC = () => {
             {t('common.back')}
           </Button>
           <span className={s.Dot} style={{ backgroundColor: collection.color }} />
-          <div>
+          <div className={s.TitleRow}>
             <h1 className={s.Title}>{collection.name}</h1>
             <p className={s.Subtitle}>
               {t('collections.counts', {
