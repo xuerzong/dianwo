@@ -1,5 +1,6 @@
 use serde_json::{Map, Value, json};
 
+use crate::deeplink;
 use crate::importer::{
     find_collection_id, import_sentences, import_words, parse_sentence_value, parse_word_value,
 };
@@ -86,7 +87,7 @@ impl McpServer {
                         "title": "Dianwo 英语",
                         "version": env!("CARGO_PKG_VERSION")
                     },
-                    "instructions": "Dianwo 英语本地词库 MCP 服务。可以调用 import_words、import_phrases、import_sentences 导入单词、短语和句子到桌面应用数据库，也可以读取单词、句子和集合。"
+                    "instructions": "Dianwo 英语本地词库 MCP 服务。可以调用 import_words、import_phrases、import_sentences 导入单词、短语和句子到桌面应用数据库，也可以读取单词、句子和集合，或通过 open_dianwo 打开桌面应用并跳转到指定页面。"
                 }))
             }
             "ping" => Some(json!({})),
@@ -140,6 +141,7 @@ impl McpServer {
             "list_sentences" => Ok(tool_result(tool_list_sentences(&self.state, &arguments))),
             "get_sentence" => Ok(tool_result(tool_get_sentence(&self.state, &arguments))),
             "list_collections" => Ok(tool_result(tool_list_collections(&self.state))),
+            "open_dianwo" => Ok(tool_result(tool_open_dianwo(&arguments))),
             other => Err(format!("未知工具：{other}")),
         }
     }
@@ -364,6 +366,19 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {}
             }
+        },
+        {
+            "name": "open_dianwo",
+            "description": "打开 Dianwo 英语桌面应用，并通过 deep link 跳转到指定页面。",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "route": {
+                        "type": "string",
+                        "description": "页面路径，例如 /、/collections、/collections/1、/words/1、/sentences/1、/review、/spell；也支持直接传 dianwo:// URL。默认 /"
+                    }
+                }
+            }
         }
     ])
 }
@@ -563,6 +578,16 @@ fn tool_list_collections(state: &AppState) -> Result<Value, String> {
     serde_json::to_value(listed).map_err(|error| error.to_string())
 }
 
+fn tool_open_dianwo(args: &Value) -> Result<Value, String> {
+    let map = args_object(args)?;
+    let target = optional_string(map, "route")?
+        .or(optional_string(map, "path")?)
+        .or(optional_string(map, "url")?)
+        .unwrap_or_else(|| "/".to_string());
+    let url = deeplink::open_target(&target)?;
+    Ok(json!({ "opened": true, "url": url }))
+}
+
 fn result_response(id: Value, result: Value) -> Value {
     json!({
         "jsonrpc": "2.0",
@@ -648,6 +673,7 @@ mod tests {
         assert!(names.contains(&"import_phrases"));
         assert!(names.contains(&"import_sentences"));
         assert!(names.contains(&"list_words"));
+        assert!(names.contains(&"open_dianwo"));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -709,5 +735,13 @@ mod tests {
         )
         .expect("resource json");
         assert_eq!(resource.as_array().map(Vec::len), Some(2));
+
+        let response = server
+            .handle_line(
+                r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"open_dianwo","arguments":{"route":"/unknown"}}}"#,
+            )
+            .await
+            .expect("response");
+        assert_eq!(response["result"]["isError"], true);
     }
 }

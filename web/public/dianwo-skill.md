@@ -145,6 +145,19 @@ dianwo import sentences sentences.tsv --format tsv --collection 口语
 导入结果默认输出中文摘要；加 `--json` 可输出机器可读的 JSON 报告。
 同一集合中已存在的单词、短语或句子会跳过，已存在的条目在提供新字段时会更新。
 
+## Deep Link
+
+桌面应用注册了 `dianwo://` 协议，可用于直接打开指定页面：
+
+- `dianwo://home` → 首页
+- `dianwo://collections` → 集合列表
+- `dianwo://collections/<id>` → 集合详情
+- `dianwo://words/new`、`dianwo://words/<id>`、`dianwo://words/<id>/edit` → 单词页面
+- `dianwo://sentences/new`、`dianwo://sentences/<id>`、`dianwo://sentences/<id>/edit` → 句子页面
+- `dianwo://practice/<id>` → 句子练习
+- `dianwo://review` → 复习
+- `dianwo://spell` → 拼写练习
+
 ## MCP 服务
 
 Dianwo 内置基于 stdio 的 MCP 服务，不需要额外安装独立的 CLI 或服务端：
@@ -204,6 +217,15 @@ OpenCode V2 的项目配置示例（`opencode.json` 或 `.opencode/opencode.json
 - `list_sentences`：列出句子
 - `get_sentence`：按 ID 获取句子
 - `list_collections`：列出集合
+- `open_dianwo`：打开 Dianwo 桌面应用并跳转到指定页面，参数 `route` 支持
+  `/`、`/collections`、`/collections/<id>`、`/words/<id>`、`/sentences/<id>`、`/review`、`/spell` 等路径，也支持直接传 `dianwo://` URL
+
+CLI 也可以直接打开指定页面：
+
+```bash
+dianwo open /review
+dianwo open dianwo://collections/1
+```
 
 可用资源：
 

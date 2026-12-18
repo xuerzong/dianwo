@@ -8,6 +8,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { Tooltip, TooltipProvider } from '@dianwo/ui'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { useDeepLink } from '@/hooks/useDeepLink'
 import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
 import { GithubIcon } from '@/components/GithubIcon'
@@ -30,6 +31,7 @@ export const AppShell: React.FC = () => {
   const t = useTranslate()
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
+  useDeepLink()
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
     defaultValue: false,
   })

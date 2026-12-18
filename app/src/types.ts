@@ -127,6 +127,11 @@ export interface HealthResponse {
   tts_loaded: boolean
 }
 
+export interface DeepLinkPayload {
+  urls: string[]
+  route: string | null
+}
+
 export interface BackendInfo {
   dataDir: string
   modelDir: string

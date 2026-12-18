@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::chunker::ChunkerService;
 use crate::config::{AppConfig, default_app_data_dir};
+use crate::deeplink;
 use crate::importer::{
     ImportReport, SentenceImportItem, WordImportItem, import_sentences, import_words,
     parse_sentence_source, parse_word_source,
@@ -89,7 +90,7 @@ fn root_help() -> String {
     let executable = env::args().next().unwrap_or_else(|| "dianwo".to_string());
     format!(
         "Dianwo 英语 CLI\n\n\
-用法:\n  {executable} import words <文件|-> [选项]\n  {executable} import phrases <文件|-> [选项]\n  {executable} import sentences <文件|-> [选项]\n  {executable} import word <单词> [选项]\n  {executable} import phrase <短语> [选项]\n  {executable} import sentence <句子> [选项]\n  {executable} mcp\n  {executable} mcp-config\n  {executable} help\n\n\
+用法:\n  {executable} import words <文件|-> [选项]\n  {executable} import phrases <文件|-> [选项]\n  {executable} import sentences <文件|-> [选项]\n  {executable} import word <单词> [选项]\n  {executable} import phrase <短语> [选项]\n  {executable} import sentence <句子> [选项]\n  {executable} mcp\n  {executable} mcp-config\n  {executable} open [路径|dianwo://链接]\n  {executable} help\n\n\
 导入示例:\n  {executable} import words words.json --collection 我的词库\n  {executable} import phrases phrases.tsv --format tsv\n  {executable} import sentences sentences.csv --format csv --collection 口语\n  {executable} import word apple --meaning 苹果 --phonetic /ˈæpəl/\n  {executable} import sentence \"I like apples.\" --translation \"我喜欢苹果。\"\n\n\
 MCP:\n  {executable} mcp          通过 stdio 启动 MCP 服务\n  {executable} mcp-config   输出可直接使用的 MCP 客户端配置\n\n\
 数据位置:\n  默认使用桌面应用数据目录，可通过 DIANWO_DATA_DIR、DIANWO_DATABASE、\n  DIANWO_MODEL_DIR、DIANWO_APP_DATA_DIR 环境变量覆盖。\n\n\
@@ -502,7 +503,7 @@ fn mcp_help(executable: &str) -> String {
 用法:\n  {executable} mcp\n\n\
 服务会通过标准输入/输出使用 MCP JSON-RPC 协议，共享桌面应用的本地数据库。\n\
 可用工具：import_words、import_phrases、import_sentences、list_words、get_word、\n\
-list_sentences、get_sentence、list_collections。\n\
+list_sentences、get_sentence、list_collections、open_dianwo。\n\
 可用资源：dianwo://words、dianwo://sentences、dianwo://collections。\n\n\
 在 MCP 客户端中配置：\n  command: {executable}\n  args: [\"mcp\"]\n\n\
 可运行 {executable} mcp-config 生成完整 JSON 配置。"
@@ -606,6 +607,26 @@ fn run_mcp(args: &[String]) -> i32 {
     0
 }
 
+fn run_open(args: &[String]) -> i32 {
+    if let Some(argument) = args.first() {
+        if matches!(argument.as_str(), "--help" | "-h") {
+            println!("用法: dianwo open [路径|dianwo://链接]\n示例: dianwo open /review");
+            return 0;
+        }
+    }
+    let target = args.first().map(String::as_str).unwrap_or("/");
+    match deeplink::open_target(target) {
+        Ok(url) => {
+            println!("已打开：{url}");
+            0
+        }
+        Err(message) => {
+            eprintln!("{message}");
+            1
+        }
+    }
+}
+
 pub fn try_run() -> Option<i32> {
     let args: Vec<String> = env::args().skip(1).collect();
     let first = args.first()?.as_str();
@@ -619,6 +640,7 @@ pub fn try_run() -> Option<i32> {
             Some(0)
         }
         "mcp" | "serve-mcp" => Some(run_mcp(&args[1..])),
+        "open" => Some(run_open(&args[1..])),
         "mcp-config" => {
             let executable = env::current_exe().unwrap_or_else(|_| "dianwo".into());
             match mcp_config(&executable) {

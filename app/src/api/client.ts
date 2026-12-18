@@ -8,6 +8,7 @@ import type {
   Collection,
   CreateSentencePayload,
   DashboardStats,
+  DeepLinkPayload,
   DownloadStatus,
   HealthResponse,
   ModelStatus,
@@ -202,6 +203,10 @@ export const wordsApi = {
 
   review: (id: number, rating: 1 | 2 | 3 | 4) =>
     call<Word>('review_word', { wordId: id, rating }),
+}
+
+export const deepLinkApi = {
+  takePending: () => call<DeepLinkPayload[]>('take_pending_deep_links'),
 }
 
 export const reviewApi = {

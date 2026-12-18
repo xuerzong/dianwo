@@ -1,5 +1,6 @@
 pub mod backend;
 pub mod collections;
+pub mod deeplink;
 pub mod fonts;
 pub mod llm;
 pub mod media;

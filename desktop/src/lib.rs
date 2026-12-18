@@ -2,6 +2,7 @@ mod chunker;
 mod cli;
 mod commands;
 mod config;
+mod deeplink;
 mod error;
 mod importer;
 mod json_fields;
@@ -85,12 +86,14 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             commands::backend::backend_info,
             commands::backend::restart_backend,
+            commands::deeplink::take_pending_deep_links,
             commands::fonts::list_system_fonts,
             commands::llm::llm_chat_completion,
             commands::meta::health,
@@ -129,6 +132,26 @@ pub fn run() {
             commands::media::synthesize
         ])
         .setup(|app| {
+            app.manage(deeplink::DeepLinkState::default());
+            #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                if let Err(error) = app.deep_link().register_all() {
+                    eprintln!("[deep-link] failed to register schemes: {error}");
+                }
+            }
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    let urls = event
+                        .urls()
+                        .into_iter()
+                        .map(|url| url.to_string())
+                        .collect();
+                    deeplink::handle_urls(&handle, urls);
+                });
+            }
             let data_root = app
                 .path()
                 .app_data_dir()
