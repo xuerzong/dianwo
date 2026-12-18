@@ -18,7 +18,9 @@
   function setRemUnit() {
     var hRem = (docEl.clientHeight / originHeight) * 16
     var wRem = (docEl.clientWidth / originWidth) * 16
-    docEl.style.fontSize = Math.min(hRem, wRem) + 'px'
+    var maxFontSize = 24
+    var minFontSize = 14
+    docEl.style.fontSize = Math.max(minFontSize, Math.min(hRem, wRem, maxFontSize)) + 'px'
   }
 
   setRemUnit()
