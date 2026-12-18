@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import type React from 'react'
-import { Figtree } from 'next/font/google'
+import { Figtree, JetBrains_Mono } from 'next/font/google'
 import Script from 'next/script'
 import { getColorCssVars, themeColors } from '@dianwo/constants'
 import { themeInitScript } from '@/lib/theme'
@@ -10,6 +10,12 @@ import './globals.css'
 const figtree = Figtree({
   subsets: ['latin'],
   variable: '--font-figtree',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
   display: 'swap',
 })
 
@@ -27,7 +33,11 @@ interface RootLayoutProps {
 
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
   return (
-    <html lang="zh-CN" className={figtree.variable} suppressHydrationWarning>
+    <html
+      lang="zh-CN"
+      className={`${figtree.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <style
           id="theme-colors"

@@ -25,6 +25,12 @@ CLI 和 MCP 默认与桌面应用共享同一个数据目录：
 
 ## 命令入口与安装
 
+如果使用支持 Agent Skills 的客户端，可以通过 skills CLI 全局安装本 skill：
+
+```bash
+npx skills add xuerzong/dianwo-english --skill dianwo -g
+```
+
 CLI 和 MCP 服务都内嵌在 Dianwo 桌面应用的可执行文件中，不需要单独下载服务端。
 
 - 如果终端中已经有 `dianwo` 命令，可以直接使用本文下面的 `dianwo ...` 示例。

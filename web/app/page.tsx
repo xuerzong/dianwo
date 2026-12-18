@@ -1,10 +1,12 @@
 'use client'
 
 import type React from 'react'
+import { useState } from 'react'
 import {
   LuBookOpen,
   LuCheck,
   LuChevronRight,
+  LuCopy,
   LuDownload,
   LuFlame,
   LuFolderOpen,
@@ -20,9 +22,21 @@ import styles from './page.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
 const downloadUrl = '/download'
+const skillInstallCommand = 'npx skills add xuerzong/dianwo-english --skill dianwo -g'
 
 const HomePage: React.FC = () => {
   const windowRef = useReflectiveCard<HTMLDivElement>()
+  const [copied, setCopied] = useState(false)
+
+  const copySkillCommand = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(skillInstallCommand)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      // Clipboard access can fail in restricted contexts.
+    }
+  }
 
   return (
     <div className={styles.Site}>
@@ -69,6 +83,30 @@ const HomePage: React.FC = () => {
             <p className={styles.HeroMeta}>
               支持 macOS（Apple Silicon）与 Windows x64 · 模型与数据保存在本机
             </p>
+
+            <div className={styles.SkillInstall}>
+              <span className={styles.SkillLabel}>在 AI Agent 中安装 Dianwo Skill</span>
+              <div className={styles.SkillCodeBlock}>
+                <pre className={styles.SkillCode}>
+                  <code>{skillInstallCommand}</code>
+                </pre>
+                <button
+                  type="button"
+                  className={styles.SkillCopy}
+                  onClick={() => {
+                    copySkillCommand()
+                  }}
+                  aria-label={copied ? '已复制安装命令' : '复制安装命令'}
+                >
+                  {copied ? (
+                    <LuCheck className={styles.SkillCopyIcon} />
+                  ) : (
+                    <LuCopy className={styles.SkillCopyIcon} />
+                  )}
+                  {copied ? '已复制' : '复制'}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className={styles.HeroStage} aria-label="Dianwo 英语应用界面示意">
