@@ -132,15 +132,18 @@ pub async fn update(
 
     let mut chunks_for_patch: Option<Vec<Chunk>> = None;
     let mut units_for_patch: Option<Vec<Unit>> = None;
+    let text_changed = text.as_deref().is_some_and(|value| value != current.text);
     let source_text_for_manual = text.clone().unwrap_or_else(|| current.text.clone());
     if let Some(manual) = manual_chunks {
         let (chunks, units) = request_chunks(state, &source_text_for_manual, Some(manual)).await?;
         chunks_for_patch = Some(chunks);
         units_for_patch = Some(units);
-    } else if let Some(new_text) = text.as_deref() {
-        let (chunks, units) = request_chunks(state, new_text, None).await?;
-        chunks_for_patch = Some(chunks);
-        units_for_patch = Some(units);
+    } else if text_changed {
+        if let Some(new_text) = text.as_deref() {
+            let (chunks, units) = request_chunks(state, new_text, None).await?;
+            chunks_for_patch = Some(chunks);
+            units_for_patch = Some(units);
+        }
     }
 
     let translation_changed = fields.contains_key("translation");
@@ -152,31 +155,34 @@ pub async fn update(
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string);
-    } else if text.is_some() {
+    } else if text_changed {
         translation_changed_flag = true;
     }
 
-    let collection_changed = fields.contains_key("collection_id");
+    let collection_changed =
+        fields.contains_key("collection_id") && collection_id != current.collection_id;
     if collection_changed {
         ensure_collection(state, collection_id)?;
     }
-    let next_text = text.clone().unwrap_or_else(|| current.text.clone());
-    let next_collection = if collection_changed {
-        collection_id
-    } else {
-        current.collection_id
-    };
-    if let Some(next_collection) = next_collection {
-        if state.storage.sentence_exists_in_collection(
-            &next_text,
-            next_collection,
-            Some(sentence_id),
-        )? {
-            return Err(StorageError::DuplicateInCollection {
-                kind: "sentence".to_string(),
-                text: next_text,
+    if text_changed || collection_changed {
+        let next_text = text.clone().unwrap_or_else(|| current.text.clone());
+        let next_collection = if collection_changed {
+            collection_id
+        } else {
+            current.collection_id
+        };
+        if let Some(next_collection) = next_collection {
+            if state.storage.sentence_exists_in_collection(
+                &next_text,
+                next_collection,
+                Some(sentence_id),
+            )? {
+                return Err(StorageError::DuplicateInCollection {
+                    kind: "sentence".to_string(),
+                    text: next_text,
+                }
+                .into());
             }
-            .into());
         }
     }
 

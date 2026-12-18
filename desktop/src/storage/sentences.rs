@@ -171,6 +171,12 @@ impl Storage {
             Some(value) => value,
             None => return Ok(None),
         };
+        let text_changed = patch
+            .text
+            .as_deref()
+            .is_some_and(|text| text != current.text);
+        let collection_changed =
+            patch.collection_changed && patch.collection_id != current.collection_id;
         let next_text = patch.text.unwrap_or_else(|| current.text.clone());
         let next_translation = if patch.translation_changed {
             patch.translation
@@ -181,7 +187,7 @@ impl Storage {
         let next_speed = patch.speed.unwrap_or(current.speed);
         let next_chunks = patch.chunks.unwrap_or_else(|| current.chunks.clone());
         let next_units = patch.units.unwrap_or_else(|| current.units.clone());
-        let next_collection = if patch.collection_changed {
+        let next_collection = if collection_changed {
             patch.collection_id
         } else {
             current.collection_id
@@ -193,20 +199,22 @@ impl Storage {
 
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        if let Some(collection_id) = next_collection {
-            let duplicate: Option<i64> = transaction
-                .query_row(
-                    "SELECT id FROM sentences \
-                     WHERE collection_id = ? AND text_hash = ? AND id != ? LIMIT 1",
-                    (collection_id, &hash, sentence_id),
-                    |row| row.get(0),
-                )
-                .ok();
-            if duplicate.is_some() {
-                return Err(StorageError::DuplicateInCollection {
-                    kind: "sentence".to_string(),
-                    text: next_text,
-                });
+        if text_changed || collection_changed {
+            if let Some(collection_id) = next_collection {
+                let duplicate: Option<i64> = transaction
+                    .query_row(
+                        "SELECT id FROM sentences \
+                         WHERE collection_id = ? AND text_hash = ? AND id != ? LIMIT 1",
+                        (collection_id, &hash, sentence_id),
+                        |row| row.get(0),
+                    )
+                    .ok();
+                if duplicate.is_some() {
+                    return Err(StorageError::DuplicateInCollection {
+                        kind: "sentence".to_string(),
+                        text: next_text,
+                    });
+                }
             }
         }
         transaction.execute(
