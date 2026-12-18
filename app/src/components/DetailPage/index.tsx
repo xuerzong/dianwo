@@ -1,6 +1,6 @@
 import type React from 'react'
 import { Fragment } from 'react'
-import { ArrowLeft, Ellipsis, LoaderCircle } from 'lucide-react'
+import { Ellipsis, LoaderCircle } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -9,8 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@dianwo/ui'
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { useTranslate } from '@/services/i18n'
-import { cx } from '@/utils'
 import s from './index.module.less'
 
 export interface DetailPageAction {
@@ -25,7 +25,7 @@ export interface DetailPageAction {
 interface DetailPageProps {
   loading?: boolean
   found?: boolean
-  onBack: () => void
+  breadcrumbs: BreadcrumbItem[]
   error?: string | null
   actionsDisabled?: boolean
   actions?: DetailPageAction[]
@@ -33,13 +33,12 @@ interface DetailPageProps {
   subtitle?: React.ReactNode
   meta?: React.ReactNode
   heroActions?: React.ReactNode
-  heroBordered?: boolean
 }
 
 export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   loading = false,
   found = true,
-  onBack,
+  breadcrumbs,
   error,
   actionsDisabled = false,
   actions,
@@ -47,7 +46,6 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   subtitle,
   meta,
   heroActions,
-  heroBordered = false,
   children,
 }) => {
   const t = useTranslate()
@@ -63,10 +61,9 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   if (!found) {
     return (
       <div className={s.Page}>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft />
-          {t('common.back')}
-        </Button>
+        <header className={s.Header}>
+          <Breadcrumbs items={breadcrumbs} />
+        </header>
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
       </div>
     )
@@ -75,10 +72,7 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   return (
     <div className={s.Page}>
       <header className={s.Header}>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft />
-          {t('common.back')}
-        </Button>
+        <Breadcrumbs items={breadcrumbs} />
         {actions && actions.length > 0 && (
           <div className={s.HeaderActions}>
             <DropdownMenu>
@@ -109,7 +103,7 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
         )}
       </header>
 
-      <section className={cx(s.Hero, heroBordered && s.HeroBordered)}>
+      <section className={s.Hero}>
         <div className={s.TitleLine}>{titleLine}</div>
         {subtitle}
         {meta && <div className={s.Meta}>{meta}</div>}

@@ -1,0 +1,75 @@
+@import '../../styles/variables.less';
+
+.Nav {
+  min-width: 0;
+}
+
+.List {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.Item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.Separator {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: rgb(var(--color-neutral-400));
+}
+
+.Link,
+.Current {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.Link,
+.Static {
+  color: rgb(var(--color-neutral-500));
+  font-weight: normal;
+}
+
+.Link {
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.Current {
+  color: var(--text);
+  font-weight: bold;
+}
+
+.Label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:global(html.dark) {
+  .Link,
+  .Static {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .Link:hover {
+    color: var(--text);
+  }
+}

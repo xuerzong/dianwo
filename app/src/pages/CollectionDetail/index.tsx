@@ -1,7 +1,6 @@
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeft,
   BookOpen,
   ChevronRight,
   EllipsisVertical,
@@ -26,6 +25,7 @@ import {
   DropdownMenuTrigger,
   Select,
 } from '@dianwo/ui'
+import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
@@ -182,10 +182,11 @@ const CollectionDetailPage: React.FC = () => {
   if (!collection) {
     return (
       <div className={s.Page}>
-        <Button variant="ghost" size="sm" onClick={() => navigate('/collections')}>
-          <ArrowLeft />
-          {t('common.back')}
-        </Button>
+        <header className={s.Header}>
+          <div className={s.HeaderMain}>
+            <Breadcrumbs items={[{ label: t('collections.title'), to: '/collections' }]} />
+          </div>
+        </header>
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
       </div>
     )
@@ -195,22 +196,21 @@ const CollectionDetailPage: React.FC = () => {
     <div className={s.Page}>
       <header className={s.Header}>
         <div className={s.HeaderMain}>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/collections')}>
-            <ArrowLeft />
-            {t('common.back')}
-          </Button>
-          <span className={s.Dot} style={{ backgroundColor: collection.color }} />
-          <div className={s.TitleRow}>
-            <div className={s.TitleLine}>
-              <h1 className={s.Title}>{collection.name}</h1>
-            </div>
-            <p className={s.Subtitle}>
-              {t('collections.counts', {
-                sentences: sentences.length,
-                words: words.length,
-              })}
-            </p>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: t('collections.title'), to: '/collections' },
+              {
+                label: collection.name,
+                prefix: <span className={s.Dot} style={{ backgroundColor: collection.color }} />,
+              },
+            ]}
+          />
+          <p className={s.Subtitle}>
+            {t('collections.counts', {
+              sentences: sentences.length,
+              words: words.length,
+            })}
+          </p>
         </div>
         <div className={s.HeaderActions}>
           <Button variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>

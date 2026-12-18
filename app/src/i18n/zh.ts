@@ -39,6 +39,7 @@ const zh = {
   'time.minutesSeconds': '{minutes} 分 {seconds} 秒',
 
   'nav.ariaLabel': '主导航',
+  'nav.breadcrumb': '面包屑导航',
   'nav.home': '首页',
   'nav.collapse': '收起侧边栏',
   'nav.expand': '展开侧边栏',
@@ -102,6 +103,7 @@ const zh = {
   'library.collectionEmptyTitle': '这个集合还没有句子',
   'library.collectionEmptyDesc': '点击「新建句子」，新句子会加入当前集合。',
   'collections.title': '我的集合',
+  'collections.uncategorized': '未归类',
   'collections.sort': '排序方式',
   'collections.sortName': '名称',
   'collections.sortCreatedAt': '添加时间',

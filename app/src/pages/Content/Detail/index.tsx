@@ -5,12 +5,12 @@ import { BookOpen, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, wordsApi } from '@/api/client'
 import { Button } from '@dianwo/ui'
+import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DetailPage, type DetailPageAction } from '@/components/DetailPage'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
-import { useGoBack } from '@/hooks/useGoBack'
 import { usePlayText } from '@/hooks/usePlayText'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
@@ -151,7 +151,6 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
   )
   const collectionId = word?.collection_id ?? sentence?.collection_id ?? null
   const collectionPath = collectionId ? `/collections/${collectionId}` : '/collections'
-  const goBack = useGoBack(collectionPath)
 
   const toggleMutation = useMutation({
     mutationFn: async () => {
@@ -314,8 +313,31 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
     })
   }
 
+  const fallbackBreadcrumbs: BreadcrumbItem[] = [
+    { label: t('collections.title'), to: '/collections' },
+    { label: isWord ? t('collections.words') : t('collections.sentences') },
+  ]
+
   if (!word && !sentence) {
-    return <DetailPage loading={loading} found={false} onBack={goBack} error={error} />
+    return (
+      <DetailPage loading={loading} found={false} breadcrumbs={fallbackBreadcrumbs} error={error} />
+    )
+  }
+
+  const breadcrumbs: BreadcrumbItem[] = [{ label: t('collections.title'), to: '/collections' }]
+  const collectionName = word ? word.collection_name : (collection?.name ?? null)
+  if (collectionName) {
+    breadcrumbs.push({
+      label: collectionName,
+      to: collectionId ? `/collections/${collectionId}` : undefined,
+    })
+  } else {
+    breadcrumbs.push({ label: t('collections.uncategorized') })
+  }
+  if (word) {
+    breadcrumbs.push({ label: word.display })
+  } else if (sentence) {
+    breadcrumbs.push({ label: sentence.text })
   }
 
   const cardActionLabel = (added: boolean): string => {
@@ -489,12 +511,11 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
 
   return (
     <DetailPage
-      onBack={goBack}
+      breadcrumbs={breadcrumbs}
       error={error}
       actionsDisabled={toggleMutation.isPending || deleteMutation.isPending}
       actions={actions}
       titleLine={titleLine}
-      heroBordered={Boolean(word)}
       meta={meta}
       heroActions={heroActions}
     >
@@ -645,7 +666,11 @@ const ContentDetailPage: React.FC<ContentDetailPageProps> = ({ kind }) => {
               <h2>{t('words.reps')}</h2>
               <div className={s.Reviews}>
                 {word.reviews.map((review) => (
-                  <span key={`${review.reviewed_at}-${review.rating}`}>
+                  <span
+                    key={`${review.reviewed_at}-${review.rating}`}
+                    className={s.Review}
+                    data-rating={review.rating}
+                  >
                     {ratingLabel(review.rating, t)} · {formatDate(review.reviewed_at)}
                   </span>
                 ))}
