@@ -71,6 +71,7 @@ export default tseslint.config(
         },
       ],
       'dianwo/arrow-functions': 'error',
+      'dianwo/ternary-depth': ['error', { max: 2 }],
       'dianwo/react-component-fc': 'error',
       'dianwo/icon-no-size-number': 'error',
       'dianwo/component-file-structure': 'error',

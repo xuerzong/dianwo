@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 import { api, ApiError, wordsApi } from '@/api/client'
 import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
 import { HoverPopover } from '@/components/HoverPopover'
+import { LabeledPill } from '@/components/LabeledPill'
 import { useGoBack } from '@/hooks/useGoBack'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
@@ -106,20 +107,22 @@ const SentenceEditorPage: React.FC = () => {
   })
   const sentence = sentenceQuery.data ?? null
   const loading = isEditing && sentenceQuery.isLoading
-  const loadError = isEditing
-    ? !Number.isFinite(sentenceId)
-      ? t('practice.notFound')
-      : sentenceQuery.isError
-        ? sentenceQuery.error instanceof ApiError
-          ? sentenceQuery.error.message
-          : t('library.loadFailed', {
-              message:
-                sentenceQuery.error instanceof Error
-                  ? sentenceQuery.error.message
-                  : t('common.unknown'),
-            })
-        : null
-    : null
+  let loadError: string | null = null
+  if (isEditing) {
+    if (!Number.isFinite(sentenceId)) {
+      loadError = t('practice.notFound')
+    } else if (sentenceQuery.isError) {
+      if (sentenceQuery.error instanceof ApiError) {
+        loadError = sentenceQuery.error.message
+      } else {
+        const message =
+          sentenceQuery.error instanceof Error
+            ? sentenceQuery.error.message
+            : t('common.unknown')
+        loadError = t('library.loadFailed', { message })
+      }
+    }
+  }
   const collections = collectionsQuery.data ?? []
   const wordIndex = useMemo(
     () =>
@@ -163,27 +166,27 @@ const SentenceEditorPage: React.FC = () => {
     const draftCollectionId = !isEditing ? draft?.collectionId : null
     setText(sentence?.text ?? draft?.text ?? '')
     setTranslation(sentence?.translation ?? draft?.translation ?? '')
-    setCollectionId(
-      sentence
-        ? sentence.collection_id
-          ? String(sentence.collection_id)
-          : ''
-        : draftCollectionId
-          ? String(draftCollectionId)
-          : defaultCollectionId
-            ? String(defaultCollectionId)
-            : ''
-    )
+    let nextCollectionId = ''
+    if (sentence) {
+      if (sentence.collection_id) {
+        nextCollectionId = String(sentence.collection_id)
+      }
+    } else if (draftCollectionId) {
+      nextCollectionId = String(draftCollectionId)
+    } else if (defaultCollectionId) {
+      nextCollectionId = String(defaultCollectionId)
+    }
+    setCollectionId(nextCollectionId)
     setManualMode(sentence ? isManualSentence : Boolean(draft?.manual))
-    setManualText(
-      sentence
-        ? isManualSentence
-          ? manualChunks.map((chunk) => chunk.text).join('\n')
-          : ''
-        : draft?.manual
-          ? (draft?.text ?? '')
-          : ''
-    )
+    let nextManualText = ''
+    if (sentence) {
+      if (isManualSentence) {
+        nextManualText = manualChunks.map((chunk) => chunk.text).join('\n')
+      }
+    } else if (draft?.manual) {
+      nextManualText = draft.text ?? ''
+    }
+    setManualText(nextManualText)
     setDirection(isEditing ? 'en_zh' : (draft?.direction ?? 'en_zh'))
     setSaveError(null)
   }, [defaultCollectionId, draft, isEditing, loading, sentence])
@@ -213,24 +216,26 @@ const SentenceEditorPage: React.FC = () => {
   })
   const preview = previewQuery.data ?? null
   const previewLoading = previewQuery.isFetching
-  const previewError = !previewText
-    ? null
-    : previewText.length > MAX_TEXT_LENGTH
-      ? t('library.sentenceTooLong')
-      : manualMode && (previewParts?.length ?? 0) === 0
-        ? null
-        : !manualMode && !spacyReady
-          ? null
-          : previewQuery.isError
-            ? previewQuery.error instanceof ApiError
-              ? previewQuery.error.message
-              : t('library.previewError', {
-                  message:
-                    previewQuery.error instanceof Error
-                      ? previewQuery.error.message
-                      : t('common.unknown'),
-                })
-            : null
+  let previewError: string | null = null
+  if (!previewText) {
+    previewError = null
+  } else if (previewText.length > MAX_TEXT_LENGTH) {
+    previewError = t('library.sentenceTooLong')
+  } else if (manualMode && (previewParts?.length ?? 0) === 0) {
+    previewError = null
+  } else if (!manualMode && !spacyReady) {
+    previewError = null
+  } else if (previewQuery.isError) {
+    if (previewQuery.error instanceof ApiError) {
+      previewError = previewQuery.error.message
+    } else {
+      const message =
+        previewQuery.error instanceof Error
+          ? previewQuery.error.message
+          : t('common.unknown')
+      previewError = t('library.previewError', { message })
+    }
+  }
 
   const openChunkDraft = (chunk: Chunk) => {
     if (!sentence) {
@@ -836,8 +841,12 @@ const SentenceEditorPage: React.FC = () => {
                             ? `/sentences/${sentenceEntry.id}`
                             : null
                         return (
-                          <span key={chunk.index} className={s.ChunkPill}>
-                            <span className={s.ChunkRole}>{chunk.role_label}</span>
+                          <LabeledPill
+                            key={chunk.index}
+                            label={chunk.role_label}
+                            variant="outline"
+                            size="sm"
+                          >
                             {isEditing && sentence && text ? (
                               <HoverPopover
                                 actionLabel={added ? t('card.added') : t('card.addToCard')}
@@ -853,7 +862,7 @@ const SentenceEditorPage: React.FC = () => {
                             ) : (
                               chunk.text
                             )}
-                          </span>
+                          </LabeledPill>
                         )
                       })}
                     </div>

@@ -142,6 +142,59 @@ const dianwoPlugin = {
         }
       },
     },
+    'ternary-depth': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Limit the nesting depth of ternary expressions',
+        },
+        schema: [
+          {
+            type: 'object',
+            properties: {
+              max: {
+                type: 'integer',
+                minimum: 1,
+              },
+            },
+            additionalProperties: false,
+          },
+        ],
+        messages: {
+          tooDeep:
+            '三元表达式嵌套过深（当前 {{depth}} 层，最多 {{max}} 层），请改为 if/else 或提取变量/函数。',
+        },
+      },
+      create(context) {
+        const option = context.options[0] ?? {}
+        const max = option.max ?? 2
+
+        const getDepth = (node) => {
+          let depth = 1
+          let parent = node.parent
+          while (parent) {
+            if (parent.type === 'ConditionalExpression') {
+              depth += 1
+            }
+            parent = parent.parent
+          }
+          return depth
+        }
+
+        return {
+          ConditionalExpression(node) {
+            const depth = getDepth(node)
+            if (depth > max) {
+              context.report({
+                node,
+                messageId: 'tooDeep',
+                data: { depth, max },
+              })
+            }
+          },
+        }
+      },
+    },
     'component-file-structure': {
       meta: {
         type: 'problem',
