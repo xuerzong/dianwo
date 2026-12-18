@@ -1,6 +1,5 @@
 import type React from 'react'
 import { Toaster as SonnerToaster } from 'sonner'
-import { Check, X } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import s from './index.module.less'
 
@@ -15,8 +14,11 @@ export const Toaster: React.FC = () => {
       duration={3000}
       className={s.Toaster}
       icons={{
-        success: <Check />,
-        error: <X />,
+        success: null,
+        error: null,
+        info: null,
+        warning: null,
+        loading: null,
       }}
     />
   )

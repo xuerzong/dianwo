@@ -5,6 +5,7 @@ const zh = {
   'common.cancel': '取消',
   'common.create': '创建',
   'common.save': '保存',
+  'common.saveSuccess': '保存成功',
   'common.delete': '删除',
   'common.decrease': '减少',
   'common.increase': '增加',

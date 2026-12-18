@@ -190,22 +190,66 @@ html.dark ::-webkit-scrollbar-thumb {
   border: 0;
 }
 
-[data-sonner-toaster][data-sonner-theme='light'] {
-  --success-bg: rgba(var(--color-green-500)) !important;
-  --success-border: rgba(var(--color-green-700)) !important;
-  --success-text: #fff !important;
+[data-sonner-toaster] {
+  --toast-brand: rgb(var(--color-primary-600));
+}
 
-  --error-bg: rgba(var(--color-red-500)) !important;
-  --error-border: rgba(var(--color-red-700)) !important;
-  --error-text: #fff !important;
+[data-sonner-toast] {
+  --toast-bg: var(--toast-brand);
+  --toast-top: var(--toast-brand);
+  --toast-highlight: rgb(var(--color-white) / 0.3);
+  --toast-ring: var(--toast-brand);
+
+  @supports (color: color-mix(in oklch, red, white)) {
+    --toast-top: color-mix(in oklch, var(--toast-brand), rgb(var(--color-white)) 15%);
+    --toast-highlight: color-mix(in oklch, var(--toast-brand), rgb(var(--color-white)) 30%);
+    --toast-ring: color-mix(in oklch, var(--toast-brand), rgb(var(--color-black)) 10%);
+  }
+}
+
+[data-sonner-toast][data-type='success'] {
+  --toast-brand: rgb(var(--color-green-600));
+}
+
+[data-sonner-toast][data-type='error'] {
+  --toast-brand: rgb(var(--color-red-600));
+}
+
+[data-sonner-toast][data-type='warning'] {
+  --toast-brand: rgb(var(--color-orange-600));
+}
+
+[data-sonner-toast][data-type='info'] {
+  --toast-brand: rgb(var(--color-blue-600));
 }
 
 [data-sonner-toast][data-styled='true'] {
   gap: 1rem !important;
 }
 
-[data-rich-colors='true'][data-sonner-toast] {
-  border-width: 2px !important;
+[data-rich-colors='true'][data-sonner-toast][data-styled='true'] {
+  max-width: min(22rem, calc(100vw - 2rem)) !important;
+  border-color: transparent !important;
+  background-color: var(--toast-bg) !important;
+  background-image: linear-gradient(to bottom, var(--toast-top), var(--toast-bg)) !important;
+  color: rgb(var(--color-white)) !important;
+  box-shadow:
+    inset 0 1px 0 0 var(--toast-highlight),
+    0 0 0 1px var(--toast-ring),
+    0 1px 2px rgb(var(--color-black) / 0.08) !important;
+}
+
+[data-rich-colors='true'][data-sonner-toast][data-styled='true'] [data-description] {
+  color: inherit !important;
+}
+
+[data-sonner-toast][data-styled='true'] [data-title],
+[data-sonner-toast][data-styled='true'] [data-description] {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 [data-sonner-toast][data-styled='true'] [data-title] {

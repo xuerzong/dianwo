@@ -392,6 +392,7 @@ const SentenceEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['sentence', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
+        toast.success(t('common.saveSuccess'))
         goBack()
       } else {
         navigate(collectionPath)
