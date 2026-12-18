@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BookOpen,
   ChevronRight,
+  EllipsisVertical,
   FileText,
   Languages,
   LoaderCircle,
@@ -11,19 +12,22 @@ import {
   Play,
   Plus,
   Quote,
+  Trash2,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { api, wordsApi } from '@/api/client'
+import { api, ApiError, wordsApi } from '@/api/client'
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Select,
 } from '@dianwo/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Sentence, Word } from '@/types'
@@ -64,6 +68,8 @@ const CollectionDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(collectionId)) {
@@ -132,6 +138,32 @@ const CollectionDetailPage: React.FC = () => {
   const visibleItems = items.slice(0, visibleCount)
   const hasMore = visibleCount < items.length
 
+  const handleDelete = async () => {
+    if (!collection) {
+      return
+    }
+    setDeleting(true)
+    try {
+      await api.deleteCollection(collection.id)
+      toast.success(t('collections.deleted'))
+      setDeleteOpen(false)
+      navigate('/collections')
+    } catch (nextError) {
+      toast.error(
+        t('library.collectionDeleteFailed', {
+          message:
+            nextError instanceof ApiError
+              ? nextError.message
+              : nextError instanceof Error
+                ? nextError.message
+                : t('common.unknown'),
+        })
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const filters: Array<{ key: CardFilter; label: string }> = [
     { key: 'all', label: t('collections.all') },
     { key: 'sentence', label: t('collections.sentences') },
@@ -171,17 +203,6 @@ const CollectionDetailPage: React.FC = () => {
           <div className={s.TitleRow}>
             <div className={s.TitleLine}>
               <h1 className={s.Title}>{collection.name}</h1>
-              <Button
-                variant="ghost"
-                icon
-                size="sm"
-                className={s.EditButton}
-                aria-label={t('common.edit')}
-                title={t('common.edit')}
-                onClick={() => setEditOpen(true)}
-              >
-                <Pencil className={s.EditIcon} />
-              </Button>
             </div>
             <p className={s.Subtitle}>
               {t('collections.counts', {
@@ -224,6 +245,30 @@ const CollectionDetailPage: React.FC = () => {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={t('common.more')}
+                title={t('common.more')}
+              >
+                <EllipsisVertical />
+                {t('common.more')}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                <Pencil />
+                {t('common.edit')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
+                <Trash2 />
+                {t('common.delete')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -246,7 +291,7 @@ const CollectionDetailPage: React.FC = () => {
         </Select>
       </div>
 
-      {counts.all === 0 ? (
+      {items.length === 0 ? (
         <div className={s.Empty}>
           <Languages />
           <h2>{t('collections.noCards')}</h2>
@@ -344,6 +389,17 @@ const CollectionDetailPage: React.FC = () => {
           setCollection(saved)
           toast.success(t('common.saveSuccess'))
         }}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title={t('library.collectionDeleteTitle')}
+        description={t('library.collectionDeleteConfirm', { name: collection.name })}
+        confirmLabel={t('common.delete')}
+        danger
+        busy={deleting}
+        onConfirm={() => handleDelete()}
+        onCancel={() => setDeleteOpen(false)}
       />
     </div>
   )

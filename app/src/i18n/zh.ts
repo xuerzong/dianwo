@@ -10,7 +10,7 @@ const zh = {
   'common.decrease': '减少',
   'common.increase': '增加',
   'common.view': '查看',
-  'common.more': '更多操作',
+  'common.more': '更多',
   'common.search': '搜索…',
   'common.noResults': '没有找到结果',
   'common.select': '选择',
