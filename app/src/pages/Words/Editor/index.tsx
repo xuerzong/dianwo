@@ -269,6 +269,7 @@ const WordEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['word', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
+        toast.success(t('common.saveSuccess'))
         navigate(`/words/${wordId}`)
       } else if (collectionId) {
         navigate(`/collections/${collectionId}`)
