@@ -490,6 +490,7 @@ const zh = {
   'words.deleteTitle': '删除单词',
   'words.deleteConfirm': '确定删除「{word}」吗？相关复习记录也会删除。',
   'words.deleteFailed': '删除单词失败：{message}',
+  'sentences.noTranslation': '暂无释义',
   'sentences.practice': '开始练习',
   'sentences.chunks': '句子分块',
   'sentences.noChunks': '还没有分词结果。',

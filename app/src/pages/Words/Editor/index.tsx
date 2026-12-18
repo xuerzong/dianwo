@@ -121,16 +121,16 @@ const WordEditorPage: React.FC = () => {
   })
   const collections = collectionsQuery.data ?? []
   const loading = Boolean(isEditing && wordQuery.isLoading)
-  const loadError = isEditing
-    ? !Number.isFinite(wordId)
-      ? t('words.loadFailed', { message: t('common.unknown') })
-      : wordQuery.isError
-        ? t('words.loadFailed', {
-            message:
-              wordQuery.error instanceof Error ? wordQuery.error.message : t('common.unknown'),
-          })
-        : null
-    : null
+  let loadError: string | null = null
+  if (isEditing) {
+    if (!Number.isFinite(wordId)) {
+      loadError = t('words.loadFailed', { message: t('common.unknown') })
+    } else if (wordQuery.isError) {
+      loadError = t('words.loadFailed', {
+        message: wordQuery.error instanceof Error ? wordQuery.error.message : t('common.unknown'),
+      })
+    }
+  }
 
   const llm = useMemo<SentenceLLMConfig | null>(() => {
     const base_url = settings.llmBaseUrl.trim()

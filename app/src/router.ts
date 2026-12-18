@@ -3,13 +3,12 @@ import { Navigate, createHashRouter } from 'react-router-dom'
 import { AppShell } from '@/layouts/App'
 import CollectionDetailPage from '@/pages/CollectionDetail'
 import CollectionsPage from '@/pages/Collections'
+import ContentDetailPage from '@/pages/Content/Detail'
 import HomePage from '@/pages/Home'
 import PracticePage from '@/pages/Practice'
 import ReviewPage from '@/pages/Review'
-import SentenceDetailPage from '@/pages/Sentences/Detail'
 import SentenceEditorPage from '@/pages/Sentences/Editor'
 import SpellingPage from '@/pages/Spelling'
-import WordDetailPage from '@/pages/Words/Detail'
 import WordEditorPage from '@/pages/Words/Editor'
 
 export const router = createHashRouter([
@@ -22,10 +21,10 @@ export const router = createHashRouter([
       { path: 'collections/:id', element: createElement(CollectionDetailPage) },
       { path: 'words/new', element: createElement(WordEditorPage) },
       { path: 'words/:id/edit', element: createElement(WordEditorPage) },
-      { path: 'words/:id', element: createElement(WordDetailPage) },
+      { path: 'words/:id', element: createElement(ContentDetailPage, { kind: 'word' }) },
       { path: 'sentences/new', element: createElement(SentenceEditorPage) },
       { path: 'sentences/:id/edit', element: createElement(SentenceEditorPage) },
-      { path: 'sentences/:id', element: createElement(SentenceDetailPage) },
+      { path: 'sentences/:id', element: createElement(ContentDetailPage, { kind: 'sentence' }) },
 
       {
         path: '*',

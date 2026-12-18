@@ -6,11 +6,26 @@ import { reviewApi } from '@/api/client'
 import { Button } from '@dianwo/ui'
 import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
-import type { ReviewItem } from '@/types'
+import type { ReviewItem, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
 import s from './index.module.less'
 
 type RatingValue = 1 | 2 | 3 | 4
+
+const collocationExamples = (collocation: WordCollocation): WordExample[] => {
+  if (collocation.examples.length > 0) {
+    return collocation.examples
+  }
+  if (collocation.example) {
+    return [
+      {
+        sentence: collocation.example,
+        translation: collocation.example_translation,
+      },
+    ]
+  }
+  return []
+}
 
 const ReviewPage: React.FC = () => {
   const t = useTranslate()
@@ -138,6 +153,160 @@ const ReviewPage: React.FC = () => {
     )
   }
 
+  let content: React.ReactNode = null
+  if (items.length === 0) {
+    content = (
+      <div className={s.Empty}>
+        <Sparkles />
+        <h1>{t('review.noItems')}</h1>
+        <p>{t('review.noItemsDesc')}</p>
+        <Button variant="primary" onClick={exit}>
+          {t('common.back')}
+        </Button>
+      </div>
+    )
+  } else if (done) {
+    content = (
+      <div className={cx(s.Empty, s.EmptyDone)}>
+        <Check />
+        <h1>{t('review.completeTitle')}</h1>
+        <p>{t('review.completeDesc', { count: reviewed })}</p>
+        <div className={s.CompleteActions}>
+          <Button variant="primary" onClick={exit}>
+            {t('common.back')}
+          </Button>
+          <Button variant="secondary" onClick={() => loadQueue()}>
+            <RotateCcw />
+            {t('review.restart')}
+          </Button>
+        </div>
+      </div>
+    )
+  } else if (current) {
+    content = (
+      <div className={s.Body} key={currentId}>
+        <section className={s.Card}>
+          <div className={s.CardTop}>
+            <span className={s.Type}>{t(`review.${current.type}`)}</span>
+            <span className={s.FrontHint}>
+              {t(current.type === 'word' ? 'review.frontWord' : 'review.frontSentence')}
+            </span>
+            <span className={current.type === 'word' ? s.Word : s.Sentence}>
+              {current.type === 'word' ? current.word.display : current.sentence.text}
+            </span>
+          </div>
+
+          {revealed && (
+            <div className={s.Answer}>
+              {current.type === 'word' ? (
+                <>
+                  {current.word.phonetic && <p className={s.Phonetic}>{current.word.phonetic}</p>}
+                  <div className={s.Meaning}>{current.word.meaning || t('words.noMeaning')}</div>
+
+                  {current.word.kind === 'word' ? (
+                    <>
+                      {current.word.inflections.length > 0 && (
+                        <div className={s.Inflections}>
+                          {current.word.inflections.map((inflection) => (
+                            <span key={`${inflection.label}-${inflection.form}`}>
+                              <small>{inflection.label}</small>
+                              <strong>{inflection.form}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {current.word.collocations.length > 0 && (
+                        <div className={s.Collocations}>
+                          {current.word.collocations.slice(0, 2).map((collocation) => (
+                            <div key={collocation.phrase} className={s.Collocation}>
+                              <div className={s.CollocationHead}>
+                                <BookOpen />
+                                <strong>{collocation.phrase}</strong>
+                                {collocation.meaning && (
+                                  <span className={s.CollocationMeaning}>
+                                    {collocation.meaning}
+                                  </span>
+                                )}
+                              </div>
+                              {collocationExamples(collocation)
+                                .slice(0, 2)
+                                .map((example, exampleIndex) => (
+                                  <div key={`${example.sentence}-${exampleIndex}`}>
+                                    <p className={s.Example}>{example.sentence}</p>
+                                    {example.translation && (
+                                      <p className={s.ExampleTranslation}>
+                                        {example.translation}
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    current.word.examples.length > 0 && (
+                      <div className={s.Collocations}>
+                        {current.word.examples.slice(0, 3).map((example) => (
+                          <div key={example.sentence} className={s.Collocation}>
+                            <p className={s.Example}>{example.sentence}</p>
+                            {example.translation && (
+                              <p className={s.ExampleTranslation}>{example.translation}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className={s.Meaning}>
+                    {current.sentence.translation || t('review.noTranslation')}
+                  </div>
+                  {current.sentence.chunks.length > 0 && (
+                    <div className={s.Chunks}>
+                      {current.sentence.chunks.map((chunk) => (
+                        <span key={chunk.index} className={s.Chunk}>
+                          <small>{chunk.role_label}</small>
+                          {chunk.text}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </section>
+
+        {!revealed ? (
+          <Button variant="primary" size="lg" block onClick={() => setRevealed(true)}>
+            {t('words.showAnswer')}
+            <span className={s.KeyHint}>Space</span>
+          </Button>
+        ) : (
+          <div className={s.Ratings}>
+            {ratings.map((rating) => (
+              <Button
+                key={rating.value}
+                variant="primary"
+                className={rating.className}
+                loading={submitting}
+                onClick={() => rate(rating.value)}
+              >
+                {rating.label}
+                <span className={s.KeyHint}>{rating.value}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className={s.Page}>
       {items.length > 0 && (
@@ -154,162 +323,7 @@ const ReviewPage: React.FC = () => {
 
       {error && <p className={s.Error}>{error}</p>}
 
-      {items.length === 0 ? (
-        <div className={s.Empty}>
-          <Sparkles />
-          <h1>{t('review.noItems')}</h1>
-          <p>{t('review.noItemsDesc')}</p>
-          <Button variant="primary" onClick={exit}>
-            {t('common.back')}
-          </Button>
-        </div>
-      ) : done ? (
-        <div className={cx(s.Empty, s.EmptyDone)}>
-          <Check />
-          <h1>{t('review.completeTitle')}</h1>
-          <p>{t('review.completeDesc', { count: reviewed })}</p>
-          <div className={s.CompleteActions}>
-            <Button variant="primary" onClick={exit}>
-              {t('common.back')}
-            </Button>
-            <Button variant="secondary" onClick={() => loadQueue()}>
-              <RotateCcw />
-              {t('review.restart')}
-            </Button>
-          </div>
-        </div>
-      ) : current ? (
-        <div className={s.Body} key={currentId}>
-          <section className={s.Card}>
-            <div className={s.CardTop}>
-              <span className={s.Type}>{t(`review.${current.type}`)}</span>
-              <span className={s.FrontHint}>
-                {t(current.type === 'word' ? 'review.frontWord' : 'review.frontSentence')}
-              </span>
-              <span className={current.type === 'word' ? s.Word : s.Sentence}>
-                {current.type === 'word' ? current.word.display : current.sentence.text}
-              </span>
-            </div>
-
-            {revealed && (
-              <div className={s.Answer}>
-                {current.type === 'word' ? (
-                  <>
-                    {current.word.phonetic && <p className={s.Phonetic}>{current.word.phonetic}</p>}
-                    <div className={s.Meaning}>{current.word.meaning || t('words.noMeaning')}</div>
-
-                    {current.word.kind === 'word' ? (
-                      <>
-                        {current.word.inflections.length > 0 && (
-                          <div className={s.Inflections}>
-                            {current.word.inflections.map((inflection) => (
-                              <span key={`${inflection.label}-${inflection.form}`}>
-                                <small>{inflection.label}</small>
-                                <strong>{inflection.form}</strong>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {current.word.collocations.length > 0 && (
-                          <div className={s.Collocations}>
-                            {current.word.collocations.slice(0, 2).map((collocation) => (
-                              <div key={collocation.phrase} className={s.Collocation}>
-                                <div className={s.CollocationHead}>
-                                  <BookOpen />
-                                  <strong>{collocation.phrase}</strong>
-                                  {collocation.meaning && (
-                                    <span className={s.CollocationMeaning}>
-                                      {collocation.meaning}
-                                    </span>
-                                  )}
-                                </div>
-                                {(collocation.examples.length > 0
-                                  ? collocation.examples
-                                  : collocation.example
-                                    ? [
-                                        {
-                                          sentence: collocation.example,
-                                          translation: collocation.example_translation,
-                                        },
-                                      ]
-                                    : []
-                                )
-                                  .slice(0, 2)
-                                  .map((example, exampleIndex) => (
-                                    <div key={`${example.sentence}-${exampleIndex}`}>
-                                      <p className={s.Example}>{example.sentence}</p>
-                                      {example.translation && (
-                                        <p className={s.ExampleTranslation}>
-                                          {example.translation}
-                                        </p>
-                                      )}
-                                    </div>
-                                  ))}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      current.word.examples.length > 0 && (
-                        <div className={s.Collocations}>
-                          {current.word.examples.slice(0, 3).map((example) => (
-                            <div key={example.sentence} className={s.Collocation}>
-                              <p className={s.Example}>{example.sentence}</p>
-                              {example.translation && (
-                                <p className={s.ExampleTranslation}>{example.translation}</p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className={s.Meaning}>
-                      {current.sentence.translation || t('review.noTranslation')}
-                    </div>
-                    {current.sentence.chunks.length > 0 && (
-                      <div className={s.Chunks}>
-                        {current.sentence.chunks.map((chunk) => (
-                          <span key={chunk.index} className={s.Chunk}>
-                            <small>{chunk.role_label}</small>
-                            {chunk.text}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-          </section>
-
-          {!revealed ? (
-            <Button variant="primary" size="lg" block onClick={() => setRevealed(true)}>
-              {t('words.showAnswer')}
-              <span className={s.KeyHint}>Space</span>
-            </Button>
-          ) : (
-            <div className={s.Ratings}>
-              {ratings.map((rating) => (
-                <Button
-                  key={rating.value}
-                  variant="primary"
-                  className={rating.className}
-                  loading={submitting}
-                  onClick={() => rate(rating.value)}
-                >
-                  {rating.label}
-                  <span className={s.KeyHint}>{rating.value}</span>
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : null}
+      {content}
     </div>
   )
 }

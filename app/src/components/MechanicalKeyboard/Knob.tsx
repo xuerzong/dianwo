@@ -129,16 +129,16 @@ export const Knob: React.FC<KnobProps> = memo(({ value, onChange, disabled }) =>
       return
     }
 
-    const next =
-      event.key === 'ArrowUp' || event.key === 'ArrowRight'
-        ? value + step
-        : event.key === 'ArrowDown' || event.key === 'ArrowLeft'
-          ? value - step
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? 1
-              : null
+    let next: number | null = null
+    if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+      next = value + step
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+      next = value - step
+    } else if (event.key === 'Home') {
+      next = 0
+    } else if (event.key === 'End') {
+      next = 1
+    }
 
     if (next === null) {
       return

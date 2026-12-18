@@ -1,0 +1,44 @@
+.Pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--border-radius-sm);
+  color: var(--text-2);
+  font-weight: bold;
+  line-height: 1.35;
+}
+
+.Soft {
+  background-color: var(--surface-2);
+}
+
+.Outline {
+  border: var(--border-width) solid var(--border-color);
+  background: var(--background-color);
+}
+
+.Plain {
+  color: var(--text);
+}
+
+.Sm {
+  font-size: 0.75rem;
+}
+
+.Md {
+  font-size: 0.875rem;
+}
+
+.Label {
+  flex-shrink: 0;
+  color: rgb(var(--color-primary-700));
+  font-size: 0.625rem;
+  font-weight: bold;
+}
+
+:global(html.dark) {
+  .Label {
+    color: rgb(var(--color-primary-300));
+  }
+}
