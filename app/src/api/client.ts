@@ -267,7 +267,15 @@ const createRemoteContent = async (payload: CreateContentPayload): Promise<Conte
     }
     body.meta = meta
   } else {
-    const flatKeys = ['phonetic', 'upos', 'language', 'inflections', 'collocations', 'examples'] as const
+    const flatKeys = [
+      'phonetic',
+      'upos',
+      'senses',
+      'language',
+      'inflections',
+      'collocations',
+      'examples',
+    ] as const
     flatKeys.forEach((key) => {
       if (payload[key] !== undefined) {
         body[key] = payload[key]
@@ -320,7 +328,15 @@ const updateRemoteContent = async (
       body.chunk_translations = payload.chunk_translations
     }
   } else {
-    const flatKeys = ['phonetic', 'upos', 'language', 'inflections', 'collocations', 'examples'] as const
+    const flatKeys = [
+      'phonetic',
+      'upos',
+      'senses',
+      'language',
+      'inflections',
+      'collocations',
+      'examples',
+    ] as const
     flatKeys.forEach((key) => {
       if (payload[key] !== undefined) {
         body[key] = payload[key]

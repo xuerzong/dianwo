@@ -20,10 +20,11 @@ import type {
   WordCollocation,
   WordExample,
   WordInflection,
+  WordPhrase,
   WordState,
 } from '@/types'
 import { cx, formatDate, formatPercent, unitKindLabel } from '@/utils'
-import { parseContent } from '@/utils/content'
+import { formatUpos, parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 const stateLabel = (state: WordState, t: ReturnType<typeof useTranslate>): string => {
@@ -72,6 +73,17 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
     ]
   }
   return []
+}
+
+const phraseToCollocation = (phrase: WordPhrase): WordCollocation => {
+  const first = phrase.examples[0]
+  return {
+    phrase: phrase.phrase,
+    meaning: phrase.translation,
+    example: first?.sentence ?? null,
+    example_translation: first?.translation ?? null,
+    examples: phrase.examples,
+  }
 }
 
 const editPathFor = (content: Content): string => {
@@ -125,6 +137,7 @@ const ContentDetailPage: React.FC = () => {
   const phonetic = contentMeta?.phonetic ?? null
   const generatedAt = contentMeta?.generated_at ?? null
   const inflections = contentMeta?.inflections ?? []
+  const senses = contentMeta?.senses ?? []
   const collocations = contentMeta?.collocations ?? []
   const examples = contentMeta?.examples ?? []
   const chunks = contentMeta?.chunks ?? []
@@ -292,6 +305,56 @@ const ContentDetailPage: React.FC = () => {
     })
   }
 
+  const renderCollocation = (collocation: WordCollocation, key: string) => {
+    const entry = contentIndex.get(textHash(collocation.phrase))
+    const added = entry !== undefined
+    return (
+      <article key={key} className={s.Collocation}>
+        <div className={s.CollocationHead}>
+          <BookOpen />
+          <HoverPopover
+            actionLabel={cardActionLabel(added)}
+            done={added}
+            onAction={() => openPhraseDraft(collocation)}
+            onView={contentViewHandler(entry)}
+            onPlay={() => play(collocation.phrase)}
+            playDisabled={!ttsReady}
+            playLoading={audioLoading}
+          >
+            <strong>{collocation.phrase}</strong>
+          </HoverPopover>
+        </div>
+        {collocation.meaning && (
+          <p className={s.CollocationMeaning}>{collocation.meaning}</p>
+        )}
+        {collocationExamples(collocation).map((example, exampleIndex) => {
+          const exampleEntry = contentIndex.get(textHash(example.sentence))
+          const exampleAdded = exampleEntry !== undefined
+          return (
+            <div key={`${example.sentence}-${exampleIndex}`}>
+              <p className={s.Example}>
+                <HoverPopover
+                  actionLabel={cardActionLabel(exampleAdded)}
+                  done={exampleAdded}
+                  onAction={() => openExampleDraft(example)}
+                  onView={contentViewHandler(exampleEntry)}
+                  onPlay={() => play(example.sentence)}
+                  playDisabled={!ttsReady}
+                  playLoading={audioLoading}
+                >
+                  <span>{example.sentence}</span>
+                </HoverPopover>
+              </p>
+              {example.translation && (
+                <p className={s.ExampleTranslation}>{example.translation}</p>
+              )}
+            </div>
+          )
+        })}
+      </article>
+    )
+  }
+
   const fallbackBreadcrumbs: BreadcrumbItem[] = [
     { label: t('collections.title'), to: '/collections' },
     { label: isSentence ? t('collections.sentences') : t('collections.words') },
@@ -446,9 +509,35 @@ const ContentDetailPage: React.FC = () => {
         <>
           <section className={s.Section}>
             <h2>{t('words.meaning')}</h2>
-            <p className={content.translation ? s.MeaningText : s.Muted}>
-              {content.translation || t('words.noMeaning')}
-            </p>
+            {content.kind === 'word' && senses.length > 0 ? (
+              <div className={s.Senses}>
+                {senses.map((sense) => (
+                  <article
+                    key={`${sense.upos}-${sense.translation}`}
+                    className={s.Sense}
+                  >
+                    <div className={s.SenseHead}>
+                      <span className={s.SenseUpos}>{formatUpos(sense.upos)}</span>
+                      <p className={s.MeaningText}>{sense.translation}</p>
+                    </div>
+                    {sense.phrases.length > 0 && (
+                      <div className={s.Collocations}>
+                        {sense.phrases.map((phrase, phraseIndex) =>
+                          renderCollocation(
+                            phraseToCollocation(phrase),
+                            `${sense.upos}-${phrase.phrase}-${phraseIndex}`
+                          )
+                        )}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className={content.translation ? s.MeaningText : s.Muted}>
+                {content.translation || t('words.noMeaning')}
+              </p>
+            )}
           </section>
 
           {content.kind === 'word' && (
@@ -486,64 +575,23 @@ const ContentDetailPage: React.FC = () => {
                 )}
               </section>
 
-              <section className={s.Section}>
-                <h2>{t('words.collocations')}</h2>
-                {collocations.length === 0 ? (
-                  <p className={s.Muted}>{t('words.notGenerated')}</p>
-                ) : (
-                  <div className={s.Collocations}>
-                    {collocations.map((collocation) => {
-                      const entry = contentIndex.get(textHash(collocation.phrase))
-                      const added = entry !== undefined
-                      return (
-                        <article key={collocation.phrase} className={s.Collocation}>
-                          <div className={s.CollocationHead}>
-                            <BookOpen />
-                            <HoverPopover
-                              actionLabel={cardActionLabel(added)}
-                              done={added}
-                              onAction={() => openPhraseDraft(collocation)}
-                              onView={contentViewHandler(entry)}
-                              onPlay={() => play(collocation.phrase)}
-                              playDisabled={!ttsReady}
-                              playLoading={audioLoading}
-                            >
-                              <strong>{collocation.phrase}</strong>
-                            </HoverPopover>
-                          </div>
-                          {collocation.meaning && (
-                            <p className={s.CollocationMeaning}>{collocation.meaning}</p>
-                          )}
-                          {collocationExamples(collocation).map((example, exampleIndex) => {
-                            const entry = contentIndex.get(textHash(example.sentence))
-                            const added = entry !== undefined
-                            return (
-                              <div key={`${example.sentence}-${exampleIndex}`}>
-                                <p className={s.Example}>
-                                  <HoverPopover
-                                    actionLabel={cardActionLabel(added)}
-                                    done={added}
-                                    onAction={() => openExampleDraft(example)}
-                                    onView={contentViewHandler(entry)}
-                                    onPlay={() => play(example.sentence)}
-                                    playDisabled={!ttsReady}
-                                    playLoading={audioLoading}
-                                  >
-                                    <span>{example.sentence}</span>
-                                  </HoverPopover>
-                                </p>
-                                {example.translation && (
-                                  <p className={s.ExampleTranslation}>{example.translation}</p>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </article>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
+              {senses.length === 0 && (
+                <section className={s.Section}>
+                  <h2>{t('words.collocations')}</h2>
+                  {collocations.length === 0 ? (
+                    <p className={s.Muted}>{t('words.notGenerated')}</p>
+                  ) : (
+                    <div className={s.Collocations}>
+                      {collocations.map((collocation, collocationIndex) =>
+                        renderCollocation(
+                          collocation,
+                          `${collocation.phrase}-${collocationIndex}`
+                        )
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
             </>
           )}
 

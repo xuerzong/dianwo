@@ -151,7 +151,8 @@ export interface ContentPayload {
   chunks?: string[] | null
   chunk_translations?: Array<string | null> | null
   phonetic?: string | null
-  upos?: string | null
+  upos?: string | string[] | null
+  senses?: WordSense[] | null
   language?: string | null
   inflections?: WordInflection[] | null
   collocations?: WordCollocation[] | null
@@ -188,6 +189,18 @@ export interface WordCollocation {
   examples: WordExample[]
 }
 
+export interface WordPhrase {
+  phrase: string
+  translation: string
+  examples: WordExample[]
+}
+
+export interface WordSense {
+  upos: string
+  translation: string
+  phrases: WordPhrase[]
+}
+
 export interface WordExample {
   sentence: string
   translation: string | null
@@ -209,6 +222,7 @@ export interface WordGenerateOptions {
 export interface WordDetails {
   phonetic: string | null
   meaning: string | null
+  senses: WordSense[]
   inflections: WordInflection[]
   collocations: WordCollocation[]
   examples: WordExample[]
@@ -217,7 +231,8 @@ export interface WordDetails {
 export interface ContentMeta {
   language?: string | null
   phonetic?: string | null
-  upos?: string | null
+  upos?: string | string[] | null
+  senses?: WordSense[]
   generated_at?: string | null
   inflections?: WordInflection[]
   collocations?: WordCollocation[]

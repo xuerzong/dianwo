@@ -20,6 +20,7 @@ import type {
   WordGenerateOptions,
   WordInflection,
   WordKind,
+  WordSense,
 } from '@/types'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
@@ -100,6 +101,7 @@ const WordEditorPage: React.FC = () => {
   const [phonetic, setPhonetic] = useState('')
   const [meaning, setMeaning] = useState(createDraft?.meaning ?? '')
   const [kind, setKind] = useState<WordKind>(kindParam)
+  const [senses, setSenses] = useState<WordSense[]>([])
   const [inflections, setInflections] = useState<WordInflection[]>([])
   const [collocations, setCollocations] = useState<WordCollocation[]>([])
   const [examples, setExamples] = useState<WordExample[]>([])
@@ -151,6 +153,7 @@ const WordEditorPage: React.FC = () => {
     setPhonetic(parsed.meta.phonetic ?? '')
     setMeaning(parsed.translation ?? '')
     setKind(parsed.kind === 'phrase' ? 'phrase' : 'word')
+    setSenses(parsed.meta.senses)
     setInflections(parsed.meta.inflections)
     setCollocations(parsed.meta.collocations.map(normalizeCollocation))
     setExamples(parsed.meta.examples)
@@ -176,40 +179,54 @@ const WordEditorPage: React.FC = () => {
       if (options.phonetic) {
         setPhonetic(details.phonetic ?? '')
       }
-      if (options.meaning) {
-        setMeaning(details.meaning ?? '')
-      }
       if (options.inflections) {
         setInflections(details.inflections)
       }
-      if (options.collocations) {
-        const generated = details.collocations.map(normalizeCollocation)
-        setCollocations((previous) => {
-          const next = previous.map((collocation) => ({
-            ...collocation,
-            examples: options.overwrite_examples ? [] : collocation.examples,
-          }))
-          for (const item of generated) {
-            const existing = next.find(
-              (collocation) =>
-                collocation.phrase.trim().toLowerCase() === item.phrase.trim().toLowerCase()
-            )
-            if (existing) {
-              existing.examples = mergeExamples(existing.examples, item.examples, false)
-              if (!existing.meaning && item.meaning) {
-                existing.meaning = item.meaning
+      if (kind === 'word') {
+        const generatedSenses = details.senses ?? []
+        if ((options.meaning || options.collocations) && generatedSenses.length > 0) {
+          setSenses(generatedSenses)
+          setCollocations([])
+        }
+        if (options.meaning) {
+          setMeaning(
+            details.meaning ??
+              generatedSenses.map((sense) => sense.translation).join('；')
+          )
+        }
+        if (options.collocations && generatedSenses.length === 0) {
+          const generated = details.collocations.map(normalizeCollocation)
+          setCollocations((previous) => {
+            const next = previous.map((collocation) => ({
+              ...collocation,
+              examples: options.overwrite_examples ? [] : collocation.examples,
+            }))
+            for (const item of generated) {
+              const existing = next.find(
+                (collocation) =>
+                  collocation.phrase.trim().toLowerCase() === item.phrase.trim().toLowerCase()
+              )
+              if (existing) {
+                existing.examples = mergeExamples(existing.examples, item.examples, false)
+                if (!existing.meaning && item.meaning) {
+                  existing.meaning = item.meaning
+                }
+              } else {
+                next.push(item)
               }
-            } else {
-              next.push(item)
             }
-          }
-          return next
-        })
-      }
-      if (kind === 'phrase' && options.examples) {
-        setExamples((previous) =>
-          mergeExamples(previous, details.examples ?? [], options.overwrite_examples)
-        )
+            return next
+          })
+        }
+      } else {
+        if (options.meaning) {
+          setMeaning(details.meaning ?? '')
+        }
+        if (options.examples) {
+          setExamples((previous) =>
+            mergeExamples(previous, details.examples ?? [], options.overwrite_examples)
+          )
+        }
       }
       setError(null)
     },
@@ -244,6 +261,7 @@ const WordEditorPage: React.FC = () => {
       payload: {
         phonetic: string | null
         meaning: string | null
+        senses: WordSense[]
         inflections: WordInflection[]
         collocations: WordCollocation[]
         examples: WordExample[]
@@ -254,6 +272,7 @@ const WordEditorPage: React.FC = () => {
         await contentsApi.update(wordId, {
           translation: payload.meaning,
           phonetic: payload.phonetic,
+          senses: payload.senses,
           inflections: payload.inflections,
           collocations: payload.collocations,
           examples: payload.examples,
@@ -269,6 +288,7 @@ const WordEditorPage: React.FC = () => {
         text: target,
         translation: payload.meaning,
         phonetic: payload.phonetic,
+        senses: payload.senses,
         inflections: payload.inflections,
         collocations: payload.collocations,
         examples: payload.examples,
@@ -339,6 +359,24 @@ const WordEditorPage: React.FC = () => {
         translation: item.translation?.trim() || null,
       }))
       .filter((item) => item.sentence)
+    const cleanedSenses = senses
+      .map((sense) => ({
+        upos: sense.upos.trim(),
+        translation: sense.translation.trim(),
+        phrases: sense.phrases
+          .map((phrase) => ({
+            phrase: phrase.phrase.trim(),
+            translation: phrase.translation.trim(),
+            examples: phrase.examples
+              .map((example) => ({
+                sentence: example.sentence.trim(),
+                translation: example.translation?.trim() || null,
+              }))
+              .filter((example) => example.sentence),
+          }))
+          .filter((phrase) => phrase.phrase && phrase.translation),
+      }))
+      .filter((sense) => sense.upos && sense.translation)
 
     setError(null)
     saveMutation.mutate({
@@ -346,6 +384,7 @@ const WordEditorPage: React.FC = () => {
       payload: {
         phonetic: phonetic.trim() || null,
         meaning: meaning.trim() || null,
+        senses: cleanedSenses,
         inflections: cleanedInflections,
         collocations: cleanedCollocations,
         examples: cleanedExamples,
@@ -391,6 +430,63 @@ const WordEditorPage: React.FC = () => {
     )
   }
 
+  const updateSense = (index: number, patch: Partial<WordSense>) => {
+    setSenses((items) =>
+      items.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item))
+    )
+  }
+
+  const updateSensePhrase = (
+    senseIndex: number,
+    phraseIndex: number,
+    patch: Partial<WordSense['phrases'][number]>
+  ) => {
+    setSenses((items) =>
+      items.map((sense, itemIndex) =>
+        itemIndex === senseIndex
+          ? {
+              ...sense,
+              phrases: sense.phrases.map((phrase, index) =>
+                index === phraseIndex ? { ...phrase, ...patch } : phrase
+              ),
+            }
+          : sense
+      )
+    )
+  }
+
+  const updateSensePhraseExample = (
+    senseIndex: number,
+    phraseIndex: number,
+    exampleIndex: number,
+    patch: Partial<WordExample>
+  ) => {
+    setSenses((items) =>
+      items.map((sense, itemIndex) => {
+        if (itemIndex !== senseIndex) {
+          return sense
+        }
+        return {
+          ...sense,
+          phrases: sense.phrases.map((phrase, index) => {
+            if (index !== phraseIndex) {
+              return phrase
+            }
+            return {
+              ...phrase,
+              examples: phrase.examples.map((example, currentIndex) => {
+                if (currentIndex !== exampleIndex) {
+                  return example
+                }
+                return { ...example, ...patch }
+              }),
+            }
+          }),
+        }
+      })
+    )
+  }
+
   return (
     <div className={s.Page}>
       <header className={s.Header}>
@@ -407,6 +503,26 @@ const WordEditorPage: React.FC = () => {
               ? t('words.newPhraseTitle')
               : t('words.newTitle')}
         </h1>
+        {!loading && !loadError && (
+          <div className={s.HeaderActions}>
+            <Button variant="ghost" disabled={saving} onClick={goBack}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              loading={saving}
+              disabled={!word.trim()}
+              onClick={() => save()}
+            >
+              {!saving && <Save />}
+              {saving
+                ? t('words.saving')
+                : isEditing
+                  ? t('words.saveChanges')
+                  : t('words.save')}
+            </Button>
+          </div>
+        )}
       </header>
 
       <div className={s.Card}>
@@ -592,6 +708,193 @@ const WordEditorPage: React.FC = () => {
 
                   <section className={s.Section}>
                     <div className={s.SectionHead}>
+                      <h2>{t('words.senses')}</h2>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setSenses((items) => [
+                            ...items,
+                            { upos: '', translation: '', phrases: [] },
+                          ])
+                        }
+                      >
+                        <Plus />
+                        {t('words.addSense')}
+                      </Button>
+                    </div>
+                    {senses.length === 0 ? (
+                      <p className={s.Muted}>{t('words.noSenses')}</p>
+                    ) : (
+                      <div className={s.CollocationList}>
+                        {senses.map((sense, senseIndex) => (
+                          <article key={senseIndex} className={s.Collocation}>
+                            <div className={s.CollocationHead}>
+                              <Input
+                                value={sense.upos}
+                                maxLength={32}
+                                placeholder={t('words.upos')}
+                                aria-label={t('words.upos')}
+                                onChange={(event) =>
+                                  updateSense(senseIndex, { upos: event.target.value })
+                                }
+                              />
+                              <Button
+                                variant="ghost"
+                                icon
+                                size="sm"
+                                aria-label={t('words.remove')}
+                                onClick={() =>
+                                  setSenses((items) =>
+                                    items.filter((_, index) => index !== senseIndex)
+                                  )
+                                }
+                              >
+                                <Trash2 />
+                              </Button>
+                            </div>
+                            <Input
+                              value={sense.translation}
+                              maxLength={1000}
+                              placeholder={t('words.senseTranslation')}
+                              aria-label={t('words.senseTranslation')}
+                              onChange={(event) =>
+                                updateSense(senseIndex, { translation: event.target.value })
+                              }
+                            />
+                            <div className={s.PhraseList}>
+                              {sense.phrases.map((phrase, phraseIndex) => (
+                                <div key={phraseIndex} className={s.Phrase}>
+                                  <div className={s.CollocationHead}>
+                                    <Input
+                                      value={phrase.phrase}
+                                      maxLength={200}
+                                      placeholder={t('words.collocationPhrase')}
+                                      aria-label={t('words.collocationPhrase')}
+                                      onChange={(event) =>
+                                        updateSensePhrase(senseIndex, phraseIndex, {
+                                          phrase: event.target.value,
+                                        })
+                                      }
+                                    />
+                                    <Button
+                                      variant="ghost"
+                                      icon
+                                      size="sm"
+                                      aria-label={t('words.remove')}
+                                      onClick={() =>
+                                        updateSense(senseIndex, {
+                                          phrases: sense.phrases.filter(
+                                            (_, index) => index !== phraseIndex
+                                          ),
+                                        })
+                                      }
+                                    >
+                                      <Trash2 />
+                                    </Button>
+                                  </div>
+                                  <Input
+                                    value={phrase.translation}
+                                    maxLength={1000}
+                                    placeholder={t('words.phraseTranslation')}
+                                    aria-label={t('words.phraseTranslation')}
+                                    onChange={(event) =>
+                                      updateSensePhrase(senseIndex, phraseIndex, {
+                                        translation: event.target.value,
+                                      })
+                                    }
+                                  />
+                                  <div className={s.ExampleList}>
+                                    {phrase.examples.map((example, exampleIndex) => (
+                                      <div key={exampleIndex} className={s.ExampleRow}>
+                                        <Input
+                                          value={example.sentence}
+                                          maxLength={300}
+                                          placeholder={t('words.collocationExample')}
+                                          aria-label={t('words.collocationExample')}
+                                          onChange={(event) =>
+                                            updateSensePhraseExample(
+                                              senseIndex,
+                                              phraseIndex,
+                                              exampleIndex,
+                                              { sentence: event.target.value }
+                                            )
+                                          }
+                                        />
+                                        <Input
+                                          value={example.translation ?? ''}
+                                          maxLength={300}
+                                          placeholder={t('words.collocationTranslation')}
+                                          aria-label={t('words.collocationTranslation')}
+                                          onChange={(event) =>
+                                            updateSensePhraseExample(
+                                              senseIndex,
+                                              phraseIndex,
+                                              exampleIndex,
+                                              { translation: event.target.value }
+                                            )
+                                          }
+                                        />
+                                        <Button
+                                          variant="ghost"
+                                          icon
+                                          size="sm"
+                                          aria-label={t('words.remove')}
+                                          onClick={() =>
+                                            updateSensePhrase(senseIndex, phraseIndex, {
+                                              examples: phrase.examples.filter(
+                                                (_, index) => index !== exampleIndex
+                                              ),
+                                            })
+                                          }
+                                        >
+                                          <Trash2 />
+                                        </Button>
+                                      </div>
+                                    ))}
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() =>
+                                        updateSensePhrase(senseIndex, phraseIndex, {
+                                          examples: [
+                                            ...phrase.examples,
+                                            { sentence: '', translation: null },
+                                          ],
+                                        })
+                                      }
+                                    >
+                                      <Plus />
+                                      {t('words.addCollocationExample')}
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  updateSense(senseIndex, {
+                                    phrases: [
+                                      ...sense.phrases,
+                                      { phrase: '', translation: '', examples: [] },
+                                    ],
+                                  })
+                                }
+                              >
+                                <Plus />
+                                {t('words.addPhrase')}
+                              </Button>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  {senses.length === 0 && (
+                  <section className={s.Section}>
+                    <div className={s.SectionHead}>
                       <h2>{t('words.collocations')}</h2>
                       <Button
                         variant="ghost"
@@ -713,6 +1016,7 @@ const WordEditorPage: React.FC = () => {
                       </div>
                     )}
                   </section>
+                  )}
                 </>
               )}
 
@@ -783,20 +1087,6 @@ const WordEditorPage: React.FC = () => {
               )}
             </div>
 
-            <footer className={s.Footer}>
-              <Button variant="ghost" disabled={saving} onClick={goBack}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="primary"
-                loading={saving}
-                disabled={!word.trim()}
-                onClick={() => save()}
-              >
-                {!saving && <Save />}
-                {saving ? t('words.saving') : isEditing ? t('words.saveChanges') : t('words.save')}
-              </Button>
-            </footer>
           </>
         )}
       </div>

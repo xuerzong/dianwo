@@ -57,7 +57,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | --- | --- |
 | `list_collections` | 列出当前账号可访问的集合（合集/单词本/句库） |
 | `list_contents` | 查询当前账号已有内容，可按 `kind`、`query`、`collection_id`、`limit` 过滤 |
-| `create_word` | 创建单词，支持释义、音标、词性、词形变化、搭配、例句 |
+| `create_word` | 创建单词：按词性拆分释义，每个词性下挂短语，每个短语下挂例句 |
 | `create_phrase` | 创建短语，支持释义和例句 |
 | `create_sentence` | 创建句子，支持翻译、分块 `chunks` 与练习单元 `units` |
 
@@ -88,10 +88,10 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 
 ### 通用规则
 
-- **翻译准确**：使用自然、准确的中文；一词多义时用分号列出高频核心义项；短语/习语翻出实际含义，不要逐词直译。
+- **翻译准确**：使用自然、准确的中文；单词按词性拆分，每个词性的释义写在对应 `senses[].translation` 中；短语/习语翻出实际含义，不要逐词直译。
 - **内容真实**：只填写有把握的事实，不要编造罕见含义、错误音标或不存在的搭配。
 - **例句自然**：使用地道、语法正确的英文例句，并配准确中文翻译；每条例句尽量体现不同语境或用法。
-- **不要只给最少字段**：除 `text`、`translation` 外，按内容类型补齐音标、词性、词形变化、搭配、例句、分块和练习单元。
+- **不要只给最少字段**：单词必须按词性拆成 `senses`，每个词性对应一个 `translation`，该词性下挂 `phrases`，每个短语下挂 `examples` 例句。
 - **避免重复**：创建前先查询已有内容；同一合集内不要重复添加相同文本。
 - **先核对再创建**：当前 MCP 工具以创建为主，创建前应自行校验字段、字符范围与分块索引。
 
@@ -100,15 +100,15 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | 字段 | 要求 |
 | --- | --- |
 | `text` | 英文单词，最长 100 字符 |
-| `translation` | 准确中文释义，多义名词/动词用分号列出核心义项 |
-| `phonetic` | 标准 IPA 音标，建议带斜杠，例如 `/rɪˈzɪl.i.ənt/` |
-| `upos` | 词性，例如 `noun`、`verb`、`adjective`、`adverb` |
+| `phonetic` | 标准 IPA 音标，必须使用斜杠包裹，例如 `/ˈpeɪ.ʃənt/` |
+| `senses` | 必填，按词性拆分的释义数组，至少 1 项。每项结构：`{ "upos": "noun", "translation": "该词性的中文释义", "phrases": [ ... ] }` |
+| `senses[].upos` | 单个词性，例如 `noun`、`verb`、`adjective`、`adverb` |
+| `senses[].translation` | 该词性单独对应的准确中文释义，不要把多个词性混在一个 translation 中 |
+| `senses[].phrases` | 该词性对应的短语列表。每个短语结构：`{ "phrase": "短语", "translation": "短语中文翻译", "examples": [{ "sentence": "英文例句", "translation": "例句中文" }] }` |
 | `language` | 默认 `en` |
 | `inflections` | 完整常用词形变化，每项包含 `label`（如 复数、第三人称单数、过去式、过去分词、现在分词、比较级、最高级）和 `form`；不可数或无明显变化时可为空数组 |
-| `collocations` | 建议 2～5 条高频搭配，每条包含 `phrase`、`meaning`、`example`、`example_translation`，可再加 `examples` 数组 |
-| `examples` | 建议 2～4 条例句，每项包含 `sentence` 和 `translation` |
 | `collection_ids` / `collection_names` | 指定归属合集 |
-| `auto_fill` | 默认 `false`；设为 `true` 时服务端会用内置大模型补全缺失的释义、音标、词形变化、搭配，但**不会自动补全例句和词性**，且仍需人工/模型复核准确性 |
+| `auto_fill` | 默认 `false`；设为 `true` 时服务端会用内置大模型补全缺失的音标与词形变化，不会自动补全 `senses` |
 
 ### `create_phrase` 字段要求
 
@@ -146,38 +146,75 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 {
   "name": "create_word",
   "arguments": {
-    "text": "resilient",
-    "translation": "有韧性的；能迅速从困难中恢复的；有弹性的",
-    "phonetic": "/rɪˈzɪl.i.ənt/",
-    "upos": "adjective",
+    "text": "patient",
+    "phonetic": "/ˈpeɪ.ʃənt/",
     "language": "en",
+    "senses": [
+      {
+        "upos": "noun",
+        "translation": "病人；患者",
+        "phrases": [
+          {
+            "phrase": "cancer patient",
+            "translation": "癌症患者",
+            "examples": [
+              {
+                "sentence": "The doctor spoke privately with each cancer patient.",
+                "translation": "医生与每位癌症患者单独交谈。"
+              },
+              {
+                "sentence": "Every patient in the ward received a written care plan.",
+                "translation": "病房里的每位患者都收到了一份书面护理计划。"
+              }
+            ]
+          },
+          {
+            "phrase": "hospital patient",
+            "translation": "住院病人",
+            "examples": [
+              {
+                "sentence": "The hospital patient was discharged after a week of treatment.",
+                "translation": "这名住院病人在接受一周治疗后出院了。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "upos": "adjective",
+        "translation": "有耐心的；能容忍的",
+        "phrases": [
+          {
+            "phrase": "be patient with",
+            "translation": "对……有耐心",
+            "examples": [
+              {
+                "sentence": "You need to be patient with young children.",
+                "translation": "你需要对小孩子有耐心。"
+              },
+              {
+                "sentence": "The teacher was patient with students who needed extra help.",
+                "translation": "老师对那些需要额外帮助的学生很有耐心。"
+              }
+            ]
+          },
+          {
+            "phrase": "stay patient",
+            "translation": "保持耐心",
+            "examples": [
+              {
+                "sentence": "She stayed patient even when the process took longer than expected.",
+                "translation": "即使流程比预期更长，她仍然保持耐心。"
+              }
+            ]
+          }
+        ]
+      }
+    ],
     "inflections": [
-      { "label": "比较级", "form": "more resilient" },
-      { "label": "最高级", "form": "most resilient" }
-    ],
-    "collocations": [
-      {
-        "phrase": "resilient economy",
-        "meaning": "有韧性的经济",
-        "example": "The country's resilient economy continued to grow despite the crisis.",
-        "example_translation": "尽管遭遇危机，该国富有韧性的经济仍持续增长。"
-      },
-      {
-        "phrase": "emotionally resilient",
-        "meaning": "情绪上有韧性的",
-        "example": "Children who feel supported tend to be more emotionally resilient.",
-        "example_translation": "感到被支持的孩子往往在情绪上更有韧性。"
-      }
-    ],
-    "examples": [
-      {
-        "sentence": "She remained resilient after losing her job.",
-        "translation": "失业后她依然保持坚韧。"
-      },
-      {
-        "sentence": "The city's infrastructure proved resilient during the storm.",
-        "translation": "风暴期间，这座城市的基础设施展现出很强的抗压能力。"
-      }
+      { "label": "复数", "form": "patients" },
+      { "label": "比较级", "form": "more patient" },
+      { "label": "最高级", "form": "most patient" }
     ],
     "collection_names": ["英语基础词汇"],
     "auto_fill": false
@@ -345,14 +382,40 @@ curl -s https://app.dianwo.cc/api/v1/mcp \
     "params": {
       "name": "create_word",
       "arguments": {
-        "text": "resilient",
-        "translation": "有韧性的；能迅速从困难中恢复的；有弹性的",
-        "phonetic": "/rɪˈzɪl.i.ənt/",
-        "upos": "adjective",
-        "examples": [
+        "text": "patient",
+        "phonetic": "/ˈpeɪ.ʃənt/",
+        "senses": [
           {
-            "sentence": "She remained resilient after losing her job.",
-            "translation": "失业后她依然保持坚韧。"
+            "upos": "noun",
+            "translation": "病人；患者",
+            "phrases": [
+              {
+                "phrase": "cancer patient",
+                "translation": "癌症患者",
+                "examples": [
+                  {
+                    "sentence": "The doctor spoke privately with each cancer patient.",
+                    "translation": "医生与每位癌症患者单独交谈。"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "upos": "adjective",
+            "translation": "有耐心的；能容忍的",
+            "phrases": [
+              {
+                "phrase": "be patient with",
+                "translation": "对……有耐心",
+                "examples": [
+                  {
+                    "sentence": "You need to be patient with young children.",
+                    "translation": "你需要对小孩子有耐心。"
+                  }
+                ]
+              }
+            ]
           }
         ],
         "collection_names": ["英语基础词汇"]
@@ -371,13 +434,45 @@ curl -s https://app.dianwo.cc/api/v1/mcp \
   "content": {
     "id": "dct_xxx",
     "kind": "word",
-    "text": "resilient",
-    "translation": "有韧性的；能迅速从困难中恢复的；有弹性的",
+    "text": "patient",
+    "translation": "病人；有耐心的",
     "meta": {
-      "phonetic": "/rɪˈzɪl.i.ənt/",
-      "inflections": [{ "label": "比较级", "form": "more resilient" }],
-      "collocations": [],
-      "examples": []
+      "phonetic": "/ˈpeɪ.ʃənt/",
+      "senses": [
+        {
+          "upos": "noun",
+          "translation": "病人；患者",
+          "phrases": [
+            {
+              "phrase": "cancer patient",
+              "translation": "癌症患者",
+              "examples": [
+                {
+                  "sentence": "The doctor spoke privately with each cancer patient.",
+                  "translation": "医生与每位癌症患者单独交谈。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "upos": "adjective",
+          "translation": "有耐心的；能容忍的",
+          "phrases": [
+            {
+              "phrase": "be patient with",
+              "translation": "对……有耐心",
+              "examples": [
+                {
+                  "sentence": "You need to be patient with young children.",
+                  "translation": "你需要对小孩子有耐心。"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "inflections": [{ "label": "复数", "form": "patients" }]
     }
   }
 }
@@ -406,7 +501,7 @@ curl -s https://app.dianwo.cc/api/v1/mcp \
 
 - [ ] 已调用 `list_collections` 并选择正确合集
 - [ ] 已调用 `list_contents` 检查重复
-- [ ] 单词：包含音标、词性、词形变化、多个搭配和例句
+- [ ] 单词：包含音标、词形变化，并按词性拆分 `senses`；每个词性有独立 `translation`，每个词性下有短语，每个短语有例句
 - [ ] 短语：包含准确实际含义和多个语境例句
 - [ ] 句子：包含自然整句翻译、准确分块翻译和练习单元
 - [ ] 所有中文翻译自然准确，英文例句语法正确

@@ -8,7 +8,7 @@ import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
-import { parseContent } from '@/utils/content'
+import { formatUpos, parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 type RatingValue = 1 | 2 | 3 | 4
@@ -179,6 +179,7 @@ const ReviewPage: React.FC = () => {
     const phonetic = parsed.meta.phonetic
     const chunks = parsed.meta.chunks
     const inflections = parsed.meta.inflections
+    const senses = parsed.meta.senses
     const collocations = parsed.meta.collocations
     const examples = parsed.meta.examples
     content = (
@@ -197,7 +198,48 @@ const ReviewPage: React.FC = () => {
               {!isSentence ? (
                 <>
                   {phonetic && <p className={s.Phonetic}>{phonetic}</p>}
-                  <div className={s.Meaning}>{current.translation || t('words.noMeaning')}</div>
+                  {current.kind === 'word' && senses.length > 0 ? (
+                    <div className={s.Senses}>
+                      {senses.map((sense) => (
+                        <div
+                          key={`${sense.upos}-${sense.translation}`}
+                          className={s.Sense}
+                        >
+                          <div className={s.SenseHead}>
+                            <span className={s.SenseUpos}>{formatUpos(sense.upos)}</span>
+                            <span className={s.SenseTranslation}>{sense.translation}</span>
+                          </div>
+                          {sense.phrases.slice(0, 1).map((phrase) => (
+                            <div key={phrase.phrase} className={s.Collocation}>
+                              <div className={s.CollocationHead}>
+                                <BookOpen />
+                                <strong>{phrase.phrase}</strong>
+                                {phrase.translation && (
+                                  <span className={s.CollocationMeaning}>
+                                    {phrase.translation}
+                                  </span>
+                                )}
+                              </div>
+                              {phrase.examples.slice(0, 2).map((example, exampleIndex) => (
+                                <div key={`${example.sentence}-${exampleIndex}`}>
+                                  <p className={s.Example}>{example.sentence}</p>
+                                  {example.translation && (
+                                    <p className={s.ExampleTranslation}>
+                                      {example.translation}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={s.Meaning}>
+                      {current.translation || t('words.noMeaning')}
+                    </div>
+                  )}
 
                   {current.kind === 'word' ? (
                     <>
@@ -212,7 +254,7 @@ const ReviewPage: React.FC = () => {
                         </div>
                       )}
 
-                      {collocations.length > 0 && (
+                      {senses.length === 0 && collocations.length > 0 && (
                         <div className={s.Collocations}>
                           {collocations.slice(0, 2).map((collocation) => (
                             <div key={collocation.phrase} className={s.Collocation}>

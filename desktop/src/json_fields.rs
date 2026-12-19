@@ -74,6 +74,33 @@ pub fn field_optional_string_list(
     }
 }
 
+pub fn field_upos(
+    fields: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<Option<Vec<String>>, ApiError> {
+    match fields.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(vec![value.clone()])),
+        Some(Value::Array(items)) => {
+            let mut values = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    Value::String(value) => values.push(value.clone()),
+                    _ => {
+                        return Err(ApiError::validation(format!(
+                            "字段 {key} 必须是字符串或字符串数组。"
+                        )));
+                    }
+                }
+            }
+            Ok(Some(values))
+        }
+        Some(_) => Err(ApiError::validation(format!(
+            "字段 {key} 必须是字符串或字符串数组。"
+        ))),
+    }
+}
+
 pub fn field_typed_list<T: DeserializeOwned>(
     fields: &serde_json::Map<String, Value>,
     key: &str,
