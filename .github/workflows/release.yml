@@ -92,10 +92,22 @@ jobs:
         shell: bash
         run: |
           npm run build
-          : > desktop/DirectML.dll
+
+          # ort 2.0.0-rc.15 links the Pyke ONNX Runtime build, which statically
+          # embeds DirectML and imports DirectML.dll at startup. Fetch the exact
+          # DirectML.dll from that distribution before running cargo build:
+          # tauri-build copies the configured resource into the target directory,
+          # so a placeholder file would overwrite the real DLL with an empty one.
+          curl -fsSL -o "$RUNNER_TEMP/ort-directml.tar.lzma2" \
+            "https://cdn.pyke.io/0/pyke:ort-rs/ms@1.31.0/x86_64-pc-windows-msvc+directml.tar.lzma2"
+
+          python scripts/prepare-windows-directml.py "$RUNNER_TEMP/ort-directml.tar.lzma2"
+
+          rm -f desktop/target/x86_64-pc-windows-msvc/release/DirectML.dll
           cargo build --release --target x86_64-pc-windows-msvc --manifest-path desktop/Cargo.toml
-          ls -la desktop/target/x86_64-pc-windows-msvc/release/*.dll
-          cp desktop/target/x86_64-pc-windows-msvc/release/DirectML.dll desktop/DirectML.dll
+          ls -la desktop/DirectML.dll desktop/target/x86_64-pc-windows-msvc/release/*.dll
+          test -s desktop/DirectML.dll
+          test -s desktop/target/x86_64-pc-windows-msvc/release/DirectML.dll
 
       - name: Build and upload release
         uses: tauri-apps/tauri-action@v1
