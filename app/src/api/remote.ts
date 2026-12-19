@@ -1,4 +1,4 @@
-import type { AuthSession, AuthUser } from '@/types'
+import type { AuthAccessToken, AuthSession, AuthUser } from '@/types'
 import { translate } from '@/services/i18n'
 import { ApiError } from './error'
 
@@ -29,6 +29,32 @@ const emitAuthChange = () => {
   listeners.forEach((listener) => listener())
 }
 
+type RawAuthUser = Partial<AuthUser> & {
+  nickname?: unknown
+  phone?: unknown
+  avatarUrl?: unknown
+}
+
+const readString = (value: unknown): string | null => {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const trimmed = value.trim()
+  return trimmed ? value : null
+}
+
+const normalizeUser = (raw: unknown): AuthUser => {
+  const user = raw && typeof raw === 'object' ? (raw as RawAuthUser) : {}
+  const name = readString(user.name) ?? readString(user.nickname)
+  return {
+    id: typeof user.id === 'string' ? user.id : '',
+    name: name ?? '',
+    phoneNumber: readString(user.phoneNumber) ?? readString(user.phone),
+    email: readString(user.email),
+    avatar: readString(user.avatar) ?? readString(user.avatarUrl),
+  }
+}
+
 const isAuthUser = (value: unknown): value is AuthUser => {
   if (!value || typeof value !== 'object') {
     return false
@@ -55,11 +81,7 @@ const loadAuthSession = (): AuthSession | null => {
     }
     session = {
       token: parsed.token,
-      user: {
-        id: parsed.user.id,
-        name: parsed.user.name,
-        phoneNumber: typeof parsed.user.phoneNumber === 'string' ? parsed.user.phoneNumber : null,
-      },
+      user: normalizeUser(parsed.user),
     }
   } catch {
     session = null
@@ -211,19 +233,29 @@ export const remoteRequest = async <T>(
   }
 }
 
-const normalizeUser = (user: Partial<AuthUser>): AuthUser => {
+const normalizeAccessToken = (raw: unknown): AuthAccessToken => {
+  const data = raw && typeof raw === 'object' ? (raw as Partial<AuthAccessToken>) : {}
   return {
-    id: typeof user.id === 'string' ? user.id : '',
-    name: typeof user.name === 'string' ? user.name : '',
-    phoneNumber: typeof user.phoneNumber === 'string' ? user.phoneNumber : null,
+    userId: typeof data.userId === 'string' ? data.userId : '',
+    accessToken: readString(data.accessToken),
   }
 }
 
 export const remoteAuth = {
   me: async (token?: string): Promise<AuthUser> => {
-    const user = await remoteRequest<Partial<AuthUser>>('/auth/me', {
+    const user = await remoteRequest<RawAuthUser>('/auth/me', {
       token: token ?? undefined,
     })
     return normalizeUser(user)
+  },
+  getAccessToken: async (): Promise<AuthAccessToken> => {
+    const data = await remoteRequest<Partial<AuthAccessToken>>('/auth/access-token')
+    return normalizeAccessToken(data)
+  },
+  createAccessToken: async (): Promise<AuthAccessToken> => {
+    const data = await remoteRequest<Partial<AuthAccessToken>>('/auth/access-token', {
+      method: 'POST',
+    })
+    return normalizeAccessToken(data)
   },
 }

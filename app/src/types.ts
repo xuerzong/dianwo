@@ -293,9 +293,16 @@ export interface AuthUser {
   id: string
   name: string
   phoneNumber: string | null
+  email: string | null
+  avatar: string | null
 }
 
 export interface AuthSession {
   token: string
   user: AuthUser
+}
+
+export interface AuthAccessToken {
+  userId: string
+  accessToken: string | null
 }

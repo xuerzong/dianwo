@@ -1,8 +1,13 @@
 import type React from 'react'
 import { useState } from 'react'
-import { Cloud, HardDrive, LogOut, UserRound } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import copy from 'copy-to-clipboard'
+import { Copy, KeyRound, LogOut } from 'lucide-react'
+import { FaCloud, FaHardDrive } from 'react-icons/fa6'
 import { toast } from 'sonner'
 import { Button } from '@dianwo/ui'
+import { remoteAuth } from '@/api/remote'
+import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
@@ -14,8 +19,29 @@ interface AccountSettingsProps {
 
 export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = false }) => {
   const t = useTranslate()
-  const { user, isAuthenticated, startLogin, logout } = useAuth()
+  const queryClient = useQueryClient()
+  const { session, user, isAuthenticated, startLogin, logout } = useAuth()
   const [opening, setOpening] = useState(false)
+  const accessTokenQueryKey = ['auth', 'access-token', session?.token ?? null]
+
+  const accessTokenQuery = useQuery({
+    queryKey: accessTokenQueryKey,
+    queryFn: () => remoteAuth.getAccessToken(),
+    enabled: isAuthenticated,
+    retry: false,
+  })
+
+  const createAccessTokenMutation = useMutation({
+    mutationFn: () => remoteAuth.createAccessToken(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(accessTokenQueryKey, data)
+      toast.success(t('account.accessTokenCreated'))
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : t('common.unknown')
+      toast.error(t('account.accessTokenCreateFailed', { message }))
+    },
+  })
 
   const handleStartLogin = async () => {
     if (opening) {
@@ -37,6 +63,31 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
     toast.success(t('account.loggedOut'))
   }
 
+  const displayName = user?.name || t('account.userName')
+  const contact = user?.phoneNumber || user?.email || t('account.contactUnset')
+  const accessTokenUserId = accessTokenQuery.data?.userId || user?.id || ''
+  const accessToken = accessTokenQuery.data?.accessToken ?? null
+
+  const handleCreateAccessToken = () => {
+    if (createAccessTokenMutation.isPending) {
+      return
+    }
+    createAccessTokenMutation.mutate()
+  }
+
+  const handleCopy = async (value: string) => {
+    try {
+      const copied = await copy(value)
+      if (copied) {
+        toast.success(t('account.accessTokenCopied'))
+      } else {
+        toast.error(t('account.accessTokenCopyFailed'))
+      }
+    } catch {
+      toast.error(t('account.accessTokenCopyFailed'))
+    }
+  }
+
   return (
     <section className={s.Section}>
       {!standalone && (
@@ -48,9 +99,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
 
       {!standalone && (
         <div className={cx(s.ModeCard, isAuthenticated && s.ModeCardRemote)}>
-          <span className={s.ModeIcon}>
-            {isAuthenticated ? <Cloud /> : <HardDrive />}
-          </span>
+          <span className={s.ModeIcon}>{isAuthenticated ? <FaCloud /> : <FaHardDrive />}</span>
           <div className={s.ModeText}>
             <strong>{isAuthenticated ? t('account.modeRemote') : t('account.modeLocal')}</strong>
             <small>
@@ -61,20 +110,80 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
       )}
 
       {isAuthenticated ? (
-        <div className={s.AccountCard}>
-          <div className={s.AccountInfo}>
-            <span className={s.Avatar}>
-              <UserRound />
-            </span>
-            <div className={s.AccountText}>
-              <strong>{user?.name || t('account.userName')}</strong>
-              <small>{user?.phoneNumber || t('account.phoneUnset')}</small>
+        <div className={s.Authenticated}>
+          <div className={s.AccountCard}>
+            <div className={s.AccountInfo}>
+              <span className={s.Avatar}>
+                <UserAvatar seed={user?.id || ''} src={user?.avatar} alt={displayName} />
+              </span>
+              <div className={s.AccountText}>
+                <strong>{displayName}</strong>
+                <small>{contact}</small>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleLogout}>
+              <LogOut />
+              {t('account.logout')}
+            </Button>
+          </div>
+          <div className={s.TokenCard}>
+            <div className={s.TokenTitle}>
+              <strong>{t('account.accessToken')}</strong>
+              <small>{t('account.accessTokenDesc')}</small>
+            </div>
+            <div className={s.TokenFields}>
+              <div className={s.TokenField}>
+                <span>{t('account.accessTokenUserId')}</span>
+                <div className={s.TokenValue}>
+                  <code title={accessTokenUserId}>{accessTokenUserId}</code>
+                  <button
+                    type="button"
+                    className={s.CopyButton}
+                    title={t('account.accessTokenCopy')}
+                    aria-label={t('account.accessTokenCopy')}
+                    onClick={() => handleCopy(accessTokenUserId)}
+                  >
+                    <Copy />
+                  </button>
+                </div>
+              </div>
+              <div className={s.TokenField}>
+                <span>{t('account.accessTokenValue')}</span>
+                <div className={s.TokenRow}>
+                  <div className={s.TokenValue}>
+                    <code
+                      className={cx(!accessToken && s.TokenPlaceholder)}
+                      title={accessToken || undefined}
+                    >
+                      {accessToken || t('account.accessTokenEmpty')}
+                    </code>
+                    {accessToken && (
+                      <button
+                        type="button"
+                        className={s.CopyButton}
+                        title={t('account.accessTokenCopy')}
+                        aria-label={t('account.accessTokenCopy')}
+                        onClick={() => handleCopy(accessToken)}
+                      >
+                        <Copy />
+                      </button>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={createAccessTokenMutation.isPending}
+                    onClick={() => handleCreateAccessToken()}
+                  >
+                    <KeyRound />
+                    {accessToken
+                      ? t('account.accessTokenRegenerate')
+                      : t('account.accessTokenCreate')}
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={handleLogout}>
-            <LogOut />
-            {t('account.logout')}
-          </Button>
         </div>
       ) : (
         <div className={s.LoginBox}>

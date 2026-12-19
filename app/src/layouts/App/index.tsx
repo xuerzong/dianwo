@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { PanelLeftClose, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
+import { UserAvatar } from '@/components/UserAvatar'
 import { Tooltip, TooltipProvider } from '@dianwo/ui'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
@@ -32,6 +33,7 @@ export const AppShell: React.FC = () => {
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
   const { user } = useAuth()
+  const accountLabel = user ? user.name || t('account.userName') : t('account.login')
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
     defaultValue: false,
   })
@@ -105,19 +107,22 @@ export const AppShell: React.FC = () => {
           </nav>
 
           <div className={s.Footer}>
-            <SidebarTooltip
-              label={user ? user.name : t('account.login')}
-              collapsed={collapsed}
-            >
+            <SidebarTooltip label={accountLabel} collapsed={collapsed}>
               <button
                 type="button"
                 className={s.NavItem}
                 onClick={() => openSettings('account')}
-                title={collapsed ? undefined : user ? user.name : t('account.login')}
-                aria-label={user ? user.name : t('account.login')}
+                title={collapsed ? undefined : accountLabel}
+                aria-label={accountLabel}
               >
-                <UserRound className={s.NavIcon} />
-                <span className={s.NavLabel}>{user ? user.name : t('account.login')}</span>
+                {user ? (
+                  <span className={s.NavAvatar}>
+                    <UserAvatar seed={user.id} src={user.avatar} alt={accountLabel} />
+                  </span>
+                ) : (
+                  <UserRound className={s.NavIcon} />
+                )}
+                <span className={s.NavLabel}>{accountLabel}</span>
               </button>
             </SidebarTooltip>
             <SidebarTooltip label="GitHub" collapsed={collapsed}>

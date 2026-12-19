@@ -101,7 +101,9 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     const sameUser =
       current.user.id === nextUser.id &&
       current.user.name === nextUser.name &&
-      current.user.phoneNumber === nextUser.phoneNumber
+      current.user.phoneNumber === nextUser.phoneNumber &&
+      current.user.email === nextUser.email &&
+      current.user.avatar === nextUser.avatar
     if (!sameUser) {
       setAuthSession({ token: current.token, user: nextUser })
     }
