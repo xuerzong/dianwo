@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod backend;
 pub mod collections;
 pub mod contents;

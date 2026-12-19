@@ -21,6 +21,7 @@ import { LabeledPill } from '@/components/LabeledPill'
 import { useGoBack } from '@/hooks/useGoBack'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
+import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
@@ -68,9 +69,10 @@ const SentenceEditorPage: React.FC = () => {
   )
 
   const { models, modelsLoading, settings } = useApp()
+  const { isAuthenticated } = useAuth()
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
-  const chunkerReady = spacyReady || !isTauri()
+  const chunkerReady = isAuthenticated || spacyReady || !isTauri()
   const {
     play,
     loading: audioLoading,
@@ -141,6 +143,7 @@ const SentenceEditorPage: React.FC = () => {
     const model = settings.llmModel.trim()
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
+  const llmAvailable = isAuthenticated || llmConfig !== null
 
   const backTarget = sentence?.collections[0]?.id ?? defaultCollectionIds[0] ?? null
   const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'
@@ -260,7 +263,7 @@ const SentenceEditorPage: React.FC = () => {
 
   const translateMutation = useMutation({
     mutationFn: async () => {
-      if (!llmConfig) {
+      if (!llmAvailable) {
         throw new Error(t('library.llmRequired'))
       }
       const trimmed = text.trim()
@@ -295,7 +298,7 @@ const SentenceEditorPage: React.FC = () => {
 
   const generateEnglishMutation = useMutation({
     mutationFn: async () => {
-      if (!llmConfig) {
+      if (!llmAvailable) {
         throw new Error(t('library.llmRequired'))
       }
       const chinese = translation.trim()
@@ -332,7 +335,7 @@ const SentenceEditorPage: React.FC = () => {
       let nextPayload = payload
       const needsEnglishBackfill = isZhEn && !nextPayload.text.trim()
       if (needsEnglishBackfill) {
-        if (!llmConfig) {
+        if (!llmAvailable) {
           throw new Error(t('library.llmRequired'))
         }
         const chinese = nextPayload.translation?.trim()
@@ -347,7 +350,7 @@ const SentenceEditorPage: React.FC = () => {
       }
       const needsAutoTranslation =
         !draft?.skipLlm &&
-        llmConfig !== null &&
+        llmAvailable &&
         (!nextPayload.translation ||
           (needsChunkTranslation && nextPayload.chunk_translations == null))
       if (needsAutoTranslation) {
@@ -419,7 +422,7 @@ const SentenceEditorPage: React.FC = () => {
         setSaveError(t('library.translationTooLong'))
         return
       }
-      if (!trimmed && !llmConfig) {
+      if (!trimmed && !llmAvailable) {
         setSaveError(t('library.needEnglish'))
         return
       }
@@ -444,7 +447,7 @@ const SentenceEditorPage: React.FC = () => {
     const textChanged = Boolean(sentence) && trimmed !== sentence?.text
     const translationUntouched =
       Boolean(sentence) && chineseTrimmed === (sentence?.translation ?? '').trim()
-    const autoTranslate = !isZhEn && textChanged && translationUntouched && llmConfig !== null
+    const autoTranslate = !isZhEn && textChanged && translationUntouched && llmAvailable
     const payload: ContentPayload = {
       text: trimmed,
       translation: autoTranslate ? null : chineseTrimmed || null,
@@ -454,7 +457,7 @@ const SentenceEditorPage: React.FC = () => {
     }
     const needsChunkTranslation =
       !draft?.skipLlm &&
-      llmConfig !== null &&
+      llmAvailable &&
       (isZhEn || !isEditing || textChanged || Boolean(manualParts && manualParts.length > 0))
 
     setSaveError(null)
@@ -462,7 +465,7 @@ const SentenceEditorPage: React.FC = () => {
   }
 
   const handleAiGenerate = () => {
-    if (!llmConfig) {
+    if (!llmAvailable) {
       setTranslateError(t('library.llmRequired'))
       return
     }
@@ -482,7 +485,7 @@ const SentenceEditorPage: React.FC = () => {
   }
 
   const handleGenerateEnglish = () => {
-    if (!llmConfig) {
+    if (!llmAvailable) {
       setTranslateError(t('library.llmRequired'))
       return
     }
@@ -499,11 +502,11 @@ const SentenceEditorPage: React.FC = () => {
   }
 
   const aiGenerateDisabled =
-    !llmConfig ||
+    !llmAvailable ||
     !text.trim() ||
     translating ||
     (manualMode ? !manualParts || manualParts.length === 0 : !chunkerReady)
-  const generateEnglishDisabled = !llmConfig || !translation.trim() || generatingEnglish
+  const generateEnglishDisabled = !llmAvailable || !translation.trim() || generatingEnglish
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
   const hiddenUnits = preview ? Math.max(0, preview.units.length - previewUnits.length) : 0
@@ -615,7 +618,7 @@ const SentenceEditorPage: React.FC = () => {
                     label={t('library.textLabel')}
                     labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
                     hint={
-                      llmConfig ? (
+                      llmAvailable ? (
                         t('library.englishAutoHint')
                       ) : (
                         <>
@@ -701,7 +704,7 @@ const SentenceEditorPage: React.FC = () => {
                     label={t('library.translationLabel')}
                     labelExtra={t('common.optional')}
                     hint={
-                      llmConfig ? (
+                      llmAvailable ? (
                         t('library.translationAutoHint')
                       ) : (
                         <>
@@ -801,7 +804,7 @@ const SentenceEditorPage: React.FC = () => {
                 {text.trim() && !manualMode && !chunkerReady && !modelsLoading && (
                   <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
                 )}
-                {text.trim() && (manualMode || spacyReady) && previewLoading && !preview && (
+                {text.trim() && (manualMode || chunkerReady) && previewLoading && !preview && (
                   <p className={s.PreviewEmpty}>{t('library.previewLoading')}</p>
                 )}
                 {previewError && <p className={s.PreviewError}>{previewError}</p>}

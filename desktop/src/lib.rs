@@ -83,6 +83,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
+            commands::auth::open_login_window,
             commands::backend::backend_info,
             commands::backend::restart_backend,
             commands::fonts::list_system_fonts,

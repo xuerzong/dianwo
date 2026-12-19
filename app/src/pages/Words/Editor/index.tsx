@@ -9,6 +9,7 @@ import { Button, CommandSelect, Field, Input, Textarea } from '@dianwo/ui'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
+import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
 import { generateWordDetails } from '@/services/llm'
@@ -92,6 +93,7 @@ const WordEditorPage: React.FC = () => {
   const kindParam: WordKind =
     createDraft?.kind === 'phrase' || searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
   const { settings } = useApp()
+  const { isAuthenticated } = useAuth()
   const { openSettings } = useSettingsModal()
 
   const [word, setWord] = useState(createDraft?.word ?? '')
@@ -137,6 +139,7 @@ const WordEditorPage: React.FC = () => {
     const model = settings.llmModel.trim()
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
+  const llmAvailable = isAuthenticated || llm !== null
 
   useEffect(() => {
     const next = wordQuery.data
@@ -164,7 +167,7 @@ const WordEditorPage: React.FC = () => {
 
   const generateMutation = useMutation({
     mutationFn: async (options: WordGenerateOptions) => {
-      if (!llm) {
+      if (!llmAvailable) {
         throw new Error(t('words.llmRequired'))
       }
       return generateWordDetails(word.trim(), llm, kind, options)
@@ -225,7 +228,7 @@ const WordEditorPage: React.FC = () => {
       setError(t('words.needWord'))
       return
     }
-    if (!llm) {
+    if (!llmAvailable) {
       setError(t('words.llmRequired'))
       return
     }
@@ -467,7 +470,7 @@ const WordEditorPage: React.FC = () => {
                   variant="soft"
                   size="sm"
                   loading={generating}
-                  disabled={!llm || !word.trim()}
+                  disabled={!llmAvailable || !word.trim()}
                   onClick={() => setGenerateOpen(true)}
                 >
                   <Sparkles />
@@ -477,7 +480,7 @@ const WordEditorPage: React.FC = () => {
                       ? t('words.generate')
                       : t('words.generateNew')}
                 </Button>
-                {!llm && (
+                {!llmAvailable && (
                   <p className={s.Hint}>
                     {t('words.llmRequired')}{' '}
                     <button

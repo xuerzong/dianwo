@@ -1,5 +1,7 @@
 import type React from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -109,10 +111,15 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     const loginUrl = getLoginUrl()
     if (isTauri()) {
       try {
-        await openUrl(loginUrl)
+        await invoke('open_login_window', { url: loginUrl })
         return
       } catch {
-        // Fall back to opening a browser window from the webview.
+        try {
+          await openUrl(loginUrl)
+          return
+        } catch {
+          // Fall back to opening a browser window from the webview.
+        }
       }
     }
     window.open(loginUrl, '_blank', 'noopener,noreferrer')
@@ -138,7 +145,8 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       return
     }
     let disposed = false
-    let unlisten: (() => void) | undefined
+    let unlistenDeepLink: (() => void) | undefined
+    let unlistenAuthCallback: (() => void) | undefined
 
     const handleUrls = (urls: string[] | null | undefined) => {
       if (!urls || disposed) {
@@ -165,6 +173,19 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
 
     const setup = async () => {
       try {
+        const dispose = await listen<string>('auth://callback', (event) => {
+          handleUrls([event.payload])
+        })
+        if (disposed) {
+          dispose()
+        } else {
+          unlistenAuthCallback = dispose
+        }
+      } catch {
+        // Window-based login callbacks are unavailable in non-desktop runtimes.
+      }
+
+      try {
         const dispose = await onOpenUrl((urls) => {
           handleUrls(urls)
         })
@@ -172,7 +193,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
           dispose()
           return
         }
-        unlisten = dispose
+        unlistenDeepLink = dispose
         const current = await getCurrent()
         handleUrls(current)
       } catch {
@@ -184,7 +205,8 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
 
     return () => {
       disposed = true
-      unlisten?.()
+      unlistenDeepLink?.()
+      unlistenAuthCallback?.()
     }
   }, [loginWithToken])
 

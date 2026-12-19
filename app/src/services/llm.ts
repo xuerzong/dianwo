@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { isRemoteMode, remoteRequest } from '@/api/remote'
 import type {
   SentenceLLMConfig,
   SentenceTranslation,
@@ -163,8 +164,21 @@ const parseChineseToEnglish = (content: string): string => {
 
 export const translateChineseToEnglish = async (
   text: string,
-  config: SentenceLLMConfig
+  config: SentenceLLMConfig | null
 ): Promise<string> => {
+  if (isRemoteMode()) {
+    const result = await remoteRequest<{ translation: string }>(
+      '/app/llm/translate-chinese-to-english',
+      {
+        method: 'POST',
+        body: { text },
+      }
+    )
+    return result.translation
+  }
+  if (!config) {
+    throw new Error('尚未配置大模型。')
+  }
   const body = {
     model: config.model,
     messages: [
@@ -181,8 +195,17 @@ export const translateChineseToEnglish = async (
 export const translateSentence = async (
   text: string,
   chunks: string[],
-  config: SentenceLLMConfig
+  config: SentenceLLMConfig | null
 ): Promise<SentenceTranslation> => {
+  if (isRemoteMode()) {
+    return remoteRequest<SentenceTranslation>('/app/llm/translate-sentence', {
+      method: 'POST',
+      body: { text, chunks },
+    })
+  }
+  if (!config) {
+    throw new Error('尚未配置大模型。')
+  }
   const body = {
     model: config.model,
     messages: [
@@ -401,11 +424,20 @@ const requestWordContent = async (
 
 export const generateWordDetails = async (
   word: string,
-  config: SentenceLLMConfig,
+  config: SentenceLLMConfig | null,
   kind: WordKind = 'word',
   options?: WordGenerateOptions
 ): Promise<WordDetails> => {
   const resolved = { ...DEFAULT_OPTIONS, ...(options ?? {}) }
+  if (isRemoteMode()) {
+    return remoteRequest<WordDetails>('/app/llm/generate-word-details', {
+      method: 'POST',
+      body: { word, kind, options: resolved },
+    })
+  }
+  if (!config) {
+    throw new Error('尚未配置大模型。')
+  }
   const systemPrompt = kind === 'phrase' ? phraseSystemPrompt(resolved) : wordSystemPrompt(resolved)
   const content = await requestWordContent(word, systemPrompt, config)
   return kind === 'phrase'

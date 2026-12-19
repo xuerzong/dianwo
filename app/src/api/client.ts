@@ -232,6 +232,12 @@ const previewChunksInternal = async (
   text: string,
   chunks?: string[] | null
 ): Promise<ChunkResponse> => {
+  if (isRemoteMode()) {
+    return remoteRequest<ChunkResponse>('/app/preview-chunks', {
+      method: 'POST',
+      body: { text, chunks: chunks ?? null },
+    })
+  }
   if (isTauri()) {
     return call<ChunkResponse>('preview_chunks', { text, chunks: chunks ?? null })
   }

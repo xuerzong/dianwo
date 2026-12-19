@@ -9,7 +9,7 @@ export const DEFAULT_REMOTE_BASE_URL = (() => {
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim().replace(/\/+$/, '')
   }
-  return 'https://app.dianwo.cc'
+  return import.meta.env.DEV ? 'http://localhost:9898' : 'https://app.dianwo.cc'
 })()
 
 export const normalizeRemoteBaseUrl = (value: string): string => {
@@ -58,8 +58,7 @@ const loadAuthSession = (): AuthSession | null => {
       user: {
         id: parsed.user.id,
         name: parsed.user.name,
-        phoneNumber:
-          typeof parsed.user.phoneNumber === 'string' ? parsed.user.phoneNumber : null,
+        phoneNumber: typeof parsed.user.phoneNumber === 'string' ? parsed.user.phoneNumber : null,
       },
     }
   } catch {
@@ -157,11 +156,7 @@ export const remoteRequest = async <T>(
 ): Promise<T> => {
   const currentToken = getAuthSession()?.token ?? null
   const token =
-    options.token !== undefined
-      ? options.token
-      : options.auth === false
-        ? null
-        : currentToken
+    options.token !== undefined ? options.token : options.auth === false ? null : currentToken
   const headers: Record<string, string> = {
     Accept: 'application/json',
   }
