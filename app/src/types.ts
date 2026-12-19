@@ -147,7 +147,7 @@ export type ContentKind = 'word' | 'phrase' | 'sentence'
 export interface ContentPayload {
   text: string
   translation?: string | null
-  collection_id?: number | null
+  collection_ids?: number[] | null
   chunks?: string[] | null
   chunk_translations?: Array<string | null> | null
   phonetic?: string | null
@@ -231,11 +231,24 @@ export interface ContentReview {
   reviewed_at: string
 }
 
+export interface ContentCollection {
+  id: number
+  name: string
+  color: string
+}
+
+export interface ContentCard {
+  state: 'learning' | 'review' | 'relearning'
+  due: string
+  reps: number
+  lapses: number
+  last_review: string | null
+}
+
 export interface Content {
   id: number
   kind: ContentKind
-  collection_id: number | null
-  collection_name: string | null
+  collections: ContentCollection[]
   text: string
   lemma: string | null
   text_hash: string | null
@@ -244,11 +257,7 @@ export interface Content {
   last_practiced_at: string | null
   best_accuracy: number | null
   meta: ContentMeta
-  state: WordState
-  due: string | null
-  reps: number
-  lapses: number
-  last_review: string | null
+  card: ContentCard | null
   created_at: string
   updated_at: string
   reviews?: ContentReview[]

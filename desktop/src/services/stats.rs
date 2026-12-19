@@ -26,8 +26,8 @@ mod tests {
         let collection_id = create_collection(state, "Deck");
         let word = create_word(state, "apple", Some(collection_id)).await;
         let sentence = create_sentence(state, "I eat an apple.", Some(collection_id)).await;
-        contents::review(state, word.id, 3).expect("review word");
-        contents::review(state, sentence.id, 3).expect("review sentence");
+        contents::create_review(state, word.id, 3).expect("review word");
+        contents::create_review(state, sentence.id, 3).expect("review sentence");
 
         let dashboard = stats::dashboard_stats(state).expect("stats");
         assert_eq!(dashboard.words, 1);

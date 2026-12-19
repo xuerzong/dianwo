@@ -6,10 +6,12 @@ use crate::util::now_iso;
 
 pub(super) const COLLECTION_SELECT: &str = r#"
     SELECT c.id, c.name, c.color, c.created_at, c.updated_at,
-           (SELECT COUNT(*) FROM contents ct
-            WHERE ct.collection_id = c.id AND ct.kind = 'sentence') AS sentence_count,
-           (SELECT COUNT(*) FROM contents ct
-            WHERE ct.collection_id = c.id AND ct.kind IN ('word', 'phrase')) AS word_count
+           (SELECT COUNT(*) FROM collection_contents cc
+            JOIN contents ct ON ct.id = cc.content_id
+            WHERE cc.collection_id = c.id AND ct.kind = 'sentence') AS sentence_count,
+           (SELECT COUNT(*) FROM collection_contents cc
+            JOIN contents ct ON ct.id = cc.content_id
+            WHERE cc.collection_id = c.id AND ct.kind IN ('word', 'phrase')) AS word_count
     FROM collections c
 "#;
 
@@ -115,8 +117,17 @@ impl Storage {
             return Ok(false);
         }
         transaction.execute(
-            "DELETE FROM contents WHERE collection_id = ?",
-            [collection_id],
+            "DELETE FROM contents WHERE id IN (
+                SELECT cc.content_id
+                FROM collection_contents cc
+                WHERE cc.collection_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM collection_contents other
+                      WHERE other.content_id = cc.content_id
+                        AND other.collection_id != ?
+                  )
+            )",
+            [collection_id, collection_id],
         )?;
         let changed =
             transaction.execute("DELETE FROM collections WHERE id = ?", [collection_id])?;
@@ -157,11 +168,18 @@ mod tests {
                 kind: ContentKind::Sentence,
                 text: "I like apples.",
                 translation: Some("我喜欢苹果。"),
-                collection_id: Some(collection.id),
+                collection_ids: &[collection.id],
                 meta: &meta,
             })
             .expect("create sentence");
-        assert_eq!(created.collection_id, Some(collection.id));
+        assert_eq!(
+            created
+                .collections
+                .iter()
+                .map(|collection| collection.id)
+                .collect::<Vec<_>>(),
+            vec![collection.id]
+        );
         assert_eq!(
             storage.list_collections().expect("list")[0].sentence_count,
             1
@@ -171,20 +189,18 @@ mod tests {
             .update_content(
                 created.id,
                 ContentPatch {
-                    collection_id: None,
-                    collection_changed: true,
+                    collection_ids: Some(vec![]),
                     ..Default::default()
                 },
             )
             .expect("update")
             .expect("record");
-        assert_eq!(moved.collection_id, None);
+        assert!(moved.collections.is_empty());
         storage
             .update_content(
                 created.id,
                 ContentPatch {
-                    collection_id: Some(collection.id),
-                    collection_changed: true,
+                    collection_ids: Some(vec![collection.id]),
                     ..Default::default()
                 },
             )
@@ -208,7 +224,23 @@ mod tests {
             conflict,
             Err(StorageError::CollectionNameTaken(_))
         ));
-        storage.review_content(created.id, 3).expect("review");
+        let shared_word = create_word(&storage, "shared", Some(collection.id));
+        storage
+            .update_content(
+                shared_word.id,
+                ContentPatch {
+                    collection_ids: Some(vec![collection.id, second.id]),
+                    ..Default::default()
+                },
+            )
+            .expect("share word")
+            .expect("record");
+        storage
+            .create_content_review(created.id, 3)
+            .expect("review");
+        storage
+            .create_content_review(shared_word.id, 3)
+            .expect("review shared");
         assert!(storage.delete_collection(collection.id).expect("delete"));
         assert!(
             storage
@@ -217,6 +249,18 @@ mod tests {
                 .is_none()
         );
         assert!(storage.get_content(created.id).expect("get").is_none());
+        let remaining = storage
+            .get_content(shared_word.id)
+            .expect("get")
+            .expect("record");
+        assert_eq!(
+            remaining
+                .collections
+                .iter()
+                .map(|collection| collection.id)
+                .collect::<Vec<_>>(),
+            vec![second.id]
+        );
         let connection = rusqlite::Connection::open(dir.path().join("dianwo.db")).expect("open");
         let review_count: i64 = connection
             .query_row(
@@ -226,6 +270,14 @@ mod tests {
             )
             .expect("review count");
         assert_eq!(review_count, 0);
+        let shared_review_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM reviews WHERE content_id = ?",
+                [shared_word.id],
+                |row| row.get(0),
+            )
+            .expect("shared review count");
+        assert_eq!(shared_review_count, 1);
     }
 
     #[test]
@@ -243,7 +295,7 @@ mod tests {
             kind: ContentKind::Sentence,
             text: "I eat an apple.",
             translation: None,
-            collection_id: Some(deck.id),
+            collection_ids: &[deck.id],
             meta: &sentence_meta,
         });
         assert!(matches!(
@@ -255,8 +307,7 @@ mod tests {
         let move_duplicate = storage.update_content(
             other_sentence.id,
             ContentPatch {
-                collection_id: Some(deck.id),
-                collection_changed: true,
+                collection_ids: Some(vec![deck.id]),
                 ..Default::default()
             },
         );
@@ -268,17 +319,27 @@ mod tests {
             storage
                 .get_content(other_sentence.id)
                 .expect("get")
-                .and_then(|record| record.collection_id),
-            Some(other.id)
+                .map(|record| record
+                    .collections
+                    .iter()
+                    .map(|collection| collection.id)
+                    .collect::<Vec<_>>()),
+            Some(vec![other.id])
         );
 
         let word = create_word(&storage, "apple", Some(deck.id));
-        assert_eq!(word.collection_id, Some(deck.id));
+        assert_eq!(
+            word.collections
+                .iter()
+                .map(|collection| collection.id)
+                .collect::<Vec<_>>(),
+            vec![deck.id]
+        );
         let duplicate_word = storage.create_content(NewContent {
             kind: ContentKind::Word,
             text: "Apple",
             translation: None,
-            collection_id: Some(deck.id),
+            collection_ids: &[deck.id],
             meta: &crate::storage::types::ContentMeta::default(),
         });
         assert!(matches!(
@@ -292,7 +353,7 @@ mod tests {
             kind: ContentKind::Phrase,
             text: "look up",
             translation: None,
-            collection_id: Some(deck.id),
+            collection_ids: &[deck.id],
             meta: &crate::storage::types::ContentMeta::default(),
         });
         assert!(matches!(

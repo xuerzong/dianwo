@@ -14,7 +14,8 @@ import {
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
-import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
+import { Button, Field, Input, Textarea } from '@dianwo/ui'
+import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { useGoBack } from '@/hooks/useGoBack'
@@ -51,7 +52,7 @@ const SentenceEditorPage: React.FC = () => {
     location.state as {
       text?: string
       translation?: string
-      collectionId?: number | null
+      collectionIds?: number[]
       manual?: boolean
       addToCard?: boolean
       skipLlm?: boolean
@@ -62,8 +63,10 @@ const SentenceEditorPage: React.FC = () => {
   const sentenceId = Number(id)
   const collectionParam = searchParams.get('collection')
   const parsedCollection = collectionParam ? Number(collectionParam) : null
-  const defaultCollectionId =
-    parsedCollection !== null && Number.isFinite(parsedCollection) ? parsedCollection : null
+  const defaultCollectionIds = useMemo(
+    () => (parsedCollection !== null && Number.isFinite(parsedCollection) ? [parsedCollection] : []),
+    [parsedCollection]
+  )
 
   const { models, modelsLoading, settings } = useApp()
   const { openSettings } = useSettingsModal()
@@ -80,7 +83,7 @@ const SentenceEditorPage: React.FC = () => {
   )
   const [text, setText] = useState(draft?.text ?? '')
   const [translation, setTranslation] = useState(draft?.translation ?? '')
-  const [collectionId, setCollectionId] = useState('')
+  const [collectionIds, setCollectionIds] = useState<number[]>([])
   const [manualMode, setManualMode] = useState(Boolean(draft?.manual))
   const [manualText, setManualText] = useState(draft?.manual ? (draft?.text ?? '') : '')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -139,7 +142,7 @@ const SentenceEditorPage: React.FC = () => {
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
 
-  const backTarget = sentence?.collection_id ?? defaultCollectionId
+  const backTarget = sentence?.collections[0]?.id ?? defaultCollectionIds[0] ?? null
   const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'
   const detailPath = isEditing && sentence ? `/contents/${sentence.id}` : collectionPath
   const goBack = useGoBack(detailPath)
@@ -156,20 +159,14 @@ const SentenceEditorPage: React.FC = () => {
     const isManualSentence =
       manualChunks.length > 0 && manualChunks.every((chunk) => chunk.role === 'manual')
 
-    const draftCollectionId = !isEditing ? draft?.collectionId : null
+    const draftCollectionIds = !isEditing ? draft?.collectionIds : undefined
     setText(sentence?.text ?? draft?.text ?? '')
     setTranslation(sentence?.translation ?? draft?.translation ?? '')
-    let nextCollectionId = ''
-    if (sentence) {
-      if (sentence.collection_id) {
-        nextCollectionId = String(sentence.collection_id)
-      }
-    } else if (draftCollectionId) {
-      nextCollectionId = String(draftCollectionId)
-    } else if (defaultCollectionId) {
-      nextCollectionId = String(defaultCollectionId)
-    }
-    setCollectionId(nextCollectionId)
+    setCollectionIds(
+      sentence
+        ? sentence.collections.map((collection) => collection.id)
+        : (draftCollectionIds ?? defaultCollectionIds)
+    )
     setManualMode(sentence ? isManualSentence : Boolean(draft?.manual))
     let nextManualText = ''
     if (sentence) {
@@ -182,7 +179,7 @@ const SentenceEditorPage: React.FC = () => {
     setManualText(nextManualText)
     setDirection(isEditing ? 'en_zh' : (draft?.direction ?? 'en_zh'))
     setSaveError(null)
-  }, [defaultCollectionId, draft, isEditing, loading, sentence])
+  }, [defaultCollectionIds, draft, isEditing, loading, sentence])
 
   const debouncedText = useDebounce(text, { wait: 420 })
   const debouncedManualText = useDebounce(manualText, { wait: 420 })
@@ -236,7 +233,7 @@ const SentenceEditorPage: React.FC = () => {
     }
     const existing = contentIndex.get(textHash(chunk.text))
     if (existing) {
-      if (existing.state === 'unadded') {
+      if (!existing.card) {
         const target =
           existing.kind === 'sentence'
             ? `/sentences/${existing.id}/edit`
@@ -250,7 +247,7 @@ const SentenceEditorPage: React.FC = () => {
         word: chunk.text,
         kind: 'phrase',
         meaning: chunk.translation ?? '',
-        collectionId: sentence?.collection_id ?? defaultCollectionId,
+        collectionIds: sentence?.collections.map((collection) => collection.id) ?? defaultCollectionIds,
         addToCard: true,
       },
     })
@@ -369,7 +366,7 @@ const SentenceEditorPage: React.FC = () => {
       if (isEditing && sentence) {
         await contentsApi.update(sentence.id, nextPayload)
         if (draft?.addToCard) {
-          await contentsApi.addCard(sentence.id)
+          await contentsApi.putCard(sentence.id)
         }
         return sentence.id
       }
@@ -379,7 +376,7 @@ const SentenceEditorPage: React.FC = () => {
         ...nextPayload,
       })
       if (draft?.addToCard) {
-        await contentsApi.addCard(created.id)
+        await contentsApi.putCard(created.id)
       }
       return created.id
     },
@@ -451,7 +448,7 @@ const SentenceEditorPage: React.FC = () => {
     const payload: ContentPayload = {
       text: trimmed,
       translation: autoTranslate ? null : chineseTrimmed || null,
-      collection_id: collectionId ? Number(collectionId) : null,
+      collection_ids: collectionIds,
       chunks: manualParts && manualParts.length > 0 ? manualParts : null,
       chunk_translations: draft?.skipLlm ? null : translatedChunks,
     }
@@ -752,25 +749,11 @@ const SentenceEditorPage: React.FC = () => {
                 htmlFor="sentence-editor-collection"
                 hint={t('library.collectionHint')}
               >
-                <CommandSelect
+                <CollectionMultiSelect
                   id="sentence-editor-collection"
-                  value={collectionId}
-                  options={[
-                    { value: '', label: t('library.collectionNone') },
-                    ...collections.map((collection) => ({
-                      value: String(collection.id),
-                      label: (
-                        <span className={s.CollectionOption}>
-                          <span
-                            className={s.CollectionColor}
-                            style={{ backgroundColor: collection.color }}
-                          />
-                          <span className={s.CollectionName}>{collection.name}</span>
-                        </span>
-                      ),
-                    })),
-                  ]}
-                  onValueChange={setCollectionId}
+                  collections={collections}
+                  value={collectionIds}
+                  onChange={setCollectionIds}
                   ariaLabel={t('library.collectionLabel')}
                 />
               </Field>

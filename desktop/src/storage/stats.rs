@@ -48,14 +48,18 @@ impl Storage {
                     (SELECT COUNT(*) FROM contents WHERE kind IN ('word', 'phrase')) AS words,
                     (SELECT COUNT(*) FROM contents WHERE kind = 'sentence') AS sentences,
                     (SELECT COUNT(*) FROM collections) AS collections,
-                    (SELECT COUNT(*) FROM contents
-                     WHERE kind IN ('word', 'phrase') AND due IS NOT NULL AND due <= ?) AS due_words,
-                    (SELECT COUNT(*) FROM contents
-                     WHERE kind = 'sentence' AND due IS NOT NULL AND due <= ?) AS due_sentences,
-                    (SELECT COUNT(*) FROM contents
-                     WHERE kind IN ('word', 'phrase') AND due IS NULL) AS new_words,
-                    (SELECT COUNT(*) FROM contents
-                     WHERE kind = 'sentence' AND due IS NULL) AS new_sentences
+                    (SELECT COUNT(*) FROM content_cards card
+                     JOIN contents ct ON ct.id = card.content_id
+                     WHERE ct.kind IN ('word', 'phrase') AND card.due <= ?) AS due_words,
+                    (SELECT COUNT(*) FROM content_cards card
+                     JOIN contents ct ON ct.id = card.content_id
+                     WHERE ct.kind = 'sentence' AND card.due <= ?) AS due_sentences,
+                    (SELECT COUNT(*) FROM contents ct
+                     LEFT JOIN content_cards card ON card.content_id = ct.id
+                     WHERE ct.kind IN ('word', 'phrase') AND card.content_id IS NULL) AS new_words,
+                    (SELECT COUNT(*) FROM contents ct
+                     LEFT JOIN content_cards card ON card.content_id = ct.id
+                     WHERE ct.kind = 'sentence' AND card.content_id IS NULL) AS new_sentences
                 "#,
                 (&now, &now),
                 |row| {
@@ -93,9 +97,9 @@ impl Storage {
         let reviews_today: i64 = connection.query_row(
             r#"
             SELECT COUNT(*) AS count FROM reviews
-            WHERE date(reviewed_at, 'localtime') = ?
+            WHERE date(reviewed_at, 'localtime') = date('now', 'localtime')
             "#,
-            [today.to_string()],
+            [],
             |row| row.get("count"),
         )?;
 
@@ -124,9 +128,11 @@ mod tests {
         let collection = create_collection(&storage, "Deck");
         let word = create_word(&storage, "apple", Some(collection.id));
         let sentence = create_sentence(&storage, "I eat an apple.", Some(collection.id));
-        storage.review_content(word.id, 3).expect("review word");
         storage
-            .review_content(sentence.id, 3)
+            .create_content_review(word.id, 3)
+            .expect("review word");
+        storage
+            .create_content_review(sentence.id, 3)
             .expect("review sentence");
 
         let stats = storage.dashboard_stats(365).expect("stats");
@@ -147,7 +153,7 @@ mod tests {
         let (_dir, storage) = setup();
         let collection = create_collection(&storage, "Deck");
         let word = create_word(&storage, "apple", Some(collection.id));
-        storage.review_content(word.id, 3).expect("review");
+        storage.create_content_review(word.id, 3).expect("review");
 
         let year = chrono::Local::now().year();
         let rows = storage.activity_for_year(Some(year)).expect("activity");

@@ -249,7 +249,11 @@ const PracticePage: React.FC = () => {
           return
         }
         setCollectionSentenceIds(
-          list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
+          list
+            .filter((item) =>
+              item.collections.some((collection) => collection.id === collectionId)
+            )
+            .map((item) => item.id)
         )
       })
       .catch(() => {
@@ -480,7 +484,11 @@ const PracticePage: React.FC = () => {
     if (ids === null) {
       try {
         const list = await contentsApi.list({ kind: 'sentence' })
-        ids = list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
+        ids = list
+            .filter((item) =>
+              item.collections.some((collection) => collection.id === collectionId)
+            )
+            .map((item) => item.id)
         setCollectionSentenceIds(ids)
       } catch {
         ids = []

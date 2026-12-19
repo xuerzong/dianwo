@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
 import { Button, CommandSelect, Field, Input, Textarea } from '@dianwo/ui'
+import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
@@ -80,17 +81,15 @@ const WordEditorPage: React.FC = () => {
       word?: string
       meaning?: string
       kind?: WordKind
-      collectionId?: number | null
+      collectionIds?: number[]
       addToCard?: boolean
     } | null
   ).current
   const createDraft = !isEditing ? draft : null
   const collectionParam = Number(searchParams.get('collection'))
-  const defaultCollectionId = createDraft?.collectionId
-    ? String(createDraft.collectionId)
-    : Number.isFinite(collectionParam) && collectionParam > 0
-      ? String(collectionParam)
-      : ''
+  const defaultCollectionIds =
+    createDraft?.collectionIds ??
+    (Number.isFinite(collectionParam) && collectionParam > 0 ? [collectionParam] : [])
   const kindParam: WordKind =
     createDraft?.kind === 'phrase' || searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
   const { settings } = useApp()
@@ -106,7 +105,7 @@ const WordEditorPage: React.FC = () => {
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
   const [generateOpen, setGenerateOpen] = useState(false)
-  const [collectionId, setCollectionId] = useState(defaultCollectionId)
+  const [collectionIds, setCollectionIds] = useState<number[]>(defaultCollectionIds)
   const [error, setError] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
@@ -153,7 +152,7 @@ const WordEditorPage: React.FC = () => {
     setInflections(parsed.meta.inflections)
     setCollocations(parsed.meta.collocations.map(normalizeCollocation))
     setExamples(parsed.meta.examples)
-    setCollectionId(parsed.collection_id ? String(parsed.collection_id) : '')
+    setCollectionIds(parsed.collections.map((collection) => collection.id))
   }, [wordQuery.data])
 
   const goBack = useCallback(() => {
@@ -161,8 +160,8 @@ const WordEditorPage: React.FC = () => {
       navigate(`/contents/${wordId}`)
       return
     }
-    navigate(collectionId ? `/collections/${collectionId}` : '/collections')
-  }, [isEditing, navigate, wordId])
+    navigate(collectionIds[0] ? `/collections/${collectionIds[0]}` : '/collections')
+  }, [collectionIds, isEditing, navigate, wordId])
 
   const generateMutation = useMutation({
     mutationFn: async (options: WordGenerateOptions) => {
@@ -246,7 +245,7 @@ const WordEditorPage: React.FC = () => {
         inflections: WordInflection[]
         collocations: WordCollocation[]
         examples: WordExample[]
-        collection_id: number | null
+        collection_ids: number[]
       }
     }) => {
       if (isEditing) {
@@ -256,10 +255,10 @@ const WordEditorPage: React.FC = () => {
           inflections: payload.inflections,
           collocations: payload.collocations,
           examples: payload.examples,
-          collection_id: payload.collection_id,
+          collection_ids: payload.collection_ids,
         })
         if (draft?.addToCard) {
-          await contentsApi.addCard(wordId)
+          await contentsApi.putCard(wordId)
         }
         return wordId
       }
@@ -271,10 +270,10 @@ const WordEditorPage: React.FC = () => {
         inflections: payload.inflections,
         collocations: payload.collocations,
         examples: payload.examples,
-        collection_id: payload.collection_id,
+        collection_ids: payload.collection_ids,
       })
       if (draft?.addToCard) {
-        await contentsApi.addCard(created.id)
+        await contentsApi.putCard(created.id)
       }
       return created.id
     },
@@ -285,8 +284,8 @@ const WordEditorPage: React.FC = () => {
       if (isEditing) {
         toast.success(t('common.saveSuccess'))
         navigate(`/contents/${wordId}`)
-      } else if (collectionId) {
-        navigate(`/collections/${collectionId}`)
+      } else if (collectionIds[0]) {
+        navigate(`/collections/${collectionIds[0]}`)
       } else {
         navigate(`/contents/${id}`)
       }
@@ -348,7 +347,7 @@ const WordEditorPage: React.FC = () => {
         inflections: cleanedInflections,
         collocations: cleanedCollocations,
         examples: cleanedExamples,
-        collection_id: collectionId ? Number(collectionId) : null,
+        collection_ids: collectionIds,
       },
     })
   }
@@ -523,25 +522,11 @@ const WordEditorPage: React.FC = () => {
               </Field>
 
               <Field label={t('library.collectionLabel')} htmlFor="word-editor-collection">
-                <CommandSelect
+                <CollectionMultiSelect
                   id="word-editor-collection"
-                  value={collectionId}
-                  options={[
-                    { value: '', label: t('library.collectionNone') },
-                    ...collections.map((collection) => ({
-                      value: String(collection.id),
-                      label: (
-                        <span className={s.CollectionOption}>
-                          <span
-                            className={s.CollectionColor}
-                            style={{ backgroundColor: collection.color }}
-                          />
-                          <span className={s.CollectionName}>{collection.name}</span>
-                        </span>
-                      ),
-                    })),
-                  ]}
-                  onValueChange={setCollectionId}
+                  collections={collections}
+                  value={collectionIds}
+                  onChange={setCollectionIds}
                   ariaLabel={t('library.collectionLabel')}
                 />
               </Field>

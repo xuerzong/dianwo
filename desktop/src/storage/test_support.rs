@@ -30,6 +30,10 @@ pub(super) fn unit() -> Unit {
     }
 }
 
+fn collection_slice(collection_id: Option<i64>) -> Vec<i64> {
+    collection_id.into_iter().collect()
+}
+
 pub(super) fn create_sentence(
     storage: &Storage,
     text: &str,
@@ -40,36 +44,39 @@ pub(super) fn create_sentence(
         units: vec![unit()],
         ..Default::default()
     };
+    let collection_ids = collection_slice(collection_id);
     storage
         .create_content(NewContent {
             kind: ContentKind::Sentence,
             text,
             translation: None,
-            collection_id,
+            collection_ids: &collection_ids,
             meta: &meta,
         })
         .expect("create sentence")
 }
 
 pub(super) fn create_word(storage: &Storage, text: &str, collection_id: Option<i64>) -> Content {
+    let collection_ids = collection_slice(collection_id);
     storage
         .create_content(NewContent {
             kind: ContentKind::Word,
             text,
             translation: None,
-            collection_id,
+            collection_ids: &collection_ids,
             meta: &ContentMeta::default(),
         })
         .expect("create word")
 }
 
 pub(super) fn create_phrase(storage: &Storage, text: &str, collection_id: Option<i64>) -> Content {
+    let collection_ids = collection_slice(collection_id);
     storage
         .create_content(NewContent {
             kind: ContentKind::Phrase,
             text,
             translation: None,
-            collection_id,
+            collection_ids: &collection_ids,
             meta: &ContentMeta::default(),
         })
         .expect("create phrase")

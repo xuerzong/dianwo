@@ -328,7 +328,7 @@ const SpellingPage: React.FC = () => {
     const errors = cardResults.reduce((total, result) => total + result.errors, 0)
     const hinted = cardResults.some((result) => result.hinted)
     const rating = errors === 0 && !hinted ? 4 : errors <= 2 ? 3 : 2
-    const request = contentsApi.review(item.id, rating)
+    const request = contentsApi.createReview(item.id, rating)
     request.catch((nextError) =>
       setSubmitError(
         t('spell.submitFailed', {

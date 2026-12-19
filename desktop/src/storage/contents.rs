@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use rusqlite::types::Value;
 use rusqlite::{Connection, Row, params, params_from_iter};
 
@@ -7,14 +9,16 @@ use super::{Storage, StorageError, json_text, state_from_card_state};
 use crate::util::now_iso;
 
 pub(super) const CONTENT_SELECT: &str = r#"
-    SELECT c.id, c.kind, c.collection_id, c.text, c.lemma, c.text_hash,
-           c.translation,
+    SELECT c.id, c.kind, c.text, c.lemma, c.text_hash, c.translation,
            c.practice_count, c.last_practiced_at, c.best_accuracy,
            c.meta, c.created_at, c.updated_at,
-           c.due, c.state, c.reps, c.lapses, c.last_review,
-           coll.name AS collection_name
+           card.state AS card_state,
+           card.due AS card_due,
+           card.reps AS card_reps,
+           card.lapses AS card_lapses,
+           card.last_review AS card_last_review
     FROM contents c
-    LEFT JOIN collections coll ON coll.id = c.collection_id
+    LEFT JOIN content_cards card ON card.content_id = c.id
 "#;
 
 pub(super) fn content_from_row(row: &Row<'_>) -> rusqlite::Result<Content> {
@@ -22,12 +26,22 @@ pub(super) fn content_from_row(row: &Row<'_>) -> rusqlite::Result<Content> {
     let kind = ContentKind::parse(&kind_value).unwrap_or(ContentKind::Word);
     let meta_json: String = row.get("meta")?;
     let meta = serde_json::from_str::<ContentMeta>(&meta_json).unwrap_or_default();
-    let card_state: Option<i64> = row.get("state")?;
+    let card_state: Option<i64> = row.get("card_state")?;
+    let card_due: Option<String> = row.get("card_due")?;
+    let card = match (card_state, card_due) {
+        (Some(state), Some(due)) => Some(ContentCard {
+            state: state_from_card_state(Some(state)),
+            due,
+            reps: row.get::<_, Option<i64>>("card_reps")?.unwrap_or(0),
+            lapses: row.get::<_, Option<i64>>("card_lapses")?.unwrap_or(0),
+            last_review: row.get("card_last_review")?,
+        }),
+        _ => None,
+    };
     Ok(Content {
         id: row.get("id")?,
         kind,
-        collection_id: row.get("collection_id")?,
-        collection_name: row.get("collection_name")?,
+        collections: Vec::new(),
         text: row.get("text")?,
         lemma: row.get("lemma")?,
         text_hash: row.get("text_hash")?,
@@ -36,22 +50,64 @@ pub(super) fn content_from_row(row: &Row<'_>) -> rusqlite::Result<Content> {
         last_practiced_at: row.get("last_practiced_at")?,
         best_accuracy: row.get("best_accuracy")?,
         meta,
-        state: state_from_card_state(card_state),
-        due: row.get("due")?,
-        reps: row.get("reps")?,
-        lapses: row.get("lapses")?,
-        last_review: row.get("last_review")?,
+        card,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
         reviews: None,
     })
 }
 
+fn load_content_collections(
+    connection: &Connection,
+    content_ids: &[i64],
+) -> Result<HashMap<i64, Vec<ContentCollection>>, StorageError> {
+    let mut result: HashMap<i64, Vec<ContentCollection>> = HashMap::new();
+    if content_ids.is_empty() {
+        return Ok(result);
+    }
+    let placeholders = vec!["?"; content_ids.len()].join(",");
+    let sql = format!(
+        "SELECT cc.content_id, col.id, col.name, col.color
+         FROM collection_contents cc
+         JOIN collections col ON col.id = cc.collection_id
+         WHERE cc.content_id IN ({placeholders})
+         ORDER BY col.name COLLATE NOCASE, col.id ASC"
+    );
+    let mut statement = connection.prepare(&sql)?;
+    let rows = statement.query_map(params_from_iter(content_ids.iter()), |row| {
+        Ok((
+            row.get::<_, i64>("content_id")?,
+            ContentCollection {
+                id: row.get("id")?,
+                name: row.get("name")?,
+                color: row.get("color")?,
+            },
+        ))
+    })?;
+    for row in rows {
+        let (content_id, collection) = row?;
+        result.entry(content_id).or_default().push(collection);
+    }
+    Ok(result)
+}
+
+pub(super) fn attach_content_collections(
+    connection: &Connection,
+    contents: &mut [Content],
+) -> Result<(), StorageError> {
+    let ids: Vec<i64> = contents.iter().map(|content| content.id).collect();
+    let mut grouped = load_content_collections(connection, &ids)?;
+    for content in contents {
+        content.collections = grouped.remove(&content.id).unwrap_or_default();
+    }
+    Ok(())
+}
+
 pub struct NewContent<'a> {
     pub kind: ContentKind,
     pub text: &'a str,
     pub translation: Option<&'a str>,
-    pub collection_id: Option<i64>,
+    pub collection_ids: &'a [i64],
     pub meta: &'a ContentMeta,
 }
 
@@ -60,8 +116,7 @@ pub struct ContentPatch {
     pub text: Option<String>,
     pub translation: Option<String>,
     pub translation_changed: bool,
-    pub collection_id: Option<i64>,
-    pub collection_changed: bool,
+    pub collection_ids: Option<Vec<i64>>,
     pub meta: Option<ContentMeta>,
 }
 
@@ -93,23 +148,10 @@ impl Storage {
             Some(row) => row?,
             None => return Ok(None),
         };
+        content.collections = load_content_collections(&connection, &[content.id])?
+            .remove(&content.id)
+            .unwrap_or_default();
         content.reviews = Some(Self::load_reviews(&connection, content_id)?);
-        Ok(Some(content))
-    }
-
-    pub fn find_lexical(&self, text: &str) -> Result<Option<Content>, StorageError> {
-        self.initialize()?;
-        let connection = self.connect()?;
-        let sql = format!(
-            "{CONTENT_SELECT} WHERE c.kind IN ('word', 'phrase') AND c.text_hash = ? LIMIT 1"
-        );
-        let mut statement = connection.prepare(&sql)?;
-        let mut rows = statement.query_map([text_hash(text)], content_from_row)?;
-        let mut content = match rows.next() {
-            Some(row) => row?,
-            None => return Ok(None),
-        };
-        content.reviews = Some(Self::load_reviews(&connection, content.id)?);
         Ok(Some(content))
     }
 
@@ -122,16 +164,17 @@ impl Storage {
     ) -> Result<bool, StorageError> {
         self.initialize()?;
         let connection = self.connect()?;
-        let mut query =
-            "SELECT id FROM contents WHERE kind = ? AND collection_id = ? AND text_hash = ?"
-                .to_string();
+        let mut query = "SELECT cc.content_id FROM collection_contents cc \
+             JOIN contents c ON c.id = cc.content_id \
+             WHERE c.kind = ? AND cc.collection_id = ? AND cc.text_hash = ?"
+            .to_string();
         let mut values = vec![
             Value::Text(kind.as_str().to_string()),
             Value::Integer(collection_id),
             Value::Text(text_hash(text)),
         ];
         if let Some(exclude_id) = exclude_id {
-            query.push_str(" AND id != ?");
+            query.push_str(" AND cc.content_id != ?");
             values.push(Value::Integer(exclude_id));
         }
         query.push_str(" LIMIT 1");
@@ -163,7 +206,10 @@ impl Storage {
             values.push(Value::Text(pattern));
         }
         if let Some(collection_id) = collection_id {
-            clauses.push("c.collection_id = ?".to_string());
+            clauses.push(
+                "EXISTS (SELECT 1 FROM collection_contents cc                  WHERE cc.content_id = c.id AND cc.collection_id = ?)"
+                    .to_string(),
+            );
             values.push(Value::Integer(collection_id));
         }
         if let Some(kind) = kind {
@@ -195,7 +241,9 @@ impl Storage {
         values.push(Value::Integer(limit.clamp(1, 1000)));
         let mut statement = connection.prepare(&sql)?;
         let rows = statement.query_map(params_from_iter(values.iter()), content_from_row)?;
-        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        let mut contents = rows.collect::<Result<Vec<_>, _>>()?;
+        attach_content_collections(&connection, &mut contents)?;
+        Ok(contents)
     }
 
     pub fn create_content(&self, new: NewContent<'_>) -> Result<Content, StorageError> {
@@ -211,47 +259,19 @@ impl Storage {
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
 
-        if new.kind.is_lexical() {
-            let existing = transaction
-                .query_row(
-                    "SELECT id, collection_id, kind FROM contents \
-                     WHERE kind IN ('word', 'phrase') AND text_hash = ? LIMIT 1",
-                    [&hash],
-                    |row| {
-                        Ok((
-                            row.get::<_, i64>("id")?,
-                            row.get::<_, Option<i64>>("collection_id")?,
-                            row.get::<_, String>("kind")?,
-                        ))
-                    },
-                )
-                .ok();
-            if let Some((existing_id, existing_collection, existing_kind)) = existing {
-                if let Some(collection_id) = new.collection_id {
-                    if existing_collection == Some(collection_id) {
-                        return Err(StorageError::DuplicateInCollection {
-                            kind: existing_kind,
-                            text: display.to_string(),
-                        });
-                    }
-                }
-                drop(transaction);
-                return self
-                    .get_content(existing_id)?
-                    .ok_or_else(|| StorageError::Invalid("内容读取失败。".to_string()));
-            }
-        } else if let Some(collection_id) = new.collection_id {
+        for collection_id in new.collection_ids {
             let duplicate: Option<i64> = transaction
                 .query_row(
-                    "SELECT id FROM contents \
-                     WHERE kind = 'sentence' AND collection_id = ? AND text_hash = ? LIMIT 1",
-                    (collection_id, &hash),
+                    "SELECT cc.content_id FROM collection_contents cc \
+                     JOIN contents c ON c.id = cc.content_id \
+                     WHERE c.kind = ? AND cc.collection_id = ? AND cc.text_hash = ? LIMIT 1",
+                    (new.kind.as_str(), collection_id, &hash),
                     |row| row.get(0),
                 )
                 .ok();
             if duplicate.is_some() {
                 return Err(StorageError::DuplicateInCollection {
-                    kind: "sentence".to_string(),
+                    kind: new.kind.as_str().to_string(),
                     text: display.to_string(),
                 });
             }
@@ -260,13 +280,12 @@ impl Storage {
         transaction.execute(
             r#"
             INSERT INTO contents (
-                kind, collection_id, text, lemma, text_hash, translation,
+                kind, text, lemma, text_hash, translation,
                 practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
             "#,
             params![
                 new.kind.as_str(),
-                new.collection_id,
                 display,
                 lemma,
                 &hash,
@@ -277,6 +296,13 @@ impl Storage {
             ],
         )?;
         let content_id = transaction.last_insert_rowid();
+        for collection_id in new.collection_ids {
+            transaction.execute(
+                "INSERT OR IGNORE INTO collection_contents \
+                 (collection_id, content_id, text_hash, created_at) VALUES (?, ?, ?, ?)",
+                params![collection_id, content_id, &hash, &now],
+            )?;
+        }
         transaction.commit()?;
         self.get_content(content_id)?
             .ok_or_else(|| StorageError::Invalid("内容创建后无法读取。".to_string()))
@@ -296,14 +322,7 @@ impl Storage {
             .text
             .as_deref()
             .is_some_and(|text| text != current.text);
-        let collection_changed =
-            patch.collection_changed && patch.collection_id != current.collection_id;
         let next_text = patch.text.unwrap_or_else(|| current.text.clone());
-        let next_collection = if collection_changed {
-            patch.collection_id
-        } else {
-            current.collection_id
-        };
         let next_hash = if text_changed {
             text_hash(&next_text)
         } else {
@@ -321,39 +340,33 @@ impl Storage {
         };
         let next_meta = patch.meta.unwrap_or_else(|| current.meta.clone());
         let meta_json = json_text(&next_meta)?;
+        let collections_replace = patch.collection_ids.is_some();
+        let next_collection_ids = patch.collection_ids.clone().unwrap_or_else(|| {
+            current
+                .collections
+                .iter()
+                .map(|collection| collection.id)
+                .collect()
+        });
         let now = now_iso();
 
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        if current.kind.is_lexical() && text_changed {
-            let duplicate = transaction
-                .query_row(
-                    "SELECT id, kind FROM contents \
-                     WHERE kind IN ('word', 'phrase') AND text_hash = ? AND id != ? LIMIT 1",
-                    (&next_hash, content_id),
-                    |row| Ok((row.get::<_, i64>("id")?, row.get::<_, String>("kind")?)),
-                )
-                .ok();
-            if let Some((_, kind)) = duplicate {
-                return Err(StorageError::DuplicateInCollection {
-                    kind,
-                    text: next_text,
-                });
-            }
-        }
-        if current.kind == ContentKind::Sentence && (text_changed || collection_changed) {
-            if let Some(collection_id) = next_collection {
+        if text_changed || collections_replace {
+            for collection_id in &next_collection_ids {
                 let duplicate: Option<i64> = transaction
                     .query_row(
-                        "SELECT id FROM contents WHERE kind = 'sentence' \
-                         AND collection_id = ? AND text_hash = ? AND id != ? LIMIT 1",
-                        (collection_id, &next_hash, content_id),
+                        "SELECT cc.content_id FROM collection_contents cc \
+                         JOIN contents c ON c.id = cc.content_id \
+                         WHERE c.kind = ? AND cc.collection_id = ? \
+                         AND cc.text_hash = ? AND cc.content_id != ? LIMIT 1",
+                        (current.kind.as_str(), collection_id, &next_hash, content_id),
                         |row| row.get(0),
                     )
                     .ok();
                 if duplicate.is_some() {
                     return Err(StorageError::DuplicateInCollection {
-                        kind: "sentence".to_string(),
+                        kind: current.kind.as_str().to_string(),
                         text: next_text,
                     });
                 }
@@ -364,7 +377,7 @@ impl Storage {
             r#"
             UPDATE contents SET
                 text = ?, lemma = ?, text_hash = ?, translation = ?,
-                collection_id = ?, meta = ?, updated_at = ?
+                meta = ?, updated_at = ?
             WHERE id = ?
             "#,
             params![
@@ -372,12 +385,30 @@ impl Storage {
                 &next_lemma,
                 &next_hash,
                 &next_translation,
-                next_collection,
                 &meta_json,
                 &now,
                 content_id,
             ],
         )?;
+        if text_changed {
+            transaction.execute(
+                "UPDATE collection_contents SET text_hash = ? WHERE content_id = ?",
+                (&next_hash, content_id),
+            )?;
+        }
+        if let Some(collection_ids) = patch.collection_ids {
+            transaction.execute(
+                "DELETE FROM collection_contents WHERE content_id = ?",
+                [content_id],
+            )?;
+            for collection_id in collection_ids {
+                transaction.execute(
+                    "INSERT OR IGNORE INTO collection_contents \
+                     (collection_id, content_id, text_hash, created_at) VALUES (?, ?, ?, ?)",
+                    params![collection_id, content_id, &next_hash, &now],
+                )?;
+            }
+        }
         transaction.commit()?;
         self.get_content(content_id)
     }
@@ -440,11 +471,12 @@ impl Storage {
         let base_sql = r#"
             SELECT
                 COUNT(*) AS total,
-                COALESCE(SUM(CASE WHEN c.due IS NULL THEN 1 ELSE 0 END), 0) AS unadded,
-                COALESCE(SUM(CASE WHEN c.due IS NOT NULL AND c.due <= ? THEN 1 ELSE 0 END), 0) AS due,
-                COALESCE(SUM(CASE WHEN c.state = 1 THEN 1 ELSE 0 END), 0) AS learning,
-                COALESCE(SUM(CASE WHEN c.state IN (2, 3) THEN 1 ELSE 0 END), 0) AS review
+                COALESCE(SUM(CASE WHEN card.content_id IS NULL THEN 1 ELSE 0 END), 0) AS unadded,
+                COALESCE(SUM(CASE WHEN card.due <= ? THEN 1 ELSE 0 END), 0) AS due,
+                COALESCE(SUM(CASE WHEN card.state = 1 THEN 1 ELSE 0 END), 0) AS learning,
+                COALESCE(SUM(CASE WHEN card.state IN (2, 3) THEN 1 ELSE 0 END), 0) AS review
             FROM contents c
+            LEFT JOIN content_cards card ON card.content_id = c.id
         "#;
         let stats = match kind {
             Some(kind) => connection.query_row(
@@ -476,14 +508,14 @@ mod tests {
                 kind: ContentKind::Sentence,
                 text: "I like apples.",
                 translation: Some("我喜欢苹果。"),
-                collection_id: None,
+                collection_ids: &[],
                 meta: &meta,
             })
             .expect("create");
         assert!(created.id > 0);
         assert_eq!(created.kind, ContentKind::Sentence);
         assert_eq!(created.meta.chunks[0].text, "I like");
-        assert_eq!(created.state, "unadded");
+        assert!(created.card.is_none());
 
         let practised = storage
             .record_practice(created.id, Some(0.75), None)
@@ -510,19 +542,26 @@ mod tests {
     }
 
     #[test]
-    fn lexical_dedupe_and_collection_moves() {
+    fn word_unique_only_within_collection() {
         let (_dir, storage) = setup();
         let collection = create_collection(&storage, "Deck");
         let other = create_collection(&storage, "Other");
         let created = create_word(&storage, "apple", Some(collection.id));
-        assert_eq!(created.collection_id, Some(collection.id));
+        assert_eq!(
+            created
+                .collections
+                .iter()
+                .map(|collection| collection.id)
+                .collect::<Vec<_>>(),
+            vec![collection.id]
+        );
         assert_eq!(created.lemma.as_deref(), Some("apple"));
 
         let duplicate = storage.create_content(NewContent {
             kind: ContentKind::Word,
             text: "Apple",
             translation: None,
-            collection_id: Some(collection.id),
+            collection_ids: &[collection.id],
             meta: &ContentMeta::default(),
         });
         assert!(matches!(
@@ -530,24 +569,36 @@ mod tests {
             Err(StorageError::DuplicateInCollection { .. })
         ));
 
-        let existing = storage
-            .find_lexical("  Apple! ")
-            .expect("find")
-            .expect("exists");
-        assert_eq!(existing.id, created.id);
+        let other_word = storage
+            .create_content(NewContent {
+                kind: ContentKind::Word,
+                text: "Apple",
+                translation: None,
+                collection_ids: &[other.id],
+                meta: &ContentMeta::default(),
+            })
+            .expect("same word in another collection");
+        assert_ne!(other_word.id, created.id);
+        assert_eq!(
+            other_word
+                .collections
+                .iter()
+                .map(|collection| collection.id)
+                .collect::<Vec<_>>(),
+            vec![other.id]
+        );
 
-        let moved = storage
+        let cleared = storage
             .update_content(
                 created.id,
                 ContentPatch {
-                    collection_id: Some(other.id),
-                    collection_changed: true,
+                    collection_ids: Some(vec![]),
                     ..Default::default()
                 },
             )
-            .expect("move")
+            .expect("clear collections")
             .expect("record");
-        assert_eq!(moved.collection_id, Some(other.id));
+        assert!(cleared.collections.is_empty());
     }
 
     #[test]
@@ -595,7 +646,7 @@ mod tests {
                 .expect("words")
                 .is_empty()
         );
-        storage.create_content_card(phrase.id).expect("card");
+        storage.put_content_card(phrase.id).expect("card");
         let stats = storage
             .content_stats(Some(ContentKind::Phrase))
             .expect("stats");

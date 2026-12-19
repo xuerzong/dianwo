@@ -117,11 +117,26 @@ pub struct ContentMeta {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ContentCollection {
+    pub id: i64,
+    pub name: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ContentCard {
+    pub state: String,
+    pub due: String,
+    pub reps: i64,
+    pub lapses: i64,
+    pub last_review: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Content {
     pub id: i64,
     pub kind: ContentKind,
-    pub collection_id: Option<i64>,
-    pub collection_name: Option<String>,
+    pub collections: Vec<ContentCollection>,
     pub text: String,
     pub lemma: Option<String>,
     pub text_hash: String,
@@ -130,11 +145,7 @@ pub struct Content {
     pub last_practiced_at: Option<String>,
     pub best_accuracy: Option<f64>,
     pub meta: ContentMeta,
-    pub state: String,
-    pub due: Option<String>,
-    pub reps: i64,
-    pub lapses: i64,
-    pub last_review: Option<String>,
+    pub card: Option<ContentCard>,
     pub created_at: String,
     pub updated_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]

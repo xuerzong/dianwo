@@ -56,11 +56,11 @@ impl Storage {
         let card_json = serde_json::to_string(&card)
             .map_err(|error| StorageError::Invalid(format!("卡片序列化失败：{error}")))?;
         connection.execute(
-            "UPDATE contents SET
-                card_json = ?, due = ?, state = ?, reps = 0, lapses = 0,
-                last_review = NULL, updated_at = ?
-             WHERE id = ?",
-            (&card_json, &card.due, card.state, now, content_id),
+            "INSERT INTO content_cards (
+                content_id, card_json, due, state, reps, lapses, last_review,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 0, 0, NULL, ?, ?)",
+            (content_id, &card_json, &card.due, card.state, now, now),
         )?;
         Ok(())
     }
@@ -261,8 +261,7 @@ impl Storage {
     ) -> Result<Option<ReviewLogData>, StorageError> {
         let row = connection
             .query_row(
-                "SELECT card_json, reps, lapses FROM contents
-                 WHERE id = ? AND due IS NOT NULL",
+                "SELECT card_json, reps, lapses FROM content_cards WHERE content_id = ?",
                 [content_id],
                 |row| {
                     Ok((
@@ -290,10 +289,10 @@ impl Storage {
         let card_json = serde_json::to_string(&reviewed)
             .map_err(|error| StorageError::Invalid(format!("卡片序列化失败：{error}")))?;
         connection.execute(
-            "UPDATE contents SET
+            "UPDATE content_cards SET
                 card_json = ?, due = ?, state = ?, reps = ?, lapses = ?,
                 last_review = ?, updated_at = ?
-             WHERE id = ?",
+             WHERE content_id = ?",
             (
                 &card_json,
                 &reviewed.due,

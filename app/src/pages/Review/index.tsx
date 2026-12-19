@@ -85,7 +85,7 @@ const ReviewPage: React.FC = () => {
       }
       setSubmitting(true)
       try {
-        await contentsApi.review(current.id, rating)
+        await contentsApi.createReview(current.id, rating)
         setReviewed((value) => value + 1)
         if (index + 1 >= items.length) {
           setDone(true)

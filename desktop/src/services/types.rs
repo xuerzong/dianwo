@@ -23,7 +23,7 @@ pub struct CreateContent {
     #[serde(default)]
     pub translation: Option<String>,
     #[serde(default)]
-    pub collection_id: Option<i64>,
+    pub collection_ids: Option<Vec<i64>>,
     #[serde(default)]
     pub chunks: Option<Vec<String>>,
     #[serde(default)]

@@ -5,6 +5,7 @@ export interface UiMessages {
   'common.close': string
   'common.search': string
   'common.noResults': string
+  'common.remove': string
   'common.decrease': string
   'common.increase': string
   'common.showPassword': string
@@ -16,6 +17,7 @@ const defaultMessages: UiMessages = {
   'common.close': '关闭',
   'common.search': '搜索…',
   'common.noResults': '没有找到结果',
+  'common.remove': '移除',
   'common.decrease': '减少',
   'common.increase': '增加',
   'common.showPassword': '显示密码',

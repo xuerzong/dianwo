@@ -32,20 +32,21 @@ import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Content } from '@/types'
 import { cx, formatDate } from '@/utils'
+import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 type CardFilter = 'all' | 'sentence' | 'word' | 'phrase'
 
 const PAGE_SIZE = 20
 
-const stateLabel = (content: Content, t: ReturnType<typeof useTranslate>): string => {
-  if (content.state === 'unadded') {
+const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string => {
+  if (state === 'unadded') {
     return t('words.stateUnadded')
   }
-  if (content.state === 'learning') {
+  if (state === 'learning') {
     return t('words.stateLearning')
   }
-  if (content.state === 'relearning') {
+  if (state === 'relearning') {
     return t('words.stateRelearning')
   }
   return t('words.stateReview')
@@ -316,6 +317,7 @@ const CollectionDetailPage: React.FC = () => {
                 </article>
               )
             }
+            const parsed = parseContent(content)
             return (
               <article
                 key={`content-${content.id}`}
@@ -343,11 +345,11 @@ const CollectionDetailPage: React.FC = () => {
                   <strong className={s.RowTitle}>{content.text}</strong>
                   <span className={s.RowSub}>
                     {content.translation || t('words.noMeaning')}
-                    {content.due ? ` · ${formatDate(content.due)}` : ''}
+                    {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
                   </span>
                 </div>
-                <span className={cx(s.State, s[`State_${content.state}`])}>
-                  {stateLabel(content, t)}
+                <span className={cx(s.State, s[`State_${parsed.card.state}`])}>
+                  {stateLabel(parsed.card.state, t)}
                 </span>
                 <ChevronRight className={s.Chevron} />
               </article>

@@ -21,9 +21,11 @@ const LEGACY_TABLES: [&str; 6] = [
     "sentence_reviews",
 ];
 
-const KNOWN_TABLES: [&str; 10] = [
+const KNOWN_TABLES: [&str; 12] = [
     "collections",
     "contents",
+    "collection_contents",
+    "content_cards",
     "reviews",
     "cards",
     "words",
@@ -42,7 +44,7 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     connection.execute_batch("PRAGMA journal_mode=WAL;")?;
 
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    ensure_content_card_columns(&transaction)?;
+    ensure_collection_contents_columns(&transaction)?;
     transaction.execute_batch(SCHEMA_SQL)?;
 
     let collection_columns = table_columns(&transaction, "collections")?;
@@ -59,9 +61,14 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
         }
     }
 
+    drop_legacy_triggers(&transaction)?;
+    drop_obsolete_indexes(&transaction)?;
+    migrate_content_collections(&transaction)?;
+    migrate_embedded_cards(&transaction)?;
     merge_existing_cards(&transaction)?;
     migrate_legacy(&transaction)?;
     backfill_content_text_hash(&transaction)?;
+    backfill_collection_content_text_hash(&transaction)?;
     transaction.commit()?;
 
     let _ = connection.execute_batch("PRAGMA optimize;");
@@ -96,7 +103,31 @@ fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
     if table_exists(connection, "cards")? {
         return Ok(true);
     }
-    for table in ["collections", "contents", "reviews"] {
+    for trigger in [
+        "trg_collection_contents_sentence_insert",
+        "trg_contents_sentence_hash_update",
+    ] {
+        if trigger_exists(connection, trigger)? {
+            return Ok(true);
+        }
+    }
+    for index in [
+        "uq_contents_lexical_hash",
+        "uq_contents_lexical_lemma",
+        "uq_contents_word_hash",
+        "uq_contents_word_lemma",
+    ] {
+        if index_exists(connection, index)? {
+            return Ok(true);
+        }
+    }
+    for table in [
+        "collections",
+        "contents",
+        "collection_contents",
+        "content_cards",
+        "reviews",
+    ] {
         if !table_exists(connection, table)? {
             return Ok(true);
         }
@@ -107,8 +138,14 @@ fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
         return Ok(true);
     }
 
+    let link_columns = table_columns(connection, "collection_contents")?;
+    if !link_columns.iter().any(|column| column == "text_hash") {
+        return Ok(true);
+    }
+
     let content_columns = table_columns(connection, "contents")?;
     for column in [
+        "collection_id",
         "card_json",
         "due",
         "state",
@@ -118,12 +155,7 @@ fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
         "voice",
         "speed",
     ] {
-        let exists = content_columns.iter().any(|item| item == column);
-        if column == "voice" || column == "speed" {
-            if exists {
-                return Ok(true);
-            }
-        } else if !exists {
+        if content_columns.iter().any(|item| item == column) {
             return Ok(true);
         }
     }
@@ -165,24 +197,93 @@ fn backup_database(
     Ok(())
 }
 
-fn ensure_content_card_columns(connection: &Connection) -> Result<(), StorageError> {
+fn ensure_collection_contents_columns(connection: &Connection) -> Result<(), StorageError> {
+    if !table_exists(connection, "collection_contents")? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, "collection_contents")?;
+    if !columns.iter().any(|column| column == "text_hash") {
+        connection.execute_batch(
+            "ALTER TABLE collection_contents ADD COLUMN text_hash TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
+    Ok(())
+}
+
+fn drop_legacy_triggers(connection: &Connection) -> Result<(), StorageError> {
+    connection.execute_batch(
+        "DROP TRIGGER IF EXISTS trg_collection_contents_sentence_insert;
+         DROP TRIGGER IF EXISTS trg_contents_sentence_hash_update;",
+    )?;
+    Ok(())
+}
+
+fn drop_obsolete_indexes(connection: &Connection) -> Result<(), StorageError> {
+    connection.execute_batch(
+        "DROP INDEX IF EXISTS uq_contents_lexical_hash;
+         DROP INDEX IF EXISTS uq_contents_lexical_lemma;
+         DROP INDEX IF EXISTS uq_contents_word_hash;
+         DROP INDEX IF EXISTS uq_contents_word_lemma;",
+    )?;
+    Ok(())
+}
+
+fn migrate_content_collections(connection: &Connection) -> Result<(), StorageError> {
     if !table_exists(connection, "contents")? {
         return Ok(());
     }
     let columns = table_columns(connection, "contents")?;
-    let card_columns = [
-        ("card_json", "TEXT"),
-        ("due", "TEXT"),
-        ("state", "INTEGER"),
-        ("reps", "INTEGER NOT NULL DEFAULT 0"),
-        ("lapses", "INTEGER NOT NULL DEFAULT 0"),
-        ("last_review", "TEXT"),
-    ];
-    for (name, definition) in card_columns {
-        if !columns.iter().any(|column| column == name) {
-            connection.execute_batch(&format!(
-                "ALTER TABLE contents ADD COLUMN {name} {definition}"
-            ))?;
+    if !columns.iter().any(|column| column == "collection_id") {
+        return Ok(());
+    }
+    connection.execute_batch(
+        r#"
+        DROP INDEX IF EXISTS idx_contents_collection;
+        DROP INDEX IF EXISTS uq_contents_sentence_hash;
+        INSERT OR IGNORE INTO collection_contents (collection_id, content_id, text_hash, created_at)
+        SELECT collection_id, id, text_hash, updated_at
+        FROM contents
+        WHERE collection_id IS NOT NULL;
+        ALTER TABLE contents DROP COLUMN collection_id;
+        "#,
+    )?;
+    Ok(())
+}
+
+fn migrate_embedded_cards(connection: &Connection) -> Result<(), StorageError> {
+    if !table_exists(connection, "contents")? {
+        return Ok(());
+    }
+    let columns = table_columns(connection, "contents")?;
+    let embedded_columns = ["card_json", "due", "state", "reps", "lapses", "last_review"];
+    if !embedded_columns
+        .iter()
+        .any(|column| columns.iter().any(|item| item == column))
+    {
+        return Ok(());
+    }
+    let card_json = column_or(&columns, "card_json", "'{}'");
+    let due = column_or(&columns, "due", "NULL");
+    let state = column_or(&columns, "state", "NULL");
+    let reps = column_or(&columns, "reps", "0");
+    let lapses = column_or(&columns, "lapses", "0");
+    let last_review = column_or(&columns, "last_review", "NULL");
+    connection.execute_batch(&format!(
+        r#"
+        INSERT OR REPLACE INTO content_cards (
+            content_id, card_json, due, state, reps, lapses, last_review,
+            created_at, updated_at
+        )
+        SELECT id, {card_json}, {due}, {state}, {reps}, {lapses}, {last_review},
+               updated_at, updated_at
+        FROM contents
+        WHERE {due} IS NOT NULL;
+        DROP INDEX IF EXISTS idx_contents_due;
+        "#
+    ))?;
+    for column in embedded_columns {
+        if columns.iter().any(|item| item == column) {
+            connection.execute_batch(&format!("ALTER TABLE contents DROP COLUMN {column}"))?;
         }
     }
     Ok(())
@@ -194,14 +295,13 @@ fn merge_existing_cards(connection: &Connection) -> Result<(), StorageError> {
     }
     connection.execute_batch(
         r#"
-        UPDATE contents SET
-            card_json = (SELECT card_json FROM cards WHERE cards.content_id = contents.id),
-            due = (SELECT due FROM cards WHERE cards.content_id = contents.id),
-            state = (SELECT state FROM cards WHERE cards.content_id = contents.id),
-            reps = (SELECT reps FROM cards WHERE cards.content_id = contents.id),
-            lapses = (SELECT lapses FROM cards WHERE cards.content_id = contents.id),
-            last_review = (SELECT last_review FROM cards WHERE cards.content_id = contents.id)
-        WHERE EXISTS (SELECT 1 FROM cards WHERE cards.content_id = contents.id);
+        INSERT OR REPLACE INTO content_cards (
+            content_id, card_json, due, state, reps, lapses, last_review,
+            created_at, updated_at
+        )
+        SELECT content_id, card_json, due, state, reps, lapses, last_review,
+               created_at, updated_at
+        FROM cards;
         DROP TABLE cards;
         "#,
     )?;
@@ -226,6 +326,27 @@ fn table_exists(connection: &Connection, table: &str) -> Result<bool, StorageErr
     Ok(count > 0)
 }
 
+fn db_object_exists(
+    connection: &Connection,
+    object_type: &str,
+    name: &str,
+) -> Result<bool, StorageError> {
+    let count: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = ? AND name = ?",
+        (object_type, name),
+        |row| row.get(0),
+    )?;
+    Ok(count > 0)
+}
+
+fn trigger_exists(connection: &Connection, name: &str) -> Result<bool, StorageError> {
+    db_object_exists(connection, "trigger", name)
+}
+
+fn index_exists(connection: &Connection, name: &str) -> Result<bool, StorageError> {
+    db_object_exists(connection, "index", name)
+}
+
 fn trim_option(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())
@@ -237,6 +358,14 @@ fn select_expr(columns: &[String], name: &str, fallback: &str) -> String {
         format!("{name} AS {name}")
     } else {
         format!("{fallback} AS {name}")
+    }
+}
+
+fn column_or(columns: &[String], name: &str, fallback: &str) -> String {
+    if columns.iter().any(|column| column == name) {
+        name.to_string()
+    } else {
+        fallback.to_string()
     }
 }
 
@@ -388,26 +517,34 @@ fn migrate_words(
         let translation = trim_option(old.meaning);
         let collection_id = old.collection_id.filter(|id| collection_ids.contains(id));
         let meta_json = json_text(&meta)?;
+        let created_at = old.created_at.unwrap_or_default();
+        let updated_at = old.updated_at.unwrap_or_default();
         connection.execute(
             r#"
             INSERT INTO contents (
-                kind, collection_id, text, lemma, text_hash, translation,
+                kind, text, lemma, text_hash, translation,
                 practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
             "#,
             params![
                 kind.as_str(),
-                collection_id,
                 &display,
                 &lemma,
                 &hash,
                 &translation,
                 &meta_json,
-                old.created_at.unwrap_or_default(),
-                old.updated_at.unwrap_or_default(),
+                &created_at,
+                &updated_at,
             ],
         )?;
         let new_id = connection.last_insert_rowid();
+        if let Some(collection_id) = collection_id {
+            connection.execute(
+                "INSERT OR IGNORE INTO collection_contents \
+                 (collection_id, content_id, text_hash, created_at) VALUES (?, ?, ?, ?)",
+                params![collection_id, new_id, &hash, &created_at],
+            )?;
+        }
         mapping.insert(old.id, new_id);
     }
     Ok(())
@@ -494,16 +631,35 @@ fn migrate_sentences(
         let hash = trim_option(old.text_hash).unwrap_or_else(|| text_hash(&text));
         let translation = trim_option(old.translation);
         let collection_id = old.collection_id.filter(|id| collection_ids.contains(id));
+        if let Some(collection_id) = collection_id {
+            let duplicate: Option<i64> = connection
+                .query_row(
+                    "SELECT cc.content_id FROM collection_contents cc \
+                     JOIN contents c ON c.id = cc.content_id \
+                     WHERE c.kind = 'sentence' AND cc.collection_id = ? AND cc.text_hash = ? \
+                     LIMIT 1",
+                    (collection_id, &hash),
+                    |row| row.get(0),
+                )
+                .ok();
+            if duplicate.is_some() {
+                return Err(StorageError::DuplicateInCollection {
+                    kind: "sentence".to_string(),
+                    text: text.clone(),
+                });
+            }
+        }
         let meta_json = json_text(&meta)?;
+        let created_at = old.created_at.unwrap_or_default();
+        let updated_at = old.updated_at.unwrap_or_default();
         connection.execute(
             r#"
             INSERT INTO contents (
-                kind, collection_id, text, lemma, text_hash, translation,
+                kind, text, lemma, text_hash, translation,
                 practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-            ) VALUES ('sentence', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES ('sentence', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
             params![
-                collection_id,
                 &text,
                 &hash,
                 &translation,
@@ -511,11 +667,18 @@ fn migrate_sentences(
                 &old.last_practiced_at,
                 old.best_accuracy,
                 &meta_json,
-                old.created_at.unwrap_or_default(),
-                old.updated_at.unwrap_or_default(),
+                &created_at,
+                &updated_at,
             ],
         )?;
         let new_id = connection.last_insert_rowid();
+        if let Some(collection_id) = collection_id {
+            connection.execute(
+                "INSERT OR IGNORE INTO collection_contents \
+                 (collection_id, content_id, text_hash, created_at) VALUES (?, ?, ?, ?)",
+                params![collection_id, new_id, &hash, &created_at],
+            )?;
+        }
         mapping.insert(old.id, new_id);
     }
     Ok(())
@@ -529,6 +692,8 @@ struct OldCard {
     reps: Option<i64>,
     lapses: Option<i64>,
     last_review: Option<String>,
+    created_at: Option<String>,
+    updated_at: Option<String>,
 }
 
 fn migrate_cards(
@@ -551,6 +716,8 @@ fn migrate_cards(
             select_expr(&columns, "reps", "0"),
             select_expr(&columns, "lapses", "0"),
             select_expr(&columns, "last_review", "NULL"),
+            select_expr(&columns, "created_at", "''"),
+            select_expr(&columns, "updated_at", "''"),
         ]
         .join(", ")
     );
@@ -565,6 +732,8 @@ fn migrate_cards(
                 reps: row.get("reps")?,
                 lapses: row.get("lapses")?,
                 last_review: row.get("last_review")?,
+                created_at: row.get("created_at")?,
+                updated_at: row.get("updated_at")?,
             })
         })?;
         rows.collect::<Result<Vec<_>, _>>()?
@@ -574,17 +743,20 @@ fn migrate_cards(
             continue;
         };
         connection.execute(
-            "UPDATE contents SET
-                card_json = ?, due = ?, state = ?, reps = ?, lapses = ?, last_review = ?
-             WHERE id = ?",
+            "INSERT OR REPLACE INTO content_cards (
+                content_id, card_json, due, state, reps, lapses, last_review,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             params![
+                new_id,
                 row.card_json.unwrap_or_else(|| "{}".to_string()),
                 row.due.unwrap_or_default(),
                 row.state.unwrap_or(1),
                 row.reps.unwrap_or(0),
                 row.lapses.unwrap_or(0),
                 row.last_review,
-                new_id,
+                row.created_at.unwrap_or_default(),
+                row.updated_at.unwrap_or_default(),
             ],
         )?;
     }
@@ -649,6 +821,26 @@ fn migrate_reviews(
             ],
         )?;
     }
+    Ok(())
+}
+
+fn backfill_collection_content_text_hash(connection: &Connection) -> Result<(), StorageError> {
+    if !table_exists(connection, "collection_contents")? {
+        return Ok(());
+    }
+    connection.execute_batch(
+        r#"
+        UPDATE collection_contents
+        SET text_hash = (
+            SELECT c.text_hash FROM contents c WHERE c.id = collection_contents.content_id
+        )
+        WHERE EXISTS (
+            SELECT 1 FROM contents c
+            WHERE c.id = collection_contents.content_id
+              AND c.text_hash != collection_contents.text_hash
+        );
+        "#,
+    )?;
     Ok(())
 }
 
@@ -726,7 +918,119 @@ mod tests {
     }
 
     #[test]
-    fn merges_existing_cards_table_into_contents() {
+    fn drops_obsolete_unique_indexes_on_contents() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("initialise");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch(
+                    r#"
+                    CREATE UNIQUE INDEX uq_contents_word_hash
+                        ON contents(text_hash) WHERE kind = 'word';
+                    CREATE UNIQUE INDEX uq_contents_word_lemma
+                        ON contents(lemma) WHERE kind = 'word' AND lemma IS NOT NULL;
+                    CREATE UNIQUE INDEX uq_contents_lexical_hash
+                        ON contents(text_hash) WHERE kind IN ('word', 'phrase');
+                    CREATE UNIQUE INDEX uq_contents_lexical_lemma
+                        ON contents(lemma) WHERE kind IN ('word', 'phrase') AND lemma IS NOT NULL;
+                    "#,
+                )
+                .expect("obsolete indexes");
+        }
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("drop obsolete indexes");
+        assert!(migration_backup_path(&database).exists());
+        let connection = Connection::open(&database).expect("open");
+        for index in [
+            "uq_contents_word_hash",
+            "uq_contents_word_lemma",
+            "uq_contents_lexical_hash",
+            "uq_contents_lexical_lemma",
+        ] {
+            assert!(!index_exists(&connection, index).expect("index exists"));
+        }
+        assert!(index_exists(&connection, "idx_contents_text_hash").expect("index exists"));
+    }
+
+    #[test]
+    fn migrates_embedded_cards_to_content_cards() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch(
+                    r#"
+                    CREATE TABLE contents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        kind TEXT NOT NULL,
+                        text TEXT NOT NULL,
+                        lemma TEXT,
+                        text_hash TEXT NOT NULL DEFAULT '',
+                        translation TEXT,
+                        practice_count INTEGER NOT NULL DEFAULT 0,
+                        last_practiced_at TEXT,
+                        best_accuracy REAL,
+                        meta TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        card_json TEXT,
+                        due TEXT,
+                        state INTEGER,
+                        reps INTEGER NOT NULL DEFAULT 0,
+                        lapses INTEGER NOT NULL DEFAULT 0,
+                        last_review TEXT
+                    );
+                    INSERT INTO contents (
+                        kind, text, lemma, text_hash, created_at, updated_at,
+                        card_json, due, state, reps, lapses, last_review
+                    ) VALUES (
+                        'word', 'apple', 'apple', 'apple-hash', 'c1', 'u1',
+                        '{"card_id":1}', '2026-01-01T00:00:00+00:00', 2, 4, 2,
+                        '2025-12-01T00:00:00+00:00'
+                    );
+                    "#,
+                )
+                .expect("embedded card schema");
+        }
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("migrate embedded card");
+        assert!(migration_backup_path(&database).exists());
+        let connection = Connection::open(&database).expect("open");
+        let content_columns = table_columns(&connection, "contents").expect("columns");
+        for column in ["card_json", "due", "state", "reps", "lapses", "last_review"] {
+            assert!(!content_columns.iter().any(|item| item == column));
+        }
+        let row = connection
+            .query_row(
+                "SELECT card_json, due, state, reps, lapses, last_review \
+                 FROM content_cards WHERE content_id = 1",
+                [],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, i64>(4)?,
+                        row.get::<_, Option<String>>(5)?,
+                    ))
+                },
+            )
+            .expect("card row");
+        assert_eq!(row.0, "{\"card_id\":1}");
+        assert_eq!(row.1, "2026-01-01T00:00:00+00:00");
+        assert_eq!(row.2, 2);
+        assert_eq!(row.3, 4);
+        assert_eq!(row.4, 2);
+        assert_eq!(row.5.as_deref(), Some("2025-12-01T00:00:00+00:00"));
+    }
+
+    #[test]
+    fn merges_existing_cards_table_into_content_cards() {
         let dir = tempfile::tempdir().expect("temp dir");
         let database = dir.path().join("dianwo.db");
         let storage = Storage::new(database.clone());
@@ -771,7 +1075,8 @@ mod tests {
         assert!(!table_exists(&connection, "cards").expect("exists"));
         let row = connection
             .query_row(
-                "SELECT card_json, due, state, reps, lapses, last_review FROM contents WHERE id = 1",
+                "SELECT card_json, due, state, reps, lapses, last_review \
+                 FROM content_cards WHERE content_id = 1",
                 [],
                 |row| {
                     Ok((
@@ -791,6 +1096,143 @@ mod tests {
         assert_eq!(row.3, 4);
         assert_eq!(row.4, 2);
         assert_eq!(row.5.as_deref(), Some("2025-12-01T00:00:00+00:00"));
+    }
+
+    #[test]
+    fn migrates_contents_collection_id_to_join_table() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("initialise");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch(
+                    r#"
+                    INSERT INTO collections (name, color, created_at, updated_at)
+                    VALUES ('Deck', '#3d8bff', 'c1', 'u1');
+                    INSERT INTO contents (kind, text, lemma, text_hash, created_at, updated_at)
+                    VALUES ('word', 'apple', 'apple', 'hash', 'c-content', 'u-content');
+                    ALTER TABLE contents ADD COLUMN collection_id INTEGER;
+                    UPDATE contents SET collection_id = 1 WHERE id = 1;
+                    CREATE INDEX idx_contents_collection ON contents(collection_id);
+                    CREATE UNIQUE INDEX uq_contents_sentence_hash
+                        ON contents(collection_id, text_hash)
+                        WHERE kind = 'sentence' AND collection_id IS NOT NULL;
+                    "#,
+                )
+                .expect("old contents schema");
+        }
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("migrate collection membership");
+        assert!(migration_backup_path(&database).exists());
+        let connection = Connection::open(&database).expect("open");
+        let columns = table_columns(&connection, "contents").expect("columns");
+        assert!(!columns.iter().any(|column| column == "collection_id"));
+        let links: Vec<(i64, i64)> = connection
+            .prepare("SELECT collection_id, content_id FROM collection_contents")
+            .expect("prepare links")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query links")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("links");
+        assert_eq!(links, vec![(1, 1)]);
+    }
+
+    #[test]
+    fn migrates_collection_contents_text_hash_and_drops_triggers() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = dir.path().join("dianwo.db");
+        {
+            let connection = Connection::open(&database).expect("open");
+            connection
+                .execute_batch(
+                    r#"
+                    CREATE TABLE collections (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        color TEXT NOT NULL DEFAULT '#3d8bff',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE contents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        kind TEXT NOT NULL,
+                        text TEXT NOT NULL,
+                        lemma TEXT,
+                        text_hash TEXT NOT NULL DEFAULT '',
+                        translation TEXT,
+                        practice_count INTEGER NOT NULL DEFAULT 0,
+                        last_practiced_at TEXT,
+                        best_accuracy REAL,
+                        meta TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        card_json TEXT,
+                        due TEXT,
+                        state INTEGER,
+                        reps INTEGER NOT NULL DEFAULT 0,
+                        lapses INTEGER NOT NULL DEFAULT 0,
+                        last_review TEXT
+                    );
+                    CREATE TABLE collection_contents (
+                        collection_id INTEGER NOT NULL,
+                        content_id INTEGER NOT NULL,
+                        created_at TEXT NOT NULL,
+                        PRIMARY KEY (collection_id, content_id)
+                    );
+                    CREATE TABLE reviews (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        content_id INTEGER NOT NULL,
+                        rating INTEGER NOT NULL,
+                        review_json TEXT NOT NULL DEFAULT '{}',
+                        reviewed_at TEXT NOT NULL
+                    );
+                    CREATE TRIGGER trg_collection_contents_sentence_insert
+                    BEFORE INSERT ON collection_contents
+                    BEGIN SELECT 1; END;
+                    CREATE TRIGGER trg_contents_sentence_hash_update
+                    BEFORE UPDATE OF text_hash ON contents
+                    BEGIN SELECT 1; END;
+                    INSERT INTO collections (name, color, created_at, updated_at)
+                    VALUES ('Deck', '#3d8bff', 'c1', 'u1');
+                    INSERT INTO contents (kind, text, lemma, text_hash, created_at, updated_at)
+                    VALUES ('word', 'apple', 'apple', 'apple-hash', 'c1', 'u1');
+                    INSERT INTO collection_contents (collection_id, content_id, created_at)
+                    VALUES (1, 1, 'c1');
+                    "#,
+                )
+                .expect("previous schema");
+        }
+        let storage = Storage::new(database.clone());
+        storage.initialize().expect("migrate text hash");
+        assert!(migration_backup_path(&database).exists());
+        let connection = Connection::open(&database).expect("open");
+        let columns = table_columns(&connection, "collection_contents").expect("columns");
+        assert!(columns.iter().any(|column| column == "text_hash"));
+        let text_hash: String = connection
+            .query_row(
+                "SELECT text_hash FROM collection_contents WHERE content_id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .expect("text hash");
+        assert_eq!(text_hash, "apple-hash");
+        for trigger in [
+            "trg_collection_contents_sentence_insert",
+            "trg_contents_sentence_hash_update",
+        ] {
+            assert!(!trigger_exists(&connection, trigger).expect("trigger exists"));
+        }
+        let index_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master \
+                 WHERE type = 'index' AND name = 'idx_collection_contents_text_hash'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("index count");
+        assert_eq!(index_count, 1);
     }
 
     #[test]
@@ -880,10 +1322,10 @@ mod tests {
                         reviewed_at TEXT NOT NULL
                     );
                     INSERT INTO collections (name, created_at, updated_at) VALUES ('Deck', 'c1', 'u1');
-                    INSERT INTO words (lemma, display, text_hash, meaning, phonetic, kind, created_at, updated_at)
-                    VALUES ('apple', 'apple', '', '苹果', '/ˈæpəl/', 'word', 'c-word', 'u-word');
-                    INSERT INTO sentences (text, translation, voice, speed, chunks_json, units_json, practice_count, created_at, updated_at)
-                    VALUES ('I like apples.', '我喜欢苹果。', 'af_heart', 1.2, '[{"index":0,"text":"I like","translation":null,"role":"main","role_label":"主干","start_char":0,"end_char":6}]', '[]', 2, 'c-sentence', 'u-sentence');
+                    INSERT INTO words (lemma, display, text_hash, meaning, phonetic, kind, collection_id, created_at, updated_at)
+                    VALUES ('apple', 'apple', '', '苹果', '/ˈæpəl/', 'word', 1, 'c-word', 'u-word');
+                    INSERT INTO sentences (text, translation, voice, speed, collection_id, chunks_json, units_json, practice_count, created_at, updated_at)
+                    VALUES ('I like apples.', '我喜欢苹果。', 'af_heart', 1.2, 1, '[{"index":0,"text":"I like","translation":null,"role":"main","role_label":"主干","start_char":0,"end_char":6}]', '[]', 2, 'c-sentence', 'u-sentence');
                     INSERT INTO word_cards (word_id, card_json, due, state, reps, lapses, last_review, created_at, updated_at)
                     VALUES (1, '{"card_id":1}', '2026-01-01T00:00:00+00:00', 2, 3, 1, '2025-12-01T00:00:00+00:00', 'c-card', 'u-card');
                     INSERT INTO sentence_cards (sentence_id, card_json, due, state, reps, lapses, last_review, created_at, updated_at)
@@ -949,7 +1391,8 @@ mod tests {
 
         let cards: Vec<(i64, i64, i64, i64)> = connection
             .prepare(
-                "SELECT id, state, reps, lapses FROM contents WHERE due IS NOT NULL ORDER BY id",
+                "SELECT content_id, state, reps, lapses FROM content_cards \
+                 ORDER BY content_id",
             )
             .expect("prepare cards")
             .query_map([], |row| {
@@ -964,6 +1407,17 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM reviews", [], |row| row.get(0))
             .expect("reviews");
         assert_eq!(review_count, 2);
+
+        let links: Vec<(i64, i64)> = connection
+            .prepare(
+                "SELECT collection_id, content_id FROM collection_contents ORDER BY content_id",
+            )
+            .expect("prepare links")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query links")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("links");
+        assert_eq!(links, vec![(1, 1), (1, 2)]);
 
         for table in LEGACY_TABLES {
             assert!(

@@ -1,27 +1,34 @@
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 
-use super::contents::{CONTENT_SELECT, content_from_row};
+use super::contents::{CONTENT_SELECT, attach_content_collections, content_from_row};
 use super::types::*;
 use super::{Storage, StorageError};
 use crate::util::now_iso;
 
 impl Storage {
-    pub fn create_content_card(&self, content_id: i64) -> Result<Option<Content>, StorageError> {
+    pub fn put_content_card(&self, content_id: i64) -> Result<Option<Content>, StorageError> {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let due: Option<Option<String>> = transaction
+        let exists: Option<i64> = transaction
             .query_row(
-                "SELECT due FROM contents WHERE id = ?",
+                "SELECT id FROM contents WHERE id = ?",
                 [content_id],
                 |row| row.get(0),
             )
             .ok();
-        let Some(due) = due else {
+        if exists.is_none() {
             return Ok(None);
-        };
-        if due.is_none() {
+        }
+        let card: Option<i64> = transaction
+            .query_row(
+                "SELECT content_id FROM content_cards WHERE content_id = ?",
+                [content_id],
+                |row| row.get(0),
+            )
+            .ok();
+        if card.is_none() {
             Self::insert_card(&transaction, content_id, &now_iso())?;
         }
         transaction.commit()?;
@@ -32,16 +39,13 @@ impl Storage {
         self.initialize()?;
         let connection = self.connect()?;
         let changed = connection.execute(
-            "UPDATE contents SET
-                card_json = NULL, due = NULL, state = NULL, reps = 0, lapses = 0,
-                last_review = NULL, updated_at = ?
-             WHERE id = ? AND due IS NOT NULL",
-            (now_iso(), content_id),
+            "DELETE FROM content_cards WHERE content_id = ?",
+            [content_id],
         )?;
         Ok(changed > 0)
     }
 
-    pub fn review_content(
+    pub fn create_content_review(
         &self,
         content_id: i64,
         rating: i64,
@@ -49,17 +53,24 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let due: Option<Option<String>> = transaction
+        let exists: Option<i64> = transaction
             .query_row(
-                "SELECT due FROM contents WHERE id = ?",
+                "SELECT id FROM contents WHERE id = ?",
                 [content_id],
                 |row| row.get(0),
             )
             .ok();
-        let Some(due) = due else {
+        if exists.is_none() {
             return Ok(None);
-        };
-        if due.is_none() {
+        }
+        let card: Option<i64> = transaction
+            .query_row(
+                "SELECT content_id FROM content_cards WHERE content_id = ?",
+                [content_id],
+                |row| row.get(0),
+            )
+            .ok();
+        if card.is_none() {
             Self::insert_card(&transaction, content_id, &now_iso())?;
         }
         let review_log = self.review_card(&transaction, content_id, rating)?;
@@ -84,7 +95,7 @@ impl Storage {
         let limit = limit.clamp(1, 100);
         let connection = self.connect()?;
         let collection_clause = if collection_id.is_some() {
-            " AND c.collection_id = ?"
+            " AND EXISTS (SELECT 1 FROM collection_contents cc WHERE cc.content_id = c.id AND cc.collection_id = ?)"
         } else {
             ""
         };
@@ -95,16 +106,17 @@ impl Storage {
         }
         due_values.push(Value::Integer(limit));
         let due_sql = format!(
-            "{CONTENT_SELECT} WHERE c.due IS NOT NULL AND c.due <= ?{collection_clause} \
-             ORDER BY c.due ASC, c.id ASC LIMIT ?"
+            "{CONTENT_SELECT} WHERE card.due <= ?{collection_clause} \
+             ORDER BY card.due ASC, c.id ASC LIMIT ?"
         );
         let mut due_statement = connection.prepare(&due_sql)?;
-        let items = due_statement
+        let mut items = due_statement
             .query_map(params_from_iter(due_values.iter()), content_from_row)?
             .collect::<Result<Vec<_>, _>>()?;
 
         let remaining = limit - items.len() as i64;
         if remaining <= 0 {
+            attach_content_collections(&connection, &mut items)?;
             return Ok(items);
         }
 
@@ -114,16 +126,16 @@ impl Storage {
         }
         new_values.push(Value::Integer(remaining));
         let new_sql = format!(
-            "{CONTENT_SELECT} WHERE c.due IS NULL{collection_clause} \
+            "{CONTENT_SELECT} WHERE card.content_id IS NULL{collection_clause} \
              ORDER BY c.created_at ASC, c.id ASC LIMIT ?"
         );
         let mut new_statement = connection.prepare(&new_sql)?;
-        let mut items = items;
         items.extend(
             new_statement
                 .query_map(params_from_iter(new_values.iter()), content_from_row)?
                 .collect::<Result<Vec<_>, _>>()?,
         );
+        attach_content_collections(&connection, &mut items)?;
         Ok(items)
     }
 }
@@ -149,13 +161,14 @@ mod tests {
         assert!(queue.iter().any(|item| item.kind == ContentKind::Sentence));
 
         let reviewed_sentence = storage
-            .review_content(sentence.id, 3)
+            .create_content_review(sentence.id, 3)
             .expect("review")
             .expect("record");
-        assert_eq!(reviewed_sentence.reps, 1);
-        assert!(reviewed_sentence.due.is_some());
+        let reviewed_card = reviewed_sentence.card.as_ref().expect("card");
+        assert_eq!(reviewed_card.reps, 1);
+        assert!(!reviewed_card.due.is_empty());
         assert!(matches!(
-            reviewed_sentence.state.as_str(),
+            reviewed_card.state.as_str(),
             "learning" | "review"
         ));
         assert_eq!(
@@ -164,22 +177,27 @@ mod tests {
         );
 
         let card = storage
-            .create_content_card(word.id)
+            .put_content_card(word.id)
             .expect("card")
             .expect("record");
-        assert_eq!(card.state, "learning");
+        assert_eq!(
+            card.card.as_ref().map(|card| card.state.as_str()),
+            Some("learning")
+        );
         let easy = storage
-            .review_content(word.id, 4)
+            .create_content_review(word.id, 4)
             .expect("review")
             .expect("record");
-        assert_eq!(easy.state, "review");
-        assert_eq!(easy.lapses, 0);
+        let easy_card = easy.card.as_ref().expect("card");
+        assert_eq!(easy_card.state, "review");
+        assert_eq!(easy_card.lapses, 0);
         let again = storage
-            .review_content(word.id, 1)
+            .create_content_review(word.id, 1)
             .expect("review")
             .expect("record");
-        assert_eq!(again.state, "relearning");
-        assert_eq!(again.lapses, 1);
+        let again_card = again.card.as_ref().expect("card");
+        assert_eq!(again_card.state, "relearning");
+        assert_eq!(again_card.lapses, 1);
         assert!(
             storage
                 .review_queue_items(None, 10)
@@ -192,12 +210,13 @@ mod tests {
                 .delete_content_card(sentence.id)
                 .expect("delete card")
         );
-        assert_eq!(
+        assert!(
             storage
                 .get_content(sentence.id)
                 .expect("get")
-                .map(|record| record.state),
-            Some("unadded".to_string())
+                .expect("record")
+                .card
+                .is_none()
         );
         assert!(storage.delete_content(word.id).expect("delete"));
         assert!(storage.get_content(word.id).expect("get").is_none());
@@ -211,31 +230,34 @@ mod tests {
             let connection = Connection::open(dir.path().join("dianwo.db")).expect("open");
             connection
                 .execute(
-                    "UPDATE contents SET card_json = ?, due = ?, state = 2, reps = 3, lapses = 1, \
-                     last_review = ? WHERE id = ?",
+                    "INSERT INTO content_cards (content_id, card_json, due, state, reps, lapses, \
+                     last_review, created_at, updated_at) VALUES (?, ?, ?, 2, 3, 1, ?, ?, ?)",
                     rusqlite::params![
+                        word.id,
                         r#"{"card_id": 1234567890123, "state": 2, "step": null, "stability": 5.5, "difficulty": 4.2, "due": "2020-01-01T00:00:00+00:00", "last_review": "2019-12-01T00:00:00+00:00"}"#,
                         "2020-01-01T00:00:00+00:00",
                         "2019-12-01T00:00:00+00:00",
-                        word.id,
+                        "now",
+                        "now",
                     ],
                 )
                 .expect("insert card");
         }
         let reviewed = storage
-            .review_content(word.id, 3)
+            .create_content_review(word.id, 3)
             .expect("review")
             .expect("record");
-        assert_eq!(reviewed.reps, 4);
-        assert_eq!(reviewed.lapses, 1);
-        assert_eq!(reviewed.state, "review");
-        assert!(reviewed.due.is_some());
+        let reviewed_card = reviewed.card.as_ref().expect("card");
+        assert_eq!(reviewed_card.reps, 4);
+        assert_eq!(reviewed_card.lapses, 1);
+        assert_eq!(reviewed_card.state, "review");
+        assert!(!reviewed_card.due.is_empty());
         assert_eq!(reviewed.reviews.unwrap_or_default().len(), 1);
 
         let connection = Connection::open(dir.path().join("dianwo.db")).expect("open");
         let card_json: String = connection
             .query_row(
-                "SELECT card_json FROM contents WHERE id = ?",
+                "SELECT card_json FROM content_cards WHERE content_id = ?",
                 [word.id],
                 |row| row.get(0),
             )

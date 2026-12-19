@@ -115,6 +115,13 @@ const ContentDetailPage: React.FC = () => {
   const isPhrase = content?.kind === 'phrase'
   const parsed = content ? parseContent(content) : null
   const contentMeta = parsed?.meta
+  const card = parsed?.card ?? {
+    state: 'unadded' as const,
+    due: null,
+    reps: 0,
+    lapses: 0,
+    last_review: null,
+  }
   const phonetic = contentMeta?.phonetic ?? null
   const generatedAt = contentMeta?.generated_at ?? null
   const inflections = contentMeta?.inflections ?? []
@@ -133,7 +140,9 @@ const ContentDetailPage: React.FC = () => {
       ),
     [contentsQuery.data]
   )
-  const collectionId = content?.collection_id ?? null
+  const collectionNames = (parsed?.collections ?? []).map((collection) => collection.name)
+  const primaryCollection = parsed?.collections[0] ?? null
+  const collectionId = primaryCollection?.id ?? null
   const collectionPath = collectionId ? `/collections/${collectionId}` : '/collections'
 
   const toggleMutation = useMutation({
@@ -141,10 +150,10 @@ const ContentDetailPage: React.FC = () => {
       if (!content) {
         return
       }
-      if (content.state === 'unadded') {
-        await contentsApi.addCard(content.id)
+      if (card.state === 'unadded') {
+        await contentsApi.putCard(content.id)
       } else {
-        await contentsApi.removeCard(content.id)
+        await contentsApi.deleteCard(content.id)
       }
     },
     onSuccess: () => {
@@ -161,13 +170,13 @@ const ContentDetailPage: React.FC = () => {
       if (content.kind === 'sentence') {
         setActionError(
           t(
-            content.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed',
+            card.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed',
             { message }
           )
         )
       } else {
         setActionError(
-          t(content.state === 'unadded' ? 'words.addCardFailed' : 'words.removeCardFailed', {
+          t(card.state === 'unadded' ? 'words.addCardFailed' : 'words.removeCardFailed', {
             message,
           })
         )
@@ -198,7 +207,7 @@ const ContentDetailPage: React.FC = () => {
     const chunkText = chunk.text.trim()
     const existing = contentIndex.get(textHash(chunkText))
     if (existing) {
-      if (existing.state === 'unadded') {
+      if (!existing.card) {
         navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
@@ -208,7 +217,7 @@ const ContentDetailPage: React.FC = () => {
         word: chunk.text,
         kind: 'phrase',
         meaning: chunk.translation ?? '',
-        collectionId: content.collection_id,
+        collectionIds: content.collections.map((collection) => collection.id),
         addToCard: true,
       },
     })
@@ -220,7 +229,7 @@ const ContentDetailPage: React.FC = () => {
     }
     const existing = contentIndex.get(textHash(inflection.form))
     if (existing) {
-      if (existing.state === 'unadded') {
+      if (!existing.card) {
         navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
@@ -232,7 +241,7 @@ const ContentDetailPage: React.FC = () => {
         meaning: content.translation
           ? `${content.translation}（${inflection.label}）`
           : inflection.label,
-        collectionId: content.collection_id,
+        collectionIds: content.collections.map((collection) => collection.id),
         addToCard: true,
       },
     })
@@ -244,7 +253,7 @@ const ContentDetailPage: React.FC = () => {
     }
     const existing = contentIndex.get(textHash(collocation.phrase))
     if (existing) {
-      if (existing.state === 'unadded') {
+      if (!existing.card) {
         navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
@@ -254,7 +263,7 @@ const ContentDetailPage: React.FC = () => {
         word: collocation.phrase,
         kind: 'phrase',
         meaning: collocation.meaning ?? '',
-        collectionId: content.collection_id,
+        collectionIds: content.collections.map((collection) => collection.id),
         addToCard: true,
       },
     })
@@ -266,7 +275,7 @@ const ContentDetailPage: React.FC = () => {
     }
     const existing = contentIndex.get(textHash(example.sentence))
     if (existing) {
-      if (existing.state === 'unadded') {
+      if (!existing.card) {
         navigate(editPathFor(existing), { state: { addToCard: true } })
       }
       return
@@ -275,7 +284,7 @@ const ContentDetailPage: React.FC = () => {
       state: {
         text: example.sentence,
         translation: example.translation ?? '',
-        collectionId: content.collection_id,
+        collectionIds: content.collections.map((collection) => collection.id),
         manual: true,
         addToCard: true,
         skipLlm: true,
@@ -295,10 +304,9 @@ const ContentDetailPage: React.FC = () => {
   }
 
   const breadcrumbs: BreadcrumbItem[] = [{ label: t('collections.title'), to: '/collections' }]
-  const collectionName = content.collection_name
-  if (collectionName) {
+  if (collectionNames.length > 0) {
     breadcrumbs.push({
-      label: collectionName,
+      label: collectionNames.join('、'),
       to: collectionId ? `/collections/${collectionId}` : undefined,
     })
   } else {
@@ -335,7 +343,7 @@ const ContentDetailPage: React.FC = () => {
   let deleteDescription = ''
 
   if (content) {
-    const unadded = content.state === 'unadded'
+    const unadded = card.state === 'unadded'
     deleteTitle = t(isSentence ? 'sentences.deleteTitle' : 'words.deleteTitle')
     deleteDescription = t(isSentence ? 'sentences.deleteConfirm' : 'words.deleteConfirm', {
       [isSentence ? 'text' : 'word']: content.text,
@@ -372,20 +380,20 @@ const ContentDetailPage: React.FC = () => {
         {!isSentence && phonetic && (
           <span className={s.Phonetic}>{phonetic}</span>
         )}
-        <span className={cx(s.State, s[`State_${content.state}`])}>
-          {stateLabel(content.state, t)}
+        <span className={cx(s.State, s[`State_${card.state}`])}>
+          {stateLabel(card.state, t)}
         </span>
       </>
     )
     meta = (
       <>
         <span>
-          {t('words.reps')}：{content.reps}
+          {t('words.reps')}：{card.reps}
         </span>
         <span>
-          {t('words.lapses')}：{content.lapses}
+          {t('words.lapses')}：{card.lapses}
         </span>
-        {content.due && <span>{t('words.dueAt', { value: formatDate(content.due) })}</span>}
+        {card.due && <span>{t('words.dueAt', { value: formatDate(card.due) })}</span>}
         <span>
           {t('sentences.practiceCount')}：{content.practice_count}
         </span>
@@ -399,9 +407,9 @@ const ContentDetailPage: React.FC = () => {
             {t('sentences.lastPracticedAt')}：{formatDate(content.last_practiced_at)}
           </span>
         )}
-        {content.collection_name && (
+        {collectionNames.length > 0 && (
           <span>
-            {t('words.collectionLabel')}：{content.collection_name}
+            {t('words.collectionLabel')}：{collectionNames.join('、')}
           </span>
         )}
         {generatedAt && (

@@ -162,12 +162,12 @@ export const contentsApi = {
 
   remove: (id: number) => call<void>('delete_content', { contentId: id }),
 
-  addCard: (id: number) => call<Content>('add_content_card', { contentId: id }),
+  putCard: (id: number) => call<Content>('put_content_card', { contentId: id }),
 
-  removeCard: (id: number) => call<void>('remove_content_card', { contentId: id }),
+  deleteCard: (id: number) => call<void>('delete_content_card', { contentId: id }),
 
-  review: (id: number, rating: 1 | 2 | 3 | 4) =>
-    call<Content>('review_content', { contentId: id, rating }),
+  createReview: (id: number, rating: 1 | 2 | 3 | 4) =>
+    call<Content>('create_content_review', { contentId: id, rating }),
 
   recordPractice: (id: number, payload: PracticePayload) =>
     call<Content>('record_content_practice', { contentId: id, payload }),

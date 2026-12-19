@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Command } from 'cmdk'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Search, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '../Dialog'
 import { useUiTranslate } from '../lib/i18n'
 import { cx } from '../lib/cx'
@@ -12,9 +12,7 @@ export interface CommandSelectOption {
   label: React.ReactNode
 }
 
-interface CommandSelectProps {
-  value: string
-  onValueChange: (value: string) => void
+interface CommandSelectBaseProps {
   options: CommandSelectOption[]
   placeholder?: string
   className?: string
@@ -23,22 +21,120 @@ interface CommandSelectProps {
   disabled?: boolean
 }
 
-export const CommandSelect: React.FC<CommandSelectProps> = ({
-  value,
-  onValueChange,
-  options,
-  placeholder,
-  className,
-  id,
-  ariaLabel,
-  disabled = false,
-}) => {
+interface CommandSelectSingleProps extends CommandSelectBaseProps {
+  multiple?: false
+  value: string
+  onValueChange: (value: string) => void
+}
+
+interface CommandSelectMultipleProps extends CommandSelectBaseProps {
+  multiple: true
+  value: string[]
+  onValueChange: (value: string[]) => void
+}
+
+export type CommandSelectProps = CommandSelectSingleProps | CommandSelectMultipleProps
+
+export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
+  const { options, placeholder, className, id, ariaLabel, disabled = false } = props
   const t = useUiTranslate()
   const [open, setOpen] = useState(false)
-  const selected = options.find((option) => option.value === value)
+  const selectedValues = props.multiple ? props.value : props.value ? [props.value] : []
+  const selectedOptions = options.filter((option) => selectedValues.includes(option.value))
 
-  return (
-    <>
+  const handleSelect = (optionValue: string) => {
+    if (props.multiple) {
+      const next = selectedValues.includes(optionValue)
+        ? selectedValues.filter((value) => value !== optionValue)
+        : [...selectedValues, optionValue]
+      props.onValueChange(next)
+      return
+    }
+    props.onValueChange(optionValue)
+    setOpen(false)
+  }
+
+  const removeValue = (optionValue: string) => {
+    if (props.multiple) {
+      props.onValueChange(props.value.filter((value) => value !== optionValue))
+    }
+  }
+
+  const openSelect = () => {
+    if (!disabled) {
+      setOpen(true)
+    }
+  }
+
+  const singleContent = (
+    <span className={cx(s.Value, selectedOptions.length === 0 && s.Placeholder)}>
+      {selectedOptions.length === 0
+        ? (placeholder ?? '')
+        : selectedOptions.map((option, index) => (
+            <span key={option.value}>
+              {index > 0 && <span className={s.Separator}>、</span>}
+              {option.label}
+            </span>
+          ))}
+    </span>
+  )
+
+  const multipleContent =
+    selectedOptions.length === 0 ? (
+      <span className={cx(s.Value, s.Placeholder)}>{placeholder ?? ''}</span>
+    ) : (
+      <span className={s.Tags}>
+        {selectedOptions.map((option) => (
+          <span key={option.value} className={s.Tag}>
+            <span className={s.TagLabel}>{option.label}</span>
+            <button
+              type="button"
+              className={s.TagRemove}
+              aria-label={t('common.remove')}
+              disabled={disabled}
+              onClick={(event) => {
+                event.stopPropagation()
+                removeValue(option.value)
+              }}
+              onKeyDown={(event) => {
+                event.stopPropagation()
+              }}
+            >
+              <X className={s.TagRemoveIcon} />
+            </button>
+          </span>
+        ))}
+      </span>
+    )
+
+  const trigger =
+    props.multiple ? (
+      <div
+        id={id}
+        className={cx(
+          s.Trigger,
+          s.MultipleTrigger,
+          disabled && s.Disabled,
+          className
+        )}
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-disabled={disabled}
+        aria-label={ariaLabel}
+        onClick={openSelect}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            openSelect()
+          }
+        }}
+      >
+        {multipleContent}
+        <ChevronDown className={s.Icon} />
+      </div>
+    ) : (
       <button
         type="button"
         id={id}
@@ -47,13 +143,16 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
-        onClick={() => setOpen(true)}
+        onClick={openSelect}
       >
-        <span className={cx(s.Value, !selected && s.Placeholder)}>
-          {selected?.label ?? placeholder ?? ''}
-        </span>
+        {singleContent}
         <ChevronDown className={s.Icon} />
       </button>
+    )
+
+  return (
+    <>
+      {trigger}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg" className={s.Dialog} aria-describedby={undefined}>
@@ -71,13 +170,10 @@ export const CommandSelect: React.FC<CommandSelectProps> = ({
                 <Command.Item
                   key={option.value}
                   className={s.Item}
-                  onSelect={() => {
-                    onValueChange(option.value)
-                    setOpen(false)
-                  }}
+                  onSelect={() => handleSelect(option.value)}
                 >
                   <span className={s.ItemMain}>{option.label}</span>
-                  {option.value === value && <Check className={s.Check} />}
+                  {selectedValues.includes(option.value) && <Check className={s.Check} />}
                 </Command.Item>
               ))}
             </Command.List>

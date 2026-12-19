@@ -53,22 +53,22 @@ pub fn delete_content(state: State<'_, AppState>, content_id: i64) -> Result<(),
 }
 
 #[tauri::command]
-pub fn add_content_card(state: State<'_, AppState>, content_id: i64) -> Result<Content, ApiError> {
-    contents::add_card(&state, content_id)
+pub fn put_content_card(state: State<'_, AppState>, content_id: i64) -> Result<Content, ApiError> {
+    contents::put_card(&state, content_id)
 }
 
 #[tauri::command]
-pub fn remove_content_card(state: State<'_, AppState>, content_id: i64) -> Result<(), ApiError> {
-    contents::remove_card(&state, content_id)
+pub fn delete_content_card(state: State<'_, AppState>, content_id: i64) -> Result<(), ApiError> {
+    contents::delete_card(&state, content_id)
 }
 
 #[tauri::command]
-pub fn review_content(
+pub fn create_content_review(
     state: State<'_, AppState>,
     content_id: i64,
     rating: i64,
 ) -> Result<Content, ApiError> {
-    contents::review(&state, content_id, rating)
+    contents::create_review(&state, content_id, rating)
 }
 
 #[tauri::command]
