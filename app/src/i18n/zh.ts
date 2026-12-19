@@ -13,6 +13,7 @@ const zh = {
   'common.more': '更多',
   'common.search': '搜索…',
   'common.noResults': '没有找到结果',
+  'common.remove': '移除',
   'common.select': '选择',
   'common.edit': '编辑',
   'common.retry': '重试',

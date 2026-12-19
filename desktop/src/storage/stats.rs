@@ -16,9 +16,7 @@ impl Storage {
         let mut statement = connection.prepare(
             r#"
             SELECT day, COUNT(*) AS count FROM (
-                SELECT date(reviewed_at, 'localtime') AS day FROM word_reviews
-                UNION ALL
-                SELECT date(reviewed_at, 'localtime') AS day FROM sentence_reviews
+                SELECT date(reviewed_at, 'localtime') AS day FROM reviews
             )
             WHERE day >= ? AND day <= ?
             GROUP BY day
@@ -47,15 +45,21 @@ impl Storage {
             connection.query_row(
                 r#"
                 SELECT
-                    (SELECT COUNT(*) FROM words) AS words,
-                    (SELECT COUNT(*) FROM sentences) AS sentences,
+                    (SELECT COUNT(*) FROM contents WHERE kind IN ('word', 'phrase')) AS words,
+                    (SELECT COUNT(*) FROM contents WHERE kind = 'sentence') AS sentences,
                     (SELECT COUNT(*) FROM collections) AS collections,
-                    (SELECT COUNT(*) FROM word_cards WHERE due <= ?) AS due_words,
-                    (SELECT COUNT(*) FROM sentence_cards WHERE due <= ?) AS due_sentences,
-                    (SELECT COUNT(*) FROM words w LEFT JOIN word_cards c
-                        ON c.word_id = w.id WHERE c.word_id IS NULL) AS new_words,
-                    (SELECT COUNT(*) FROM sentences s LEFT JOIN sentence_cards sc
-                        ON sc.sentence_id = s.id WHERE sc.sentence_id IS NULL) AS new_sentences
+                    (SELECT COUNT(*) FROM content_cards card
+                     JOIN contents ct ON ct.id = card.content_id
+                     WHERE ct.kind IN ('word', 'phrase') AND card.due <= ?) AS due_words,
+                    (SELECT COUNT(*) FROM content_cards card
+                     JOIN contents ct ON ct.id = card.content_id
+                     WHERE ct.kind = 'sentence' AND card.due <= ?) AS due_sentences,
+                    (SELECT COUNT(*) FROM contents ct
+                     LEFT JOIN content_cards card ON card.content_id = ct.id
+                     WHERE ct.kind IN ('word', 'phrase') AND card.content_id IS NULL) AS new_words,
+                    (SELECT COUNT(*) FROM contents ct
+                     LEFT JOIN content_cards card ON card.content_id = ct.id
+                     WHERE ct.kind = 'sentence' AND card.content_id IS NULL) AS new_sentences
                 "#,
                 (&now, &now),
                 |row| {
@@ -74,9 +78,7 @@ impl Storage {
         let mut activity_stmt = connection.prepare(
             r#"
             SELECT day, COUNT(*) AS count FROM (
-                SELECT date(reviewed_at, 'localtime') AS day FROM word_reviews
-                UNION ALL
-                SELECT date(reviewed_at, 'localtime') AS day FROM sentence_reviews
+                SELECT date(reviewed_at, 'localtime') AS day FROM reviews
             )
             WHERE day >= ?
             GROUP BY day
@@ -94,14 +96,10 @@ impl Storage {
 
         let reviews_today: i64 = connection.query_row(
             r#"
-            SELECT COUNT(*) AS count FROM (
-                SELECT reviewed_at FROM word_reviews
-                UNION ALL
-                SELECT reviewed_at FROM sentence_reviews
-            )
-            WHERE date(reviewed_at, 'localtime') = ?
+            SELECT COUNT(*) AS count FROM reviews
+            WHERE date(reviewed_at, 'localtime') = date('now', 'localtime')
             "#,
-            [today.to_string()],
+            [],
             |row| row.get("count"),
         )?;
 
@@ -130,9 +128,11 @@ mod tests {
         let collection = create_collection(&storage, "Deck");
         let word = create_word(&storage, "apple", Some(collection.id));
         let sentence = create_sentence(&storage, "I eat an apple.", Some(collection.id));
-        storage.review_word(word.id, 3).expect("review word");
         storage
-            .review_sentence(sentence.id, 3)
+            .create_content_review(word.id, 3)
+            .expect("review word");
+        storage
+            .create_content_review(sentence.id, 3)
             .expect("review sentence");
 
         let stats = storage.dashboard_stats(365).expect("stats");
@@ -153,7 +153,7 @@ mod tests {
         let (_dir, storage) = setup();
         let collection = create_collection(&storage, "Deck");
         let word = create_word(&storage, "apple", Some(collection.id));
-        storage.review_word(word.id, 3).expect("review");
+        storage.create_content_review(word.id, 3).expect("review");
 
         let year = chrono::Local::now().year();
         let rows = storage.activity_for_year(Some(year)).expect("activity");

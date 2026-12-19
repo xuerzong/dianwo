@@ -1,12 +1,11 @@
 pub mod collections;
+pub mod contents;
 pub mod meta;
 pub mod models;
 pub mod nlp;
 pub mod reviews;
-pub mod sentences;
 pub mod stats;
 pub mod types;
-pub mod words;
 
 use crate::error::ApiError;
 use crate::state::AppState;

@@ -6,21 +6,17 @@ import type {
   BackendInfo,
   ChunkResponse,
   Collection,
-  CreateSentencePayload,
+  Content,
+  ContentKind,
+  ContentPayload,
+  ContentStats,
+  CreateContentPayload,
   DashboardStats,
   DownloadStatus,
   HealthResponse,
   ModelStatus,
   PracticePayload,
-  ReviewItem,
-  Sentence,
   VoicesResponse,
-  Word,
-  WordDetail,
-  WordDetails,
-  WordKind,
-  WordReviewQueueItem,
-  WordStats,
 } from '@/types'
 
 type BackendUnreachableHandler = () => void
@@ -112,8 +108,6 @@ export const api = {
   previewChunks: (text: string, chunks?: string[] | null) =>
     call<ChunkResponse>('preview_chunks', { text, chunks: chunks ?? null }),
 
-  listSentences: () => call<Sentence[]>('list_sentences'),
-
   listCollections: () => call<Collection[]>('list_collections'),
 
   getCollection: (id: number) => call<Collection>('get_collection', { collectionId: id }),
@@ -125,23 +119,6 @@ export const api = {
     call<Collection>('update_collection', { collectionId: id, payload }),
 
   deleteCollection: (id: number) => call<void>('delete_collection', { collectionId: id }),
-
-  getSentence: (id: number) => call<Sentence>('get_sentence', { sentenceId: id }),
-
-  createSentence: (payload: CreateSentencePayload) =>
-    call<Sentence>('create_sentence', { payload }),
-
-  updateSentence: (id: number, payload: Partial<CreateSentencePayload>) =>
-    call<Sentence>('update_sentence', { sentenceId: id, payload }),
-
-  deleteSentence: (id: number) => call<void>('delete_sentence', { sentenceId: id }),
-
-  addSentenceCard: (id: number) => call<Sentence>('add_sentence_card', { sentenceId: id }),
-
-  removeSentenceCard: (id: number) => call<void>('remove_sentence_card', { sentenceId: id }),
-
-  recordPractice: (id: number, payload: PracticePayload) =>
-    call<Sentence>('record_practice', { sentenceId: id, payload }),
 
   synthesize: async (payload: {
     text: string
@@ -157,62 +134,41 @@ export const api = {
   },
 }
 
-export const wordsApi = {
-  list: (params?: { query?: string; collection_id?: number | null; kind?: WordKind }) =>
-    call<Word[]>('list_words', {
+export const contentsApi = {
+  list: (params?: { query?: string; collection_id?: number | null; kind?: ContentKind }) =>
+    call<Content[]>('list_contents', {
       query: params?.query ?? null,
       collectionId: params?.collection_id ?? null,
       kind: params?.kind ?? null,
     }),
 
-  stats: () => call<WordStats>('word_stats'),
+  stats: (kind?: ContentKind) =>
+    call<ContentStats>('content_stats', {
+      kind: kind ?? null,
+    }),
 
-  queue: (limit = 20) => call<WordReviewQueueItem[]>('word_review_queue', { limit }),
-
-  get: (id: number) => call<WordDetail>('get_word', { wordId: id }),
-
-  create: (payload: {
-    word: string
-    phonetic?: string | null
-    meaning?: string | null
-    inflections?: WordDetails['inflections']
-    collocations?: WordDetails['collocations']
-    examples?: WordDetails['examples']
-    kind?: WordKind
-    collection_id?: number | null
-  }) => call<WordDetail>('create_word', { payload }),
-
-  update: (
-    id: number,
-    payload: {
-      meaning?: string | null
-      phonetic?: string | null
-      inflections?: WordDetails['inflections']
-      collocations?: WordDetails['collocations']
-      examples?: WordDetails['examples']
-      collection_id?: number | null
-    }
-  ) => call<WordDetail>('update_word', { wordId: id, payload }),
-
-  remove: (id: number) => call<void>('delete_word', { wordId: id }),
-
-  addCard: (id: number) => call<Word>('add_word_card', { wordId: id }),
-
-  removeCard: (id: number) => call<void>('remove_word_card', { wordId: id }),
-
-  review: (id: number, rating: 1 | 2 | 3 | 4) =>
-    call<Word>('review_word', { wordId: id, rating }),
-}
-
-export const reviewApi = {
   queue: (params?: { collection_id?: number | null; limit?: number }) =>
-    call<ReviewItem[]>('review_queue', {
+    call<Content[]>('review_queue', {
       collectionId: params?.collection_id ?? null,
       limit: params?.limit ?? 20,
     }),
 
-  rateWord: (id: number, rating: 1 | 2 | 3 | 4) => wordsApi.review(id, rating),
+  get: (id: number) => call<Content>('get_content', { contentId: id }),
 
-  rateSentence: (id: number, rating: 1 | 2 | 3 | 4) =>
-    call<Sentence>('review_sentence', { sentenceId: id, rating }),
+  create: (payload: CreateContentPayload) => call<Content>('create_content', { payload }),
+
+  update: (id: number, payload: Partial<ContentPayload>) =>
+    call<Content>('update_content', { contentId: id, payload }),
+
+  remove: (id: number) => call<void>('delete_content', { contentId: id }),
+
+  putCard: (id: number) => call<Content>('put_content_card', { contentId: id }),
+
+  deleteCard: (id: number) => call<void>('delete_content_card', { contentId: id }),
+
+  createReview: (id: number, rating: 1 | 2 | 3 | 4) =>
+    call<Content>('create_content_review', { contentId: id, rating }),
+
+  recordPractice: (id: number, payload: PracticePayload) =>
+    call<Content>('record_content_practice', { contentId: id, payload }),
 }

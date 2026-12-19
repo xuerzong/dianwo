@@ -4,7 +4,7 @@ import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
 import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { reviewApi, wordsApi } from '@/api/client'
+import { contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
 import { Button } from '@dianwo/ui'
 import { Combo } from '@/components/Combo'
@@ -19,10 +19,11 @@ import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import { AUDIO_PREFETCH_BATCH_SIZE, usePronunciation } from '@/hooks/usePronunciation'
 import { getCdnUrl } from '@/lib/cdn'
+import { parseContent } from '@/utils/content'
 import { LeaveDialog } from '@/pages/Practice/components/LeaveDialog'
 import { ResultDialog } from '@/pages/Practice/components/ResultDialog'
 import { useTranslate } from '@/services/i18n'
-import type { ReviewItem } from '@/types'
+import type { Content } from '@/types'
 import s from './index.module.less'
 
 interface SpellStep {
@@ -47,11 +48,11 @@ const SpellingPage: React.FC = () => {
   const collectionParam = Number(searchParams.get('collection'))
   const collectionId =
     Number.isFinite(collectionParam) && collectionParam > 0 ? collectionParam : null
-  const wordParam = Number(searchParams.get('word'))
-  const singleWordId = Number.isFinite(wordParam) && wordParam > 0 ? wordParam : null
+  const contentParam = Number(searchParams.get('content') ?? searchParams.get('word'))
+  const singleContentId = Number.isFinite(contentParam) && contentParam > 0 ? contentParam : null
   const goBack = useGoBack(
-    singleWordId !== null
-      ? `/words/${singleWordId}`
+    singleContentId !== null
+      ? `/contents/${singleContentId}`
       : collectionId
         ? `/collections/${collectionId}`
         : '/'
@@ -69,7 +70,7 @@ const SpellingPage: React.FC = () => {
     [settings.keyboardColors, settings.keyboardTheme]
   )
 
-  const [items, setItems] = useState<ReviewItem[]>([])
+  const [items, setItems] = useState<Content[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [audioReady, setAudioReady] = useState(false)
@@ -97,29 +98,30 @@ const SpellingPage: React.FC = () => {
     () =>
       items
         .flatMap((item, itemIndex) => {
-          if (item.type === 'word') {
+          const parsed = parseContent(item)
+          if (parsed.kind !== 'sentence') {
             return [
               {
                 itemIndex,
-                text: item.word.display,
-                translation: item.word.meaning || t('words.noMeaning'),
+                text: parsed.text,
+                translation: parsed.translation || t('words.noMeaning'),
               },
             ]
           }
-          const sentence = item.sentence
-          return sentence.units.map((unit) => {
+          const chunks = parsed.meta.chunks
+          return parsed.meta.units.map((unit) => {
             const text =
               unit.chunk_indexes
-                .map((chunkIndex) => sentence.chunks[chunkIndex]?.text ?? '')
+                .map((chunkIndex) => chunks[chunkIndex]?.text ?? '')
                 .filter(Boolean)
                 .join(' ') || unit.text
             const unitTranslation = unit.chunk_indexes
-              .map((chunkIndex) => sentence.chunks[chunkIndex]?.translation)
+              .map((chunkIndex) => chunks[chunkIndex]?.translation)
               .filter((value): value is string => Boolean(value))
               .join('')
             const translation =
-              (unit.kind === 'full' ? sentence.translation : unitTranslation) ||
-              sentence.translation ||
+              (unit.kind === 'full' ? parsed.translation : unitTranslation) ||
+              parsed.translation ||
               t('practice.noTranslation')
             return { itemIndex, text, translation }
           })
@@ -157,11 +159,11 @@ const SpellingPage: React.FC = () => {
     setLoading(true)
     setLoadError(null)
     try {
-      if (singleWordId !== null) {
-        const word = await wordsApi.get(singleWordId)
-        setItems([{ type: 'word', word }])
+      if (singleContentId !== null) {
+        const content = await contentsApi.get(singleContentId)
+        setItems([content])
       } else {
-        setItems(await reviewApi.queue({ collection_id: collectionId, limit }))
+        setItems(await contentsApi.queue({ collection_id: collectionId, limit }))
       }
     } catch (nextError) {
       setItems([])
@@ -173,7 +175,7 @@ const SpellingPage: React.FC = () => {
     } finally {
       setLoading(false)
     }
-  }, [collectionId, limit, singleWordId, t])
+  }, [collectionId, limit, singleContentId, t])
 
   useEffect(() => {
     loadQueue()
@@ -326,10 +328,7 @@ const SpellingPage: React.FC = () => {
     const errors = cardResults.reduce((total, result) => total + result.errors, 0)
     const hinted = cardResults.some((result) => result.hinted)
     const rating = errors === 0 && !hinted ? 4 : errors <= 2 ? 3 : 2
-    const request =
-      item.type === 'word'
-        ? reviewApi.rateWord(item.word.id, rating)
-        : reviewApi.rateSentence(item.sentence.id, rating)
+    const request = contentsApi.createReview(item.id, rating)
     request.catch((nextError) =>
       setSubmitError(
         t('spell.submitFailed', {
@@ -413,8 +412,8 @@ const SpellingPage: React.FC = () => {
   }
 
   const exit = () => {
-    if (singleWordId !== null) {
-      navigate(`/words/${singleWordId}`, { replace: true })
+    if (singleContentId !== null) {
+      navigate(`/contents/${singleContentId}`, { replace: true })
     } else if (collectionId) {
       navigate(`/collections/${collectionId}`, { replace: true })
     } else {

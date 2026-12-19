@@ -22,13 +22,6 @@ pub fn validate_color(color: &str) -> Result<(), ApiError> {
     }
 }
 
-pub fn validate_speed(speed: f64) -> Result<(), ApiError> {
-    if !speed.is_finite() || !(0.5..=2.0).contains(&speed) {
-        return Err(ApiError::validation("速度需在 0.5 到 2.0 之间。"));
-    }
-    Ok(())
-}
-
 pub fn validate_rating(rating: i64) -> Result<(), ApiError> {
     if !(1..=4).contains(&rating) {
         return Err(ApiError::validation("评分只能是 1、2、3 或 4。"));

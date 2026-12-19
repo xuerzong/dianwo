@@ -25,38 +25,41 @@ pub struct Unit {
     pub chunk_indexes: Vec<i64>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Sentence {
-    pub id: i64,
-    pub text: String,
-    pub text_hash: String,
-    pub translation: Option<String>,
-    pub voice: Option<String>,
-    pub speed: f64,
-    pub collection_id: Option<i64>,
-    pub chunks: Vec<Chunk>,
-    pub units: Vec<Unit>,
-    pub practice_count: i64,
-    pub last_practiced_at: Option<String>,
-    pub best_accuracy: Option<f64>,
-    pub state: String,
-    pub due: Option<String>,
-    pub reps: i64,
-    pub lapses: i64,
-    pub last_review: Option<String>,
-    pub created_at: String,
-    pub updated_at: String,
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ContentKind {
+    Word,
+    Phrase,
+    Sentence,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Collection {
-    pub id: i64,
-    pub name: String,
-    pub color: String,
-    pub sentence_count: i64,
-    pub word_count: i64,
-    pub created_at: String,
-    pub updated_at: String,
+impl ContentKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Word => "word",
+            Self::Phrase => "phrase",
+            Self::Sentence => "sentence",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "word" => Some(Self::Word),
+            "phrase" => Some(Self::Phrase),
+            "sentence" => Some(Self::Sentence),
+            _ => None,
+        }
+    }
+
+    pub fn is_lexical(self) -> bool {
+        matches!(self, Self::Word | Self::Phrase)
+    }
+}
+
+impl std::fmt::Display for ContentKind {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -86,43 +89,78 @@ pub struct WordCollocation {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct WordReview {
+pub struct ContentReview {
     pub rating: i64,
     pub reviewed_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Word {
-    pub id: i64,
-    pub lemma: String,
-    pub display: String,
-    pub text_hash: String,
-    pub upos: Option<String>,
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ContentMeta {
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
     pub phonetic: Option<String>,
-    pub meaning: Option<String>,
-    pub inflections: Vec<WordInflection>,
-    pub collocations: Vec<WordCollocation>,
-    pub examples: Vec<WordExample>,
+    #[serde(default)]
+    pub upos: Option<String>,
+    #[serde(default)]
     pub generated_at: Option<String>,
-    pub kind: String,
-    pub collection_id: Option<i64>,
-    pub collection_name: Option<String>,
+    #[serde(default)]
+    pub inflections: Vec<WordInflection>,
+    #[serde(default)]
+    pub collocations: Vec<WordCollocation>,
+    #[serde(default)]
+    pub examples: Vec<WordExample>,
+    #[serde(default)]
+    pub chunks: Vec<Chunk>,
+    #[serde(default)]
+    pub units: Vec<Unit>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ContentCollection {
+    pub id: i64,
+    pub name: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ContentCard {
     pub state: String,
-    pub due: Option<String>,
+    pub due: String,
     pub reps: i64,
     pub lapses: i64,
     pub last_review: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Content {
+    pub id: i64,
+    pub kind: ContentKind,
+    pub collections: Vec<ContentCollection>,
+    pub text: String,
+    pub lemma: Option<String>,
+    pub text_hash: String,
+    pub translation: Option<String>,
+    pub practice_count: i64,
+    pub last_practiced_at: Option<String>,
+    pub best_accuracy: Option<f64>,
+    pub meta: ContentMeta,
+    pub card: Option<ContentCard>,
     pub created_at: String,
     pub updated_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reviews: Option<Vec<WordReview>>,
+    pub reviews: Option<Vec<ContentReview>>,
 }
 
-impl Word {
-    pub fn without_reviews(mut self) -> Self {
-        self.reviews = None;
-        self
-    }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Collection {
+    pub id: i64,
+    pub name: String,
+    pub color: String,
+    pub sentence_count: i64,
+    pub word_count: i64,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -145,20 +183,12 @@ pub struct DashboardStats {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WordStats {
+pub struct ContentStats {
     pub total: i64,
     pub unadded: i64,
     pub due: i64,
     pub learning: i64,
     pub review: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ReviewQueueItem {
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub word: Option<Word>,
-    pub sentence: Option<Sentence>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -4,7 +4,7 @@ import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
 import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, ApiError } from '@/api/client'
+import { ApiError, contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
 import { Button } from '@dianwo/ui'
 import { Combo } from '@/components/Combo'
@@ -20,7 +20,8 @@ import { useGoBack } from '@/hooks/useGoBack'
 import { AUDIO_PREFETCH_BATCH_SIZE, usePronunciation } from '@/hooks/usePronunciation'
 import { getCdnUrl } from '@/lib/cdn'
 import { useTranslate } from '@/services/i18n'
-import type { Sentence } from '@/types'
+import { parseContent } from '@/utils/content'
+import type { Content } from '@/types'
 import { LeaveDialog } from './components/LeaveDialog'
 import { ResultDialog } from './components/ResultDialog'
 import s from './index.module.less'
@@ -44,7 +45,7 @@ const PracticePage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const sentenceId = Number(id)
-  const goBack = useGoBack(Number.isFinite(sentenceId) ? `/sentences/${sentenceId}` : '/')
+  const goBack = useGoBack(Number.isFinite(sentenceId) ? `/contents/${sentenceId}` : '/')
   const collectionParam = searchParams.get('collection')
   const parsedCollectionId = collectionParam ? Number(collectionParam) : null
   const collectionId =
@@ -60,7 +61,7 @@ const PracticePage: React.FC = () => {
     [settings.keyboardColors, settings.keyboardTheme]
   )
 
-  const [sentence, setSentence] = useState<Sentence | null>(null)
+  const [sentence, setSentence] = useState<Content | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
@@ -87,7 +88,9 @@ const PracticePage: React.FC = () => {
     speed: settings.speed,
   })
 
-  const units = sentence?.units ?? []
+  const parsed = useMemo(() => (sentence ? parseContent(sentence) : null), [sentence])
+  const chunks = useMemo(() => parsed?.meta.chunks ?? [], [parsed])
+  const units = useMemo(() => parsed?.meta.units ?? [], [parsed])
   const audioTexts = useMemo(
     () => Array.from(new Set(units.map((unit) => unit.text).filter(Boolean))),
     [units]
@@ -95,13 +98,13 @@ const PracticePage: React.FC = () => {
   const currentUnit = units[index] ?? null
   const currentWord = currentUnit
     ? currentUnit.chunk_indexes
-        .map((chunkIndex) => sentence?.chunks[chunkIndex]?.text ?? '')
+        .map((chunkIndex) => chunks[chunkIndex]?.text ?? '')
         .filter(Boolean)
         .join(' ') || currentUnit.text
     : ''
   const unitTranslation = currentUnit
     ? currentUnit.chunk_indexes
-        .map((chunkIndex) => sentence?.chunks[chunkIndex]?.translation)
+        .map((chunkIndex) => chunks[chunkIndex]?.translation)
         .filter((value): value is string => Boolean(value))
         .join('')
     : ''
@@ -128,8 +131,8 @@ const PracticePage: React.FC = () => {
         : t('practice.resultFinishCollection')
       : t('practice.resultContinue')
 
-  const resetSession = useCallback((next: Sentence) => {
-    const initial = emptyResults(next.units.length)
+  const resetSession = useCallback((next: Content) => {
+    const initial = emptyResults(parseContent(next).meta.units.length)
     resultsRef.current = initial
     setResults(initial)
     setIndex(0)
@@ -239,14 +242,18 @@ const PracticePage: React.FC = () => {
     }
 
     let cancelled = false
-    api
-      .listSentences()
+    contentsApi
+      .list({ kind: 'sentence' })
       .then((list) => {
         if (cancelled) {
           return
         }
         setCollectionSentenceIds(
-          list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
+          list
+            .filter((item) =>
+              item.collections.some((collection) => collection.id === collectionId)
+            )
+            .map((item) => item.id)
         )
       })
       .catch(() => {
@@ -274,8 +281,8 @@ const PracticePage: React.FC = () => {
       return
     }
 
-    api
-      .getSentence(sentenceId)
+    contentsApi
+      .get(sentenceId)
       .then((next) => {
         if (cancelled) {
           return
@@ -313,21 +320,21 @@ const PracticePage: React.FC = () => {
     if (!audioPrepared || !sentence || resultOpen || loading) {
       return
     }
-    const unit = sentence.units[index]
+    const unit = units[index]
     if (unit && ttsReady) {
       play(unit.text)
     }
-  }, [audioPrepared, index, loading, play, resultOpen, sentence, ttsReady])
+  }, [audioPrepared, index, loading, play, resultOpen, sentence, ttsReady, units])
 
   useEffect(() => {
     if (!audioPrepared || !sentence) {
       return
     }
-    const next = sentence.units[index + 1]
+    const next = units[index + 1]
     if (next && ttsReady) {
       prefetch(next.text)
     }
-  }, [audioPrepared, index, prefetch, sentence, ttsReady])
+  }, [audioPrepared, index, prefetch, sentence, ttsReady, units])
 
   const markHinted = useCallback((unitIndex: number) => {
     const next = resultsRef.current.map((result, resultIndex) =>
@@ -399,7 +406,7 @@ const PracticePage: React.FC = () => {
       (result) => result.completed && result.errors === 0 && !result.hinted
     ).length
     const accuracy = finalResults.length ? passed / finalResults.length : 0
-    api
+    contentsApi
       .recordPractice(sentence.id, {
         accuracy,
         duration_seconds: seconds,
@@ -459,8 +466,8 @@ const PracticePage: React.FC = () => {
       return
     }
     resetSession(sentence)
-    if (sentence.units[0] && ttsReady) {
-      play(sentence.units[0].text)
+    if (units[0] && ttsReady) {
+      play(units[0].text)
     }
   }
 
@@ -476,8 +483,12 @@ const PracticePage: React.FC = () => {
     let ids = collectionSentenceIds
     if (ids === null) {
       try {
-        const list = await api.listSentences()
-        ids = list.filter((item) => item.collection_id === collectionId).map((item) => item.id)
+        const list = await contentsApi.list({ kind: 'sentence' })
+        ids = list
+            .filter((item) =>
+              item.collections.some((collection) => collection.id === collectionId)
+            )
+            .map((item) => item.id)
         setCollectionSentenceIds(ids)
       } catch {
         ids = []

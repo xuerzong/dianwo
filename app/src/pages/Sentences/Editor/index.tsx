@@ -13,8 +13,9 @@ import {
 } from 'lucide-react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { api, ApiError, wordsApi } from '@/api/client'
-import { Button, Field, Input, CommandSelect, Textarea } from '@dianwo/ui'
+import { api, ApiError, contentsApi } from '@/api/client'
+import { Button, Field, Input, Textarea } from '@dianwo/ui'
+import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { useGoBack } from '@/hooks/useGoBack'
@@ -24,8 +25,9 @@ import { useSettingsModal } from '@/context/SettingsModalContext'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import { translateChineseToEnglish, translateSentence } from '@/services/llm'
-import type { Chunk, CreateSentencePayload, Sentence, Word } from '@/types'
+import type { Chunk, Content, ContentPayload } from '@/types'
 import { cx, unitKindLabel } from '@/utils'
+import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 const MAX_TEXT_LENGTH = 500
@@ -50,7 +52,7 @@ const SentenceEditorPage: React.FC = () => {
     location.state as {
       text?: string
       translation?: string
-      collectionId?: number | null
+      collectionIds?: number[]
       manual?: boolean
       addToCard?: boolean
       skipLlm?: boolean
@@ -61,8 +63,10 @@ const SentenceEditorPage: React.FC = () => {
   const sentenceId = Number(id)
   const collectionParam = searchParams.get('collection')
   const parsedCollection = collectionParam ? Number(collectionParam) : null
-  const defaultCollectionId =
-    parsedCollection !== null && Number.isFinite(parsedCollection) ? parsedCollection : null
+  const defaultCollectionIds = useMemo(
+    () => (parsedCollection !== null && Number.isFinite(parsedCollection) ? [parsedCollection] : []),
+    [parsedCollection]
+  )
 
   const { models, modelsLoading, settings } = useApp()
   const { openSettings } = useSettingsModal()
@@ -79,7 +83,7 @@ const SentenceEditorPage: React.FC = () => {
   )
   const [text, setText] = useState(draft?.text ?? '')
   const [translation, setTranslation] = useState(draft?.translation ?? '')
-  const [collectionId, setCollectionId] = useState('')
+  const [collectionIds, setCollectionIds] = useState<number[]>([])
   const [manualMode, setManualMode] = useState(Boolean(draft?.manual))
   const [manualText, setManualText] = useState(draft?.manual ? (draft?.text ?? '') : '')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -88,8 +92,8 @@ const SentenceEditorPage: React.FC = () => {
   const isZhEn = !isEditing && direction === 'zh_en'
 
   const sentenceQuery = useQuery({
-    queryKey: ['sentence', sentenceId],
-    queryFn: () => api.getSentence(sentenceId),
+    queryKey: ['content', sentenceId],
+    queryFn: () => contentsApi.get(sentenceId),
     enabled: isEditing && Number.isFinite(sentenceId),
     retry: false,
   })
@@ -97,13 +101,9 @@ const SentenceEditorPage: React.FC = () => {
     queryKey: ['collections'],
     queryFn: () => api.listCollections(),
   })
-  const wordsQuery = useQuery({
-    queryKey: ['words'],
-    queryFn: () => wordsApi.list(),
-  })
-  const sentencesQuery = useQuery({
-    queryKey: ['sentences'],
-    queryFn: () => api.listSentences(),
+  const contentsQuery = useQuery({
+    queryKey: ['contents'],
+    queryFn: () => contentsApi.list(),
   })
   const sentence = sentenceQuery.data ?? null
   const loading = isEditing && sentenceQuery.isLoading
@@ -124,19 +124,15 @@ const SentenceEditorPage: React.FC = () => {
     }
   }
   const collections = collectionsQuery.data ?? []
-  const wordIndex = useMemo(
+  const contentIndex = useMemo(
     () =>
-      new Map<string, Word>(
-        (wordsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.display), item])
+      new Map<string, Content>(
+        (contentsQuery.data ?? []).map((item) => [
+          item.text_hash ?? textHash(item.text),
+          item,
+        ])
       ),
-    [wordsQuery.data]
-  )
-  const sentenceIndex = useMemo(
-    () =>
-      new Map<string, Sentence>(
-        (sentencesQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
-      ),
-    [sentencesQuery.data]
+    [contentsQuery.data]
   )
 
   const llmConfig = useMemo(() => {
@@ -146,9 +142,9 @@ const SentenceEditorPage: React.FC = () => {
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
 
-  const backTarget = sentence?.collection_id ?? defaultCollectionId
+  const backTarget = sentence?.collections[0]?.id ?? defaultCollectionIds[0] ?? null
   const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'
-  const detailPath = isEditing && sentence ? `/sentences/${sentence.id}` : collectionPath
+  const detailPath = isEditing && sentence ? `/contents/${sentence.id}` : collectionPath
   const goBack = useGoBack(detailPath)
 
   useEffect(() => {
@@ -159,24 +155,18 @@ const SentenceEditorPage: React.FC = () => {
       return
     }
 
-    const manualChunks = sentence?.chunks ?? []
+    const manualChunks = sentence ? parseContent(sentence).meta.chunks : []
     const isManualSentence =
       manualChunks.length > 0 && manualChunks.every((chunk) => chunk.role === 'manual')
 
-    const draftCollectionId = !isEditing ? draft?.collectionId : null
+    const draftCollectionIds = !isEditing ? draft?.collectionIds : undefined
     setText(sentence?.text ?? draft?.text ?? '')
     setTranslation(sentence?.translation ?? draft?.translation ?? '')
-    let nextCollectionId = ''
-    if (sentence) {
-      if (sentence.collection_id) {
-        nextCollectionId = String(sentence.collection_id)
-      }
-    } else if (draftCollectionId) {
-      nextCollectionId = String(draftCollectionId)
-    } else if (defaultCollectionId) {
-      nextCollectionId = String(defaultCollectionId)
-    }
-    setCollectionId(nextCollectionId)
+    setCollectionIds(
+      sentence
+        ? sentence.collections.map((collection) => collection.id)
+        : (draftCollectionIds ?? defaultCollectionIds)
+    )
     setManualMode(sentence ? isManualSentence : Boolean(draft?.manual))
     let nextManualText = ''
     if (sentence) {
@@ -189,7 +179,7 @@ const SentenceEditorPage: React.FC = () => {
     setManualText(nextManualText)
     setDirection(isEditing ? 'en_zh' : (draft?.direction ?? 'en_zh'))
     setSaveError(null)
-  }, [defaultCollectionId, draft, isEditing, loading, sentence])
+  }, [defaultCollectionIds, draft, isEditing, loading, sentence])
 
   const debouncedText = useDebounce(text, { wait: 420 })
   const debouncedManualText = useDebounce(manualText, { wait: 420 })
@@ -241,10 +231,14 @@ const SentenceEditorPage: React.FC = () => {
     if (!sentence) {
       return
     }
-    const existing = wordIndex.get(textHash(chunk.text))
+    const existing = contentIndex.get(textHash(chunk.text))
     if (existing) {
-      if (existing.state === 'unadded') {
-        navigate(`/words/${existing.id}/edit`, { state: { addToCard: true } })
+      if (!existing.card) {
+        const target =
+          existing.kind === 'sentence'
+            ? `/sentences/${existing.id}/edit`
+            : `/words/${existing.id}/edit`
+        navigate(target, { state: { addToCard: true } })
       }
       return
     }
@@ -253,7 +247,7 @@ const SentenceEditorPage: React.FC = () => {
         word: chunk.text,
         kind: 'phrase',
         meaning: chunk.translation ?? '',
-        collectionId: sentence.collection_id ?? defaultCollectionId,
+        collectionIds: sentence?.collections.map((collection) => collection.id) ?? defaultCollectionIds,
         addToCard: true,
       },
     })
@@ -332,7 +326,7 @@ const SentenceEditorPage: React.FC = () => {
       payload,
       needsChunkTranslation,
     }: {
-      payload: CreateSentencePayload
+      payload: ContentPayload
       needsChunkTranslation: boolean
     }) => {
       let nextPayload = payload
@@ -370,26 +364,25 @@ const SentenceEditorPage: React.FC = () => {
       }
 
       if (isEditing && sentence) {
-        await api.updateSentence(sentence.id, nextPayload)
+        await contentsApi.update(sentence.id, nextPayload)
         if (draft?.addToCard) {
-          await api.addSentenceCard(sentence.id)
+          await contentsApi.putCard(sentence.id)
         }
         return sentence.id
       }
 
-      const created = await api.createSentence({
+      const created = await contentsApi.create({
+        kind: 'sentence',
         ...nextPayload,
-        voice: settings.voice,
-        speed: settings.speed,
       })
       if (draft?.addToCard) {
-        await api.addSentenceCard(created.id)
+        await contentsApi.putCard(created.id)
       }
       return created.id
     },
     onSuccess: (id) => {
-      queryClient.invalidateQueries({ queryKey: ['sentences'] })
-      queryClient.invalidateQueries({ queryKey: ['sentence', id] })
+      queryClient.invalidateQueries({ queryKey: ['contents'] })
+      queryClient.invalidateQueries({ queryKey: ['content', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
         toast.success(t('common.saveSuccess'))
@@ -452,10 +445,10 @@ const SentenceEditorPage: React.FC = () => {
     const translationUntouched =
       Boolean(sentence) && chineseTrimmed === (sentence?.translation ?? '').trim()
     const autoTranslate = !isZhEn && textChanged && translationUntouched && llmConfig !== null
-    const payload: CreateSentencePayload = {
+    const payload: ContentPayload = {
       text: trimmed,
       translation: autoTranslate ? null : chineseTrimmed || null,
-      collection_id: collectionId ? Number(collectionId) : null,
+      collection_ids: collectionIds,
       chunks: manualParts && manualParts.length > 0 ? manualParts : null,
       chunk_translations: draft?.skipLlm ? null : translatedChunks,
     }
@@ -756,25 +749,11 @@ const SentenceEditorPage: React.FC = () => {
                 htmlFor="sentence-editor-collection"
                 hint={t('library.collectionHint')}
               >
-                <CommandSelect
+                <CollectionMultiSelect
                   id="sentence-editor-collection"
-                  value={collectionId}
-                  options={[
-                    { value: '', label: t('library.collectionNone') },
-                    ...collections.map((collection) => ({
-                      value: String(collection.id),
-                      label: (
-                        <span className={s.CollectionOption}>
-                          <span
-                            className={s.CollectionColor}
-                            style={{ backgroundColor: collection.color }}
-                          />
-                          <span className={s.CollectionName}>{collection.name}</span>
-                        </span>
-                      ),
-                    })),
-                  ]}
-                  onValueChange={setCollectionId}
+                  collections={collections}
+                  value={collectionIds}
+                  onChange={setCollectionIds}
                   ariaLabel={t('library.collectionLabel')}
                 />
               </Field>
@@ -833,14 +812,10 @@ const SentenceEditorPage: React.FC = () => {
                       {preview.chunks.map((chunk) => {
                         const text = chunk.text.trim()
                         const hash = textHash(text)
-                        const wordEntry = wordIndex.get(hash)
-                        const sentenceEntry = wordEntry ? undefined : sentenceIndex.get(hash)
-                        const added = wordEntry !== undefined || sentenceEntry !== undefined
-                        const viewPath = wordEntry
-                          ? `/words/${wordEntry.id}`
-                          : sentenceEntry && sentenceEntry.id !== sentence?.id
-                            ? `/sentences/${sentenceEntry.id}`
-                            : null
+                        const entry = contentIndex.get(hash)
+                        const added = entry !== undefined
+                        const viewPath =
+                          entry && entry.id !== sentence?.id ? `/contents/${entry.id}` : null
                         return (
                           <LabeledPill
                             key={chunk.index}

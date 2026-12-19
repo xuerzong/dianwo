@@ -80,24 +80,29 @@ pub(super) fn create_collection(state: &AppState, name: &str) -> i64 {
     .id
 }
 
-pub(super) fn create_word(
+pub(super) async fn create_word(
     state: &AppState,
     word: &str,
     collection_id: Option<i64>,
-) -> crate::storage::types::Word {
-    crate::services::words::create(
+) -> crate::storage::types::Content {
+    crate::services::contents::create(
         state,
-        crate::services::types::CreateWord {
-            word: word.to_string(),
+        crate::services::types::CreateContent {
+            kind: "word".to_string(),
+            text: word.to_string(),
+            translation: None,
+            collection_ids: collection_id.map(|id| vec![id]),
+            chunks: None,
+            chunk_translations: None,
             phonetic: None,
-            meaning: None,
+            upos: None,
+            language: None,
             inflections: None,
             collocations: None,
             examples: None,
-            kind: None,
-            collection_id,
         },
     )
+    .await
     .expect("word")
 }
 
@@ -105,17 +110,22 @@ pub(super) async fn create_sentence(
     state: &AppState,
     text: &str,
     collection_id: Option<i64>,
-) -> crate::storage::types::Sentence {
-    crate::services::sentences::create(
+) -> crate::storage::types::Content {
+    crate::services::contents::create(
         state,
-        crate::services::types::CreateSentence {
+        crate::services::types::CreateContent {
+            kind: "sentence".to_string(),
             text: text.to_string(),
             translation: None,
-            voice: None,
-            speed: None,
-            collection_id,
+            collection_ids: collection_id.map(|id| vec![id]),
             chunks: None,
             chunk_translations: None,
+            phonetic: None,
+            upos: None,
+            language: None,
+            inflections: None,
+            collocations: None,
+            examples: None,
         },
     )
     .await

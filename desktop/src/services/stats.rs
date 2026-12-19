@@ -15,20 +15,19 @@ pub fn dashboard_stats(state: &AppState) -> Result<DashboardStats, ApiError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::services::sentences;
+    use crate::services::contents;
     use crate::services::stats;
     use crate::services::test_support::*;
-    use crate::services::words;
 
     #[tokio::test(flavor = "multi_thread")]
     async fn dashboard_and_activity_count_reviews() {
         let ctx = setup().await;
         let state = &ctx.state;
         let collection_id = create_collection(state, "Deck");
-        let word = create_word(state, "apple", Some(collection_id));
+        let word = create_word(state, "apple", Some(collection_id)).await;
         let sentence = create_sentence(state, "I eat an apple.", Some(collection_id)).await;
-        words::review(state, word.id, 3).expect("review word");
-        sentences::review(state, sentence.id, 3).expect("review sentence");
+        contents::create_review(state, word.id, 3).expect("review word");
+        contents::create_review(state, sentence.id, 3).expect("review sentence");
 
         let dashboard = stats::dashboard_stats(state).expect("stats");
         assert_eq!(dashboard.words, 1);

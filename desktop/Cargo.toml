@@ -28,7 +28,7 @@ serde_json = "1"
 fontdb = "0.24.0"
 reqwest = { version = "0.13", features = ["json", "stream"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "io-util"] }
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
 fsrs = "6"
 chrono = { version = "0.4", features = ["serde"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
