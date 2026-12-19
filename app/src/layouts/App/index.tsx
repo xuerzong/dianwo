@@ -3,10 +3,11 @@ import { useEffect } from 'react'
 import { Slot } from 'radix-ui'
 import { useLocalStorageState } from 'ahooks'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { PanelLeftClose } from 'lucide-react'
+import { PanelLeftClose, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { Tooltip, TooltipProvider } from '@dianwo/ui'
+import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
@@ -30,6 +31,7 @@ export const AppShell: React.FC = () => {
   const t = useTranslate()
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
+  const { user } = useAuth()
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
     defaultValue: false,
   })
@@ -103,6 +105,21 @@ export const AppShell: React.FC = () => {
           </nav>
 
           <div className={s.Footer}>
+            <SidebarTooltip
+              label={user ? user.name : t('account.login')}
+              collapsed={collapsed}
+            >
+              <button
+                type="button"
+                className={s.NavItem}
+                onClick={() => openSettings('account')}
+                title={collapsed ? undefined : user ? user.name : t('account.login')}
+                aria-label={user ? user.name : t('account.login')}
+              >
+                <UserRound className={s.NavIcon} />
+                <span className={s.NavLabel}>{user ? user.name : t('account.login')}</span>
+              </button>
+            </SidebarTooltip>
             <SidebarTooltip label="GitHub" collapsed={collapsed}>
               <button
                 type="button"

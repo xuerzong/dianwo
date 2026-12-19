@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect } from 'react'
-import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, Volume2 } from 'lucide-react'
+import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, UserRound, Volume2 } from 'lucide-react'
 import {
   Dialog,
   DialogClose,
@@ -12,6 +12,7 @@ import {
 import { useTranslate } from '@/services/i18n'
 import type { SettingsTab } from '@/types'
 import { cx } from '@/utils'
+import { AccountSettings } from './AccountSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { KeyboardSettings } from './KeyboardSettings'
 import { ModelsSettings } from './ModelsSettings'
@@ -38,6 +39,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     label: string
     icon: React.ComponentType<{ size?: number }>
   }> = [
+    { key: 'account', label: t('settings.tabAccount'), icon: UserRound },
     { key: 'appearance', label: t('settings.tabAppearance'), icon: Palette },
     { key: 'sound', label: t('settings.tabSound'), icon: Volume2 },
     { key: 'models', label: t('settings.tabModels'), icon: BoxIcon },
@@ -85,6 +87,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {tab === 'models' && <ModelsSettings />}
             {tab === 'keyboard' && <KeyboardSettings />}
             {tab === 'updates' && <UpdateSettings />}
+            {tab === 'account' && <AccountSettings />}
           </div>
         </div>
       </DialogContent>

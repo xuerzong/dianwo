@@ -3,6 +3,9 @@ import { hasMessage, translate, type MessageKey } from '@/services/i18n'
 export const cx = (...values: Array<string | false | null | undefined>): string =>
   values.filter(Boolean).join(' ')
 
+export const isTauri = (): boolean =>
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => window.setTimeout(resolve, ms))
 

@@ -56,7 +56,7 @@ const CollectionDetailPage: React.FC = () => {
   const t = useTranslate()
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
-  const collectionId = Number(id)
+  const collectionId = id ?? ''
 
   const [collection, setCollection] = useState<Collection | null>(null)
   const [contents, setContents] = useState<Content[]>([])
@@ -70,7 +70,7 @@ const CollectionDetailPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false)
 
   const load = useCallback(async () => {
-    if (!Number.isFinite(collectionId)) {
+    if (!collectionId) {
       setLoading(false)
       setError(t('collections.loadFailed', { message: t('common.unknown') }))
       return

@@ -1,0 +1,169 @@
+@import '../../../styles/variables.less';
+
+.Section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.SectionHead {
+  h3 {
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+}
+
+.ModeCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--surface-2);
+}
+
+.ModeCardRemote {
+  border-color: rgb(var(--color-primary-600) / 0.35);
+  background-color: rgb(var(--color-primary-600) / 0.05);
+}
+
+.ModeIcon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--border-radius-sm);
+  background-color: var(--background-color);
+  color: rgb(var(--color-primary-600));
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+.ModeText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+
+  strong {
+    font-size: 0.875rem;
+  }
+
+  small {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}
+
+.SubSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.SubHead {
+  h4 {
+    font-size: 0.875rem;
+    margin-bottom: 0.125rem;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}
+
+.ServerRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  > input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > button {
+    flex-shrink: 0;
+  }
+}
+
+.AccountCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+}
+
+.AccountInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.Avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 62.5rem;
+  background-color: rgb(var(--color-primary-600) / 0.12);
+  color: rgb(var(--color-primary-600));
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+.AccountText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+  }
+}
+
+.LoginBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+:global(html.dark) {
+  .SectionHead p,
+  .SubHead p,
+  .ModeText small,
+  .AccountText small {
+    color: rgb(var(--color-neutral-400));
+  }
+}

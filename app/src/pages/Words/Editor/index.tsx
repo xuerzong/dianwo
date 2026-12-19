@@ -75,21 +75,20 @@ const WordEditorPage: React.FC = () => {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const isEditing = id !== undefined
-  const wordId = Number(id)
+  const wordId = id ?? ''
   const draft = useRef(
     location.state as {
       word?: string
       meaning?: string
       kind?: WordKind
-      collectionIds?: number[]
+      collectionIds?: string[]
       addToCard?: boolean
     } | null
   ).current
   const createDraft = !isEditing ? draft : null
-  const collectionParam = Number(searchParams.get('collection'))
+  const collectionParam = searchParams.get('collection')
   const defaultCollectionIds =
-    createDraft?.collectionIds ??
-    (Number.isFinite(collectionParam) && collectionParam > 0 ? [collectionParam] : [])
+    createDraft?.collectionIds ?? (collectionParam ? [collectionParam] : [])
   const kindParam: WordKind =
     createDraft?.kind === 'phrase' || searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
   const { settings } = useApp()
@@ -105,14 +104,14 @@ const WordEditorPage: React.FC = () => {
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
   const [generateOpen, setGenerateOpen] = useState(false)
-  const [collectionIds, setCollectionIds] = useState<number[]>(defaultCollectionIds)
+  const [collectionIds, setCollectionIds] = useState<string[]>(defaultCollectionIds)
   const [error, setError] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
   const wordQuery = useQuery({
     queryKey: ['content', wordId],
     queryFn: () => contentsApi.get(wordId),
-    enabled: isEditing && Number.isFinite(wordId),
+    enabled: isEditing && Boolean(wordId),
     retry: false,
   })
   const collectionsQuery = useQuery({
@@ -123,7 +122,7 @@ const WordEditorPage: React.FC = () => {
   const loading = Boolean(isEditing && wordQuery.isLoading)
   let loadError: string | null = null
   if (isEditing) {
-    if (!Number.isFinite(wordId)) {
+    if (!wordId) {
       loadError = t('words.loadFailed', { message: t('common.unknown') })
     } else if (wordQuery.isError) {
       loadError = t('words.loadFailed', {
@@ -156,7 +155,7 @@ const WordEditorPage: React.FC = () => {
   }, [wordQuery.data])
 
   const goBack = useCallback(() => {
-    if (isEditing && Number.isFinite(wordId)) {
+    if (isEditing && wordId) {
       navigate(`/contents/${wordId}`)
       return
     }
@@ -245,7 +244,7 @@ const WordEditorPage: React.FC = () => {
         inflections: WordInflection[]
         collocations: WordCollocation[]
         examples: WordExample[]
-        collection_ids: number[]
+        collection_ids: string[]
       }
     }) => {
       if (isEditing) {

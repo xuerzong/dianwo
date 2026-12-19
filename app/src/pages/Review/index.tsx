@@ -32,9 +32,8 @@ const ReviewPage: React.FC = () => {
   const t = useTranslate()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const collectionParam = Number(searchParams.get('collection'))
-  const collectionId =
-    Number.isFinite(collectionParam) && collectionParam > 0 ? collectionParam : null
+  const collectionParam = searchParams.get('collection')
+  const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
   const limitParam = Number(searchParams.get('limit'))
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
 

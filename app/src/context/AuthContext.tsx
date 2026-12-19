@@ -1,0 +1,217 @@
+import type React from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { toast } from 'sonner'
+import {
+  clearAuthSession,
+  getAuthSession,
+  getRemoteBaseUrl,
+  remoteAuth,
+  setAuthSession,
+  subscribeAuthSession,
+} from '@/api/remote'
+import { translate } from '@/services/i18n'
+import type { AuthSession, AuthUser } from '@/types'
+import { isTauri } from '@/utils'
+
+interface AuthContextValue {
+  session: AuthSession | null
+  user: AuthUser | null
+  isAuthenticated: boolean
+  startLogin: () => Promise<void>
+  logout: () => void
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+const resetRoute = () => {
+  if (window.location.hash !== '#/') {
+    window.location.hash = '#/'
+  }
+}
+
+const parseDeepLinkToken = (rawUrl: string): string | null => {
+  try {
+    const url = new URL(rawUrl)
+    if (url.protocol !== 'dianwo:') {
+      return null
+    }
+    const host = url.hostname || url.pathname.replace(/^\/+/, '').split('/')[0]
+    if (host !== 'auth' && host !== 'login') {
+      return null
+    }
+    const queryToken = url.searchParams.get('token')
+    if (queryToken && queryToken.trim()) {
+      return queryToken.trim()
+    }
+    const segments = url.pathname
+      .split('/')
+      .filter(Boolean)
+      .map((segment) => decodeURIComponent(segment).trim())
+      .filter(Boolean)
+    if (segments.length === 0) {
+      return null
+    }
+    if (segments[0] === host) {
+      return segments[1] ?? null
+    }
+    return segments[0]
+  } catch {
+    return null
+  }
+}
+
+const getLoginUrl = (): string => {
+  const baseUrl = getRemoteBaseUrl().replace(/\/+$/, '')
+  return `${baseUrl}/login?desktop=1`
+}
+
+export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
+  const queryClient = useQueryClient()
+  const [session, setSession] = useState<AuthSession | null>(() => getAuthSession())
+  const processedTokensRef = useRef(new Set<string>())
+
+  useEffect(() => {
+    return subscribeAuthSession(() => {
+      setSession(getAuthSession())
+    })
+  }, [])
+
+  const meQuery = useQuery({
+    queryKey: ['auth', 'me', session?.token ?? null],
+    queryFn: () => remoteAuth.me(),
+    enabled: Boolean(session?.token),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  })
+
+  useEffect(() => {
+    if (!meQuery.data || !session?.token) {
+      return
+    }
+    const current = getAuthSession()
+    if (!current || current.token !== session.token) {
+      return
+    }
+    const nextUser = meQuery.data
+    const sameUser =
+      current.user.id === nextUser.id &&
+      current.user.name === nextUser.name &&
+      current.user.phoneNumber === nextUser.phoneNumber
+    if (!sameUser) {
+      setAuthSession({ token: current.token, user: nextUser })
+    }
+  }, [meQuery.data, session?.token])
+
+  const startLogin = useCallback(async () => {
+    const loginUrl = getLoginUrl()
+    if (isTauri()) {
+      try {
+        await openUrl(loginUrl)
+        return
+      } catch {
+        // Fall back to opening a browser window from the webview.
+      }
+    }
+    window.open(loginUrl, '_blank', 'noopener,noreferrer')
+  }, [])
+
+  const loginWithToken = useCallback(
+    async (token: string): Promise<AuthUser> => {
+      const user = await queryClient.fetchQuery({
+        queryKey: ['auth', 'deep-link', token],
+        queryFn: () => remoteAuth.me(token),
+        staleTime: 0,
+      })
+      resetRoute()
+      queryClient.clear()
+      setAuthSession({ token, user })
+      return user
+    },
+    [queryClient]
+  )
+
+  useEffect(() => {
+    if (!isTauri()) {
+      return
+    }
+    let disposed = false
+    let unlisten: (() => void) | undefined
+
+    const handleUrls = (urls: string[] | null | undefined) => {
+      if (!urls || disposed) {
+        return
+      }
+      urls.forEach((rawUrl) => {
+        const token = parseDeepLinkToken(rawUrl)
+        if (!token || processedTokensRef.current.has(token)) {
+          return
+        }
+        processedTokensRef.current.add(token)
+        loginWithToken(token)
+          .then(() => {
+            toast.success(translate('account.loginSuccess'))
+          })
+          .catch((error) => {
+            processedTokensRef.current.delete(token)
+            const message =
+              error instanceof Error ? error.message : translate('common.unknown')
+            toast.error(translate('account.loginFailed', { message }))
+          })
+      })
+    }
+
+    const setup = async () => {
+      try {
+        const dispose = await onOpenUrl((urls) => {
+          handleUrls(urls)
+        })
+        if (disposed) {
+          dispose()
+          return
+        }
+        unlisten = dispose
+        const current = await getCurrent()
+        handleUrls(current)
+      } catch {
+        // The deep-link plugin is unavailable in non-desktop runtimes.
+      }
+    }
+
+    setup()
+
+    return () => {
+      disposed = true
+      unlisten?.()
+    }
+  }, [loginWithToken])
+
+  const logout = useCallback(() => {
+    processedTokensRef.current.clear()
+    resetRoute()
+    queryClient.clear()
+    clearAuthSession()
+  }, [queryClient])
+
+  const value = useMemo<AuthContextValue>(() => {
+    return {
+      session,
+      user: session?.user ?? null,
+      isAuthenticated: Boolean(session?.token),
+      startLogin,
+      logout,
+    }
+  }, [logout, session, startLogin])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export const useAuth = (): AuthContextValue => {
+  const value = useContext(AuthContext)
+  if (!value) {
+    throw new Error('useAuth must be used inside <AuthProvider>')
+  }
+  return value
+}

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { DownloadStatus, ModelStatus } from '@/types'
+import { isTauri } from '@/utils'
 
 export type ModelBootstrapStatus = 'checking' | 'downloading' | 'ready' | 'error'
 
@@ -20,11 +21,12 @@ const errorMessage = (error: unknown, fallbackKey: 'error.modelsStatus' | 'error
 export const useModelBootstrap = (enabled: boolean) => {
   const queryClient = useQueryClient()
   const ensuredRef = useRef(false)
+  const native = isTauri()
 
   const modelsQuery = useQuery({
     queryKey: ['model-bootstrap-models'],
     queryFn: () => api.modelsStatus(),
-    enabled,
+    enabled: native && enabled,
     retry: false,
     refetchInterval: (query) => {
       if (modelsReady(query.state.data)) {
@@ -38,7 +40,7 @@ export const useModelBootstrap = (enabled: boolean) => {
   const downloadQuery = useQuery({
     queryKey: ['model-bootstrap-download'],
     queryFn: () => api.downloadStatus(),
-    enabled: enabled && !ready,
+    enabled: native && enabled && !ready,
     retry: false,
     refetchInterval: (query) => {
       const status = query.state.data?.status
@@ -60,7 +62,7 @@ export const useModelBootstrap = (enabled: boolean) => {
   const startDownload = startMutation.mutate
 
   useEffect(() => {
-    if (!enabled || ready || ensuredRef.current) {
+    if (!native || !enabled || ready || ensuredRef.current) {
       return
     }
     if (!modelsQuery.data || downloadQuery.data?.status !== 'idle') {
@@ -68,7 +70,7 @@ export const useModelBootstrap = (enabled: boolean) => {
     }
     ensuredRef.current = true
     startDownload()
-  }, [downloadQuery.data?.status, enabled, modelsQuery.data, ready, startDownload])
+  }, [downloadQuery.data?.status, enabled, modelsQuery.data, native, ready, startDownload])
 
   const retry = useCallback(async () => {
     ensuredRef.current = true
@@ -87,7 +89,7 @@ export const useModelBootstrap = (enabled: boolean) => {
   let status: ModelBootstrapStatus = 'checking'
   let error: string | null = null
 
-  if (ready) {
+  if (!native || ready) {
     status = 'ready'
   } else if (download?.status === 'error') {
     status = 'error'

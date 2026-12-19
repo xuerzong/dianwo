@@ -83,7 +83,7 @@ const ContentDetailPage: React.FC = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { id } = useParams<{ id: string }>()
-  const itemId = Number(id)
+  const itemId = id ?? ''
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const {
@@ -95,7 +95,7 @@ const ContentDetailPage: React.FC = () => {
   const contentQuery = useQuery({
     queryKey: ['content', itemId],
     queryFn: () => contentsApi.get(itemId),
-    enabled: Number.isFinite(itemId),
+    enabled: Boolean(itemId),
     retry: false,
   })
   const contentsQuery = useQuery({
@@ -106,7 +106,7 @@ const ContentDetailPage: React.FC = () => {
   const content = contentQuery.data ?? null
   const loading = contentQuery.isLoading
   let error = actionError
-  if (!Number.isFinite(itemId)) {
+  if (!itemId) {
     error = t('practice.notFound')
   } else if (contentQuery.isError) {
     error = t('words.loadFailed', { message: errorMessage(contentQuery.error, t) })

@@ -44,12 +44,10 @@ const PracticePage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const sentenceId = Number(id)
-  const goBack = useGoBack(Number.isFinite(sentenceId) ? `/contents/${sentenceId}` : '/')
+  const sentenceId = id ?? ''
+  const goBack = useGoBack(sentenceId ? `/contents/${sentenceId}` : '/')
   const collectionParam = searchParams.get('collection')
-  const parsedCollectionId = collectionParam ? Number(collectionParam) : null
-  const collectionId =
-    parsedCollectionId !== null && Number.isFinite(parsedCollectionId) ? parsedCollectionId : null
+  const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
   const { models, modelsLoading, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
   const ttsReady = models?.kokoro.available ?? false
@@ -66,7 +64,7 @@ const PracticePage: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [audioPrepared, setAudioPrepared] = useState(false)
-  const [collectionSentenceIds, setCollectionSentenceIds] = useState<number[] | null>(null)
+  const [collectionSentenceIds, setCollectionSentenceIds] = useState<string[] | null>(null)
 
   const [index, setIndex] = useState(0)
   const [sessionKey, setSessionKey] = useState(0)
@@ -273,7 +271,7 @@ const PracticePage: React.FC = () => {
     setLoadError(null)
     setNotFound(false)
 
-    if (!Number.isFinite(sentenceId)) {
+    if (!sentenceId) {
       setSentence(null)
       setLoading(false)
       setNotFound(true)

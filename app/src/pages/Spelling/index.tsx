@@ -45,11 +45,10 @@ const SpellingPage: React.FC = () => {
   const t = useTranslate()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const collectionParam = Number(searchParams.get('collection'))
-  const collectionId =
-    Number.isFinite(collectionParam) && collectionParam > 0 ? collectionParam : null
-  const contentParam = Number(searchParams.get('content') ?? searchParams.get('word'))
-  const singleContentId = Number.isFinite(contentParam) && contentParam > 0 ? contentParam : null
+  const collectionParam = searchParams.get('collection')
+  const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
+  const contentParam = searchParams.get('content') ?? searchParams.get('word')
+  const singleContentId = contentParam && contentParam.trim() ? contentParam : null
   const goBack = useGoBack(
     singleContentId !== null
       ? `/contents/${singleContentId}`

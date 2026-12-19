@@ -34,7 +34,7 @@ export interface Unit {
 }
 
 export interface Collection {
-  id: number
+  id: string
   name: string
   color: string
   sentence_count: number
@@ -115,7 +115,7 @@ export interface BackendInfo {
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates'
+export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates' | 'account'
 
 export interface AppSettings {
   voice: string
@@ -147,7 +147,7 @@ export type ContentKind = 'word' | 'phrase' | 'sentence'
 export interface ContentPayload {
   text: string
   translation?: string | null
-  collection_ids?: number[] | null
+  collection_ids?: string[] | null
   chunks?: string[] | null
   chunk_translations?: Array<string | null> | null
   phonetic?: string | null
@@ -232,7 +232,7 @@ export interface ContentReview {
 }
 
 export interface ContentCollection {
-  id: number
+  id: string
   name: string
   color: string
 }
@@ -246,7 +246,7 @@ export interface ContentCard {
 }
 
 export interface Content {
-  id: number
+  id: string
   kind: ContentKind
   collections: ContentCollection[]
   text: string
@@ -286,4 +286,16 @@ export interface DashboardStats {
   new_sentences: number
   reviews_today: number
   activity: ActivityDay[]
+}
+
+
+export interface AuthUser {
+  id: string
+  name: string
+  phoneNumber: string | null
+}
+
+export interface AuthSession {
+  token: string
+  user: AuthUser
 }

@@ -19,7 +19,7 @@ import s from './index.module.less'
 interface ReviewModeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  collectionId?: number | null
+  collectionId?: string | null
 }
 
 export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
@@ -57,7 +57,7 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
 
   const go = (mode: 'review' | 'spell') => {
     const targetCollection =
-      collectionId ?? (selectedCollection === 'all' ? null : Number(selectedCollection))
+      collectionId ?? (selectedCollection === 'all' ? null : selectedCollection)
     const params = new URLSearchParams()
     if (targetCollection) {
       params.set('collection', String(targetCollection))
@@ -87,7 +87,7 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
               options={[
                 { value: 'all', label: t('reviewMode.allCollections') },
                 ...collections.map((collection) => ({
-                  value: String(collection.id),
+                  value: collection.id,
                   label: (
                     <span className={s.CollectionOption}>
                       <span

@@ -26,7 +26,7 @@ import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import { translateChineseToEnglish, translateSentence } from '@/services/llm'
 import type { Chunk, Content, ContentPayload } from '@/types'
-import { cx, unitKindLabel } from '@/utils'
+import { cx, isTauri, unitKindLabel } from '@/utils'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
 
@@ -52,7 +52,7 @@ const SentenceEditorPage: React.FC = () => {
     location.state as {
       text?: string
       translation?: string
-      collectionIds?: number[]
+      collectionIds?: string[]
       manual?: boolean
       addToCard?: boolean
       skipLlm?: boolean
@@ -60,17 +60,17 @@ const SentenceEditorPage: React.FC = () => {
     } | null
   ).current
   const isEditing = id !== undefined
-  const sentenceId = Number(id)
+  const sentenceId = id ?? ''
   const collectionParam = searchParams.get('collection')
-  const parsedCollection = collectionParam ? Number(collectionParam) : null
   const defaultCollectionIds = useMemo(
-    () => (parsedCollection !== null && Number.isFinite(parsedCollection) ? [parsedCollection] : []),
-    [parsedCollection]
+    () => (collectionParam ? [collectionParam] : []),
+    [collectionParam]
   )
 
   const { models, modelsLoading, settings } = useApp()
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
+  const chunkerReady = spacyReady || !isTauri()
   const {
     play,
     loading: audioLoading,
@@ -83,7 +83,7 @@ const SentenceEditorPage: React.FC = () => {
   )
   const [text, setText] = useState(draft?.text ?? '')
   const [translation, setTranslation] = useState(draft?.translation ?? '')
-  const [collectionIds, setCollectionIds] = useState<number[]>([])
+  const [collectionIds, setCollectionIds] = useState<string[]>([])
   const [manualMode, setManualMode] = useState(Boolean(draft?.manual))
   const [manualText, setManualText] = useState(draft?.manual ? (draft?.text ?? '') : '')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -94,7 +94,7 @@ const SentenceEditorPage: React.FC = () => {
   const sentenceQuery = useQuery({
     queryKey: ['content', sentenceId],
     queryFn: () => contentsApi.get(sentenceId),
-    enabled: isEditing && Number.isFinite(sentenceId),
+    enabled: isEditing && Boolean(sentenceId),
     retry: false,
   })
   const collectionsQuery = useQuery({
@@ -109,7 +109,7 @@ const SentenceEditorPage: React.FC = () => {
   const loading = isEditing && sentenceQuery.isLoading
   let loadError: string | null = null
   if (isEditing) {
-    if (!Number.isFinite(sentenceId)) {
+    if (!sentenceId) {
       loadError = t('practice.notFound')
     } else if (sentenceQuery.isError) {
       if (sentenceQuery.error instanceof ApiError) {
@@ -197,7 +197,7 @@ const SentenceEditorPage: React.FC = () => {
     Boolean(previewText) &&
     previewText.length <= MAX_TEXT_LENGTH &&
     (!manualMode || (previewParts?.length ?? 0) > 0) &&
-    (manualMode || spacyReady)
+    (manualMode || chunkerReady)
   const previewQuery = useQuery({
     queryKey: ['chunk-preview', previewText, manualMode, manualMode ? previewParts : null],
     queryFn: () => api.previewChunks(previewText, previewParts),
@@ -213,7 +213,7 @@ const SentenceEditorPage: React.FC = () => {
     previewError = t('library.sentenceTooLong')
   } else if (manualMode && (previewParts?.length ?? 0) === 0) {
     previewError = null
-  } else if (!manualMode && !spacyReady) {
+  } else if (!manualMode && !chunkerReady) {
     previewError = null
   } else if (previewQuery.isError) {
     if (previewQuery.error instanceof ApiError) {
@@ -474,7 +474,7 @@ const SentenceEditorPage: React.FC = () => {
       setTranslateError(t('library.manualEmpty'))
       return
     }
-    if (!manualMode && !spacyReady) {
+    if (!manualMode && !chunkerReady) {
       return
     }
     setTranslateError(null)
@@ -502,7 +502,7 @@ const SentenceEditorPage: React.FC = () => {
     !llmConfig ||
     !text.trim() ||
     translating ||
-    (manualMode ? !manualParts || manualParts.length === 0 : !spacyReady)
+    (manualMode ? !manualParts || manualParts.length === 0 : !chunkerReady)
   const generateEnglishDisabled = !llmConfig || !translation.trim() || generatingEnglish
 
   const previewUnits = preview ? preview.units.slice(0, MAX_PREVIEW_UNITS) : []
@@ -798,7 +798,7 @@ const SentenceEditorPage: React.FC = () => {
                     {isZhEn ? t('library.previewNeedEnglish') : t('library.previewEmpty')}
                   </p>
                 )}
-                {text.trim() && !manualMode && !spacyReady && !modelsLoading && (
+                {text.trim() && !manualMode && !chunkerReady && !modelsLoading && (
                   <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
                 )}
                 {text.trim() && (manualMode || spacyReady) && previewLoading && !preview && (
@@ -878,7 +878,7 @@ const SentenceEditorPage: React.FC = () => {
               </Button>
               <Button
                 variant="primary"
-                disabled={saving || (!spacyReady && !manualMode)}
+                disabled={saving || (!chunkerReady && !manualMode)}
                 onClick={() => handleSave()}
               >
                 {saving ? <LoaderCircle className={s.Spin} /> : <FileText />}

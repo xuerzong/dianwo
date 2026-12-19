@@ -6,7 +6,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { ApiError, getBackendInfo, setBackendUnreachableHandler } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
-import { sleep } from '@/utils'
+import { isTauri, sleep } from '@/utils'
 
 export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
 
@@ -22,11 +22,15 @@ const INITIAL_STATE: BackendRuntimeState = {
   error: null,
 }
 
+const OUTSIDE_TAURI_STATE: BackendRuntimeState = {
+  status: 'ready',
+  info: null,
+  error: null,
+}
+
 const HEALTH_POLL_INTERVAL = 5000
 const HEALTH_RESTART_COOLDOWN = 10_000
 const HEALTH_FAILURES_BEFORE_RESTART = 2
-
-const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
 const probeHealth = async (): Promise<boolean> => {
   try {
@@ -38,7 +42,9 @@ const probeHealth = async (): Promise<boolean> => {
 }
 
 export const useBackend = () => {
-  const [state, setState] = useState<BackendRuntimeState>(INITIAL_STATE)
+  const [state, setState] = useState<BackendRuntimeState>(
+    isTauri() ? INITIAL_STATE : OUTSIDE_TAURI_STATE
+  )
   const stateRef = useRef(state)
   const connectId = useRef(0)
   const restarting = useRef(false)
@@ -54,7 +60,7 @@ export const useBackend = () => {
       setState((previous) => ({ ...previous, status: 'connecting', error: null }))
     }
     if (!isTauri()) {
-      setState({ status: 'error', info: null, error: translate('error.backendStart') })
+      setState(OUTSIDE_TAURI_STATE)
       return
     }
 
@@ -137,7 +143,7 @@ export const useBackend = () => {
         throw error
       }
     },
-    enabled: state.status === 'ready',
+    enabled: isTauri() && state.status === 'ready',
     refetchInterval: HEALTH_POLL_INTERVAL,
     refetchIntervalInBackground: true,
     retry: false,
@@ -169,10 +175,16 @@ export const useBackend = () => {
   }, [connect])
 
   useEffect(() => {
+    if (!isTauri()) {
+      return
+    }
     connect()
   }, [connect])
 
   useEffect(() => {
+    if (!isTauri()) {
+      return
+    }
     let disposed = false
     let unlisten: UnlistenFn | undefined
 
