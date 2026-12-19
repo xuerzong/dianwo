@@ -528,9 +528,26 @@ const SentenceEditorPage: React.FC = () => {
           <ArrowLeft />
           {t('common.back')}
         </Button>
-        <div>
-          <h1 className={s.Title}>{isEditing ? t('library.editTitle') : t('library.newTitle')}</h1>
-        </div>
+        <h1 className={s.Title}>{isEditing ? t('library.editTitle') : t('library.newTitle')}</h1>
+        {!loading && !loadError && (
+          <div className={s.HeaderActions}>
+            <Button variant="ghost" disabled={saving} onClick={goBack}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={saving || (!chunkerReady && !manualMode)}
+              onClick={() => handleSave()}
+            >
+              {saving ? <LoaderCircle className={s.Spin} /> : <FileText />}
+              {saving
+                ? t('library.saving')
+                : isEditing
+                  ? t('library.saveChanges')
+                  : t('library.save')}
+            </Button>
+          </div>
+        )}
       </header>
 
       <div className={s.Card}>
@@ -875,23 +892,6 @@ const SentenceEditorPage: React.FC = () => {
               )}
             </div>
 
-            <footer className={s.Footer}>
-              <Button variant="ghost" disabled={saving} onClick={goBack}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={saving || (!chunkerReady && !manualMode)}
-                onClick={() => handleSave()}
-              >
-                {saving ? <LoaderCircle className={s.Spin} /> : <FileText />}
-                {saving
-                  ? t('library.saving')
-                  : isEditing
-                    ? t('library.saveChanges')
-                    : t('library.save')}
-              </Button>
-            </footer>
           </>
         )}
       </div>

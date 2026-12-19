@@ -22,7 +22,8 @@ import type {
   WordKind,
   WordSense,
 } from '@/types'
-import { parseContent } from '@/utils/content'
+import { cx } from '@/utils'
+import { formatUpos, parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 const normalizeCollocation = (collocation: WordCollocation): WordCollocation => ({
@@ -56,6 +57,33 @@ const mergeExamples = (
     }),
   ]
 }
+
+const UPOS_VALUES = [
+  'noun',
+  'verb',
+  'adjective',
+  'adverb',
+  'pronoun',
+  'preposition',
+  'conjunction',
+  'interjection',
+  'numeral',
+  'article',
+  'determiner',
+  'auxiliary verb',
+  'modal verb',
+  'particle',
+] as const
+
+const INFLECTION_LABEL_KEYS = [
+  'words.inflectionPlural',
+  'words.inflectionThirdPerson',
+  'words.inflectionPast',
+  'words.inflectionPastParticiple',
+  'words.inflectionPresentParticiple',
+  'words.inflectionComparative',
+  'words.inflectionSuperlative',
+] as const
 
 const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   phonetic: true,
@@ -102,6 +130,7 @@ const WordEditorPage: React.FC = () => {
   const [meaning, setMeaning] = useState(createDraft?.meaning ?? '')
   const [kind, setKind] = useState<WordKind>(kindParam)
   const [senses, setSenses] = useState<WordSense[]>([])
+  const [activeSenseIndex, setActiveSenseIndex] = useState(0)
   const [inflections, setInflections] = useState<WordInflection[]>([])
   const [collocations, setCollocations] = useState<WordCollocation[]>([])
   const [examples, setExamples] = useState<WordExample[]>([])
@@ -154,6 +183,7 @@ const WordEditorPage: React.FC = () => {
     setMeaning(parsed.translation ?? '')
     setKind(parsed.kind === 'phrase' ? 'phrase' : 'word')
     setSenses(parsed.meta.senses)
+    setActiveSenseIndex(0)
     setInflections(parsed.meta.inflections)
     setCollocations(parsed.meta.collocations.map(normalizeCollocation))
     setExamples(parsed.meta.examples)
@@ -487,6 +517,9 @@ const WordEditorPage: React.FC = () => {
     )
   }
 
+  const currentSenseIndex = Math.min(activeSenseIndex, Math.max(senses.length - 1, 0))
+  const activeSense = senses[currentSenseIndex] ?? null
+
   return (
     <div className={s.Page}>
       <header className={s.Header}>
@@ -651,14 +684,14 @@ const WordEditorPage: React.FC = () => {
 
               {kind === 'word' && (
                 <>
-                  <section className={s.Section}>
+                  <section className={cx(s.Section, s.Block)}>
                     <div className={s.SectionHead}>
                       <h2>{t('words.inflections')}</h2>
                       <Button
-                        variant="ghost"
+                        variant="primary"
                         size="sm"
                         onClick={() =>
-                          setInflections((items) => [...items, { label: '', form: '' }])
+                          setInflections((items) => [{ label: '', form: '' }, ...items])
                         }
                       >
                         <Plus />
@@ -671,13 +704,22 @@ const WordEditorPage: React.FC = () => {
                       <div className={s.InflectionList}>
                         {inflections.map((inflection, index) => (
                           <div key={index} className={s.InflectionRow}>
-                            <Input
+                            <CommandSelect
                               value={inflection.label}
-                              maxLength={40}
+                              ariaLabel={t('words.inflectionLabel')}
                               placeholder={t('words.inflectionLabel')}
-                              aria-label={t('words.inflectionLabel')}
-                              onChange={(event) =>
-                                updateInflection(index, { label: event.target.value })
+                              options={[
+                                ...(inflection.label &&
+                                !INFLECTION_LABEL_KEYS.some((key) => t(key) === inflection.label)
+                                  ? [{ value: inflection.label, label: inflection.label }]
+                                  : []),
+                                ...INFLECTION_LABEL_KEYS.map((key) => ({
+                                  value: t(key),
+                                  label: t(key),
+                                })),
+                              ]}
+                              onValueChange={(value) =>
+                                updateInflection(index, { label: value })
                               }
                             />
                             <Input
@@ -706,18 +748,19 @@ const WordEditorPage: React.FC = () => {
                     )}
                   </section>
 
-                  <section className={s.Section}>
+                  <section className={cx(s.Section, s.Block)}>
                     <div className={s.SectionHead}>
                       <h2>{t('words.senses')}</h2>
                       <Button
-                        variant="ghost"
+                        variant="primary"
                         size="sm"
-                        onClick={() =>
+                        onClick={() => {
                           setSenses((items) => [
-                            ...items,
                             { upos: '', translation: '', phrases: [] },
+                            ...items,
                           ])
-                        }
+                          setActiveSenseIndex(0)
+                        }}
                       >
                         <Plus />
                         {t('words.addSense')}
@@ -726,169 +769,219 @@ const WordEditorPage: React.FC = () => {
                     {senses.length === 0 ? (
                       <p className={s.Muted}>{t('words.noSenses')}</p>
                     ) : (
-                      <div className={s.CollocationList}>
-                        {senses.map((sense, senseIndex) => (
-                          <article key={senseIndex} className={s.Collocation}>
-                            <div className={s.CollocationHead}>
+                      <>
+                        <div
+                          className={s.SenseTabs}
+                          role="tablist"
+                          aria-label={t('words.senses')}
+                        >
+                          {senses.map((sense, index) => (
+                            <button
+                              key={index}
+                              type="button"
+                              role="tab"
+                              aria-selected={index === currentSenseIndex}
+                              className={s.SenseTab}
+                              onClick={() => setActiveSenseIndex(index)}
+                            >
+                              {formatUpos(sense.upos) || t('words.newSenseTab')}
+                            </button>
+                          ))}
+                        </div>
+                        {activeSense && (
+                          <div className={s.CollocationList}>
+                            <article className={s.Collocation}>
+                              <div className={s.CollocationHead}>
+                                <CommandSelect
+                                  value={activeSense.upos}
+                                  ariaLabel={t('words.upos')}
+                                  placeholder={t('words.uposPlaceholder')}
+                                  options={[
+                                    ...(activeSense.upos &&
+                                    !UPOS_VALUES.some(
+                                      (value) => value === activeSense.upos
+                                    )
+                                      ? [
+                                          {
+                                            value: activeSense.upos,
+                                            label: formatUpos(activeSense.upos),
+                                          },
+                                        ]
+                                      : []),
+                                    ...UPOS_VALUES.map((value) => ({
+                                      value,
+                                      label: formatUpos(value),
+                                    })),
+                                  ]}
+                                  onValueChange={(value) =>
+                                    updateSense(currentSenseIndex, { upos: value })
+                                  }
+                                />
+                                <Button
+                                  variant="ghost"
+                                  icon
+                                  size="sm"
+                                  aria-label={t('words.remove')}
+                                  onClick={() => {
+                                    const next = senses.filter(
+                                      (_, index) => index !== currentSenseIndex
+                                    )
+                                    setSenses(next)
+                                    setActiveSenseIndex(
+                                      Math.max(0, Math.min(currentSenseIndex, next.length - 1))
+                                    )
+                                  }}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </div>
                               <Input
-                                value={sense.upos}
-                                maxLength={32}
-                                placeholder={t('words.upos')}
-                                aria-label={t('words.upos')}
+                                value={activeSense.translation}
+                                maxLength={1000}
+                                placeholder={t('words.senseTranslation')}
+                                aria-label={t('words.senseTranslation')}
                                 onChange={(event) =>
-                                  updateSense(senseIndex, { upos: event.target.value })
+                                  updateSense(currentSenseIndex, {
+                                    translation: event.target.value,
+                                  })
                                 }
                               />
-                              <Button
-                                variant="ghost"
-                                icon
-                                size="sm"
-                                aria-label={t('words.remove')}
-                                onClick={() =>
-                                  setSenses((items) =>
-                                    items.filter((_, index) => index !== senseIndex)
-                                  )
-                                }
-                              >
-                                <Trash2 />
-                              </Button>
-                            </div>
-                            <Input
-                              value={sense.translation}
-                              maxLength={1000}
-                              placeholder={t('words.senseTranslation')}
-                              aria-label={t('words.senseTranslation')}
-                              onChange={(event) =>
-                                updateSense(senseIndex, { translation: event.target.value })
-                              }
-                            />
-                            <div className={s.PhraseList}>
-                              {sense.phrases.map((phrase, phraseIndex) => (
-                                <div key={phraseIndex} className={s.Phrase}>
-                                  <div className={s.CollocationHead}>
+                              <div className={s.PhraseList}>
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() =>
+                                    updateSense(currentSenseIndex, {
+                                      phrases: [
+                                        { phrase: '', translation: '', examples: [] },
+                                        ...activeSense.phrases,
+                                      ],
+                                    })
+                                  }
+                                >
+                                  <Plus />
+                                  {t('words.addPhrase')}
+                                </Button>
+                                {activeSense.phrases.map((phrase, phraseIndex) => (
+                                  <div key={phraseIndex} className={s.Phrase}>
+                                    <div className={s.CollocationHead}>
+                                      <Input
+                                        value={phrase.phrase}
+                                        maxLength={200}
+                                        placeholder={t('words.collocationPhrase')}
+                                        aria-label={t('words.collocationPhrase')}
+                                        onChange={(event) =>
+                                          updateSensePhrase(currentSenseIndex, phraseIndex, {
+                                            phrase: event.target.value,
+                                          })
+                                        }
+                                      />
+                                      <Button
+                                        variant="ghost"
+                                        icon
+                                        size="sm"
+                                        aria-label={t('words.remove')}
+                                        onClick={() =>
+                                          updateSense(currentSenseIndex, {
+                                            phrases: activeSense.phrases.filter(
+                                              (_, index) => index !== phraseIndex
+                                            ),
+                                          })
+                                        }
+                                      >
+                                        <Trash2 />
+                                      </Button>
+                                    </div>
                                     <Input
-                                      value={phrase.phrase}
-                                      maxLength={200}
-                                      placeholder={t('words.collocationPhrase')}
-                                      aria-label={t('words.collocationPhrase')}
+                                      value={phrase.translation}
+                                      maxLength={1000}
+                                      placeholder={t('words.phraseTranslation')}
+                                      aria-label={t('words.phraseTranslation')}
                                       onChange={(event) =>
-                                        updateSensePhrase(senseIndex, phraseIndex, {
-                                          phrase: event.target.value,
+                                        updateSensePhrase(currentSenseIndex, phraseIndex, {
+                                          translation: event.target.value,
                                         })
                                       }
                                     />
-                                    <Button
-                                      variant="ghost"
-                                      icon
-                                      size="sm"
-                                      aria-label={t('words.remove')}
-                                      onClick={() =>
-                                        updateSense(senseIndex, {
-                                          phrases: sense.phrases.filter(
-                                            (_, index) => index !== phraseIndex
-                                          ),
-                                        })
-                                      }
-                                    >
-                                      <Trash2 />
-                                    </Button>
+                                    <div className={s.ExampleList}>
+                                      {phrase.examples.map((example, exampleIndex) => (
+                                        <div key={exampleIndex} className={s.ExampleRow}>
+                                          <Input
+                                            value={example.sentence}
+                                            maxLength={300}
+                                            placeholder={t('words.collocationExample')}
+                                            aria-label={t('words.collocationExample')}
+                                            onChange={(event) =>
+                                              updateSensePhraseExample(
+                                                currentSenseIndex,
+                                                phraseIndex,
+                                                exampleIndex,
+                                                { sentence: event.target.value }
+                                              )
+                                            }
+                                          />
+                                          <Input
+                                            value={example.translation ?? ''}
+                                            maxLength={300}
+                                            placeholder={t('words.collocationTranslation')}
+                                            aria-label={t('words.collocationTranslation')}
+                                            onChange={(event) =>
+                                              updateSensePhraseExample(
+                                                currentSenseIndex,
+                                                phraseIndex,
+                                                exampleIndex,
+                                                { translation: event.target.value }
+                                              )
+                                            }
+                                          />
+                                          <Button
+                                            variant="ghost"
+                                            icon
+                                            size="sm"
+                                            aria-label={t('words.remove')}
+                                            onClick={() =>
+                                              updateSensePhrase(
+                                                currentSenseIndex,
+                                                phraseIndex,
+                                                {
+                                                  examples: phrase.examples.filter(
+                                                    (_, index) => index !== exampleIndex
+                                                  ),
+                                                }
+                                              )
+                                            }
+                                          >
+                                            <Trash2 />
+                                          </Button>
+                                        </div>
+                                      ))}
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() =>
+                                          updateSensePhrase(
+                                            currentSenseIndex,
+                                            phraseIndex,
+                                            {
+                                              examples: [
+                                                { sentence: '', translation: null },
+                                                ...phrase.examples,
+                                              ],
+                                            }
+                                          )
+                                        }
+                                      >
+                                        <Plus />
+                                        {t('words.addCollocationExample')}
+                                      </Button>
+                                    </div>
                                   </div>
-                                  <Input
-                                    value={phrase.translation}
-                                    maxLength={1000}
-                                    placeholder={t('words.phraseTranslation')}
-                                    aria-label={t('words.phraseTranslation')}
-                                    onChange={(event) =>
-                                      updateSensePhrase(senseIndex, phraseIndex, {
-                                        translation: event.target.value,
-                                      })
-                                    }
-                                  />
-                                  <div className={s.ExampleList}>
-                                    {phrase.examples.map((example, exampleIndex) => (
-                                      <div key={exampleIndex} className={s.ExampleRow}>
-                                        <Input
-                                          value={example.sentence}
-                                          maxLength={300}
-                                          placeholder={t('words.collocationExample')}
-                                          aria-label={t('words.collocationExample')}
-                                          onChange={(event) =>
-                                            updateSensePhraseExample(
-                                              senseIndex,
-                                              phraseIndex,
-                                              exampleIndex,
-                                              { sentence: event.target.value }
-                                            )
-                                          }
-                                        />
-                                        <Input
-                                          value={example.translation ?? ''}
-                                          maxLength={300}
-                                          placeholder={t('words.collocationTranslation')}
-                                          aria-label={t('words.collocationTranslation')}
-                                          onChange={(event) =>
-                                            updateSensePhraseExample(
-                                              senseIndex,
-                                              phraseIndex,
-                                              exampleIndex,
-                                              { translation: event.target.value }
-                                            )
-                                          }
-                                        />
-                                        <Button
-                                          variant="ghost"
-                                          icon
-                                          size="sm"
-                                          aria-label={t('words.remove')}
-                                          onClick={() =>
-                                            updateSensePhrase(senseIndex, phraseIndex, {
-                                              examples: phrase.examples.filter(
-                                                (_, index) => index !== exampleIndex
-                                              ),
-                                            })
-                                          }
-                                        >
-                                          <Trash2 />
-                                        </Button>
-                                      </div>
-                                    ))}
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() =>
-                                        updateSensePhrase(senseIndex, phraseIndex, {
-                                          examples: [
-                                            ...phrase.examples,
-                                            { sentence: '', translation: null },
-                                          ],
-                                        })
-                                      }
-                                    >
-                                      <Plus />
-                                      {t('words.addCollocationExample')}
-                                    </Button>
-                                  </div>
-                                </div>
-                              ))}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  updateSense(senseIndex, {
-                                    phrases: [
-                                      ...sense.phrases,
-                                      { phrase: '', translation: '', examples: [] },
-                                    ],
-                                  })
-                                }
-                              >
-                                <Plus />
-                                {t('words.addPhrase')}
-                              </Button>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
+                                ))}
+                              </div>
+                            </article>
+                          </div>
+                        )}
+                      </>
                     )}
                   </section>
 

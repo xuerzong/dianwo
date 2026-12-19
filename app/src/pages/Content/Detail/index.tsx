@@ -98,6 +98,7 @@ const ContentDetailPage: React.FC = () => {
   const itemId = id ?? ''
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [senseIndex, setSenseIndex] = useState(0)
   const {
     play,
     loading: audioLoading,
@@ -138,6 +139,8 @@ const ContentDetailPage: React.FC = () => {
   const generatedAt = contentMeta?.generated_at ?? null
   const inflections = contentMeta?.inflections ?? []
   const senses = contentMeta?.senses ?? []
+  const activeSenseIndex = Math.min(senseIndex, Math.max(senses.length - 1, 0))
+  const activeSense = senses[activeSenseIndex] ?? null
   const collocations = contentMeta?.collocations ?? []
   const examples = contentMeta?.examples ?? []
   const chunks = contentMeta?.chunks ?? []
@@ -507,31 +510,43 @@ const ContentDetailPage: React.FC = () => {
     >
       {content && !isSentence && (
         <>
-          <section className={s.Section}>
+          <section className={cx(s.Section, content.kind === 'word' && s.Block)}>
             <h2>{t('words.meaning')}</h2>
             {content.kind === 'word' && senses.length > 0 ? (
               <div className={s.Senses}>
-                {senses.map((sense) => (
-                  <article
-                    key={`${sense.upos}-${sense.translation}`}
-                    className={s.Sense}
-                  >
-                    <div className={s.SenseHead}>
-                      <span className={s.SenseUpos}>{formatUpos(sense.upos)}</span>
-                      <p className={s.MeaningText}>{sense.translation}</p>
-                    </div>
-                    {sense.phrases.length > 0 && (
+                <div
+                  className={s.SenseTabs}
+                  role="tablist"
+                  aria-label={t('words.senses')}
+                >
+                  {senses.map((sense, index) => (
+                    <button
+                      key={`${sense.upos}-${index}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={index === activeSenseIndex}
+                      className={s.SenseTab}
+                      onClick={() => setSenseIndex(index)}
+                    >
+                      {formatUpos(sense.upos)}
+                    </button>
+                  ))}
+                </div>
+                {activeSense && (
+                  <div className={s.SensePanel} role="tabpanel">
+                    <p className={s.MeaningText}>{activeSense.translation}</p>
+                    {activeSense.phrases.length > 0 && (
                       <div className={s.Collocations}>
-                        {sense.phrases.map((phrase, phraseIndex) =>
+                        {activeSense.phrases.map((phrase, phraseIndex) =>
                           renderCollocation(
                             phraseToCollocation(phrase),
-                            `${sense.upos}-${phrase.phrase}-${phraseIndex}`
+                            `${activeSense.upos}-${phrase.phrase}-${phraseIndex}`
                           )
                         )}
                       </div>
                     )}
-                  </article>
-                ))}
+                  </div>
+                )}
               </div>
             ) : (
               <p className={content.translation ? s.MeaningText : s.Muted}>
@@ -542,7 +557,7 @@ const ContentDetailPage: React.FC = () => {
 
           {content.kind === 'word' && (
             <>
-              <section className={s.Section}>
+              <section className={cx(s.Section, s.Block)}>
                 <h2>{t('words.inflections')}</h2>
                 {inflections.length === 0 ? (
                   <p className={s.Muted}>{t('words.notGenerated')}</p>

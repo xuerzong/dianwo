@@ -137,20 +137,41 @@
   gap: 0.375rem;
 }
 
-.SenseHead {
+.SenseTabs {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
-.SenseUpos {
-  flex-shrink: 0;
-  padding: 0.125rem 0.5rem;
-  border-radius: 62.5rem;
-  background-color: rgba(var(--color-primary-600) / 0.12);
-  color: rgb(var(--color-primary-600));
-  font-size: 0.75rem;
+.SenseTab {
+  position: relative;
+  padding: 0.375rem 0.75rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 0.875rem;
   font-weight: bold;
+  cursor: pointer;
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &[aria-selected='true'] {
+    color: rgb(var(--color-primary-600));
+
+    &::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      background-color: rgb(var(--color-primary-600));
+    }
+  }
 }
 
 .SenseTranslation {

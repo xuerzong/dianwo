@@ -11,9 +11,24 @@
 }
 
 .Header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  margin: -1rem -1rem 0;
+  padding: 1rem;
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(0.75rem);
+  -webkit-backdrop-filter: blur(0.75rem);
+}
+
+.HeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .Title {
@@ -334,21 +349,15 @@
   }
 }
 
-.Footer {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  padding: 0.75rem 1.125rem;
-  border-top: var(--border-width) solid var(--border-color);
-}
-
 .Spin {
   animation: spin 0.9s linear infinite;
 }
 
 :global(html.dark) {
+  .Header {
+    background-color: rgba(0, 0, 0, 0.72);
+  }
+
   .Subtitle,
   .PreviewEmpty,
   .UnitHead span:last-child,

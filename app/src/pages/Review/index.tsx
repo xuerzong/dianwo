@@ -45,6 +45,7 @@ const ReviewPage: React.FC = () => {
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reviewed, setReviewed] = useState(0)
+  const [senseIndex, setSenseIndex] = useState(0)
 
   const loadQueue = useCallback(async () => {
     setLoading(true)
@@ -76,6 +77,10 @@ const ReviewPage: React.FC = () => {
 
   const current = items[index] ?? null
   const currentId = current?.id ?? null
+
+  useEffect(() => {
+    setSenseIndex(0)
+  }, [currentId])
 
   const rate = useCallback(
     async (rating: RatingValue) => {
@@ -180,6 +185,8 @@ const ReviewPage: React.FC = () => {
     const chunks = parsed.meta.chunks
     const inflections = parsed.meta.inflections
     const senses = parsed.meta.senses
+    const activeSenseIndex = Math.min(senseIndex, Math.max(senses.length - 1, 0))
+    const activeSense = senses[activeSenseIndex] ?? null
     const collocations = parsed.meta.collocations
     const examples = parsed.meta.examples
     content = (
@@ -200,16 +207,28 @@ const ReviewPage: React.FC = () => {
                   {phonetic && <p className={s.Phonetic}>{phonetic}</p>}
                   {current.kind === 'word' && senses.length > 0 ? (
                     <div className={s.Senses}>
-                      {senses.map((sense) => (
-                        <div
-                          key={`${sense.upos}-${sense.translation}`}
-                          className={s.Sense}
-                        >
-                          <div className={s.SenseHead}>
-                            <span className={s.SenseUpos}>{formatUpos(sense.upos)}</span>
-                            <span className={s.SenseTranslation}>{sense.translation}</span>
-                          </div>
-                          {sense.phrases.slice(0, 1).map((phrase) => (
+                      <div
+                        className={s.SenseTabs}
+                        role="tablist"
+                        aria-label={t('words.senses')}
+                      >
+                        {senses.map((sense, index) => (
+                          <button
+                            key={`${sense.upos}-${index}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={index === activeSenseIndex}
+                            className={s.SenseTab}
+                            onClick={() => setSenseIndex(index)}
+                          >
+                            {formatUpos(sense.upos)}
+                          </button>
+                        ))}
+                      </div>
+                      {activeSense && (
+                        <div className={s.Sense} role="tabpanel">
+                          <span className={s.SenseTranslation}>{activeSense.translation}</span>
+                          {activeSense.phrases.slice(0, 1).map((phrase) => (
                             <div key={phrase.phrase} className={s.Collocation}>
                               <div className={s.CollocationHead}>
                                 <BookOpen />
@@ -233,7 +252,7 @@ const ReviewPage: React.FC = () => {
                             </div>
                           ))}
                         </div>
-                      ))}
+                      )}
                     </div>
                   ) : (
                     <div className={s.Meaning}>
