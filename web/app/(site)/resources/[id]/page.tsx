@@ -1,8 +1,12 @@
 import type React from 'react'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ResourceCollectionView } from '@/components/ResourceCollectionView'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryAppCollection, queryCommunityContents } from '@/lib/server/db/queries/app'
+import {
+  queryAppCollection,
+  queryCommunityContents,
+  queryHasJoinedCollection,
+} from '@/lib/server/db/queries/app'
 import { queryUserById } from '@/lib/server/db/queries/user'
 import {
   normalizeResourceContent,
@@ -34,11 +38,17 @@ const Page: React.FC<ResourceDetailPageProps> = async ({ params, searchParams })
   if (!collection) {
     notFound()
   }
+  if (!collection.editable && collection.share_id) {
+    redirect(`/share/${encodeURIComponent(collection.share_id)}`)
+  }
+  if (!collection.editable && collection.owner_id) {
+    notFound()
+  }
 
   const query = parseResourceQuery(search.q) ?? ''
   const kinds = parseResourceKinds(search.kinds)
   const { pageSize, offset } = parseResourcePagination(search)
-  const result = await queryCommunityContents(null, {
+  const result = await queryCommunityContents(session?.id ?? null, {
     query: query || undefined,
     kinds: kinds.length > 0 ? kinds : undefined,
     collection_id: id,
@@ -47,6 +57,10 @@ const Page: React.FC<ResourceDetailPageProps> = async ({ params, searchParams })
   })
 
   const contents = result.items.map(normalizeResourceContent)
+  const joined =
+    session && !collection.editable
+      ? collection.role === 'member' || (await queryHasJoinedCollection(session.id, id))
+      : false
 
   let ownerName: string | null = null
   let ownerAvatar: string | null = null
@@ -69,6 +83,7 @@ const Page: React.FC<ResourceDetailPageProps> = async ({ params, searchParams })
       kinds={kinds}
       pageSize={pageSize}
       total={result.total}
+      joined={joined}
     />
   )
 }

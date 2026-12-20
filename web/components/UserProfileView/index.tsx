@@ -75,9 +75,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
           <div className={styles.SectionHead}>
             <div className={styles.SectionHeadMain}>
               <h2 className={styles.SectionTitle}>{isOwner ? '我的集合' : '分享的集合'}</h2>
-              <span className={styles.SectionCount}>
-                {isOwner ? `${total} 个集合（私有与公开）` : `${total} 个公开集合`}
-              </span>
+              <span className={styles.SectionCount}>{total} 个集合</span>
             </div>
             {isOwner && (
               <Button
@@ -96,13 +94,22 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
           {collections.length === 0 ? (
             <div className={styles.StateCard}>
               <LuFolderOpen className={styles.StateIcon} />
-              <p>{isOwner ? '你还没有创建集合' : '这个用户还没有分享公开集合'}</p>
+              <p>{isOwner ? '你还没有创建集合' : '这个用户还没有集合'}</p>
             </div>
           ) : (
             <div className={styles.CollectionList}>
               {collections.map((collection) => {
                 return (
-                  <CollectionListItem key={collection.id} collection={collection} showVisibility />
+                  <CollectionListItem
+                    key={collection.id}
+                    collection={collection}
+                    href={
+                      collection.share_id
+                        ? `/share/${encodeURIComponent(collection.share_id)}`
+                        : `/resources/${encodeURIComponent(collection.id)}`
+                    }
+                    showOrigin
+                  />
                 )
               })}
             </div>

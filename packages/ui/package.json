@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./components/index.ts",
-    "./colors.css": "./components/colors.css"
+    "./colors.css": "./components/colors.css",
+    "./loader": "./components/Loader/index.tsx"
   },
   "dependencies": {
     "cmdk": "^1.1.1",

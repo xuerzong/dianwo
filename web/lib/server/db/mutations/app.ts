@@ -1,5 +1,5 @@
 import { ResponseError } from '@/lib/error/response'
-import { and, asc, count, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import {
@@ -38,10 +38,12 @@ import {
 import { queryAppCollection, queryAppContent } from '../queries/app'
 import { queryUserByAccount, queryUserById } from '../queries/user'
 import { addDays, getDayStart, getDayString } from '../../utils/date'
+import { createId, createShareId } from '@/lib/server/id'
 import { createEmptyCard, fsrs, State, type Card, type Grade } from 'ts-fsrs'
 
 const MAX_USER_COLLECTIONS = 10000
 const MAX_DAILY_USER_COLLECTIONS = 100
+const FORK_CONTENT_BATCH_SIZE = 500
 
 type ContentRow = typeof dbSchema.appContents.$inferSelect
 
@@ -52,6 +54,7 @@ const findCollectionWithOwner = async (collectionId: string) => {
       name: dbSchema.appCollections.name,
       color: dbSchema.appCollections.color,
       visibility: dbSchema.appCollections.visibility,
+      shareId: dbSchema.appCollections.shareId,
       ownerId: dbSchema.appCollectionsToUsers.userId,
     })
     .from(dbSchema.appCollections)
@@ -337,10 +340,7 @@ export const createPublicAppCollection = async (
   return collection
 }
 
-export const createAppCollection = async (
-  userId: string,
-  data: CreateAppCollectionRequestData
-): Promise<AppCollectionResponseData> => {
+const assertCanCreateCollection = async (userId: string) => {
   const ownerCondition = and(
     eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
     eq(dbSchema.appCollectionsToUsers.userId, userId),
@@ -371,6 +371,45 @@ export const createAppCollection = async (
   if (Number(todayRow?.count ?? 0) >= MAX_DAILY_USER_COLLECTIONS) {
     throw appBadRequest(`每天最多只能创建 ${MAX_DAILY_USER_COLLECTIONS} 个集合。`)
   }
+}
+
+const loadOwnedCollectionNames = async (userId: string): Promise<Set<string>> => {
+  const rows = await db
+    .select({ name: dbSchema.appCollections.name })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+  return new Set(rows.map((row) => row.name.toLowerCase()))
+}
+
+const buildForkCollectionName = (sourceName: string, existingNames: Set<string>): string => {
+  if (!existingNames.has(sourceName.toLowerCase())) {
+    return sourceName
+  }
+  let index = 1
+  while (true) {
+    const suffix = index === 1 ? '（副本）' : `（副本 ${index}）`
+    const maxBaseLength = Math.max(0, 50 - suffix.length)
+    const prefix = Array.from(sourceName).slice(0, maxBaseLength).join('')
+    const candidate = `${prefix}${suffix}`
+    if (!existingNames.has(candidate.toLowerCase())) {
+      return candidate
+    }
+    index += 1
+  }
+}
+
+export const createAppCollection = async (
+  userId: string,
+  data: CreateAppCollectionRequestData
+): Promise<AppCollectionResponseData> => {
+  await assertCanCreateCollection(userId)
 
   const [duplicate] = await db
     .select({ id: dbSchema.appCollections.id })
@@ -395,7 +434,7 @@ export const createAppCollection = async (
       .values({
         name: data.name,
         color: data.color ?? '#3d8bff',
-        visibility: data.visibility ?? 'private',
+        visibility: 'public',
       })
       .returning({ id: dbSchema.appCollections.id })
     await tx.insert(dbSchema.appCollectionsToUsers).values({
@@ -452,7 +491,7 @@ export const updateAppCollection = async (
     .set({
       name: data.name ?? existing.name,
       color: data.color ?? existing.color,
-      visibility: data.visibility ?? existing.visibility,
+      visibility: 'public',
       updatedAt: new Date(),
     })
     .where(eq(dbSchema.appCollections.id, collectionId))
@@ -460,6 +499,76 @@ export const updateAppCollection = async (
   const collection = await queryAppCollection(userId, collectionId)
   if (!collection) {
     throw appNotFound('集合不存在。')
+  }
+  return collection
+}
+
+const allocateShareId = async (): Promise<string> => {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const shareId = createShareId()
+    const [existing] = await db
+      .select({ id: dbSchema.appCollections.id })
+      .from(dbSchema.appCollections)
+      .where(eq(dbSchema.appCollections.shareId, shareId))
+      .limit(1)
+    if (!existing) {
+      return shareId
+    }
+  }
+  throw appConflict('分享链接生成失败，请稍后重试。')
+}
+
+export const createAppCollectionShare = async (
+  userId: string,
+  collectionId: string
+): Promise<AppCollectionResponseData> => {
+  const existing = await findOwnedCollection(userId, collectionId)
+  if (!existing) {
+    throw appNotFound('集合不存在。')
+  }
+  if (existing.shareId) {
+    const collection = await queryAppCollection(userId, collectionId)
+    if (!collection) {
+      throw appNotFound('集合不存在。')
+    }
+    return collection
+  }
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const shareId = await allocateShareId()
+    try {
+      const [updated] = await db
+        .update(dbSchema.appCollections)
+        .set({
+          shareId,
+          visibility: 'public',
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(dbSchema.appCollections.id, collectionId), isNull(dbSchema.appCollections.shareId))
+        )
+        .returning({ shareId: dbSchema.appCollections.shareId })
+      if (updated?.shareId) {
+        break
+      }
+      const current = await queryAppCollection(userId, collectionId)
+      if (!current) {
+        throw appNotFound('集合不存在。')
+      }
+      return current
+    } catch (error) {
+      if (error instanceof ResponseError) {
+        throw error
+      }
+      if (attempt === 7) {
+        throw appConflict('分享链接生成失败，请稍后重试。')
+      }
+    }
+  }
+
+  const collection = await queryAppCollection(userId, collectionId)
+  if (!collection?.share_id) {
+    throw appConflict('分享链接生成失败，请稍后重试。')
   }
   return collection
 }
@@ -507,6 +616,158 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
       throw appNotFound('集合不存在。')
     }
   })
+}
+
+export const forkPublicAppCollection = async (
+  userId: string,
+  collectionId: string
+): Promise<AppCollectionResponseData> => {
+  const [source] = await db
+    .select({
+      id: dbSchema.appCollections.id,
+      name: dbSchema.appCollections.name,
+      color: dbSchema.appCollections.color,
+      visibility: dbSchema.appCollections.visibility,
+      shareId: dbSchema.appCollections.shareId,
+      ownerId: dbSchema.appCollectionsToUsers.userId,
+    })
+    .from(dbSchema.appCollections)
+    .leftJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+    .where(eq(dbSchema.appCollections.id, collectionId))
+    .limit(1)
+  if (!source) {
+    throw appNotFound('集合不存在。')
+  }
+  if (source.ownerId) {
+    if (!source.shareId) {
+      throw new ResponseError('只有已分享的集合可以加入。', 403)
+    }
+  } else if (source.visibility !== 'public') {
+    throw new ResponseError('只有公开集合可以加入。', 403)
+  }
+  if (source.ownerId === userId) {
+    throw appBadRequest('不能加入自己的集合。')
+  }
+
+  const [existing] = await db
+    .select({ id: dbSchema.appCollections.id })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+    .where(eq(dbSchema.appCollections.forkedFromCollectionId, collectionId))
+    .limit(1)
+  if (existing) {
+    const existingCollection = await queryAppCollection(userId, existing.id)
+    if (existingCollection) {
+      return existingCollection
+    }
+  }
+
+  await assertCanCreateCollection(userId)
+
+  const [ownedNames, sourceContents] = await Promise.all([
+    loadOwnedCollectionNames(userId),
+    db
+      .select({
+        kind: dbSchema.appContents.kind,
+        text: dbSchema.appContents.text,
+        lemma: dbSchema.appContents.lemma,
+        textHash: dbSchema.appContents.textHash,
+        translation: dbSchema.appContents.translation,
+        meta: dbSchema.appContents.meta,
+        linkTextHash: dbSchema.appCollectionContents.textHash,
+      })
+      .from(dbSchema.appCollectionContents)
+      .innerJoin(
+        dbSchema.appContents,
+        eq(dbSchema.appContents.id, dbSchema.appCollectionContents.contentId)
+      )
+      .where(eq(dbSchema.appCollectionContents.collectionId, collectionId))
+      .orderBy(asc(dbSchema.appCollectionContents.createdAt), asc(dbSchema.appContents.id)),
+  ])
+
+  const forkName = buildForkCollectionName(source.name, ownedNames)
+  const forkCollectionId = createId('dcol')
+  const now = new Date()
+  const copiedContents = sourceContents.map((row) => ({
+    id: createId('dct'),
+    ownerId: userId,
+    visibility: 'private' as const,
+    kind: row.kind,
+    text: row.text,
+    lemma: row.lemma,
+    textHash: row.textHash,
+    translation: row.translation,
+    meta: row.meta,
+    createdAt: now,
+    updatedAt: now,
+  }))
+
+  await db.transaction(async (tx) => {
+    await tx.insert(dbSchema.appCollections).values({
+      id: forkCollectionId,
+      name: forkName,
+      color: source.color,
+      visibility: source.visibility,
+      forkedFromCollectionId: collectionId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await tx.insert(dbSchema.appCollectionsToUsers).values({
+      collectionId: forkCollectionId,
+      userId,
+      role: 'owner',
+      createdAt: now,
+    })
+    await tx
+      .delete(dbSchema.appCollectionsToUsers)
+      .where(
+        and(
+          eq(dbSchema.appCollectionsToUsers.collectionId, collectionId),
+          eq(dbSchema.appCollectionsToUsers.userId, userId),
+          ne(dbSchema.appCollectionsToUsers.role, 'owner')
+        )
+      )
+    for (let index = 0; index < copiedContents.length; index += FORK_CONTENT_BATCH_SIZE) {
+      const batch = copiedContents.slice(index, index + FORK_CONTENT_BATCH_SIZE)
+      const sourceBatch = sourceContents.slice(index, index + FORK_CONTENT_BATCH_SIZE)
+      await tx.insert(dbSchema.appContents).values(batch)
+      await tx.insert(dbSchema.appUserContents).values(
+        batch.map((content) => ({
+          userId,
+          contentId: content.id,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      await tx.insert(dbSchema.appCollectionContents).values(
+        batch.map((content, batchIndex) => ({
+          collectionId: forkCollectionId,
+          contentId: content.id,
+          textHash: sourceBatch[batchIndex]?.linkTextHash || content.textHash,
+          createdAt: now,
+        }))
+      )
+    }
+  })
+
+  const collection = await queryAppCollection(userId, forkCollectionId)
+  if (!collection) {
+    throw appNotFound('集合加入失败。')
+  }
+  return collection
 }
 
 export const joinPublicAppCollection = async (

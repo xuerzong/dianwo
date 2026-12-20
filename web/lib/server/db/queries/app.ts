@@ -7,6 +7,7 @@ import {
   exists,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   lte,
   or,
@@ -38,6 +39,7 @@ import type {
   ListCommunityContentsRequestData,
   ListCommunityRequestData,
 } from '@/lib/schemas/community'
+import { isShareId } from '@/lib/server/id'
 import { appNotFound, normalizeAppMeta, toIso } from '@/lib/server/utils/app'
 import { addDays, getDayString } from '@/lib/server/utils/date'
 
@@ -46,11 +48,30 @@ const collectionSelect = {
   name: dbSchema.appCollections.name,
   color: dbSchema.appCollections.color,
   visibility: dbSchema.appCollections.visibility,
+  shareId: dbSchema.appCollections.shareId,
   memberRole: dbSchema.appCollectionsToUsers.role,
   ownerId: sql<string>`coalesce((
     select owner.user_id from app_collections_to_users owner
     where owner.collection_id = ${dbSchema.appCollections.id}
       and owner.role = 'owner'
+    limit 1
+  ), '')`,
+  forkedFromCollectionId: dbSchema.appCollections.forkedFromCollectionId,
+  forkedFromOwnerId: sql<string>`coalesce((
+    select owner.user_id from app_collections source
+    join app_collections_to_users owner
+      on owner.collection_id = source.id
+      and owner.role = 'owner'
+    where source.id = ${dbSchema.appCollections.forkedFromCollectionId}
+    limit 1
+  ), '')`,
+  forkedFromOwnerName: sql<string>`coalesce((
+    select account.name from app_collections source
+    join app_collections_to_users owner
+      on owner.collection_id = source.id
+      and owner.role = 'owner'
+    join users account on account.id = owner.user_id
+    where source.id = ${dbSchema.appCollections.forkedFromCollectionId}
     limit 1
   ), '')`,
   createdAt: dbSchema.appCollections.createdAt,
@@ -74,8 +95,12 @@ type CollectionRow = {
   name: string
   color: string
   visibility: string
+  shareId: string | null
   memberRole: string | null
   ownerId: string
+  forkedFromCollectionId: string | null
+  forkedFromOwnerId: string
+  forkedFromOwnerName: string
   createdAt: Date
   updatedAt: Date
   sentenceCount: number
@@ -95,18 +120,37 @@ const mapCollection = (row: CollectionRow, userId: string | null): AppCollection
     editable: isOwner,
     sentence_count: Number(row.sentenceCount ?? 0),
     word_count: Number(row.wordCount ?? 0),
+    forked_from_collection_id: row.forkedFromCollectionId,
+    forked_from_owner_id: row.forkedFromOwnerId || null,
+    forked_from_owner_name: row.forkedFromOwnerName || null,
+    share_id: row.shareId,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
   }
 }
 
+const officialCollectionCondition = () => {
+  return sql`not exists (
+    select 1 from app_collections_to_users owner
+    where owner.collection_id = ${dbSchema.appCollections.id}
+      and owner.role = 'owner'
+  )`
+}
+
+const publiclyVisibleCollectionCondition = () => {
+  return and(
+    eq(dbSchema.appCollections.visibility, 'public'),
+    or(officialCollectionCondition(), isNotNull(dbSchema.appCollections.shareId))
+  )
+}
+
 const collectionAccessCondition = (userId: string | null) => {
   if (!userId) {
-    return eq(dbSchema.appCollections.visibility, 'public')
+    return publiclyVisibleCollectionCondition()
   }
   return or(
     eq(dbSchema.appCollectionsToUsers.userId, userId),
-    eq(dbSchema.appCollections.visibility, 'public')
+    publiclyVisibleCollectionCondition()
   )
 }
 
@@ -309,7 +353,7 @@ export const queryAppCollections = async (
 
 export const queryPublicAppCollections = async (): Promise<AppCollectionResponseData[]> => {
   const rows = await collectionBaseQuery(null)
-    .where(eq(dbSchema.appCollections.visibility, 'public'))
+    .where(publiclyVisibleCollectionCondition())
     .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`)
 
   return rows.map((row) => mapCollection(row, null))
@@ -321,6 +365,21 @@ export const queryAppCollection = async (
 ): Promise<AppCollectionResponseData | null> => {
   const [row] = await collectionBaseQuery(userId)
     .where(and(eq(dbSchema.appCollections.id, collectionId), collectionAccessCondition(userId)))
+    .limit(1)
+
+  return row ? mapCollection(row, userId) : null
+}
+
+export const queryAppCollectionByShareId = async (
+  userId: string | null,
+  shareId: string
+): Promise<AppCollectionResponseData | null> => {
+  const normalized = shareId.trim()
+  if (!isShareId(normalized)) {
+    return null
+  }
+  const [row] = await collectionBaseQuery(userId)
+    .where(eq(dbSchema.appCollections.shareId, normalized))
     .limit(1)
 
   return row ? mapCollection(row, userId) : null
@@ -382,7 +441,7 @@ const publicCollectionIdsQuery = () =>
   db
     .select({ collectionId: dbSchema.appCollections.id })
     .from(dbSchema.appCollections)
-    .where(eq(dbSchema.appCollections.visibility, 'public'))
+    .where(publiclyVisibleCollectionCondition())
 
 const contentIdsInCollectionsQuery = (
   collectionIds:
@@ -873,6 +932,26 @@ const buildCommunityContentCondition = (opts: ListCommunityContentsRequestData) 
   )
 }
 
+export const queryHasJoinedCollection = async (
+  userId: string,
+  sourceCollectionId: string
+): Promise<boolean> => {
+  const [row] = await db
+    .select({ id: dbSchema.appCollections.id })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+    .where(eq(dbSchema.appCollections.forkedFromCollectionId, sourceCollectionId))
+    .limit(1)
+  return Boolean(row)
+}
+
 export const queryCommunityCollections = async (
   userId: string | null,
   opts: ListCommunityRequestData
@@ -880,6 +959,11 @@ export const queryCommunityCollections = async (
   const pattern = opts.query ? `%${opts.query}%` : undefined
   const condition = and(
     eq(dbSchema.appCollections.visibility, 'public'),
+    sql`not exists (
+      select 1 from app_collections_to_users owner
+      where owner.collection_id = ${dbSchema.appCollections.id}
+        and owner.role = 'owner'
+    )`,
     pattern ? ilike(dbSchema.appCollections.name, pattern) : undefined
   )
 
@@ -908,6 +992,7 @@ export const queryUserCollections = async (
   const pattern = opts.query ? `%${opts.query}%` : undefined
   const condition = and(
     includePrivate ? undefined : eq(dbSchema.appCollections.visibility, 'public'),
+    includePrivate ? undefined : isNotNull(dbSchema.appCollections.shareId),
     exists(
       db
         .select({ one: sql`1` })
@@ -943,16 +1028,38 @@ export const queryCommunityContents = async (
   userId: string | null,
   opts: ListCommunityContentsRequestData
 ): Promise<PageResponseData<AppContentResponseData>> => {
+  let condition = buildCommunityContentCondition(opts)
+  if (opts.collection_id) {
+    const collection = await queryAppCollection(userId, opts.collection_id)
+    if (collection) {
+      const pattern = opts.query ? `%${opts.query}%` : undefined
+      const kindCondition =
+        opts.kinds && opts.kinds.length > 0
+          ? inArray(dbSchema.appContents.kind, opts.kinds)
+          : opts.kind
+            ? eq(dbSchema.appContents.kind, opts.kind)
+            : undefined
+      condition = and(
+        inArray(dbSchema.appContents.id, contentIdsInCollection(opts.collection_id)),
+        kindCondition,
+        pattern
+          ? or(
+              ilike(sql`coalesce(${dbSchema.appContents.lemma}, '')`, pattern),
+              ilike(dbSchema.appContents.text, pattern),
+              ilike(sql`coalesce(${dbSchema.appContents.translation}, '')`, pattern)
+            )
+          : undefined
+      )
+    }
+  }
+
   const [rows, [countRow]] = await Promise.all([
     contentBaseQuery(userId)
-      .where(buildCommunityContentCondition(opts))
+      .where(condition)
       .orderBy(desc(dbSchema.appContents.createdAt), desc(dbSchema.appContents.id))
       .limit(opts.limit)
       .offset(opts.offset),
-    db
-      .select({ count: count() })
-      .from(dbSchema.appContents)
-      .where(buildCommunityContentCondition(opts)),
+    db.select({ count: count() }).from(dbSchema.appContents).where(condition),
   ])
 
   const items = await mapContents(userId, rows)

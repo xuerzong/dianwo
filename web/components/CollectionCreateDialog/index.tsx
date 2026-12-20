@@ -15,7 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Switch,
   toast,
 } from '@dianwo/ui'
 import { CreateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
@@ -47,14 +46,12 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
   const router = useRouter()
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
-  const [isPublic, setIsPublic] = useState(false)
 
   const createMutation = useMutation({
     mutationFn: createCollection,
     onSuccess: () => {
       setName('')
       setColor(COLORS[0])
-      setIsPublic(false)
       toast.success('集合已创建')
       onOpenChange(false)
       onCreated?.()
@@ -75,7 +72,6 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
     }
     setName('')
     setColor(COLORS[0])
-    setIsPublic(false)
     createMutation.reset()
   }, [open])
 
@@ -99,7 +95,6 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
     createMutation.mutate({
       name: parsed.data.name,
       color: parsed.data.color,
-      visibility: isPublic ? 'public' : 'private',
     })
   }
 
@@ -114,7 +109,9 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
               <FolderPlus className={styles.TitleIcon} />
               创建集合
             </DialogTitle>
-            <DialogDescription>填写集合名称和颜色，可设置是否公开分享。</DialogDescription>
+            <DialogDescription>
+              填写集合名称和颜色，创建后可通过分享链接邀请其他用户加入。
+            </DialogDescription>
           </div>
           <DialogClose aria-label="关闭" disabled={createMutation.isPending} />
         </DialogHeader>
@@ -170,20 +167,6 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
                 />
               </label>
             </div>
-          </div>
-
-          <div className={styles.Visibility}>
-            <div className={styles.VisibilityText}>
-              <span className={styles.VisibilityTitle}>公开我的集合</span>
-              <p className={styles.VisibilityHint}>
-                公开后会展示在资源页和其他用户可见的你的主页中。
-              </p>
-            </div>
-            <Switch
-              checked={isPublic}
-              aria-label="公开我的集合"
-              onCheckedChange={(checked) => setIsPublic(checked)}
-            />
           </div>
 
           <DialogFooter className={styles.Actions}>

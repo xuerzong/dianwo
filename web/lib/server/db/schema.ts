@@ -69,7 +69,12 @@ export const appCollections = pgTable(
       .$defaultFn(() => createId('dcol')),
     name: varchar('name', { length: 100 }).notNull(),
     color: varchar('color', { length: 32 }).notNull().default('#3d8bff'),
-    visibility: appVisibilityEnum('visibility').notNull().default('private'),
+    visibility: appVisibilityEnum('visibility').notNull().default('public'),
+    shareId: varchar('share_id', { length: 8 }),
+    forkedFromCollectionId: varchar('forked_from_collection_id').references(
+      (): AnyPgColumn => appCollections.id,
+      { onDelete: 'set null' }
+    ),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -79,6 +84,8 @@ export const appCollections = pgTable(
   (t) => [
     index('app_collections_name_idx').on(sql`lower(${t.name})`),
     index('app_collections_visibility_updated_at_idx').on(t.visibility, t.updatedAt),
+    uniqueIndex('app_collections_share_id_uidx').on(t.shareId),
+    index('app_collections_forked_from_idx').on(t.forkedFromCollectionId),
   ]
 )
 

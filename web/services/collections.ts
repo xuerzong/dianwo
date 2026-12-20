@@ -1,6 +1,6 @@
 import {
   AppCollectionResponseData,
-  CreateAppCollectionRequestData,
+  CreateCollectionFormData,
   JoinCollectionResponseData,
   UpdateAppCollectionRequestData,
   apiEnvelope,
@@ -8,7 +8,7 @@ import {
 } from '@/lib/schemas'
 
 export type JoinCollectionResult = JoinCollectionResponseData
-export type CreateCollectionInput = CreateAppCollectionRequestData
+export type CreateCollectionInput = CreateCollectionFormData
 export type CreatedCollection = AppCollectionResponseData
 export type UpdateCollectionInput = UpdateAppCollectionRequestData
 
@@ -22,11 +22,7 @@ export class CollectionRequestError extends Error {
   }
 }
 
-const parseEnvelope = <T>(
-  schema: Parameters<typeof apiEnvelope>[0],
-  response: Response,
-  payload: unknown
-) => {
+const parseEnvelope = <T>(schema: Parameters<typeof apiEnvelope>[0], response: Response, payload: unknown) => {
   const parsed = apiEnvelope(schema).safeParse(payload)
   if (!response.ok || !parsed.success || parsed.data.code !== 0 || parsed.data.data === undefined) {
     throw new CollectionRequestError(
@@ -70,7 +66,7 @@ const parseCollectionResponse = async (response: Response): Promise<CreatedColle
 export const createCollection = async (
   input: CreateCollectionInput
 ): Promise<CreatedCollection> => {
-  const parsed = parseSchema(CreateAppCollectionRequestData, input)
+  const parsed = parseSchema(CreateCollectionFormData, input)
   const response = await fetch('/api/v1/collections', {
     method: 'POST',
     headers: {
@@ -78,6 +74,26 @@ export const createCollection = async (
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(parsed),
+  })
+  return parseCollectionResponse(response)
+}
+
+export const joinCollection = async (collectionId: string): Promise<CreatedCollection> => {
+  const response = await fetch(`/api/v1/collections/${encodeURIComponent(collectionId)}/fork`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+    },
+  })
+  return parseCollectionResponse(response)
+}
+
+export const shareCollection = async (collectionId: string): Promise<CreatedCollection> => {
+  const response = await fetch(`/api/v1/collections/${encodeURIComponent(collectionId)}/share`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+    },
   })
   return parseCollectionResponse(response)
 }

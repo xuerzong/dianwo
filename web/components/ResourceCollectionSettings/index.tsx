@@ -19,7 +19,12 @@ import {
 } from '@dianwo/ui'
 import { UpdateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
 import type { CommunityCollection } from '@/services/community'
-import { CollectionRequestError, deleteCollection, updateCollection } from '@/services/collections'
+import {
+  CollectionRequestError,
+  deleteCollection,
+  shareCollection,
+  updateCollection,
+} from '@/services/collections'
 import styles from './index.module.less'
 
 const COLORS = [
@@ -45,16 +50,22 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
   const [color, setColor] = useState(collection.color)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
-  const [visibilityOpen, setVisibilityOpen] = useState(false)
-  const [visibilityConfirmText, setVisibilityConfirmText] = useState('')
-
-  const isPublic = collection.visibility === 'public'
-  const nextVisibility: 'private' | 'public' = isPublic ? 'private' : 'public'
+  const [shareId, setShareId] = useState(collection.share_id)
+  const [shareUrl, setShareUrl] = useState('')
 
   useEffect(() => {
     setName(collection.name)
     setColor(collection.color)
+    setShareId(collection.share_id)
   }, [collection])
+
+  useEffect(() => {
+    if (!shareId) {
+      setShareUrl('')
+      return
+    }
+    setShareUrl(`${window.location.origin}/share/${encodeURIComponent(shareId)}`)
+  }, [shareId])
 
   const updateMutation = useMutation({
     mutationFn: (input: { name: string; color: string }) => {
@@ -73,21 +84,18 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
     },
   })
 
-  const visibilityMutation = useMutation({
-    mutationFn: (visibility: 'private' | 'public') => {
-      return updateCollection(collection.id, { visibility })
-    },
-    onSuccess: (_, visibility) => {
-      setVisibilityOpen(false)
-      setVisibilityConfirmText('')
-      toast.success(visibility === 'public' ? '已更改为公开' : '已更改为私有')
+  const shareMutation = useMutation({
+    mutationFn: () => shareCollection(collection.id),
+    onSuccess: (nextCollection) => {
+      setShareId(nextCollection.share_id)
+      toast.success('分享链接已生成')
       router.refresh()
     },
     onError: (nextError) => {
       toast.error(
         nextError instanceof CollectionRequestError || nextError instanceof Error
           ? nextError.message
-          : '修改失败，请稍后重试。'
+          : '分享失败，请稍后重试。'
       )
     },
   })
@@ -124,23 +132,6 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
 
   const isCustomColor = !COLORS.some((value) => value.toLowerCase() === color.toLowerCase())
 
-  const handleVisibilityOpenChange = (nextOpen: boolean) => {
-    if (visibilityMutation.isPending) {
-      return
-    }
-    setVisibilityOpen(nextOpen)
-    if (!nextOpen) {
-      setVisibilityConfirmText('')
-    }
-  }
-
-  const handleVisibilityConfirm = () => {
-    if (visibilityMutation.isPending || visibilityConfirmText.trim() !== '确定') {
-      return
-    }
-    visibilityMutation.mutate(nextVisibility)
-  }
-
   const handleDeleteOpenChange = (nextOpen: boolean) => {
     if (deleteMutation.isPending) {
       return
@@ -156,6 +147,15 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
       return
     }
     deleteMutation.mutate()
+  }
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      toast.success('分享链接已复制')
+    } catch {
+      toast.error('复制失败，请手动复制分享链接。')
+    }
   }
 
   return (
@@ -229,7 +229,7 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
             type="submit"
             variant="primary"
             loading={updateMutation.isPending}
-            disabled={deleteMutation.isPending || visibilityMutation.isPending}
+            disabled={deleteMutation.isPending}
           >
             保存设置
           </Button>
@@ -238,25 +238,46 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
 
       <section className={styles.ModuleCard}>
         <div className={styles.ModuleText}>
-          <h2 className={styles.ModuleTitle}>公开集合</h2>
+          <h2 className={styles.ModuleTitle}>分享链接</h2>
           <p className={styles.ModuleDescription}>
-            {isPublic
-              ? '当前为公开状态，会展示在资源页、用户主页并允许其他用户加入。'
-              : '当前为私有状态，仅自己可见。'}
+            {shareId
+              ? '通过此链接邀请其他用户查看并加入你的集合。'
+              : '点击分享后生成链接，其他用户可通过该链接查看并加入。'}
           </p>
         </div>
-        <Button
-          type="button"
-          variant={isPublic ? 'secondary' : 'primary'}
-          className={styles.ModuleButton}
-          disabled={updateMutation.isPending || deleteMutation.isPending}
-          onClick={() => {
-            setVisibilityConfirmText('')
-            setVisibilityOpen(true)
-          }}
-        >
-          {isPublic ? '更改为私有' : '更改为公开'}
-        </Button>
+        <div className={styles.ShareActions}>
+          {shareId ? (
+            <>
+              <pre className={styles.ShareCode} aria-label="分享链接">
+                <code>{shareUrl}</code>
+              </pre>
+              <Button
+                type="button"
+                variant="secondary"
+                className={styles.ModuleButton}
+                disabled={updateMutation.isPending || deleteMutation.isPending}
+                onClick={() => {
+                  handleCopyShareLink()
+                }}
+              >
+                复制链接
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              className={styles.ModuleButton}
+              loading={shareMutation.isPending}
+              disabled={updateMutation.isPending || deleteMutation.isPending}
+              onClick={() => {
+                shareMutation.mutate()
+              }}
+            >
+              分享
+            </Button>
+          )}
+        </div>
       </section>
 
       <section className={styles.ModuleCard}>
@@ -268,7 +289,7 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
           type="button"
           variant="danger"
           className={styles.ModuleButton}
-          disabled={updateMutation.isPending || visibilityMutation.isPending}
+          disabled={updateMutation.isPending}
           onClick={() => {
             setDeleteConfirmText('')
             setDeleteOpen(true)
@@ -278,51 +299,6 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
           删除集合
         </Button>
       </section>
-
-      <Dialog open={visibilityOpen} onOpenChange={handleVisibilityOpenChange}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <div>
-              <DialogTitle>{nextVisibility === 'public' ? '更改为公开' : '更改为私有'}</DialogTitle>
-              <DialogDescription>
-                {nextVisibility === 'public'
-                  ? '公开后集合会展示在资源页、用户主页，并允许其他用户加入。'
-                  : '更改为私有后，其他用户将无法在资源页或你的主页看到该集合。'}
-                请输入「确定」以确认。
-              </DialogDescription>
-            </div>
-            <DialogClose aria-label="关闭" disabled={visibilityMutation.isPending} />
-          </DialogHeader>
-          <div className={styles.DialogBody}>
-            <Input
-              autoFocus
-              value={visibilityConfirmText}
-              placeholder="请输入「确定」"
-              aria-label="输入确认文字"
-              onChange={(event) => setVisibilityConfirmText(event.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={visibilityMutation.isPending}
-              onClick={() => handleVisibilityOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              loading={visibilityMutation.isPending}
-              disabled={visibilityConfirmText.trim() !== '确定'}
-              onClick={() => handleVisibilityConfirm()}
-            >
-              确定
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={handleDeleteOpenChange}>
         <DialogContent size="sm">

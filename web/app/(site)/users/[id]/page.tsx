@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: '用户主页 — Dianwo 英语',
-  description: '查看用户公开分享的英语学习集合。',
+  description: '查看用户分享的英语学习集合。',
 }
 
 interface UserPageProps {

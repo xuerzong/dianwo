@@ -9,7 +9,8 @@ import styles from './index.module.less'
 
 interface CollectionListItemProps {
   collection: CommunityCollection
-  showVisibility?: boolean
+  href?: string
+  showOrigin?: boolean
 }
 
 const formatDate = (value: string): string => {
@@ -33,16 +34,16 @@ const formatCount = (value: number): string => {
 
 export const CollectionListItem: React.FC<CollectionListItemProps> = ({
   collection,
-  showVisibility = false,
+  href,
+  showOrigin = false,
 }) => {
-  const isPublic = collection.visibility === 'public'
+  const detailHref = href ?? `/resources/${encodeURIComponent(collection.id)}`
+  const sourceOwnerName =
+    collection.forked_from_owner_name ??
+    (collection.forked_from_collection_id ? 'Dianwo 英语' : null)
 
   return (
-    <Link
-      href={`/resources/${encodeURIComponent(collection.id)}`}
-      className={styles.Row}
-      aria-label={`查看集合 ${collection.name}`}
-    >
+    <div className={styles.Row}>
       <FolderIcon
         color={collection.color}
         label={collection.name}
@@ -52,11 +53,6 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
       <div className={styles.Info}>
         <div className={styles.TitleRow}>
           <h3 className={styles.Name}>{collection.name}</h3>
-          {showVisibility && (
-            <span className={styles.Badge} data-visibility={collection.visibility}>
-              {isPublic ? '公开' : '私有'}
-            </span>
-          )}
         </div>
         <div className={styles.MetaRow}>
           <span>{formatCount(collection.word_count)} 个单词/短语</span>
@@ -64,9 +60,29 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
           <span>{formatCount(collection.sentence_count)} 个句子</span>
           <span className={styles.MetaSeparator}>·</span>
           <span>更新于 {formatDate(collection.updated_at)}</span>
+          {showOrigin && sourceOwnerName && (
+            <>
+              <span className={styles.MetaSeparator}>·</span>
+              {collection.forked_from_owner_id ? (
+                <Link
+                  href={`/users/${encodeURIComponent(collection.forked_from_owner_id)}`}
+                  className={styles.OriginLink}
+                >
+                  来自 {sourceOwnerName}
+                </Link>
+              ) : (
+                <span>来自 {sourceOwnerName}</span>
+              )}
+            </>
+          )}
         </div>
       </div>
       <LuChevronRight className={styles.RowArrow} />
-    </Link>
+      <Link
+        href={detailHref}
+        className={styles.RowLink}
+        aria-label={`查看集合 ${collection.name}`}
+      />
+    </div>
   )
 }

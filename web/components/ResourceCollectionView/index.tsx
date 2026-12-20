@@ -13,7 +13,7 @@ import type {
   CommunityContentKind,
 } from '@/services/community'
 import { fetchCurrentUser } from '@/services/auth'
-import { CollectionRequestError, joinPublicCollection } from '@/services/collections'
+import { CollectionRequestError, joinCollection } from '@/services/collections'
 import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import { LoginDialog } from '@/components/LoginDialog'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -58,6 +58,7 @@ interface ResourceCollectionViewProps {
   kinds: CommunityContentKind[]
   pageSize: number
   total: number
+  joined?: boolean
 }
 
 export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
@@ -70,15 +71,20 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   kinds,
   pageSize,
   total,
+  joined = false,
 }) => {
   const { queryParams } = useRouterStuff()
   const { pagination, setPagination } = usePagination(pageSize)
   const pageNo = pagination.pageIndex
   const [searchInput, setSearchInput] = useState(query)
+  const [isJoined, setIsJoined] = useState(joined)
   const [detailContent, setDetailContent] = useState<CommunityContent | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
-  const [joined, setJoined] = useState(collection.role === 'owner' || collection.role === 'member')
+
+  useEffect(() => {
+    setIsJoined(joined)
+  }, [joined])
 
   const userQuery = useQuery({
     queryKey: ['auth', 'me'],
@@ -86,11 +92,11 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     retry: false,
   })
 
-  const joinMutation = useMutation({
-    mutationFn: () => joinPublicCollection(collection.id),
+  const addMutation = useMutation({
+    mutationFn: () => joinCollection(collection.id),
     onSuccess: () => {
-      setJoined(true)
-      toast.success('已加入集合')
+      setIsJoined(true)
+      toast.success('已加入')
     },
     onError: (nextError) => {
       if (nextError instanceof CollectionRequestError && nextError.status === 401) {
@@ -102,14 +108,14 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   })
 
   const handleJoin = () => {
-    if (joinMutation.isPending || userQuery.isPending) {
+    if (addMutation.isPending || userQuery.isPending) {
       return
     }
     if (!userQuery.data) {
       setLoginOpen(true)
       return
     }
-    joinMutation.mutate()
+    addMutation.mutate()
   }
 
   useEffect(() => {
@@ -210,17 +216,26 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                 设置
               </Link>
             </Button>
+          ) : isJoined ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className={styles.JoinButton}
+              disabled
+            >
+              已加入
+            </Button>
           ) : (
             <Button
               type="button"
               variant="primary"
               size="sm"
               className={styles.JoinButton}
-              loading={joinMutation.isPending}
-              disabled={joined}
+              loading={addMutation.isPending}
               onClick={() => handleJoin()}
             >
-              {joined ? '已加入' : '加入我的'}
+              加入
             </Button>
           )}
         </div>
@@ -267,9 +282,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
         {contents.length === 0 ? (
           <div className={styles.StateCard}>
             <LuSearch className={styles.StateIcon} />
-            <p>
-              {query ? `该集合中没有找到与「${query}」相关的内容` : '这个集合暂时还没有公开内容'}
-            </p>
+            <p>{query ? `该集合中没有找到与「${query}」相关的内容` : '这个集合暂时还没有内容'}</p>
           </div>
         ) : (
           <div className={styles.ContentList}>
