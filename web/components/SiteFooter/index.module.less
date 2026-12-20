@@ -1,5 +1,7 @@
 .Footer {
-  padding: 0 1.5rem 2rem;
+  width: 100%;
+  padding: 2rem 1.5rem;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -10,10 +12,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
+  width: 100%;
   max-width: 60rem;
   margin: 0 auto;
-  padding-top: 2rem;
-  border-top: 1px solid var(--line);
 }
 
 .Brand {
@@ -59,6 +60,10 @@
 }
 
 @media (max-width: 760px) {
+  .Footer {
+    padding: 1.5rem 1.25rem;
+  }
+
   .Inner {
     flex-direction: column;
     align-items: flex-start;
