@@ -28,6 +28,7 @@ export const users = pgTable(
     phoneNumber: varchar('phone_number'),
     email: varchar('email'),
     accessToken: varchar('access_token'),
+    inviteCode: varchar('invite_code').notNull(),
     inviterId: varchar('inviter_id').references((): AnyPgColumn => users.id),
     proExpiresAt: timestamp('pro_expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

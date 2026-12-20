@@ -33,6 +33,19 @@
   border-radius: 0.375rem;
 }
 
+.Left {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.NavLinks {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .Actions {
   display: flex;
   align-items: center;
@@ -50,10 +63,42 @@
   }
 }
 
+.UserName {
+  max-width: 8rem;
+  overflow: hidden;
+  padding: 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.MobileMenu {
+  display: none;
+}
+
+.MobileMenuIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
 @media (max-width: 760px) {
   .Nav {
     gap: 0.75rem;
     padding: 0.75rem 1.25rem;
+  }
+
+  .Left {
+    gap: 0.75rem;
+  }
+
+  .NavLinks {
+    display: none;
+  }
+
+  .MobileMenu {
+    display: flex;
   }
 
   .Actions {

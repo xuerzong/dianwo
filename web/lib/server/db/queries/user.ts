@@ -11,6 +11,19 @@ export const queryUserById = async (userId: string) => {
   return user ?? null
 }
 
+export const queryUserByUnionId = async (unionId: string) => {
+  const normalized = unionId.trim()
+  if (!normalized) {
+    return null
+  }
+  const [user] = await db
+    .select()
+    .from(dbSchema.users)
+    .where(eq(dbSchema.users.unionId, normalized))
+    .limit(1)
+  return user ?? null
+}
+
 export const queryUserByPhoneNumber = async (phoneNumber: string) => {
   const [user] = await db
     .select()
@@ -35,4 +48,17 @@ export const queryUserByAccount = async (account: string) => {
     return queryUserByEmail(normalized)
   }
   return queryUserByPhoneNumber(normalized)
+}
+
+export const queryUserByInviteCode = async (inviteCode: string) => {
+  const normalized = inviteCode.trim()
+  if (!normalized) {
+    return null
+  }
+  const [user] = await db
+    .select()
+    .from(dbSchema.users)
+    .where(eq(dbSchema.users.inviteCode, normalized))
+    .limit(1)
+  return user ?? null
 }

@@ -12,7 +12,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 ### MCP 地址
 
 - 生产环境：`https://app.dianwo.cc/api/v1/mcp`
-- 本地开发：`http://localhost:9899/mcp` 或 `http://localhost:9899/api/v1/mcp`
+- 本地开发：`http://localhost:9898/mcp` 或 `http://localhost:9898/api/v1/mcp`
 
 当前为无状态 Streamable HTTP MCP 服务，只支持 `POST` 请求。
 

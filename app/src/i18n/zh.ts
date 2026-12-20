@@ -367,7 +367,7 @@ const zh = {
   'account.modeRemote': '云端模式',
   'account.modeRemoteDesc': '已登录，数据同步至云端，与本地数据相互独立。',
   'account.loginTitle': '登录 Dianwo 英语',
-  'account.loginPageDesc': '使用 english-h5 账号登录后，学习数据会同步到云端。',
+  'account.loginPageDesc': '使用 Dianwo 账号和密码登录后，学习数据会同步到云端。',
   'account.loginAction': '登录账号',
   'account.openLoginFailed': '打开登录页面失败：{message}',
   'account.loginSuccess': '登录成功，已切换到云端数据',

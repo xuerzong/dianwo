@@ -474,6 +474,57 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
   })
 }
 
+export const joinPublicAppCollection = async (
+  userId: string,
+  collectionId: string
+): Promise<{ collection_id: string; joined: boolean; already_joined: boolean }> => {
+  const [collection] = await db
+    .select({
+      id: dbSchema.appCollections.id,
+      visibility: dbSchema.appCollections.visibility,
+    })
+    .from(dbSchema.appCollections)
+    .where(eq(dbSchema.appCollections.id, collectionId))
+    .limit(1)
+  if (!collection) {
+    throw appNotFound('集合不存在。')
+  }
+  if (collection.visibility !== 'public') {
+    throw new ResponseError('只有公开集合可以加入。', 403)
+  }
+
+  const [existing] = await db
+    .select({ userId: dbSchema.appCollectionsToUsers.userId })
+    .from(dbSchema.appCollectionsToUsers)
+    .where(
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, collectionId),
+        eq(dbSchema.appCollectionsToUsers.userId, userId)
+      )
+    )
+    .limit(1)
+  if (existing) {
+    return {
+      collection_id: collectionId,
+      joined: true,
+      already_joined: true,
+    }
+  }
+
+  await db.insert(dbSchema.appCollectionsToUsers).values({
+    collectionId,
+    userId,
+    role: 'member',
+    createdAt: new Date(),
+  })
+
+  return {
+    collection_id: collectionId,
+    joined: true,
+    already_joined: false,
+  }
+}
+
 export const shareAppCollection = async (
   userId: string,
   collectionId: string,

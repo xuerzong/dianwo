@@ -76,7 +76,9 @@ DROP INDEX IF EXISTS "app_contents_user_kind_idx";
 --> statement-breakpoint
 DROP INDEX IF EXISTS "app_contents_user_created_at_idx";
 --> statement-breakpoint
-ALTER TABLE "app_contents" DROP CONSTRAINT "desktop_contents_user_id_users_id_fkey";
+ALTER TABLE "app_contents" DROP CONSTRAINT IF EXISTS "desktop_contents_user_id_users_id_fkey";
+--> statement-breakpoint
+ALTER TABLE "app_contents" DROP CONSTRAINT IF EXISTS "app_contents_user_id_users_id_fkey";
 --> statement-breakpoint
 ALTER TABLE "app_contents" DROP COLUMN "user_id";
 --> statement-breakpoint

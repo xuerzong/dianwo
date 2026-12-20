@@ -1,6 +1,6 @@
 import { cookies, headers } from 'next/headers'
-import { queryUserById } from '@/lib/server/db/queries/user'
-import { verifyToken } from '@/lib/server/jwt'
+import { verifyEnglishH5Token } from '@/lib/server/english-h5'
+import { ensureLocalUser } from '@/lib/server/services/user'
 import type { SessionUser } from './types'
 
 const SSO_TOKEN_KEY = '__dianwo_token'
@@ -24,20 +24,20 @@ export const getCurrentSession = async (): Promise<SessionUser | null> => {
     return null
   }
 
-  const payload = await verifyToken<{ id?: string }>(token)
-  if (!payload?.id) {
+  const externalUser = await verifyEnglishH5Token(token)
+  if (!externalUser) {
     return null
   }
 
-  const user = await queryUserById(payload.id)
-  if (!user) {
+  const localUser = await ensureLocalUser(externalUser)
+  if (!localUser) {
     return null
   }
 
   return {
-    id: user.id,
-    name: user.name ?? null,
-    email: user.email ?? null,
-    phoneNumber: user.phoneNumber ?? null,
+    id: localUser.id,
+    name: externalUser.name || null,
+    email: externalUser.email,
+    phoneNumber: externalUser.phoneNumber,
   }
 }
