@@ -1,3 +1,4 @@
+import type React from 'react'
 import { ResourceCollectionsView } from '@/components/ResourceCollectionsView'
 import { queryCommunityCollections } from '@/lib/server/db/queries/app'
 import { parseResourcePagination, parseResourceQuery } from '@/lib/server/resource-query'
@@ -13,7 +14,7 @@ interface ResourcesPageProps {
   }>
 }
 
-const resourcesPage = async ({ searchParams }: ResourcesPageProps) => {
+const Page: React.FC<ResourcesPageProps> = async ({ searchParams }) => {
   const params = await searchParams
   const query = parseResourceQuery(params.q) ?? ''
   const { pageSize, offset } = parseResourcePagination(params)
@@ -33,4 +34,4 @@ const resourcesPage = async ({ searchParams }: ResourcesPageProps) => {
   )
 }
 
-export default resourcesPage
+export default Page

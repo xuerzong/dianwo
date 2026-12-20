@@ -18,7 +18,7 @@ interface ResourceSettingsPageProps {
   }>
 }
 
-const ResourceSettingsPage: React.FC<ResourceSettingsPageProps> = async ({ params }) => {
+const Page: React.FC<ResourceSettingsPageProps> = async ({ params }) => {
   const { id } = await params
   const session = await getCurrentSession()
   if (!session) {
@@ -31,4 +31,4 @@ const ResourceSettingsPage: React.FC<ResourceSettingsPageProps> = async ({ param
   return <ResourceCollectionSettings collection={collection} />
 }
 
-export default ResourceSettingsPage
+export default Page

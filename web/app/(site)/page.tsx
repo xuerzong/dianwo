@@ -20,7 +20,7 @@ import styles from './page.module.less'
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
 const downloadUrl = '/download'
 
-const HomePage: React.FC = () => {
+const Page: React.FC = () => {
   const windowRef = useReflectiveCard<HTMLDivElement>()
 
   return (
@@ -157,4 +157,4 @@ const HomePage: React.FC = () => {
   )
 }
 
-export default HomePage
+export default Page

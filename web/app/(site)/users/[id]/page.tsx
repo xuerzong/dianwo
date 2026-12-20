@@ -37,7 +37,7 @@ const formatDate = (value: string): string => {
   }).format(date)
 }
 
-const UserPage: React.FC<UserPageProps> = async ({ params, searchParams }) => {
+const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
   const { id } = await params
   const queryParams = await searchParams
   const userId = id.trim()
@@ -79,4 +79,4 @@ const UserPage: React.FC<UserPageProps> = async ({ params, searchParams }) => {
   )
 }
 
-export default UserPage
+export default Page

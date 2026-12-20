@@ -40,6 +40,7 @@ export default tseslint.config(
       'web/components/**/*.{ts,tsx}',
       'web/context/**/*.{ts,tsx}',
       'web/hooks/**/*.{ts,tsx}',
+      'web/layouts/**/*.{ts,tsx}',
       'web/lib/**/*.{ts,tsx}',
       'web/services/**/*.{ts,tsx}',
     ],
@@ -83,6 +84,7 @@ export default tseslint.config(
       'app/src/components/**/*.{ts,tsx}',
       'web/app/**/*.{ts,tsx}',
       'web/components/**/*.{ts,tsx}',
+      'web/layouts/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-syntax': [...typeStyleRules, fetchRule],

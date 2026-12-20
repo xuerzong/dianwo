@@ -18,7 +18,7 @@ interface UserSettingsPageProps {
   }>
 }
 
-const UserSettingsPage: React.FC<UserSettingsPageProps> = async ({ params }) => {
+const Page: React.FC<UserSettingsPageProps> = async ({ params }) => {
   const { id } = await params
   const session = await getCurrentSession()
   if (!session) {
@@ -44,4 +44,4 @@ const UserSettingsPage: React.FC<UserSettingsPageProps> = async ({ params }) => 
   )
 }
 
-export default UserSettingsPage
+export default Page

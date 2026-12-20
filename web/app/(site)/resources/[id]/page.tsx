@@ -1,3 +1,4 @@
+import type React from 'react'
 import { notFound } from 'next/navigation'
 import { ResourceCollectionView } from '@/components/ResourceCollectionView'
 import { getCurrentSession } from '@/lib/auth/session'
@@ -25,7 +26,7 @@ interface ResourceDetailPageProps {
   }>
 }
 
-const resourceDetailPage = async ({ params, searchParams }: ResourceDetailPageProps) => {
+const Page: React.FC<ResourceDetailPageProps> = async ({ params, searchParams }) => {
   const { id } = await params
   const search = await searchParams
   const session = await getCurrentSession()
@@ -72,4 +73,4 @@ const resourceDetailPage = async ({ params, searchParams }: ResourceDetailPagePr
   )
 }
 
-export default resourceDetailPage
+export default Page

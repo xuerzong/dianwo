@@ -20,9 +20,9 @@ const readDesktopFlag = (value: string | string[] | undefined): boolean => {
   return value === '1'
 }
 
-const LoginPage: React.FC<LoginPageProps> = async ({ searchParams }) => {
+const Page: React.FC<LoginPageProps> = async ({ searchParams }) => {
   const params = await searchParams
   return <LoginForm desktop={readDesktopFlag(params.desktop)} />
 }
 
-export default LoginPage
+export default Page

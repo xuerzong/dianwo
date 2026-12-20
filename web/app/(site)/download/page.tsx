@@ -31,7 +31,7 @@ const detectDevicePlatform = (): DevicePlatform => {
   }
 }
 
-const DownloadPage: React.FC = () => {
+const Page: React.FC = () => {
   const [platform, setPlatform] = useState<DevicePlatform>(null)
   const releaseQuery = useQuery({
     queryKey: ['latest-release'],
@@ -149,4 +149,4 @@ const DownloadPage: React.FC = () => {
   )
 }
 
-export default DownloadPage
+export default Page
