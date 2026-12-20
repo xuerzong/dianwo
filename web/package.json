@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "predev": "node ../scripts/fetch-latest-json.mjs",
+    "predev": "node ../scripts/fetch-latest-json.mjs --dev",
     "dev": "next dev --webpack -p 9898",
     "prebuild": "node ../scripts/fetch-latest-json.mjs",
     "build": "next build --webpack",
