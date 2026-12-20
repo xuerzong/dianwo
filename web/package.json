@@ -9,7 +9,8 @@
     "prebuild": "node ../scripts/fetch-latest-json.mjs",
     "build": "next build --webpack",
     "start": "next start -p 9898",
-    "preview": "next start -p 9898"
+    "preview": "next start -p 9898",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.73",
@@ -34,6 +35,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",

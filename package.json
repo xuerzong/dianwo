@@ -16,6 +16,7 @@
     "web:dev": "npm --workspace web run dev",
     "web:build": "npm --workspace web run build",
     "web:preview": "npm --workspace web run preview",
+    "web:test:e2e": "npm --workspace web run test:e2e",
     "tauri": "tauri",
     "sync:cf": "node scripts/sync2cf.mjs",
     "sync:models": "node scripts/sync-models2cf.mjs",

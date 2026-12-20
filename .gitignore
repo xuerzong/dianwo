@@ -42,3 +42,9 @@ desktop/tauri.updater.conf.json
 
 # Generated during web build
 web/public/latest.json
+
+# Playwright
+web/test-results
+web/playwright-report
+web/blob-report
+web/playwright/.cache

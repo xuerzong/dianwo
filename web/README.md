@@ -19,6 +19,17 @@ npm run web:start
 
 也可以使用 `npm run web:preview` 启动构建后的服务。
 
+## E2E 测试
+
+先确保本地 PostgreSQL 可用，并已配置 `web/.env`。首次运行需要安装浏览器：
+
+```bash
+npx playwright install chromium
+npm run web:test:e2e
+```
+
+测试会复用已经启动的 `http://localhost:9898`；如果服务未启动，会自动拉起开发服务器。用例覆盖登录、创建集合、生成分享链接，以及另一名用户通过分享页加入集合。
+
 ## 桌面端 API
 
 桌面端同步接口位于 `app/api/v1`，由 Next.js 服务端路由提供，需要配置以下环境变量：
