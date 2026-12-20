@@ -9,7 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { useTheme } from '@/context/ThemeContext'
 import type { ThemeMode } from '@/lib/theme'
 import s from './index.module.less'

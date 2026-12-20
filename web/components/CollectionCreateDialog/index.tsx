@@ -16,7 +16,7 @@ import {
   DialogTitle,
   Input,
   toast,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { CreateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
 import { CollectionRequestError, createCollection } from '@/services/collections'
 import styles from './index.module.less'

@@ -11,7 +11,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'

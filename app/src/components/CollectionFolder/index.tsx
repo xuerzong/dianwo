@@ -1,5 +1,5 @@
 import type React from 'react'
-import { FolderIcon } from '@dianwo/ui'
+import { FolderIcon } from '@dianwo.co/ui'
 import type { Collection } from '@/types'
 import s from './index.module.less'
 

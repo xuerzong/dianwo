@@ -14,7 +14,7 @@ import {
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
-import { Button, Field, Input, Textarea } from '@dianwo/ui'
+import { Button, Field, Input, Textarea } from '@dianwo.co/ui'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'

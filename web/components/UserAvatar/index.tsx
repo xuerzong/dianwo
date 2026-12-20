@@ -3,7 +3,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import BoringAvatar from 'boring-avatars'
-import { themeColors } from '@dianwo/constants'
+import { themeColors } from '@dianwo.co/constants'
 import styles from './index.module.less'
 
 const AVATAR_COLORS = [themeColors.blue[500], themeColors.orange[500], themeColors.green[500]]

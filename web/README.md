@@ -65,7 +65,7 @@ npm run web:test:e2e
 - `packages/ui/components`：Base UI 组件（Button、Input、Dialog 等）
 - `packages/ui/components/colors.css`：颜色令牌
 
-官网通过 `@dianwo/ui` 引用组件和颜色。
+官网通过 `@dianwo.co/ui` 引用组件和颜色。
 
 「下载应用」按钮指向
 [GitHub Releases](https://github.com/xuerzong/dianwo-english/releases/latest)。

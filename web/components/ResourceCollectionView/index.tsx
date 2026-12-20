@@ -4,7 +4,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, Checkbox, FolderIcon, toast } from '@dianwo/ui'
+import { Button, Checkbox, FolderIcon, toast } from '@dianwo.co/ui'
 import { LuArrowLeft, LuArrowRight, LuChevronRight, LuDownload, LuSearch } from 'react-icons/lu'
 import { Settings } from 'lucide-react'
 import type {

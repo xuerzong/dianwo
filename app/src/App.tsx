@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
-import { Toaster, UiMessagesProvider, ZIndexProvider } from '@dianwo/ui'
+import { Toaster, UiMessagesProvider, ZIndexProvider } from '@dianwo.co/ui'
 import { BootScreen } from '@/components/BootScreen'
 import { LoginScreen } from '@/components/LoginScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'

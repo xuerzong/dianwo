@@ -86,7 +86,7 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ['pg'],
   agentRules: false,
-  transpilePackages: ['@dianwo/constants', '@dianwo/ui'],
+  transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui'],
   webpack: (config) => {
     return withLess(config)
   },

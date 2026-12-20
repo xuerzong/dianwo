@@ -5,7 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'

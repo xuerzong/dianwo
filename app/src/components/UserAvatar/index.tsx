@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { themeColors } from '@dianwo/constants'
+import { themeColors } from '@dianwo.co/constants'
 import s from './index.module.less'
 
 interface UserAvatarProps {

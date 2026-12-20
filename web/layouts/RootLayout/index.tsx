@@ -1,7 +1,7 @@
 import type React from 'react'
 import { Figtree, JetBrains_Mono } from 'next/font/google'
 import Script from 'next/script'
-import { getColorCssVars, themeColors } from '@dianwo/constants'
+import { getColorCssVars, themeColors } from '@dianwo.co/constants'
 import { themeInitScript } from '@/lib/theme'
 import Providers from '@/app/providers'
 

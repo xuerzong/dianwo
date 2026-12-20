@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { useTranslate } from '@/services/i18n'
 import type { DownloadStatus } from '@/types'

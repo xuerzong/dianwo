@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useState } from 'react'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import { LuArrowLeft, LuArrowRight, LuFolderOpen } from 'react-icons/lu'
 import { FolderPlus } from 'lucide-react'
 import type { CommunityCollection } from '@/services/community'

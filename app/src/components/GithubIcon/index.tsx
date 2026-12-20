@@ -1,1 +1,1 @@
-export { GithubIcon } from '@dianwo/ui'
+export { GithubIcon } from '@dianwo.co/ui'

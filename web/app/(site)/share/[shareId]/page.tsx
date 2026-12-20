@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import type React from 'react'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import { Loader } from '@dianwo/ui/loader'
+import { Loader } from '@dianwo.co/ui/loader'
 import { ResourceCollectionView } from '@/components/ResourceCollectionView'
 import { getCurrentSession } from '@/lib/auth/session'
 import {

@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   toast,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { fetchCurrentUser, signOut } from '@/services/auth'
 import { LoginDialog } from '@/components/LoginDialog'
 import { SiteHeaderSearch } from '@/components/SiteHeaderSearch'

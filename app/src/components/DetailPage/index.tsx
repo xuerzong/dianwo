@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'

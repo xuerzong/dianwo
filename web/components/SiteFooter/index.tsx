@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { GithubIcon } from '@dianwo/ui'
+import { GithubIcon } from '@dianwo.co/ui'
 import styles from './index.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'

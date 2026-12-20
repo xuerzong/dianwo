@@ -16,7 +16,7 @@ import {
   DialogTitle,
   Input,
   toast,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { UpdateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
 import type { CommunityCollection } from '@/services/community'
 import {

@@ -1,6 +1,6 @@
 import type React from 'react'
 import { LoaderCircle, Volume2 } from 'lucide-react'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'

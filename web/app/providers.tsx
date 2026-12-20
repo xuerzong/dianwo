@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Toaster } from '@dianwo/ui'
+import { Toaster } from '@dianwo.co/ui'
 import { ThemeProvider } from '@/context/ThemeContext'
 
 const queryClient = new QueryClient({

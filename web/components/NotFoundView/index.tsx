@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import Link from 'next/link'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import styles from './index.module.less'
 
 export const NotFoundView: React.FC = () => {

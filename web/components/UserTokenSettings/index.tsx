@@ -15,7 +15,7 @@ import {
   DialogTitle,
   Input,
   toast,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { CreateAccessTokenFormData, readSchemaMessage } from '@/lib/schemas'
 import {
   createAccessToken,

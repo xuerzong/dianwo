@@ -24,7 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Select,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'

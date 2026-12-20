@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import { LuArrowLeft, LuArrowRight, LuSearch } from 'react-icons/lu'
 import type { CommunityCollection } from '@/services/community'
 import { CollectionListItem } from '@/components/CollectionListItem'

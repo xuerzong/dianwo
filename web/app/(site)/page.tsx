@@ -13,7 +13,7 @@ import {
   LuMinus,
   LuSettings,
 } from 'react-icons/lu'
-import { Button, GithubIcon } from '@dianwo/ui'
+import { Button, GithubIcon } from '@dianwo.co/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import styles from './page.module.less'
 

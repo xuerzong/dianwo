@@ -10,7 +10,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button, Checkbox, Field } from '@dianwo/ui'
+import { Button, Checkbox, Field } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'

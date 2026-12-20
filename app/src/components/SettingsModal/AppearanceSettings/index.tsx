@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { LoaderCircle, Monitor, Moon, Sun } from 'lucide-react'
-import { Field, Select } from '@dianwo/ui'
+import { Field, Select } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { buildFontStack, getSystemFonts } from '@/services/fonts'
 import { useTranslate } from '@/services/i18n'

@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useSyncExternalStore } from 'react'
-import { Loader } from '@dianwo/ui'
+import { Loader } from '@dianwo.co/ui'
 
 export interface FullscreenLoaderState {
   visible: boolean

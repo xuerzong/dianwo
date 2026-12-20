@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import Link from 'next/link'
-import { FolderIcon } from '@dianwo/ui'
+import { FolderIcon } from '@dianwo.co/ui'
 import { LuChevronRight, LuDownload } from 'react-icons/lu'
 import type { CommunityCollection } from '@/services/community'
 import styles from './index.module.less'

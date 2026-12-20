@@ -4,7 +4,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { Drawer } from 'vaul'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo/ui'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo.co/ui'
 import type {
   CommunityContent,
   CommunityContentCollocation,

@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   NumberInput,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import type { WordGenerateOptions, WordKind } from '@/types'
 import s from './index.module.less'

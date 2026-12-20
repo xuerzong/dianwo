@@ -3,7 +3,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import { FaApple, FaWindows } from 'react-icons/fa6'
 import { LuMonitor } from 'react-icons/lu'
 import { fetchLatestRelease } from '@/services/latestRelease'

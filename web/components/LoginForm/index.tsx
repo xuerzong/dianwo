@@ -14,7 +14,7 @@ import {
   PasswordInput,
   PhoneOtpForm,
   toast,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import {
   EMAIL_OTP_CODE_LENGTH,
   Email,

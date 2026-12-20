@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { X } from 'lucide-react'
-import { Dialog, DialogContent, DialogTitle } from '@dianwo/ui'
+import { Dialog, DialogContent, DialogTitle } from '@dianwo.co/ui'
 import { LoginForm } from '@/components/LoginForm'
 import styles from './index.module.less'
 
