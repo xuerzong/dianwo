@@ -76,98 +76,96 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
   }
 
   return (
-    <div className={styles.Page}>
-      <main className={styles.Main}>
-        <section className={styles.Hero} aria-label="资源介绍">
-          <h1 className={styles.Title}>发现共享的学习资源</h1>
-          <p className={styles.Subtitle}>
-            浏览大家公开的单词本、句库和学习内容，搜索找到适合你的英语学习资料。
-          </p>
-        </section>
+    <div className={styles.Content}>
+      <section className={styles.Hero} aria-label="资源介绍">
+        <h1 className={styles.Title}>发现共享的学习资源</h1>
+        <p className={styles.Subtitle}>
+          浏览大家公开的单词本、句库和学习内容，搜索找到适合你的英语学习资料。
+        </p>
+      </section>
 
-        <section className={styles.Toolbar} aria-label="资源搜索">
-          <label className={styles.Search}>
-            <LuSearch className={styles.SearchIcon} />
-            <input
-              className={styles.SearchInput}
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="搜索集合名称"
-              aria-label="搜索集合名称"
-            />
-          </label>
-        </section>
+      <section className={styles.Toolbar} aria-label="资源搜索">
+        <label className={styles.Search}>
+          <LuSearch className={styles.SearchIcon} />
+          <input
+            className={styles.SearchInput}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="搜索集合名称"
+            aria-label="搜索集合名称"
+          />
+        </label>
+      </section>
 
-        <section className={styles.Results} aria-live="polite">
-          {collections.length === 0 ? (
-            <div className={styles.StateCard}>
-              <LuSearch className={styles.StateIcon} />
-              <p>{query ? `没有找到与「${query}」相关的集合` : '暂时还没有公开资源'}</p>
-            </div>
-          ) : (
-            <div className={styles.CollectionList}>
-              {collections.map((collection) => {
-                return (
-                  <Link
-                    key={collection.id}
-                    href={`/resources/${collection.id}`}
-                    className={styles.CollectionRow}
-                    aria-label={`查看集合 ${collection.name}`}
-                  >
-                    <FolderIcon
-                      color={collection.color}
-                      label={collection.name}
-                      showLabel={false}
-                      className={styles.CollectionFolder}
-                    />
-                    <div className={styles.CollectionInfo}>
-                      <div className={styles.CollectionTitleRow}>
-                        <h2 className={styles.CollectionName}>{collection.name}</h2>
-                        <span className={styles.Badge}>公开</span>
-                      </div>
-                      <div className={styles.CollectionMetaRow}>
-                        <span>{formatCount(collection.word_count)} 个单词/短语</span>
-                        <span className={styles.MetaSeparator}>·</span>
-                        <span>{formatCount(collection.sentence_count)} 个句子</span>
-                        <span className={styles.MetaSeparator}>·</span>
-                        <span>更新于 {formatDate(collection.updated_at)}</span>
-                      </div>
+      <section className={styles.Results} aria-live="polite">
+        {collections.length === 0 ? (
+          <div className={styles.StateCard}>
+            <LuSearch className={styles.StateIcon} />
+            <p>{query ? `没有找到与「${query}」相关的集合` : '暂时还没有公开资源'}</p>
+          </div>
+        ) : (
+          <div className={styles.CollectionList}>
+            {collections.map((collection) => {
+              return (
+                <Link
+                  key={collection.id}
+                  href={`/resources/${collection.id}`}
+                  className={styles.CollectionRow}
+                  aria-label={`查看集合 ${collection.name}`}
+                >
+                  <FolderIcon
+                    color={collection.color}
+                    label={collection.name}
+                    showLabel={false}
+                    className={styles.CollectionFolder}
+                  />
+                  <div className={styles.CollectionInfo}>
+                    <div className={styles.CollectionTitleRow}>
+                      <h2 className={styles.CollectionName}>{collection.name}</h2>
+                      <span className={styles.Badge}>公开</span>
                     </div>
-                    <LuChevronRight className={styles.RowArrow} />
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-          {total > 0 && (
-            <div className={styles.Pagination}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={pageNo <= 1}
-                onClick={() => goToPage(pageNo - 1)}
-              >
-                <LuArrowLeft className={styles.PageIcon} />
-                上一页
-              </Button>
-              <span className={styles.PageInfo}>
-                第 {pageNo} / {totalPages} 页 · 共 {total} 条
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={pageNo >= totalPages}
-                onClick={() => goToPage(pageNo + 1)}
-              >
-                下一页
-                <LuArrowRight className={styles.PageIcon} />
-              </Button>
-            </div>
-          )}
-        </section>
-      </main>
+                    <div className={styles.CollectionMetaRow}>
+                      <span>{formatCount(collection.word_count)} 个单词/短语</span>
+                      <span className={styles.MetaSeparator}>·</span>
+                      <span>{formatCount(collection.sentence_count)} 个句子</span>
+                      <span className={styles.MetaSeparator}>·</span>
+                      <span>更新于 {formatDate(collection.updated_at)}</span>
+                    </div>
+                  </div>
+                  <LuChevronRight className={styles.RowArrow} />
+                </Link>
+              )
+            })}
+          </div>
+        )}
+        {total > 0 && (
+          <div className={styles.Pagination}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pageNo <= 1}
+              onClick={() => goToPage(pageNo - 1)}
+            >
+              <LuArrowLeft className={styles.PageIcon} />
+              上一页
+            </Button>
+            <span className={styles.PageInfo}>
+              第 {pageNo} / {totalPages} 页 · 共 {total} 条
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pageNo >= totalPages}
+              onClick={() => goToPage(pageNo + 1)}
+            >
+              下一页
+              <LuArrowRight className={styles.PageIcon} />
+            </Button>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

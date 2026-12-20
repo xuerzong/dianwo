@@ -41,3 +41,88 @@ export const joinPublicCollection = async (collectionId: string): Promise<JoinCo
   }
   return payload.data
 }
+
+export interface CreateCollectionInput {
+  name: string
+  color?: string
+  visibility?: 'private' | 'public'
+}
+
+export interface CreatedCollection {
+  id: string
+  name: string
+  color: string
+  visibility: 'private' | 'public'
+}
+
+export interface UpdateCollectionInput {
+  name?: string
+  color?: string
+  visibility?: 'private' | 'public'
+}
+
+const parseCollectionResponse = async (response: Response): Promise<CreatedCollection> => {
+  let payload: BaseResponse<CreatedCollection> | null = null
+  try {
+    payload = (await response.json()) as BaseResponse<CreatedCollection>
+  } catch {
+    payload = null
+  }
+  if (!response.ok || !payload || payload.code !== 0 || !payload.data) {
+    throw new CollectionRequestError(
+      payload?.message || `请求失败（${response.status}）`,
+      response.status
+    )
+  }
+  return payload.data
+}
+
+export const createCollection = async (
+  input: CreateCollectionInput
+): Promise<CreatedCollection> => {
+  const response = await fetch('/api/v1/collections', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  })
+  return parseCollectionResponse(response)
+}
+
+export const updateCollection = async (
+  collectionId: string,
+  input: UpdateCollectionInput
+): Promise<CreatedCollection> => {
+  const response = await fetch(`/api/v1/collections/${encodeURIComponent(collectionId)}`, {
+    method: 'PATCH',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  })
+  return parseCollectionResponse(response)
+}
+
+export const deleteCollection = async (collectionId: string): Promise<void> => {
+  const response = await fetch(`/api/v1/collections/${encodeURIComponent(collectionId)}`, {
+    method: 'DELETE',
+    headers: {
+      Accept: 'application/json',
+    },
+  })
+  let payload: BaseResponse<null> | null = null
+  try {
+    payload = (await response.json()) as BaseResponse<null>
+  } catch {
+    payload = null
+  }
+  if (!response.ok || (payload && payload.code !== 0)) {
+    throw new CollectionRequestError(
+      payload?.message || `请求失败（${response.status}）`,
+      response.status
+    )
+  }
+}

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
-import { Button, Field, Input, PasswordInput } from '@dianwo/ui'
+import { Button, Field, Input, PasswordInput, toast } from '@dianwo/ui'
 import {
   sendEmailOtp,
   sendPhoneOtp,
@@ -46,8 +46,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [countdown, setCountdown] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
   const [desktopToken, setDesktopToken] = useState<string | null>(null)
 
   const passwordMutation = useMutation({
@@ -101,7 +99,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const handleLoginSuccess = (data: PasswordSignInResult) => {
     if (desktop) {
       if (!data.token) {
-        setError('未获取到登录凭证，请重试。')
+        toast.error('未获取到登录凭证，请重试。')
         return
       }
       setDesktopToken(data.token)
@@ -116,16 +114,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
   const switchMode = (nextMode: LoginMode) => {
     setMode(nextMode)
-    setError(null)
-    setStatus(null)
   }
 
   const switchOtpType = (nextType: OtpType) => {
     setOtpType(nextType)
     setCode('')
     setCountdown(0)
-    setError(null)
-    setStatus(null)
   }
 
   const otpTarget = otpType === 'phone' ? phoneNumber.trim() : email.trim()
@@ -151,20 +145,20 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     }
     const validationError = validateOtpTarget()
     if (validationError) {
-      setError(validationError)
+      toast.error(validationError)
       return
     }
-    setError(null)
-    setStatus(null)
     sendCodeMutation.mutate(
       { type: otpType, target: otpTarget },
       {
         onSuccess: () => {
           setCountdown(SEND_CODE_INTERVAL)
-          setStatus('验证码已发送，请注意查收。')
+          toast.success('验证码已发送，请注意查收')
         },
         onError: (nextError) => {
-          setError(nextError instanceof Error ? nextError.message : '验证码发送失败，请稍后重试。')
+          toast.error(
+            nextError instanceof Error ? nextError.message : '验证码发送失败，请稍后重试。'
+          )
         },
       }
     )
@@ -177,17 +171,15 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     }
     const trimmedAccount = account.trim()
     if (!trimmedAccount || !password) {
-      setError('请输入账号和密码。')
+      toast.error('请输入账号和密码。')
       return
     }
-    setError(null)
-    setStatus(null)
     passwordMutation.mutate(
       { account: trimmedAccount, password },
       {
         onSuccess: handleLoginSuccess,
         onError: (nextError) => {
-          setError(nextError instanceof Error ? nextError.message : '登录失败，请稍后重试。')
+          toast.error(nextError instanceof Error ? nextError.message : '登录失败，请稍后重试。')
         },
       }
     )
@@ -200,22 +192,21 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     }
     const validationError = validateOtpTarget()
     if (validationError) {
-      setError(validationError)
+      toast.error(validationError)
       return
     }
     const trimmedCode = code.trim()
     const codeReg = new RegExp(`^\\d{${codeLength}}$`)
     if (!codeReg.test(trimmedCode)) {
-      setError(`请输入${codeLength}位验证码。`)
+      toast.error(`请输入${codeLength}位验证码。`)
       return
     }
-    setError(null)
     otpLoginMutation.mutate(
       { type: otpType, target: otpTarget, code: trimmedCode },
       {
         onSuccess: handleLoginSuccess,
         onError: (nextError) => {
-          setError(nextError instanceof Error ? nextError.message : '登录失败，请稍后重试。')
+          toast.error(nextError instanceof Error ? nextError.message : '登录失败，请稍后重试。')
         },
       }
     )
@@ -418,8 +409,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             </Field>
           </>
         )}
-        {status && <p className={styles.Info}>{status}</p>}
-        {error && <p className={styles.Error}>{error}</p>}
         <Button type="submit" variant="primary" size="lg" block loading={isSubmitting}>
           {isSubmitting ? '登录中…' : '登录'}
         </Button>

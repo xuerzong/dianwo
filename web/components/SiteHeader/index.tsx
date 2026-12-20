@@ -5,7 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { FoldersIcon, Menu, UserRound } from 'lucide-react'
+import { FoldersIcon, LogOut, Menu, Settings, UserRound } from 'lucide-react'
 import { LuDownload } from 'react-icons/lu'
 import {
   Button,
@@ -13,9 +13,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  toast,
 } from '@dianwo/ui'
 import { fetchCurrentUser, signOut } from '@/services/auth'
 import { LoginDialog } from '@/components/LoginDialog'
+import { UserAvatar } from '@/components/UserAvatar'
 import ThemeToggle from '@/components/ThemeToggle'
 import styles from './index.module.less'
 
@@ -48,6 +50,7 @@ const SiteHeader: React.FC = () => {
   const logoutMutation = useMutation({
     mutationFn: signOut,
     onSuccess: () => {
+      toast.success('已退出登录')
       window.location.reload()
     },
   })
@@ -84,23 +87,47 @@ const SiteHeader: React.FC = () => {
         </div>
         <div className={styles.Actions}>
           {user ? (
-            <>
-              <span className={styles.UserName} title={user.email ?? user.name}>
-                {user.name || user.email}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={styles.NavLink}
-                loading={logoutMutation.isPending}
-                onClick={() => {
-                  logoutMutation.mutate()
-                }}
-              >
-                退出
-              </Button>
-            </>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={styles.UserMenuTrigger}
+                  aria-label="用户菜单"
+                  title={user.email ?? user.name}
+                >
+                  <UserAvatar
+                    seed={user.id}
+                    src={user.avatar}
+                    alt={user.name || user.email || ''}
+                    className={styles.UserAvatar}
+                  />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href={`/users/${encodeURIComponent(user.id)}`}>
+                    <UserRound />
+                    我的
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={`/users/${encodeURIComponent(user.id)}/settings`}>
+                    <Settings />
+                    设置
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="danger"
+                  disabled={logoutMutation.isPending}
+                  onSelect={() => {
+                    logoutMutation.mutate()
+                  }}
+                >
+                  <LogOut />
+                  登出
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             <Button
               type="button"

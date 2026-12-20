@@ -3,6 +3,14 @@ export interface EnglishH5AuthUser {
   name: string
   email: string | null
   phoneNumber: string | null
+  avatar: string | null
+}
+
+export interface EnglishH5PublicUser {
+  id: string
+  name: string
+  avatar: string | null
+  createdAt: string | null
 }
 
 const DEFAULT_API_BASE_URL = 'http://localhost:9899'
@@ -68,6 +76,7 @@ const normalizeAuthUser = (data: unknown): EnglishH5AuthUser | null => {
     name: readString(record.name) ?? '',
     email: readString(record.email),
     phoneNumber: readString(record.phoneNumber),
+    avatar: readString(record.avatar),
   }
 }
 
@@ -123,6 +132,42 @@ export const verifyEnglishH5AccessToken = async (
   }
   try {
     return normalizeAuthUser(await response.json())
+  } catch {
+    return null
+  }
+}
+
+export const fetchEnglishH5User = async (userId: string): Promise<EnglishH5PublicUser | null> => {
+  if (!userId.trim()) {
+    return null
+  }
+  let response: Response
+  try {
+    response = await fetch(
+      `${getEnglishH5ApiBaseUrl()}/api/v1/users/${encodeURIComponent(userId)}`,
+      {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      }
+    )
+  } catch {
+    return null
+  }
+  if (!response.ok) {
+    return null
+  }
+  try {
+    const data = (await response.json()) as Record<string, unknown>
+    const id = readString(data.id)
+    if (!id) {
+      return null
+    }
+    return {
+      id,
+      name: readString(data.name) ?? '用户',
+      avatar: readString(data.avatar),
+      createdAt: readString(data.createdAt),
+    }
   } catch {
     return null
   }

@@ -1,4 +1,17 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import {
@@ -881,6 +894,46 @@ export const queryCommunityCollections = async (
 
   return {
     items: rows.map((row) => mapCollection(row, userId)),
+    total: Number(countRow?.count ?? 0),
+    limit: opts.limit,
+    offset: opts.offset,
+  }
+}
+
+export const queryUserOwnedCollections = async (
+  ownerId: string,
+  opts: CommunityListQuery,
+  includePrivate = false
+): Promise<AppPageResult<AppCollectionResource>> => {
+  const pattern = opts.query ? `%${opts.query}%` : undefined
+  const condition = and(
+    includePrivate ? undefined : eq(dbSchema.appCollections.visibility, 'public'),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(dbSchema.appCollectionsToUsers)
+        .where(
+          and(
+            eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+            eq(dbSchema.appCollectionsToUsers.userId, ownerId),
+            eq(dbSchema.appCollectionsToUsers.role, 'owner')
+          )
+        )
+    ),
+    pattern ? ilike(dbSchema.appCollections.name, pattern) : undefined
+  )
+
+  const [rows, [countRow]] = await Promise.all([
+    collectionBaseQuery(null)
+      .where(condition)
+      .orderBy(desc(dbSchema.appCollections.updatedAt), asc(dbSchema.appCollections.id))
+      .limit(opts.limit)
+      .offset(opts.offset),
+    db.select({ count: count() }).from(dbSchema.appCollections).where(condition),
+  ])
+
+  return {
+    items: rows.map((row) => mapCollection(row, null)),
     total: Number(countRow?.count ?? 0),
     limit: opts.limit,
     offset: opts.offset,

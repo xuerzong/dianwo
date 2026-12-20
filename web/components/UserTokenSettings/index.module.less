@@ -1,0 +1,170 @@
+.Panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+.Card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background-color: var(--background-color);
+}
+
+.CardHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.CardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.CreateButton {
+  flex-shrink: 0;
+}
+
+.DialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.CardTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: bold;
+}
+
+.CardDescription {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.ButtonIcon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.Success {
+  margin: 0;
+  color: var(--success);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.EmptyIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.TokenList {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.TokenRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.TokenInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.TokenTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.TokenName {
+  font-size: 0.875rem;
+  font-weight: bold;
+}
+
+.TokenDate {
+  color: var(--muted);
+  font-size: 0.625rem;
+}
+
+.TokenValue {
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.TokenActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (max-width: 760px) {
+  .Card {
+    padding: 1.25rem;
+  }
+
+  .CardHeadRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .TokenRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .TokenActions {
+    flex-wrap: wrap;
+  }
+}

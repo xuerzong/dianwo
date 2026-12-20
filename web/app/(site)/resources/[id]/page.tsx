@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import { ResourceCollectionView } from '@/components/ResourceCollectionView'
 import { getCurrentSession } from '@/lib/auth/session'
 import { queryAppCollection, queryCommunityContents } from '@/lib/server/db/queries/app'
+import { queryUserById } from '@/lib/server/db/queries/user'
+import { fetchEnglishH5User } from '@/lib/server/english-h5'
 import {
   normalizeResourceContent,
   parseResourceKinds,
@@ -45,9 +47,23 @@ const resourceDetailPage = async ({ params, searchParams }: ResourceDetailPagePr
 
   const contents = result.items.map(normalizeResourceContent)
 
+  let ownerName: string | null = null
+  let ownerAvatar: string | null = null
+  let ownerAvatarSeed: string | null = null
+  if (collection.owner_id) {
+    const owner = await queryUserById(collection.owner_id)
+    const profile = owner ? await fetchEnglishH5User(owner.unionId ?? owner.id) : null
+    ownerName = profile?.name || owner?.name || `用户${collection.owner_id.slice(-4)}`
+    ownerAvatar = profile?.avatar ?? null
+    ownerAvatarSeed = profile?.id ?? owner?.unionId ?? owner?.id ?? collection.owner_id
+  }
+
   return (
     <ResourceCollectionView
       collection={collection}
+      ownerName={ownerName}
+      ownerAvatar={ownerAvatar}
+      ownerAvatarSeed={ownerAvatarSeed}
       contents={contents}
       query={query}
       kinds={kinds}

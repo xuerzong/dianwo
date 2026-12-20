@@ -1,0 +1,216 @@
+.Content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
+.Header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.Title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: bold;
+  line-height: 1.25;
+}
+
+.Description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.Card,
+.ModuleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background-color: var(--background-color);
+}
+
+.Section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.Field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.Label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: bold;
+}
+
+.ColorValue {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ColorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ColorSwatch {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: rgb(var(--color-white));
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &[data-active='true'] {
+    border-color: var(--ink);
+  }
+}
+
+.ColorCheck {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.ColorCustom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+
+  &[data-active='true'] {
+    border-style: solid;
+    border-color: var(--ink);
+    color: rgb(var(--color-white));
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.ColorPalette {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.Hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Success {
+  margin: 0;
+  color: var(--success);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ModuleCard {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.ModuleText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ModuleTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: bold;
+}
+
+.ModuleDescription {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.ModuleButton {
+  flex-shrink: 0;
+}
+
+.ModuleButtonIcon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.DialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 760px) {
+  .Card,
+  .ModuleCard {
+    padding: 1.25rem;
+  }
+
+  .ModuleCard {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

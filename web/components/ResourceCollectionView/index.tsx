@@ -4,8 +4,9 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, Checkbox, FolderIcon } from '@dianwo/ui'
+import { Button, Checkbox, FolderIcon, toast } from '@dianwo/ui'
 import { LuArrowLeft, LuArrowRight, LuChevronRight, LuSearch } from 'react-icons/lu'
+import { Settings } from 'lucide-react'
 import type {
   CommunityCollection,
   CommunityContent,
@@ -15,6 +16,7 @@ import { fetchCurrentUser } from '@/services/auth'
 import { CollectionRequestError, joinPublicCollection } from '@/services/collections'
 import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import { LoginDialog } from '@/components/LoginDialog'
+import { UserAvatar } from '@/components/UserAvatar'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
 import styles from './index.module.less'
 
@@ -47,6 +49,9 @@ const formatCount = (value: number): string => {
 
 interface ResourceCollectionViewProps {
   collection: CommunityCollection
+  ownerName: string | null
+  ownerAvatar: string | null
+  ownerAvatarSeed: string | null
   contents: CommunityContent[]
   query: string
   kinds: CommunityContentKind[]
@@ -57,6 +62,9 @@ interface ResourceCollectionViewProps {
 
 export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   collection,
+  ownerName,
+  ownerAvatar,
+  ownerAvatarSeed,
   contents,
   query,
   kinds,
@@ -69,7 +77,6 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   const [detailContent, setDetailContent] = useState<CommunityContent | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
-  const [joinError, setJoinError] = useState<string | null>(null)
   const [joined, setJoined] = useState(collection.role === 'owner' || collection.role === 'member')
 
   const userQuery = useQuery({
@@ -82,14 +89,14 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     mutationFn: () => joinPublicCollection(collection.id),
     onSuccess: () => {
       setJoined(true)
-      setJoinError(null)
+      toast.success('已加入集合')
     },
     onError: (nextError) => {
       if (nextError instanceof CollectionRequestError && nextError.status === 401) {
         setLoginOpen(true)
         return
       }
-      setJoinError(nextError instanceof Error ? nextError.message : '加入失败，请稍后重试。')
+      toast.error(nextError instanceof Error ? nextError.message : '加入失败，请稍后重试。')
     },
   })
 
@@ -101,7 +108,6 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
       setLoginOpen(true)
       return
     }
-    setJoinError(null)
     joinMutation.mutate()
   }
 
@@ -156,27 +162,49 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   }
 
   return (
-    <div className={styles.Page}>
-      <main className={styles.Main}>
-        <div className={styles.ActiveCollection}>
-          <Link href="/resources" className={styles.BackButton}>
-            <LuArrowLeft />
-            返回资源
-          </Link>
-          <div className={styles.ActiveCollectionInfo}>
-            <FolderIcon
-              color={collection.color}
-              label={collection.name}
-              showLabel={false}
-              className={styles.ActiveCollectionFolder}
-            />
-            <div className={styles.ActiveCollectionText}>
-              <h1 className={styles.ActiveCollectionName}>{collection.name}</h1>
-              <p className={styles.ActiveCollectionMeta}>
-                {formatCount(collection.word_count)} 个单词/短语 ·{' '}
-                {formatCount(collection.sentence_count)} 个句子
-              </p>
-            </div>
+    <div className={styles.Content}>
+      <div className={styles.ActiveCollection}>
+        <div className={styles.ActiveCollectionInfo}>
+          <FolderIcon
+            color={collection.color}
+            label={collection.name}
+            showLabel={false}
+            className={styles.ActiveCollectionFolder}
+          />
+          <div className={styles.ActiveCollectionText}>
+            <h1 className={styles.ActiveCollectionName}>{collection.name}</h1>
+            <p className={styles.ActiveCollectionMeta}>
+              {formatCount(collection.word_count)} 个单词/短语 ·{' '}
+              {formatCount(collection.sentence_count)} 个句子
+              {collection.owner_id && ownerName && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <Link
+                    href={`/users/${encodeURIComponent(collection.owner_id)}`}
+                    className={styles.OwnerLink}
+                  >
+                    <span className={styles.OwnerAvatar}>
+                      <UserAvatar
+                        seed={ownerAvatarSeed ?? collection.owner_id}
+                        src={ownerAvatar}
+                        alt={ownerName}
+                      />
+                    </span>
+                    {ownerName}
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+          {collection.editable ? (
+            <Button asChild variant="secondary" size="sm" className={styles.JoinButton}>
+              <Link href={`/resources/${encodeURIComponent(collection.id)}/settings`}>
+                <Settings className={styles.SettingsIcon} />
+                设置
+              </Link>
+            </Button>
+          ) : (
             <Button
               type="button"
               variant="primary"
@@ -188,129 +216,128 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
             >
               {joined ? '已加入' : '加入我的'}
             </Button>
+          )}
+        </div>
+        <label className={styles.Search}>
+          <LuSearch className={styles.SearchIcon} />
+          <input
+            className={styles.SearchInput}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="搜索当前集合内容"
+            aria-label="搜索当前集合内容"
+          />
+        </label>
+        <div className={styles.KindFilters} aria-label="内容类型">
+          <Checkbox
+            className={styles.KindCheckbox}
+            checked={allKindsChecked}
+            onCheckedChange={(checked) => {
+              if (checked) {
+                selectAllKinds()
+              }
+            }}
+          >
+            全部
+          </Checkbox>
+          {CONTENT_KINDS.map((kind) => {
+            return (
+              <Checkbox
+                key={kind}
+                className={styles.KindCheckbox}
+                checked={kinds.includes(kind)}
+                onCheckedChange={(checked) => {
+                  toggleKind(kind, checked)
+                }}
+              >
+                {KIND_LABELS[kind]}
+              </Checkbox>
+            )
+          })}
+        </div>
+      </div>
+
+      <section className={styles.Results} aria-live="polite">
+        {contents.length === 0 ? (
+          <div className={styles.StateCard}>
+            <LuSearch className={styles.StateIcon} />
+            <p>
+              {query ? `该集合中没有找到与「${query}」相关的内容` : '这个集合暂时还没有公开内容'}
+            </p>
           </div>
-          {joinError && <p className={styles.JoinError}>{joinError}</p>}
-          <label className={styles.Search}>
-            <LuSearch className={styles.SearchIcon} />
-            <input
-              className={styles.SearchInput}
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="搜索当前集合内容"
-              aria-label="搜索当前集合内容"
-            />
-          </label>
-          <div className={styles.KindFilters} aria-label="内容类型">
-            <Checkbox
-              className={styles.KindCheckbox}
-              checked={allKindsChecked}
-              onCheckedChange={(checked) => {
-                if (checked) {
-                  selectAllKinds()
-                }
-              }}
-            >
-              全部
-            </Checkbox>
-            {CONTENT_KINDS.map((kind) => {
+        ) : (
+          <div className={styles.ContentList}>
+            {contents.map((content) => {
               return (
-                <Checkbox
-                  key={kind}
-                  className={styles.KindCheckbox}
-                  checked={kinds.includes(kind)}
-                  onCheckedChange={(checked) => {
-                    toggleKind(kind, checked)
-                  }}
+                <button
+                  key={content.id}
+                  type="button"
+                  className={styles.ContentRow}
+                  aria-label={`查看${KIND_LABELS[content.kind]}详情 ${content.text}`}
+                  onClick={() => openContentDetail(content)}
                 >
-                  {KIND_LABELS[kind]}
-                </Checkbox>
+                  <div className={styles.ContentMain}>
+                    <div className={styles.ContentHead}>
+                      <span className={styles.KindBadge} data-kind={content.kind}>
+                        {KIND_LABELS[content.kind]}
+                      </span>
+                      <h2 className={styles.ContentText}>{content.text}</h2>
+                      {content.meta.phonetic && (
+                        <span className={styles.Phonetic}>{content.meta.phonetic}</span>
+                      )}
+                    </div>
+                    {content.translation && (
+                      <p className={styles.ContentTranslation}>{content.translation}</p>
+                    )}
+                    {content.collections.length > 0 && (
+                      <div className={styles.ContentCollections}>
+                        {content.collections.slice(0, 2).map((item) => {
+                          return (
+                            <span key={item.id} className={styles.CollectionTag}>
+                              {item.name}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <div className={styles.ContentSide}>
+                    <span className={styles.CardDate}>{formatDate(content.updated_at)}</span>
+                    <LuChevronRight className={styles.RowArrow} />
+                  </div>
+                </button>
               )
             })}
           </div>
-        </div>
-
-        <section className={styles.Results} aria-live="polite">
-          {contents.length === 0 ? (
-            <div className={styles.StateCard}>
-              <LuSearch className={styles.StateIcon} />
-              <p>
-                {query ? `该集合中没有找到与「${query}」相关的内容` : '这个集合暂时还没有公开内容'}
-              </p>
-            </div>
-          ) : (
-            <div className={styles.ContentList}>
-              {contents.map((content) => {
-                return (
-                  <button
-                    key={content.id}
-                    type="button"
-                    className={styles.ContentRow}
-                    aria-label={`查看${KIND_LABELS[content.kind]}详情 ${content.text}`}
-                    onClick={() => openContentDetail(content)}
-                  >
-                    <div className={styles.ContentMain}>
-                      <div className={styles.ContentHead}>
-                        <span className={styles.KindBadge} data-kind={content.kind}>
-                          {KIND_LABELS[content.kind]}
-                        </span>
-                        <h2 className={styles.ContentText}>{content.text}</h2>
-                        {content.meta.phonetic && (
-                          <span className={styles.Phonetic}>{content.meta.phonetic}</span>
-                        )}
-                      </div>
-                      {content.translation && (
-                        <p className={styles.ContentTranslation}>{content.translation}</p>
-                      )}
-                      {content.collections.length > 0 && (
-                        <div className={styles.ContentCollections}>
-                          {content.collections.slice(0, 2).map((item) => {
-                            return (
-                              <span key={item.id} className={styles.CollectionTag}>
-                                {item.name}
-                              </span>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                    <div className={styles.ContentSide}>
-                      <span className={styles.CardDate}>{formatDate(content.updated_at)}</span>
-                      <LuChevronRight className={styles.RowArrow} />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          {total > 0 && (
-            <div className={styles.Pagination}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={pageNo <= 1}
-                onClick={() => goToPage(pageNo - 1)}
-              >
-                <LuArrowLeft className={styles.PageIcon} />
-                上一页
-              </Button>
-              <span className={styles.PageInfo}>
-                第 {pageNo} / {totalPages} 页 · 共 {total} 条
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={pageNo >= totalPages}
-                onClick={() => goToPage(pageNo + 1)}
-              >
-                下一页
-                <LuArrowRight className={styles.PageIcon} />
-              </Button>
-            </div>
-          )}
-        </section>
-      </main>
+        )}
+        {total > 0 && (
+          <div className={styles.Pagination}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pageNo <= 1}
+              onClick={() => goToPage(pageNo - 1)}
+            >
+              <LuArrowLeft className={styles.PageIcon} />
+              上一页
+            </Button>
+            <span className={styles.PageInfo}>
+              第 {pageNo} / {totalPages} 页 · 共 {total} 条
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pageNo >= totalPages}
+              onClick={() => goToPage(pageNo + 1)}
+            >
+              下一页
+              <LuArrowRight className={styles.PageIcon} />
+            </Button>
+          </div>
+        )}
+      </section>
       <ContentDetailDialog content={detailContent} open={detailOpen} onOpenChange={setDetailOpen} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
     </div>

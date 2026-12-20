@@ -65,6 +65,7 @@ const resolveLocalUserId = async (userId: string): Promise<string | null> => {
     name: '',
     email: null,
     phoneNumber: null,
+    avatar: null,
   })
   return mapped?.id ?? null
 }

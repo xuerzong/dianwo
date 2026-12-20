@@ -1,0 +1,76 @@
+.Toaster {
+  --toast-brand: rgb(var(--color-primary-600));
+  font-family: var(--font-sans, var(--font-app, sans-serif)) !important;
+
+  button {
+    font-family: inherit !important;
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  [data-sonner-toast] {
+    --toast-bg: var(--toast-brand);
+    --toast-top: var(--toast-brand);
+    --toast-highlight: rgb(var(--color-white) / 0.3);
+    --toast-ring: var(--toast-brand);
+
+    @supports (color: color-mix(in oklch, red, white)) {
+      --toast-top: color-mix(in oklch, var(--toast-brand), rgb(var(--color-white)) 15%);
+      --toast-highlight: color-mix(in oklch, var(--toast-brand), rgb(var(--color-white)) 30%);
+      --toast-ring: color-mix(in oklch, var(--toast-brand), rgb(var(--color-black)) 10%);
+    }
+
+    &[data-type='success'] {
+      --toast-brand: rgb(var(--color-green-600));
+    }
+
+    &[data-type='error'] {
+      --toast-brand: rgb(var(--color-red-600));
+    }
+
+    &[data-type='warning'] {
+      --toast-brand: rgb(var(--color-orange-600));
+    }
+
+    &[data-type='info'] {
+      --toast-brand: rgb(var(--color-blue-600));
+    }
+
+    &[data-styled='true'] {
+      gap: 1rem !important;
+
+      [data-title],
+      [data-description] {
+        display: -webkit-box;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      [data-title] {
+        font-size: 1rem;
+        font-weight: bold;
+      }
+    }
+  }
+
+  [data-rich-colors='true'][data-sonner-toast][data-styled='true'] {
+    max-width: min(22rem, calc(100vw - 2rem)) !important;
+    border-color: transparent !important;
+    background-color: var(--toast-bg) !important;
+    background-image: linear-gradient(to bottom, var(--toast-top), var(--toast-bg)) !important;
+    color: rgb(var(--color-white)) !important;
+    box-shadow:
+      inset 0 1px 0 0 var(--toast-highlight),
+      0 0 0 1px var(--toast-ring),
+      0 1px 2px rgb(var(--color-black) / 0.08) !important;
+
+    [data-description] {
+      color: inherit !important;
+    }
+  }
+}

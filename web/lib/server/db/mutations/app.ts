@@ -1,5 +1,5 @@
 import { ResponseError } from '@/lib/error/response'
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import {
@@ -37,7 +37,11 @@ import {
 } from '@/lib/server/utils/app'
 import { queryAppCollection, queryAppContent } from '../queries/app'
 import { queryUserByAccount, queryUserById } from '../queries/user'
+import { addDays, getDayStart, getDayString } from '../../utils/date'
 import { createEmptyCard, fsrs, State, type Card, type Grade } from 'ts-fsrs'
+
+const MAX_USER_COLLECTIONS = 10000
+const MAX_DAILY_USER_COLLECTIONS = 100
 
 type ContentRow = typeof dbSchema.appContents.$inferSelect
 
@@ -337,6 +341,37 @@ export const createAppCollection = async (
   userId: string,
   data: CreateAppCollectionInput
 ): Promise<AppCollectionResource> => {
+  const ownerCondition = and(
+    eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+    eq(dbSchema.appCollectionsToUsers.userId, userId),
+    eq(dbSchema.appCollectionsToUsers.role, 'owner')
+  )
+  const today = getDayString()
+  const dayStart = getDayStart(today)
+  const nextDayStart = getDayStart(addDays(today, 1))
+  const [[totalRow], [todayRow]] = await Promise.all([
+    db
+      .select({ count: count() })
+      .from(dbSchema.appCollections)
+      .innerJoin(dbSchema.appCollectionsToUsers, ownerCondition),
+    db
+      .select({ count: count() })
+      .from(dbSchema.appCollections)
+      .innerJoin(dbSchema.appCollectionsToUsers, ownerCondition)
+      .where(
+        and(
+          gte(dbSchema.appCollections.createdAt, dayStart),
+          lt(dbSchema.appCollections.createdAt, nextDayStart)
+        )
+      ),
+  ])
+  if (Number(totalRow?.count ?? 0) >= MAX_USER_COLLECTIONS) {
+    throw appBadRequest(`每个用户最多只能创建 ${MAX_USER_COLLECTIONS} 个集合。`)
+  }
+  if (Number(todayRow?.count ?? 0) >= MAX_DAILY_USER_COLLECTIONS) {
+    throw appBadRequest(`每天最多只能创建 ${MAX_DAILY_USER_COLLECTIONS} 个集合。`)
+  }
+
   const [duplicate] = await db
     .select({ id: dbSchema.appCollections.id })
     .from(dbSchema.appCollections)
