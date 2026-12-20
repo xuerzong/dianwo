@@ -1,12 +1,12 @@
 import type { z } from 'zod'
-import { appBadRequest } from './utils/app'
+import { badRequestError } from '@/lib/error/response'
 
 export const parseInput = <T extends z.ZodType>(schema: T, input: unknown): z.infer<T> => {
   const result = schema.safeParse(input)
   if (!result.success) {
     const issue = result.error.issues[0]
     const path = issue?.path?.length ? `${issue.path.join('.')}：` : ''
-    throw appBadRequest(`${path}${issue?.message ?? '参数不正确'}`)
+    throw badRequestError(`${path}${issue?.message ?? '参数不正确'}`)
   }
   return result.data
 }
@@ -19,7 +19,7 @@ export const readJsonBody = async (request: Request): Promise<unknown> => {
   try {
     return JSON.parse(text) as unknown
   } catch {
-    throw appBadRequest('请求体不是有效的 JSON。')
+    throw badRequestError('请求体不是有效的 JSON。')
   }
 }
 
@@ -41,5 +41,5 @@ export const readRouteParam = (value: string | string[] | undefined): string => 
   if (Array.isArray(value) && value[0]) {
     return value[0]
   }
-  throw appBadRequest('缺少路径参数。')
+  throw badRequestError('缺少路径参数。')
 }

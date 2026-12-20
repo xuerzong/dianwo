@@ -6,7 +6,7 @@ import type {
   AppContentReviewResponseData,
   AppReviewQueueRequestData,
 } from '@/lib/schemas/app'
-import { appNotFound } from '@/lib/server/utils/app'
+import { notFoundError } from '@/lib/error/response'
 import { queryAppCollection } from './collections'
 import { contentBaseQuery, contentIdsInCollection, mapContents } from './contents'
 
@@ -47,7 +47,7 @@ export const queryAppReviewQueue = async (
   if (opts.collection_id) {
     const collection = await queryAppCollection(userId, opts.collection_id)
     if (!collection) {
-      throw appNotFound('集合不存在。')
+      throw notFoundError('集合不存在。')
     }
   }
 

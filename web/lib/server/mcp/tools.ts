@@ -23,8 +23,7 @@ import {
 } from '@/lib/schemas/app'
 import { previewAppChunks } from '@/lib/server/services/app-chunker'
 import { generateWordDetails, translateSentence } from '@/lib/server/services/app-llm'
-import { ResponseError } from '@/lib/error/response'
-import { appBadRequest } from '@/lib/server/utils/app'
+import { ResponseError, badRequestError } from '@/lib/error/response'
 import { logger } from '@/lib/server/logger'
 import type { McpAuthContext } from './auth'
 
@@ -617,7 +616,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
             }
           })
         } else if (needTranslation) {
-          throw appBadRequest('无法为空内容自动翻译：分词结果为空。')
+          throw badRequestError('无法为空内容自动翻译：分词结果为空。')
         }
       }
 

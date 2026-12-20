@@ -1,4 +1,3 @@
-import { ResponseError } from '@/lib/error/response'
 import type {
   AppChunk,
   AppContentMeta,
@@ -9,17 +8,6 @@ import type {
   AppWordPhrase,
   AppWordSense,
 } from '@/lib/schemas/app'
-
-export const appBadRequest = (message: string) => new ResponseError(message)
-
-export const appNotFound = (message: string) => new ResponseError(message, 404)
-
-export const appConflict = (message: string) => new ResponseError(message, 409)
-
-export const appDuplicateInCollection = (kind: string, text: string) => {
-  const label = kind === 'sentence' ? '句子' : kind === 'phrase' ? '短语' : '单词'
-  return new ResponseError(`当前集合中已存在相同的${label}：「${text}」。`, 409)
-}
 
 const EDGE_PUNCTUATION = new Set(Array.from(' \t\r\n.,!?;:"\'“”‘’()[]{}…—–-'))
 

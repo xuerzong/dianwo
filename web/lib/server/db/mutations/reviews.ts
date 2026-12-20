@@ -7,7 +7,7 @@ import {
   type AppCardRequestData,
   type AppContentResponseData,
 } from '@/lib/schemas/app'
-import { appNotFound } from '@/lib/server/utils/app'
+import { notFoundError } from '@/lib/error/response'
 import { queryAppContent } from '../queries/contents'
 import { createEmptyCard, fsrs, State, type Card, type Grade } from 'ts-fsrs'
 
@@ -26,7 +26,7 @@ export const addAppContentCard = async (
 ): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
 
   const now = new Date()
@@ -70,7 +70,7 @@ export const addAppContentCard = async (
 
   const content = await queryAppContent(userId, contentId)
   if (!content) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   return content
 }
@@ -82,7 +82,7 @@ export const upsertAppContentCard = async (
 ): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
 
   const now = new Date()
@@ -110,7 +110,7 @@ export const upsertAppContentCard = async (
 
   const content = await queryAppContent(userId, contentId)
   if (!content) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   return content
 }
@@ -182,7 +182,7 @@ export const createAppContentReview = async (
 ): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   const reviewedAt = data.reviewed_at ?? new Date()
 
@@ -291,7 +291,7 @@ export const createAppContentReview = async (
 
   const content = await queryAppContent(userId, contentId)
   if (!content) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   return content
 }

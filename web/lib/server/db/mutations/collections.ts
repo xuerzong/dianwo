@@ -1,4 +1,4 @@
-import { ResponseError } from '@/lib/error/response'
+import { ResponseError, badRequestError, conflictError, notFoundError } from '@/lib/error/response'
 import { and, asc, count, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
@@ -9,7 +9,6 @@ import type {
   ShareAppCollectionRequestData,
   UpdateAppCollectionRequestData,
 } from '@/lib/schemas/app'
-import { appBadRequest, appConflict, appNotFound } from '@/lib/server/utils/app'
 import { queryAppCollection } from '../queries/collections'
 import { queryUserByAccount, queryUserById } from '../queries/user'
 import { addDays, getDayStart, getDayString } from '../../utils/date'
@@ -64,7 +63,7 @@ export const createPublicAppCollection = async (
     )
     .limit(1)
   if (duplicate) {
-    throw appConflict(`公共集合「${data.name}」已存在。`)
+    throw conflictError(`公共集合「${data.name}」已存在。`)
   }
 
   const [inserted] = await db
@@ -78,7 +77,7 @@ export const createPublicAppCollection = async (
 
   const collection = await queryAppCollection(null, inserted.id)
   if (!collection) {
-    throw appNotFound('集合创建失败。')
+    throw notFoundError('集合创建失败。')
   }
   return collection
 }
@@ -109,10 +108,10 @@ export const assertCanCreateCollection = async (userId: string) => {
       ),
   ])
   if (Number(totalRow?.count ?? 0) >= MAX_USER_COLLECTIONS) {
-    throw appBadRequest(`每个用户最多只能创建 ${MAX_USER_COLLECTIONS} 个集合。`)
+    throw badRequestError(`每个用户最多只能创建 ${MAX_USER_COLLECTIONS} 个集合。`)
   }
   if (Number(todayRow?.count ?? 0) >= MAX_DAILY_USER_COLLECTIONS) {
-    throw appBadRequest(`每天最多只能创建 ${MAX_DAILY_USER_COLLECTIONS} 个集合。`)
+    throw badRequestError(`每天最多只能创建 ${MAX_DAILY_USER_COLLECTIONS} 个集合。`)
   }
 }
 
@@ -168,7 +167,7 @@ export const createAppCollection = async (
     .where(sql`lower(${dbSchema.appCollections.name}) = lower(${data.name})`)
     .limit(1)
   if (duplicate) {
-    throw appConflict(`集合「${data.name}」已存在。`)
+    throw conflictError(`集合「${data.name}」已存在。`)
   }
 
   const [inserted] = await db.transaction(async (tx) => {
@@ -190,7 +189,7 @@ export const createAppCollection = async (
 
   const collection = await queryAppCollection(userId, inserted.id)
   if (!collection) {
-    throw appNotFound('集合创建失败。')
+    throw notFoundError('集合创建失败。')
   }
   return collection
 }
@@ -202,7 +201,7 @@ export const updateAppCollection = async (
 ): Promise<AppCollectionResponseData> => {
   const existing = await findOwnedCollection(userId, collectionId)
   if (!existing) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
 
   if (data.name !== undefined && data.name !== existing.name) {
@@ -225,7 +224,7 @@ export const updateAppCollection = async (
       )
       .limit(1)
     if (duplicate) {
-      throw appConflict(`集合「${data.name}」已存在。`)
+      throw conflictError(`集合「${data.name}」已存在。`)
     }
   }
 
@@ -241,7 +240,7 @@ export const updateAppCollection = async (
 
   const collection = await queryAppCollection(userId, collectionId)
   if (!collection) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   return collection
 }
@@ -258,7 +257,7 @@ const allocateShareId = async (): Promise<string> => {
       return shareId
     }
   }
-  throw appConflict('分享链接生成失败，请稍后重试。')
+  throw conflictError('分享链接生成失败，请稍后重试。')
 }
 
 export const createAppCollectionShare = async (
@@ -267,12 +266,12 @@ export const createAppCollectionShare = async (
 ): Promise<AppCollectionResponseData> => {
   const existing = await findOwnedCollection(userId, collectionId)
   if (!existing) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   if (existing.shareId) {
     const collection = await queryAppCollection(userId, collectionId)
     if (!collection) {
-      throw appNotFound('集合不存在。')
+      throw notFoundError('集合不存在。')
     }
     return collection
   }
@@ -296,7 +295,7 @@ export const createAppCollectionShare = async (
       }
       const current = await queryAppCollection(userId, collectionId)
       if (!current) {
-        throw appNotFound('集合不存在。')
+        throw notFoundError('集合不存在。')
       }
       return current
     } catch (error) {
@@ -304,14 +303,14 @@ export const createAppCollectionShare = async (
         throw error
       }
       if (attempt === 7) {
-        throw appConflict('分享链接生成失败，请稍后重试。')
+        throw conflictError('分享链接生成失败，请稍后重试。')
       }
     }
   }
 
   const collection = await queryAppCollection(userId, collectionId)
   if (!collection?.share_id) {
-    throw appConflict('分享链接生成失败，请稍后重试。')
+    throw conflictError('分享链接生成失败，请稍后重试。')
   }
   return collection
 }
@@ -319,7 +318,7 @@ export const createAppCollectionShare = async (
 export const deleteAppCollection = async (userId: string, collectionId: string) => {
   const existing = await findOwnedCollection(userId, collectionId)
   if (!existing) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   await db.transaction(async (tx) => {
     const links = await tx
@@ -356,7 +355,7 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
       .where(eq(dbSchema.appCollections.id, collectionId))
       .returning({ id: dbSchema.appCollections.id })
     if (!deleted) {
-      throw appNotFound('集合不存在。')
+      throw notFoundError('集合不存在。')
     }
   })
 }
@@ -385,7 +384,7 @@ export const forkPublicAppCollection = async (
     .where(eq(dbSchema.appCollections.id, collectionId))
     .limit(1)
   if (!source) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   if (source.ownerId) {
     if (!source.shareId) {
@@ -395,7 +394,7 @@ export const forkPublicAppCollection = async (
     throw new ResponseError('只有公开集合可以加入。', 403)
   }
   if (source.ownerId === userId) {
-    throw appBadRequest('不能加入自己的集合。')
+    throw badRequestError('不能加入自己的集合。')
   }
 
   const [existing] = await db
@@ -508,7 +507,7 @@ export const forkPublicAppCollection = async (
 
   const collection = await queryAppCollection(userId, forkCollectionId)
   if (!collection) {
-    throw appNotFound('集合加入失败。')
+    throw notFoundError('集合加入失败。')
   }
   return collection
 }
@@ -526,7 +525,7 @@ export const joinPublicAppCollection = async (
     .where(eq(dbSchema.appCollections.id, collectionId))
     .limit(1)
   if (!collection) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   if (collection.visibility !== 'public') {
     throw new ResponseError('只有公开集合可以加入。', 403)
@@ -571,7 +570,7 @@ export const shareAppCollection = async (
 ): Promise<AppCollectionMemberResponseData> => {
   const collection = await findCollectionWithOwner(collectionId)
   if (!collection) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   if (collection.ownerId !== userId) {
     throw new ResponseError('只有集合创建者可以分享。', 403)
@@ -581,10 +580,10 @@ export const shareAppCollection = async (
     ? await queryUserById(data.user_id)
     : await queryUserByAccount(data.account ?? '')
   if (!target) {
-    throw appNotFound('用户不存在。')
+    throw notFoundError('用户不存在。')
   }
   if (target.id === userId) {
-    throw appBadRequest('不能分享给自己。')
+    throw badRequestError('不能分享给自己。')
   }
 
   const [existing] = await db
@@ -598,7 +597,7 @@ export const shareAppCollection = async (
     )
     .limit(1)
   if (existing) {
-    throw appConflict('集合已分享给该用户。')
+    throw conflictError('集合已分享给该用户。')
   }
 
   const now = new Date()
@@ -624,13 +623,13 @@ export const unshareAppCollection = async (
 ) => {
   const collection = await findCollectionWithOwner(collectionId)
   if (!collection) {
-    throw appNotFound('集合不存在。')
+    throw notFoundError('集合不存在。')
   }
   if (collection.ownerId !== userId) {
     throw new ResponseError('只有集合创建者可以管理分享。', 403)
   }
   if (targetUserId === collection.ownerId) {
-    throw appBadRequest('不能移除集合创建者。')
+    throw badRequestError('不能移除集合创建者。')
   }
 
   const [deleted] = await db
@@ -644,6 +643,6 @@ export const unshareAppCollection = async (
     )
     .returning({ userId: dbSchema.appCollectionsToUsers.userId })
   if (!deleted) {
-    throw appNotFound('分享记录不存在。')
+    throw notFoundError('分享记录不存在。')
   }
 }

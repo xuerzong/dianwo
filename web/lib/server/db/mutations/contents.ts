@@ -13,10 +13,8 @@ import type {
   RecordAppContentPracticeRequestData,
   UpdateAppContentRequestData,
 } from '@/lib/schemas/app'
+import { duplicateInCollectionError, badRequestError, notFoundError } from '@/lib/error/response'
 import {
-  appBadRequest,
-  appDuplicateInCollection,
-  appNotFound,
   appTextHash,
   emptyAppMeta,
   normalizeAppMeta,
@@ -44,7 +42,7 @@ export const ensureCollectionsOwned = async (userId: string, collectionIds: stri
   for (const collectionId of collectionIds) {
     const collection = await findOwnedCollection(userId, collectionId)
     if (!collection) {
-      throw appNotFound('集合不存在。')
+      throw notFoundError('集合不存在。')
     }
   }
 }
@@ -63,7 +61,7 @@ export const ensurePublicCollections = async (collectionIds: string[]) => {
       )
     )
   if (rows.length !== collectionIds.length) {
-    throw appNotFound('集合不存在或不是公共集合。')
+    throw notFoundError('集合不存在或不是公共集合。')
   }
 }
 
@@ -266,7 +264,7 @@ const createAppLexicalContent = async (
 ): Promise<AppContentResponseData> => {
   const text = data.text.trim()
   if (!text || Array.from(text).length > 100) {
-    throw appBadRequest('单词长度需在 1 到 100 个字符之间。')
+    throw badRequestError('单词长度需在 1 到 100 个字符之间。')
   }
   const collectionIds = normalizeCollectionIds(data.collection_ids)
   if (ownerId) {
@@ -283,7 +281,7 @@ const createAppLexicalContent = async (
   for (const collectionId of collectionIds) {
     const duplicate = await findContentInCollection(ownerId, kind, collectionId, textHash)
     if (duplicate) {
-      throw appDuplicateInCollection(kind, text)
+      throw duplicateInCollectionError(kind, text)
     }
   }
 
@@ -352,7 +350,7 @@ const createAppLexicalContent = async (
 
   const content = await queryAppContent(ownerId, inserted.id)
   if (!content) {
-    throw appNotFound('内容创建失败。')
+    throw notFoundError('内容创建失败。')
   }
   return content
 }
@@ -363,7 +361,7 @@ const createAppSentenceContent = async (
 ): Promise<AppContentResponseData> => {
   const text = normalizeAppWhitespace(data.text)
   if (!text || Array.from(text).length > 500) {
-    throw appBadRequest('句子长度需在 1 到 500 个字符之间。')
+    throw badRequestError('句子长度需在 1 到 500 个字符之间。')
   }
   const collectionIds = normalizeCollectionIds(data.collection_ids)
   if (ownerId) {
@@ -376,7 +374,7 @@ const createAppSentenceContent = async (
   for (const collectionId of collectionIds) {
     const duplicate = await findContentInCollection(ownerId, 'sentence', collectionId, textHash)
     if (duplicate) {
-      throw appDuplicateInCollection('sentence', text)
+      throw duplicateInCollectionError('sentence', text)
     }
   }
 
@@ -424,7 +422,7 @@ const createAppSentenceContent = async (
 
   const content = await queryAppContent(ownerId, inserted.id)
   if (!content) {
-    throw appNotFound('内容创建失败。')
+    throw notFoundError('内容创建失败。')
   }
   return content
 }
@@ -470,7 +468,7 @@ const updateAppSentenceContent = async (
         existing.id
       )
       if (duplicate) {
-        throw appDuplicateInCollection('sentence', nextText)
+        throw duplicateInCollectionError('sentence', nextText)
       }
     }
   }
@@ -534,7 +532,7 @@ const updateAppSentenceContent = async (
 
   const content = await queryAppContent(userId, existing.id)
   if (!content) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   return content
 }
@@ -560,7 +558,7 @@ const updateAppLexicalContent = async (
         existing.id
       )
       if (duplicate) {
-        throw appDuplicateInCollection(existing.kind, nextText)
+        throw duplicateInCollectionError(existing.kind, nextText)
       }
     }
   }
@@ -612,7 +610,7 @@ const updateAppLexicalContent = async (
 
   const content = await queryAppContent(userId, existing.id)
   if (!content) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   return content
 }
@@ -624,7 +622,7 @@ export const updateAppContent = async (
 ): Promise<AppContentResponseData> => {
   const existing = await findContentRow(userId, contentId)
   if (!existing) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
 
   let nextCollectionIds: string[] | null = null
@@ -638,12 +636,12 @@ export const updateAppContent = async (
     if (existing.kind === 'sentence') {
       nextText = normalizeAppWhitespace(data.text)
       if (!nextText || Array.from(nextText).length > 500) {
-        throw appBadRequest('句子长度需在 1 到 500 个字符之间。')
+        throw badRequestError('句子长度需在 1 到 500 个字符之间。')
       }
     } else {
       nextText = data.text.trim()
       if (!nextText || Array.from(nextText).length > 100) {
-        throw appBadRequest('单词长度需在 1 到 100 个字符之间。')
+        throw badRequestError('单词长度需在 1 到 100 个字符之间。')
       }
     }
   }
@@ -660,7 +658,7 @@ export const deleteAppContent = async (userId: string, contentId: string) => {
     .where(and(eq(dbSchema.appContents.ownerId, userId), eq(dbSchema.appContents.id, contentId)))
     .returning({ id: dbSchema.appContents.id })
   if (!deleted) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
 }
 
@@ -671,7 +669,7 @@ export const recordAppContentPractice = async (
 ): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
 
   const existing = await findUserContentRow(userId, contentId)
@@ -704,7 +702,7 @@ export const recordAppContentPractice = async (
 
   const content = await queryAppContent(userId, contentId)
   if (!content) {
-    throw appNotFound('内容不存在。')
+    throw notFoundError('内容不存在。')
   }
   return content
 }
