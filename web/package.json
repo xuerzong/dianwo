@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.73",
+    "@dianwo.co/email": "*",
     "@dianwo/constants": "*",
     "@dianwo/ui": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",

@@ -1,3 +1,4 @@
+import { renderOtpEmail } from '@dianwo.co/email'
 import nodemailer from 'nodemailer'
 
 type OtpEmailType = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email'
@@ -40,16 +41,6 @@ const getSubject = (type: OtpEmailType): string => {
   return 'Dianwo 英语登录验证码'
 }
 
-const buildOtpEmailHtml = (code: string): string => {
-  return [
-    '<div style="font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', sans-serif; padding: 24px; color: #1f2937;">',
-    '<h2 style="margin: 0 0 16px; font-size: 20px;">Dianwo 英语验证码</h2>',
-    `<p style="margin: 0 0 12px;">你的验证码是 <strong style="font-size: 24px; letter-spacing: 4px;">${code}</strong></p>`,
-    '<p style="margin: 0; color: #6b7280;">5 分钟内有效。如非本人操作，请忽略此邮件。</p>',
-    '</div>',
-  ].join('')
-}
-
 export const sendOtpEmail = async (
   email: string,
   code: string,
@@ -74,11 +65,13 @@ export const sendOtpEmail = async (
     },
   })
 
+  const html = await renderOtpEmail(code)
+
   await transport.sendMail({
     from: config.from,
     to: email,
     subject: getSubject(type),
     text: `你的验证码是 ${code}，5 分钟内有效。如非本人操作，请忽略此邮件。`,
-    html: buildOtpEmailHtml(code),
+    html,
   })
 }
