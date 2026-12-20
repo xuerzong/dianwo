@@ -41,32 +41,17 @@ const readErrorMessage = async (response: Response): Promise<string> => {
 
 const normalizeUser = (value: unknown): AuthUser => {
   const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const rawEmail = typeof record.email === 'string' ? record.email : null
+  const email = rawEmail?.endsWith('@phone.local') ? null : rawEmail
+  const image = typeof record.image === 'string' ? record.image : null
+  const avatar = typeof record.avatar === 'string' ? record.avatar : image
   return {
     id: typeof record.id === 'string' ? record.id : '',
     name: typeof record.name === 'string' ? record.name : '',
-    email: typeof record.email === 'string' ? record.email : null,
+    email,
     phoneNumber: typeof record.phoneNumber === 'string' ? record.phoneNumber : null,
-    avatar: typeof record.avatar === 'string' && record.avatar.trim() ? record.avatar : null,
+    avatar: avatar && avatar.trim() ? avatar : null,
   }
-}
-
-const postAuthJson = async (path: string, body: Record<string, unknown>): Promise<unknown> => {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response))
-  }
-  const text = await response.text()
-  if (!text) {
-    return null
-  }
-  return JSON.parse(text) as unknown
 }
 
 const normalizeSignInResult = (data: unknown): PasswordSignInResult => {
@@ -88,7 +73,7 @@ const normalizeAccessToken = (value: unknown): AccessToken => {
   }
 }
 
-const requestAuthJson = async (
+const requestJson = async (
   path: string,
   options: {
     method?: string
@@ -101,12 +86,17 @@ const requestAuthJson = async (
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
-  const response = await fetch(path, {
-    method: options.method ?? 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    cache: 'no-store',
-  })
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      cache: 'no-store',
+    })
+  } catch {
+    throw new Error('网络请求失败，请检查网络连接。')
+  }
   if (!response.ok) {
     throw new Error(await readErrorMessage(response))
   }
@@ -114,30 +104,72 @@ const requestAuthJson = async (
   if (!text) {
     return null
   }
-  return JSON.parse(text) as unknown
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return null
+  }
+}
+
+const requestBetterAuth = (
+  path: string,
+  options?: { method?: string; body?: Record<string, unknown> }
+) => {
+  return requestJson(`/api/auth${path}`, options)
+}
+
+const requestLocalAuth = (
+  path: string,
+  options?: { method?: string; body?: Record<string, unknown> }
+) => {
+  return requestJson(`/api/v1/auth${path}`, options)
 }
 
 export const signInWithPassword = async (
   account: string,
   password: string
 ): Promise<PasswordSignInResult> => {
-  const data = await postAuthJson('/api/v1/auth/sign-in-password', { account, password })
+  const normalized = account.trim()
+  const isEmail = normalized.includes('@')
+  const data = isEmail
+    ? await requestBetterAuth('/sign-in/email', {
+        method: 'POST',
+        body: { email: normalized, password },
+      })
+    : await requestBetterAuth('/sign-in/phone-number', {
+        method: 'POST',
+        body: { phoneNumber: normalized, password },
+      })
   return normalizeSignInResult(data)
 }
 
 export const sendEmailOtp = async (email: string): Promise<void> => {
-  await postAuthJson('/api/v1/auth/send-email-otp', { email })
+  await requestBetterAuth('/email-otp/send-verification-otp', {
+    method: 'POST',
+    body: { email: email.trim().toLowerCase(), type: 'sign-in' },
+  })
 }
 
 export const sendPhoneOtp = async (phoneNumber: string): Promise<void> => {
-  await postAuthJson('/api/v1/auth/send-phone-otp', { phoneNumber })
+  await requestBetterAuth('/phone-number/send-otp', {
+    method: 'POST',
+    body: { phoneNumber: phoneNumber.trim() },
+  })
 }
 
 export const signInWithEmailOtp = async (
   email: string,
   code: string
 ): Promise<PasswordSignInResult> => {
-  const data = await postAuthJson('/api/v1/auth/sign-in-email', { email, code })
+  const normalized = email.trim().toLowerCase()
+  const data = await requestBetterAuth('/sign-in/email-otp', {
+    method: 'POST',
+    body: {
+      email: normalized,
+      otp: code.trim(),
+      name: normalized.split('@')[0] || '用户',
+    },
+  })
   return normalizeSignInResult(data)
 }
 
@@ -145,7 +177,10 @@ export const signInWithPhoneOtp = async (
   phoneNumber: string,
   code: string
 ): Promise<PasswordSignInResult> => {
-  const data = await postAuthJson('/api/v1/auth/sign-in-phone', { phoneNumber, code })
+  const data = await requestBetterAuth('/phone-number/verify', {
+    method: 'POST',
+    body: { phoneNumber: phoneNumber.trim(), code: code.trim() },
+  })
   return normalizeSignInResult(data)
 }
 
@@ -165,17 +200,11 @@ export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
 }
 
 export const signOut = async (): Promise<void> => {
-  const response = await fetch('/api/v1/auth/logout', {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-  })
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response))
-  }
+  await requestLocalAuth('/logout', { method: 'POST', body: {} })
 }
 
 export const updateProfile = async (input: UpdateProfileInput): Promise<AuthUser> => {
-  const data = await requestAuthJson('/api/v1/auth/profile', {
+  const data = await requestLocalAuth('/profile', {
     method: 'PATCH',
     body: { name: input.name },
   })
@@ -183,23 +212,44 @@ export const updateProfile = async (input: UpdateProfileInput): Promise<AuthUser
 }
 
 export const bindEmail = async (email: string, code: string): Promise<AuthUser> => {
-  const data = await requestAuthJson('/api/v1/auth/bind-email', {
+  const updated = await changeEmail(email, code)
+  return updated
+}
+
+export const sendChangeEmailOtp = async (newEmail: string): Promise<void> => {
+  await requestBetterAuth('/email-otp/request-email-change', {
     method: 'POST',
-    body: { email, code },
+    body: { newEmail: newEmail.trim().toLowerCase() },
   })
-  return normalizeUser(data)
+}
+
+export const changeEmail = async (newEmail: string, code: string): Promise<AuthUser> => {
+  await requestBetterAuth('/email-otp/change-email', {
+    method: 'POST',
+    body: { newEmail: newEmail.trim().toLowerCase(), otp: code.trim() },
+  })
+  const user = await fetchCurrentUser()
+  if (!user) {
+    throw new Error('邮箱已更新，请刷新页面后重试。')
+  }
+  return user
 }
 
 export const bindPhone = async (phoneNumber: string, code: string): Promise<AuthUser> => {
-  const data = await requestAuthJson('/api/v1/auth/bind-phone', {
+  const data = await requestBetterAuth('/phone-number/verify', {
     method: 'POST',
-    body: { phoneNumber, code },
+    body: {
+      phoneNumber: phoneNumber.trim(),
+      code: code.trim(),
+      updatePhoneNumber: true,
+    },
   })
-  return normalizeUser(data)
+  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  return normalizeUser(record.user)
 }
 
 export const fetchAccessTokens = async (): Promise<AccessToken[]> => {
-  const data = await requestAuthJson('/api/v1/auth/tokens')
+  const data = await requestLocalAuth('/tokens')
   const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
   const tokens = Array.isArray(record.tokens) ? record.tokens : []
   return tokens.map(normalizeAccessToken)
@@ -207,7 +257,7 @@ export const fetchAccessTokens = async (): Promise<AccessToken[]> => {
 
 export const createAccessToken = async (name?: string): Promise<AccessToken> => {
   const body = name?.trim() ? { name: name.trim() } : {}
-  const data = await requestAuthJson('/api/v1/auth/tokens', {
+  const data = await requestLocalAuth('/tokens', {
     method: 'POST',
     body,
   })
@@ -216,7 +266,49 @@ export const createAccessToken = async (name?: string): Promise<AccessToken> => 
 }
 
 export const deleteAccessToken = async (tokenId: string): Promise<void> => {
-  await requestAuthJson(`/api/v1/auth/tokens/${encodeURIComponent(tokenId)}`, {
+  await requestLocalAuth(`/tokens/${encodeURIComponent(tokenId)}`, {
     method: 'DELETE',
   })
+}
+
+export const fetchSessionToken = async (): Promise<string | null> => {
+  const response = await fetch('/api/v1/auth/session-token', {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  })
+  if (!response.ok) {
+    return null
+  }
+  try {
+    const data = (await response.json()) as { token?: unknown }
+    return typeof data.token === 'string' && data.token ? data.token : null
+  } catch {
+    return null
+  }
+}
+
+export interface AuthProviders {
+  github: boolean
+}
+
+export const fetchAuthProviders = async (): Promise<AuthProviders> => {
+  const data = await requestLocalAuth('/providers')
+  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  return { github: record.github === true }
+}
+
+export const signInWithGithub = async (callbackURL: string): Promise<void> => {
+  const data = await requestBetterAuth('/sign-in/social', {
+    method: 'POST',
+    body: {
+      provider: 'github',
+      callbackURL: new URL(callbackURL, window.location.origin).toString(),
+    },
+  })
+  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  if (typeof record.url === 'string' && record.url) {
+    window.location.href = record.url
+    return
+  }
+  throw new Error('无法获取 GitHub 登录地址，请检查服务端配置。')
 }

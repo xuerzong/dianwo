@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { LuGithub } from 'react-icons/lu'
+import { GithubIcon } from '@dianwo/ui'
 import styles from './index.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
@@ -19,7 +19,7 @@ const SiteFooter: React.FC = () => {
           本地运行 · 完全离线 · 支持 macOS（Apple Silicon）与 Windows x64
         </p>
         <a href={repositoryUrl} target="_blank" rel="noreferrer" className={styles.Link}>
-          <LuGithub />
+          <GithubIcon />
           GitHub
         </a>
       </div>

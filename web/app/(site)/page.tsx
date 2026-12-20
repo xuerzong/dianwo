@@ -9,12 +9,11 @@ import {
   LuDownload,
   LuFlame,
   LuFolderOpen,
-  LuGithub,
   LuHouse,
   LuMinus,
   LuSettings,
 } from 'react-icons/lu'
-import { Button } from '@dianwo/ui'
+import { Button, GithubIcon } from '@dianwo/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import styles from './page.module.less'
 
@@ -44,7 +43,7 @@ const HomePage: React.FC = () => {
               </Button>
               <Button asChild variant="secondary" size="lg">
                 <a href={repositoryUrl} target="_blank" rel="noreferrer">
-                  <LuGithub />
+                  <GithubIcon />
                   GitHub
                 </a>
               </Button>
@@ -85,7 +84,7 @@ const HomePage: React.FC = () => {
 
                   <div className={styles.SideFooter}>
                     <div className={styles.SideItem}>
-                      <LuGithub />
+                      <GithubIcon />
                       GitHub
                     </div>
                     <div className={styles.SideItem}>

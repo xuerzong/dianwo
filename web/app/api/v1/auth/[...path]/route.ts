@@ -1,108 +1,332 @@
+import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
-import { requestEnglishH5Auth, type EnglishH5ProxyResult } from '@/lib/server/english-h5'
+import { and, eq } from 'drizzle-orm'
+import { auth } from '@/lib/auth/server'
+import db from '@/lib/server/db'
+import * as dbSchema from '@/lib/server/db/schema'
+import {
+  queryUserAccessToken,
+  queryUserAccessTokens,
+  queryUserById,
+  queryUserByUnionId,
+} from '@/lib/server/db/queries/user'
 
-const SSO_TOKEN_KEY = '__dianwo_token'
-const COOKIE_MAX_AGE = 7 * 24 * 60 * 60
-const LOGIN_PATHS = new Set(['sign-in-password', 'sign-in-email', 'sign-in-phone'])
+const MAX_USER_ACCESS_TOKENS = 100
+const TOKEN_PREFIX = 'dwa_'
 
-interface AuthRouteContext {
-  params: Promise<{
-    path: string[]
-  }>
+const jsonError = (message: string, status: number, code = 'BAD_REQUEST') => {
+  return NextResponse.json({ code, message }, { status })
 }
 
-const createCookieOptions = (maxAge = COOKIE_MAX_AGE) => {
+const generateAccessToken = () => {
+  return `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`
+}
+
+interface BetterAuthUser {
+  id: string
+  name: string
+  email: string
+  phoneNumber?: string | null
+  image?: string | null
+}
+
+const serializeUser = (user: BetterAuthUser) => {
+  const isPhonePlaceholder = user.email?.endsWith('@phone.local')
   return {
-    httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge,
+    id: user.id,
+    name: user.name || '用户',
+    email: isPhonePlaceholder ? null : (user.email ?? null),
+    phoneNumber: user.phoneNumber ?? null,
+    avatar: typeof user.image === 'string' && user.image.trim() ? user.image : null,
   }
 }
 
-const getRequestToken = (request: NextRequest): string | null => {
-  const authorization = request.headers.get('authorization')
-  if (authorization?.startsWith('Bearer ')) {
-    const token = authorization.slice('Bearer '.length).trim()
-    if (token) {
-      return token
-    }
+const serializeToken = (token: typeof dbSchema.userAccessTokens.$inferSelect) => {
+  return {
+    id: token.id,
+    name: token.name,
+    token: token.token,
+    createdAt: token.createdAt.toISOString(),
+    lastUsedAt: token.lastUsedAt ? token.lastUsedAt.toISOString() : null,
   }
-  return request.cookies.get(SSO_TOKEN_KEY)?.value?.trim() || null
 }
 
-const handleAuthProxy = async (request: NextRequest, context: AuthRouteContext) => {
-  const { path } = await context.params
-  const subPath = path.join('/')
+const getSessionForRequest = async (request: NextRequest) => {
+  return auth.api.getSession({ headers: request.headers })
+}
 
-  if (subPath === 'logout') {
-    const response = NextResponse.json({ ok: true })
-    response.cookies.set(SSO_TOKEN_KEY, '', createCookieOptions(0))
-    return response
+const readJson = async (request: NextRequest): Promise<Record<string, unknown>> => {
+  const text = await request.text()
+  if (!text) {
+    return {}
   }
-
-  const headers = new Headers()
-  headers.set('accept', request.headers.get('accept') ?? 'application/json')
-  const contentType = request.headers.get('content-type')
-  if (contentType) {
-    headers.set('content-type', contentType)
-  }
-  const token = getRequestToken(request)
-  if (token) {
-    headers.set('authorization', `Bearer ${token}`)
-  }
-
-  const method = request.method.toUpperCase()
-  const hasBody = method !== 'GET' && method !== 'HEAD'
-  const body = hasBody ? await request.text() : undefined
-
-  let upstream: EnglishH5ProxyResult
   try {
-    upstream = await requestEnglishH5Auth(subPath, request.nextUrl.search, {
-      method,
-      headers,
-      body,
-    })
+    const parsed = JSON.parse(text) as unknown
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
   } catch {
+    // Handled by caller.
+  }
+  return {}
+}
+
+const handleTokens = async (request: NextRequest) => {
+  const session = await getSessionForRequest(request)
+  if (!session) {
+    return jsonError('未登录', 401, 'UNAUTHORIZED')
+  }
+  const userId = session.user.id
+  if (request.method === 'GET') {
+    const user = await queryUserById(userId)
+    if (!user) {
+      return jsonError('用户不存在', 404, 'NOT_FOUND')
+    }
+    if (user.accessToken) {
+      const existing = await queryUserAccessToken(user.id, user.accessToken)
+      if (!existing) {
+        await db
+          .insert(dbSchema.userAccessTokens)
+          .values({
+            userId: user.id,
+            name: '默认令牌',
+            token: user.accessToken,
+          })
+          .onConflictDoNothing()
+      }
+    }
+    const tokens = await queryUserAccessTokens(user.id)
+    return NextResponse.json({ tokens: tokens.map(serializeToken) })
+  }
+
+  if (request.method === 'POST') {
+    const existingTokens = await queryUserAccessTokens(userId)
+    if (existingTokens.length >= MAX_USER_ACCESS_TOKENS) {
+      return jsonError(`每个用户最多只能创建 ${MAX_USER_ACCESS_TOKENS} 个令牌。`, 400)
+    }
+    const body = await readJson(request)
+    const rawName = typeof body.name === 'string' ? body.name.trim() : ''
+    if (rawName.length > 100) {
+      return jsonError('令牌名称最多 100 个字符', 400)
+    }
+    const token = generateAccessToken()
+    const [created] = await db
+      .insert(dbSchema.userAccessTokens)
+      .values({
+        userId,
+        name: rawName || 'Access Token',
+        token,
+      })
+      .returning()
+    if (!created) {
+      return jsonError('创建令牌失败，请稍后重试', 500, 'INTERNAL_SERVER_ERROR')
+    }
+    return NextResponse.json({ token: serializeToken(created) })
+  }
+
+  return NextResponse.json(
+    { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
+    { status: 405 }
+  )
+}
+
+const handleAccessToken = async (request: NextRequest) => {
+  const session = await getSessionForRequest(request)
+  if (!session) {
+    return jsonError('未登录', 401, 'UNAUTHORIZED')
+  }
+  const user = await queryUserById(session.user.id)
+  if (!user) {
+    return jsonError('未登录', 401, 'UNAUTHORIZED')
+  }
+  if (request.method === 'GET') {
+    const tokens = await queryUserAccessTokens(user.id)
+    return NextResponse.json({
+      userId: user.id,
+      accessToken: tokens[0]?.token ?? user.accessToken ?? null,
+    })
+  }
+  if (request.method === 'POST') {
+    const existingTokens = await queryUserAccessTokens(user.id)
+    if (existingTokens.length >= MAX_USER_ACCESS_TOKENS) {
+      return jsonError(`每个用户最多只能创建 ${MAX_USER_ACCESS_TOKENS} 个令牌。`, 400)
+    }
+    const accessToken = generateAccessToken()
+    await db
+      .update(dbSchema.users)
+      .set({ accessToken, updatedAt: new Date() })
+      .where(eq(dbSchema.users.id, user.id))
+    await db
+      .insert(dbSchema.userAccessTokens)
+      .values({
+        userId: user.id,
+        name: '默认令牌',
+        token: accessToken,
+      })
+      .onConflictDoNothing()
+    return NextResponse.json({ userId: user.id, accessToken })
+  }
+  return NextResponse.json(
+    { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
+    { status: 405 }
+  )
+}
+
+const handleVerifyAccessToken = async (request: NextRequest) => {
+  const body = await readJson(request)
+  const userId = typeof body.userId === 'string' ? body.userId.trim() : ''
+  const accessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : ''
+  if (!userId || !accessToken) {
+    return jsonError('缺少用户 ID 或 Access Token', 400)
+  }
+  const user = (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
+  if (!user) {
+    return jsonError('Access Token 无效', 401, 'UNAUTHORIZED')
+  }
+  const matchedToken = await queryUserAccessToken(user.id, accessToken)
+  const legacyMatch = Boolean(user.accessToken && user.accessToken === accessToken)
+  if (!matchedToken && !legacyMatch) {
+    return jsonError('Access Token 无效', 401, 'UNAUTHORIZED')
+  }
+  return NextResponse.json(serializeUser(user))
+}
+
+const handleProfile = async (request: NextRequest) => {
+  const session = await getSessionForRequest(request)
+  if (!session) {
+    return jsonError('未登录', 401, 'UNAUTHORIZED')
+  }
+  if (request.method !== 'PATCH') {
     return NextResponse.json(
-      {
-        code: 'BAD_GATEWAY',
-        message: '无法连接登录服务，请稍后重试。',
-      },
-      { status: 502 }
+      { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
+      { status: 405 }
     )
   }
-
-  const text = upstream.text
-  const response = new NextResponse(text, {
-    status: upstream.status,
-    headers: {
-      'content-type': upstream.contentType,
-    },
-  })
-
-  if (
-    upstream.status >= 200 &&
-    upstream.status < 300 &&
-    method === 'POST' &&
-    LOGIN_PATHS.has(subPath)
-  ) {
-    try {
-      const data = JSON.parse(text) as { token?: unknown }
-      if (typeof data.token === 'string' && data.token) {
-        response.cookies.set(SSO_TOKEN_KEY, data.token, createCookieOptions())
-      }
-    } catch {
-      // Ignore invalid JSON; the upstream response is returned as-is.
-    }
+  const body = await readJson(request)
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  if (!name || name.length > 20) {
+    return jsonError('昵称长度需在 1 到 20 个字符之间', 400)
   }
-
-  return response
+  await db
+    .update(dbSchema.users)
+    .set({ name, updatedAt: new Date() })
+    .where(eq(dbSchema.users.id, session.user.id))
+  const updated = await queryUserById(session.user.id)
+  if (!updated) {
+    return jsonError('用户不存在', 404, 'NOT_FOUND')
+  }
+  return NextResponse.json(serializeUser(updated))
 }
 
-export const GET = handleAuthProxy
-export const POST = handleAuthProxy
-export const PUT = handleAuthProxy
-export const PATCH = handleAuthProxy
-export const DELETE = handleAuthProxy
+const handleLogout = async (request: NextRequest) => {
+  const url = new URL('/api/auth/sign-out', request.url)
+  const headers = new Headers(request.headers)
+  if (!headers.get('origin')) {
+    headers.set('origin', url.origin)
+  }
+  const forwarded = new Request(url, {
+    method: 'POST',
+    headers,
+    body: '{}',
+  })
+  const response = await auth.handler(forwarded)
+  const nextResponse = new NextResponse(response.body, {
+    status: response.status,
+    headers: response.headers,
+  })
+  return nextResponse
+}
+
+const handleRequest = async (request: NextRequest) => {
+  const url = new URL(request.url)
+  const segments = url.pathname
+    .replace(/^\/api\/v1\/auth\/?/, '')
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => decodeURIComponent(segment))
+  const [first, second] = segments
+
+  if (first === 'me' && request.method === 'GET') {
+    const session = await getSessionForRequest(request)
+    if (!session) {
+      return jsonError('未登录', 401, 'UNAUTHORIZED')
+    }
+    return NextResponse.json(serializeUser(session.user as BetterAuthUser))
+  }
+
+  if (first === 'providers' && request.method === 'GET') {
+    return NextResponse.json({
+      github: Boolean(
+        process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim()
+      ),
+    })
+  }
+
+  if (first === 'session-token' && request.method === 'GET') {
+    const session = await getSessionForRequest(request)
+    if (!session) {
+      return jsonError('未登录', 401, 'UNAUTHORIZED')
+    }
+    return NextResponse.json({ token: session.session.token })
+  }
+
+  if (first === 'logout') {
+    return handleLogout(request)
+  }
+
+  if (first === 'profile') {
+    return handleProfile(request)
+  }
+
+  if (first === 'tokens') {
+    if (second) {
+      if (request.method !== 'DELETE') {
+        return NextResponse.json(
+          { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
+          { status: 405 }
+        )
+      }
+      const session = await getSessionForRequest(request)
+      if (!session) {
+        return jsonError('未登录', 401, 'UNAUTHORIZED')
+      }
+      const [deleted] = await db
+        .delete(dbSchema.userAccessTokens)
+        .where(
+          and(
+            eq(dbSchema.userAccessTokens.id, second),
+            eq(dbSchema.userAccessTokens.userId, session.user.id)
+          )
+        )
+        .returning()
+      if (!deleted) {
+        return jsonError('令牌不存在', 404, 'NOT_FOUND')
+      }
+      const user = await queryUserById(session.user.id)
+      if (user?.accessToken === deleted.token) {
+        await db
+          .update(dbSchema.users)
+          .set({ accessToken: null, updatedAt: new Date() })
+          .where(eq(dbSchema.users.id, user.id))
+      }
+      return NextResponse.json({ ok: true })
+    }
+    return handleTokens(request)
+  }
+
+  if (first === 'access-token') {
+    return handleAccessToken(request)
+  }
+
+  if (first === 'verify-access-token' && request.method === 'POST') {
+    return handleVerifyAccessToken(request)
+  }
+
+  return jsonError('接口不存在', 404, 'NOT_FOUND')
+}
+
+export const GET = handleRequest
+export const POST = handleRequest
+export const PATCH = handleRequest
+export const PUT = handleRequest
+export const DELETE = handleRequest

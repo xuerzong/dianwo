@@ -18,6 +18,7 @@ import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import { LoginDialog } from '@/components/LoginDialog'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
+import { usePagination } from '@/hooks/usePagination'
 import styles from './index.module.less'
 
 const CONTENT_KINDS: CommunityContentKind[] = ['word', 'phrase', 'sentence']
@@ -55,7 +56,6 @@ interface ResourceCollectionViewProps {
   contents: CommunityContent[]
   query: string
   kinds: CommunityContentKind[]
-  pageNo: number
   pageSize: number
   total: number
 }
@@ -68,11 +68,12 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   contents,
   query,
   kinds,
-  pageNo,
   pageSize,
   total,
 }) => {
   const { queryParams } = useRouterStuff()
+  const { pagination, setPagination } = usePagination(pageSize)
+  const pageNo = pagination.pageIndex
   const [searchInput, setSearchInput] = useState(query)
   const [detailContent, setDetailContent] = useState<CommunityContent | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -122,10 +123,10 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     }
     const timer = window.setTimeout(() => {
       if (trimmed) {
-        queryParams({ set: { q: trimmed, pageNo: '1' } })
+        queryParams({ set: { q: trimmed }, del: ['page', 'pageNo'] })
         return
       }
-      queryParams({ del: ['q', 'pageNo'] })
+      queryParams({ del: ['q', 'page', 'pageNo'] })
     }, 300)
     return () => {
       window.clearTimeout(timer)
@@ -138,21 +139,26 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     const next = checked ? [...kinds, kind] : kinds.filter((item) => item !== kind)
     const ordered = CONTENT_KINDS.filter((item) => next.includes(item))
     if (ordered.length === 0) {
-      queryParams({ del: ['kinds', 'pageNo'] })
+      queryParams({ del: ['kinds', 'page', 'pageNo'] })
       return
     }
-    queryParams({ set: { kinds: ordered.join(','), pageNo: '1' } })
+    queryParams({ set: { kinds: ordered.join(',') }, del: ['page', 'pageNo'] })
   }
 
   const selectAllKinds = () => {
-    queryParams({ del: ['kinds', 'pageNo'] })
+    queryParams({ del: ['kinds', 'page', 'pageNo'] })
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const totalPages = Math.max(1, Math.ceil(total / pagination.pageSize))
   const goToPage = (nextPage: number) => {
-    queryParams({
-      set: { pageNo: String(nextPage), pageSize: String(pageSize) },
-      scroll: true,
+    setPagination((previous) => {
+      if (previous.pageIndex === nextPage) {
+        return previous
+      }
+      return {
+        ...previous,
+        pageIndex: nextPage,
+      }
     })
   }
 

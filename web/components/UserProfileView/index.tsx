@@ -9,19 +9,16 @@ import { FolderPlus } from 'lucide-react'
 import type { CommunityCollection } from '@/services/community'
 import { CollectionCreateDialog } from '@/components/CollectionCreateDialog'
 import { UserAvatar } from '@/components/UserAvatar'
+import { usePagination } from '@/hooks/usePagination'
 import styles from './index.module.less'
 
-const DEFAULT_PAGE_SIZE = 12
-
 interface UserProfileViewProps {
-  userId: string
   userName: string
   avatarSeed: string
   userAvatar: string | null
   joinedAt: string
   isOwner: boolean
   collections: CommunityCollection[]
-  pageNo: number
   pageSize: number
   total: number
 }
@@ -46,31 +43,29 @@ const formatCount = (value: number): string => {
 }
 
 export const UserProfileView: React.FC<UserProfileViewProps> = ({
-  userId,
   userName,
   avatarSeed,
   userAvatar,
   joinedAt,
   isOwner,
   collections,
-  pageNo,
   pageSize,
   total,
 }) => {
   const [createOpen, setCreateOpen] = useState(false)
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
-
-  const buildPageHref = (nextPage: number): string => {
-    const params = new URLSearchParams()
-    if (nextPage > 1) {
-      params.set('pageNo', String(nextPage))
-    }
-    if (pageSize !== DEFAULT_PAGE_SIZE) {
-      params.set('pageSize', String(pageSize))
-    }
-    const query = params.toString()
-    const base = `/users/${encodeURIComponent(userId)}`
-    return query ? `${base}?${query}` : base
+  const { pagination, setPagination } = usePagination(pageSize)
+  const pageNo = pagination.pageIndex
+  const totalPages = Math.max(1, Math.ceil(total / pagination.pageSize))
+  const goToPage = (nextPage: number) => {
+    setPagination((previous) => {
+      if (previous.pageIndex === nextPage) {
+        return previous
+      }
+      return {
+        ...previous,
+        pageIndex: nextPage,
+      }
+    })
   }
 
   return (
@@ -163,35 +158,29 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
 
           {total > 0 && (
             <div className={styles.Pagination}>
-              {pageNo <= 1 ? (
-                <Button type="button" variant="secondary" size="sm" disabled>
-                  <LuArrowLeft className={styles.PageIcon} />
-                  上一页
-                </Button>
-              ) : (
-                <Button asChild variant="secondary" size="sm">
-                  <Link href={buildPageHref(pageNo - 1)}>
-                    <LuArrowLeft className={styles.PageIcon} />
-                    上一页
-                  </Link>
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={pageNo <= 1}
+                onClick={() => goToPage(pageNo - 1)}
+              >
+                <LuArrowLeft className={styles.PageIcon} />
+                上一页
+              </Button>
               <span className={styles.PageInfo}>
                 第 {pageNo} / {totalPages} 页 · 共 {total} 条
               </span>
-              {pageNo >= totalPages ? (
-                <Button type="button" variant="secondary" size="sm" disabled>
-                  下一页
-                  <LuArrowRight className={styles.PageIcon} />
-                </Button>
-              ) : (
-                <Button asChild variant="secondary" size="sm">
-                  <Link href={buildPageHref(pageNo + 1)}>
-                    下一页
-                    <LuArrowRight className={styles.PageIcon} />
-                  </Link>
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={pageNo >= totalPages}
+                onClick={() => goToPage(pageNo + 1)}
+              >
+                下一页
+                <LuArrowRight className={styles.PageIcon} />
+              </Button>
             </div>
           )}
         </section>

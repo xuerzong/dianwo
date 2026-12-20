@@ -36,6 +36,7 @@
 .Left {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: 1.5rem;
   min-width: 0;
 }
@@ -49,7 +50,14 @@
 .Actions {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 0.25rem;
+}
+
+.SearchFallback {
+  flex: 0 1 18rem;
+  width: min(100%, 18rem);
+  height: 2.25rem;
 }
 
 .NavLink {
@@ -123,6 +131,12 @@
 
   .Actions {
     gap: 0.125rem;
+  }
+
+  .SearchFallback {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 
   .NavLink {

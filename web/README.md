@@ -23,12 +23,17 @@ npm run web:start
 
 桌面端同步接口位于 `app/api/v1`，由 Next.js 服务端路由提供，需要配置以下环境变量：
 
-- `DATABASE_URL`：PostgreSQL 连接地址（桌面端业务数据；`users.union_id` 保存 `english-h5` 用户 ID）
-- `ENGLISH_H5_API_BASE_URL`：`english-h5` 认证与用户服务地址（本地为 `http://localhost:9899`）
+- `DATABASE_URL`：PostgreSQL 连接地址（桌面端业务与用户认证数据）
+- `BETTER_AUTH_URL`：Better Auth 服务地址（本地为 `http://localhost:9898`）
+- `BETTER_AUTH_SECRET`：Better Auth 加密密钥
+- `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
+- `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
+- `THIRD_API_BASE_URL`：第三方服务地址，仅用于发送和校验手机验证码
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置
 - `DEEPSEEK_API_KEY`：大模型接口密钥
 - `CHUNKER_BASE_URL`：分词服务地址
 
-登录认证统一由 `english-h5` 的 `/api/v1/auth/*` 接口提供，本服务通过 `/api/v1/auth/*` 代理转发；本地数据库只通过 `users.union_id` 关联 `english-h5` 的用户 ID。
+用户认证由本服务使用 Better Auth 提供，支持 GitHub 登录、邮箱/手机号验证码登录、账号密码登录；仅手机验证码发送与校验调用第三方服务接口。
 
 ## 内容
 

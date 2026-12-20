@@ -3,7 +3,6 @@ import type React from 'react'
 import { notFound } from 'next/navigation'
 import { UserProfileView } from '@/components/UserProfileView'
 import { getCurrentSession } from '@/lib/auth/session'
-import { fetchEnglishH5User } from '@/lib/server/english-h5'
 import { queryUserById, queryUserByUnionId } from '@/lib/server/db/queries/user'
 import { queryUserOwnedCollections } from '@/lib/server/db/queries/app'
 import { parseResourcePagination } from '@/lib/server/resource-query'
@@ -20,6 +19,7 @@ interface UserPageProps {
     id: string
   }>
   searchParams: Promise<{
+    page?: string | string[]
     pageNo?: string | string[]
     pageSize?: string | string[]
   }>
@@ -52,32 +52,27 @@ const UserPage: React.FC<UserPageProps> = async ({ params, searchParams }) => {
 
   const session = await getCurrentSession()
   const isOwner = session?.id === localUser.id
-  const { pageNo, pageSize, offset } = parseResourcePagination(queryParams)
-  const [profile, result] = await Promise.all([
-    fetchEnglishH5User(localUser.unionId ?? localUser.id),
-    queryUserOwnedCollections(
-      localUser.id,
-      {
-        limit: pageSize,
-        offset,
-      },
-      isOwner
-    ),
-  ])
+  const { pageSize, offset } = parseResourcePagination(queryParams)
+  const result = await queryUserOwnedCollections(
+    localUser.id,
+    {
+      limit: pageSize,
+      offset,
+    },
+    isOwner
+  )
 
-  const displayName = profile?.name || localUser.name || `用户${localUser.id.slice(-4)}`
-  const joinedAt = profile?.createdAt ? formatDate(profile.createdAt) : ''
+  const displayName = localUser.name || `用户${localUser.id.slice(-4)}`
+  const joinedAt = formatDate(localUser.createdAt.toISOString())
 
   return (
     <UserProfileView
-      userId={id}
       userName={displayName}
-      avatarSeed={profile?.id ?? localUser.unionId ?? localUser.id}
-      userAvatar={profile?.avatar ?? null}
+      avatarSeed={localUser.id}
+      userAvatar={localUser.image ?? null}
       joinedAt={joinedAt}
       isOwner={isOwner}
       collections={result.items}
-      pageNo={pageNo}
       pageSize={pageSize}
       total={result.total}
     />

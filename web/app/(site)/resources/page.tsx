@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic'
 interface ResourcesPageProps {
   searchParams: Promise<{
     q?: string | string[]
+    page?: string | string[]
     pageNo?: string | string[]
     pageSize?: string | string[]
   }>
@@ -15,7 +16,7 @@ interface ResourcesPageProps {
 const resourcesPage = async ({ searchParams }: ResourcesPageProps) => {
   const params = await searchParams
   const query = parseResourceQuery(params.q) ?? ''
-  const { pageNo, pageSize, offset } = parseResourcePagination(params)
+  const { pageSize, offset } = parseResourcePagination(params)
   const result = await queryCommunityCollections(null, {
     query: query || undefined,
     limit: pageSize,
@@ -26,7 +27,6 @@ const resourcesPage = async ({ searchParams }: ResourcesPageProps) => {
     <ResourceCollectionsView
       collections={result.items}
       query={query}
-      pageNo={pageNo}
       pageSize={pageSize}
       total={result.total}
     />

@@ -18,9 +18,9 @@ import {
   toast,
 } from '@dianwo/ui'
 import {
-  bindEmail,
   bindPhone,
-  sendEmailOtp,
+  changeEmail,
+  sendChangeEmailOtp,
   sendPhoneOtp,
   signOut,
   updateProfile,
@@ -130,7 +130,7 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
   })
 
   const sendEmailMutation = useMutation({
-    mutationFn: sendEmailOtp,
+    mutationFn: sendChangeEmailOtp,
     onSuccess: () => {
       setEmailCountdown(SEND_CODE_INTERVAL)
       toast.success('验证码已发送，请注意查收')
@@ -142,7 +142,7 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
 
   const bindEmailMutation = useMutation({
     mutationFn: (input: { email: string; code: string }) => {
-      return bindEmail(input.email, input.code)
+      return changeEmail(input.email, input.code)
     },
     onSuccess: (updated) => {
       onUserChange(updated)

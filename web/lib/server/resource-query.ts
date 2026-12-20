@@ -1,8 +1,9 @@
 import type { CommunityContent, CommunityContentKind } from '@/services/community'
 import type { AppContentResource } from '@/lib/server/schema/app'
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@/lib/constant/pagination'
 
-export const DEFAULT_RESOURCE_PAGE_SIZE = 12
-export const MAX_RESOURCE_PAGE_SIZE = 100
+export const DEFAULT_RESOURCE_PAGE_SIZE = DEFAULT_PAGE_SIZE
+export const MAX_RESOURCE_PAGE_SIZE = MAX_PAGE_SIZE
 
 export const RESOURCE_CONTENT_KINDS: CommunityContentKind[] = ['word', 'phrase', 'sentence']
 
@@ -27,8 +28,12 @@ const parsePositiveInt = (value: QueryValue, fallback: number): number => {
   return parsed
 }
 
-export const parseResourcePagination = (params: { pageNo?: QueryValue; pageSize?: QueryValue }) => {
-  const pageNo = parsePositiveInt(params.pageNo, 1)
+export const parseResourcePagination = (params: {
+  page?: QueryValue
+  pageNo?: QueryValue
+  pageSize?: QueryValue
+}) => {
+  const pageNo = parsePositiveInt(params.page ?? params.pageNo, 1)
   const rawPageSize = parsePositiveInt(params.pageSize, DEFAULT_RESOURCE_PAGE_SIZE)
   const pageSize = Math.min(rawPageSize, MAX_RESOURCE_PAGE_SIZE)
   return {

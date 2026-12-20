@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -17,6 +17,7 @@ import {
 } from '@dianwo/ui'
 import { fetchCurrentUser, signOut } from '@/services/auth'
 import { LoginDialog } from '@/components/LoginDialog'
+import { SiteHeaderSearch } from '@/components/SiteHeaderSearch'
 import { UserAvatar } from '@/components/UserAvatar'
 import ThemeToggle from '@/components/ThemeToggle'
 import styles from './index.module.less'
@@ -84,6 +85,9 @@ const SiteHeader: React.FC = () => {
               )
             })}
           </div>
+          <Suspense fallback={<div className={styles.SearchFallback} />}>
+            <SiteHeaderSearch />
+          </Suspense>
         </div>
         <div className={styles.Actions}>
           {user ? (

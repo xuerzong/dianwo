@@ -7,12 +7,12 @@ import { Button, FolderIcon } from '@dianwo/ui'
 import { LuArrowLeft, LuArrowRight, LuChevronRight, LuSearch } from 'react-icons/lu'
 import type { CommunityCollection } from '@/services/community'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
+import { usePagination } from '@/hooks/usePagination'
 import styles from './index.module.less'
 
 interface ResourceCollectionsViewProps {
   collections: CommunityCollection[]
   query: string
-  pageNo: number
   pageSize: number
   total: number
 }
@@ -39,11 +39,12 @@ const formatCount = (value: number): string => {
 export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = ({
   collections,
   query,
-  pageNo,
   pageSize,
   total,
 }) => {
   const { queryParams } = useRouterStuff()
+  const { pagination, setPagination } = usePagination(pageSize)
+  const pageNo = pagination.pageIndex
   const [searchInput, setSearchInput] = useState(query)
 
   useEffect(() => {
@@ -57,21 +58,26 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
     }
     const timer = window.setTimeout(() => {
       if (trimmed) {
-        queryParams({ set: { q: trimmed, pageNo: '1' } })
+        queryParams({ set: { q: trimmed }, del: ['page', 'pageNo'] })
         return
       }
-      queryParams({ del: ['q', 'pageNo'] })
+      queryParams({ del: ['q', 'page', 'pageNo'] })
     }, 300)
     return () => {
       window.clearTimeout(timer)
     }
   }, [query, queryParams, searchInput])
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const totalPages = Math.max(1, Math.ceil(total / pagination.pageSize))
   const goToPage = (nextPage: number) => {
-    queryParams({
-      set: { pageNo: String(nextPage), pageSize: String(pageSize) },
-      scroll: true,
+    setPagination((previous) => {
+      if (previous.pageIndex === nextPage) {
+        return previous
+      }
+      return {
+        ...previous,
+        pageIndex: nextPage,
+      }
     })
   }
 
@@ -122,7 +128,6 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
                   <div className={styles.CollectionInfo}>
                     <div className={styles.CollectionTitleRow}>
                       <h2 className={styles.CollectionName}>{collection.name}</h2>
-                      <span className={styles.Badge}>公开</span>
                     </div>
                     <div className={styles.CollectionMetaRow}>
                       <span>{formatCount(collection.word_count)} 个单词/短语</span>

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import db from '../index'
 import * as dbSchema from '../schema'
 
@@ -61,4 +61,23 @@ export const queryUserByInviteCode = async (inviteCode: string) => {
     .where(eq(dbSchema.users.inviteCode, normalized))
     .limit(1)
   return user ?? null
+}
+
+export const queryUserAccessTokens = async (userId: string) => {
+  return db
+    .select()
+    .from(dbSchema.userAccessTokens)
+    .where(eq(dbSchema.userAccessTokens.userId, userId))
+    .orderBy(desc(dbSchema.userAccessTokens.createdAt))
+}
+
+export const queryUserAccessToken = async (userId: string, token: string) => {
+  const [row] = await db
+    .select()
+    .from(dbSchema.userAccessTokens)
+    .where(
+      sql`${dbSchema.userAccessTokens.userId} = ${userId} and ${dbSchema.userAccessTokens.token} = ${token}`
+    )
+    .limit(1)
+  return row ?? null
 }

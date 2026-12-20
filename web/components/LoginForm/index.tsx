@@ -3,13 +3,16 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
-import { Button, Field, Input, PasswordInput, toast } from '@dianwo/ui'
+import { Button, Field, GithubIcon, Input, PasswordInput, toast } from '@dianwo/ui'
 import {
+  fetchAuthProviders,
+  fetchSessionToken,
   sendEmailOtp,
   sendPhoneOtp,
   signInWithEmailOtp,
+  signInWithGithub,
   signInWithPassword,
   signInWithPhoneOtp,
   type PasswordSignInResult,
@@ -48,6 +51,18 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [countdown, setCountdown] = useState(0)
   const [desktopToken, setDesktopToken] = useState<string | null>(null)
 
+  const providersQuery = useQuery({
+    queryKey: ['auth', 'providers'],
+    queryFn: fetchAuthProviders,
+  })
+  const githubEnabled = providersQuery.data?.github === true
+
+  const sessionTokenQuery = useQuery({
+    queryKey: ['auth', 'session-token'],
+    queryFn: fetchSessionToken,
+    enabled: desktop,
+  })
+
   const passwordMutation = useMutation({
     mutationFn: (input: { account: string; password: string }) => {
       return signInWithPassword(input.account, input.password)
@@ -72,6 +87,19 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     },
   })
 
+  const githubMutation = useMutation({
+    mutationFn: () => signInWithGithub(desktop ? '/login?desktop=1' : '/'),
+    onError: (nextError) => {
+      toast.error(nextError instanceof Error ? nextError.message : 'GitHub 登录失败，请稍后重试。')
+    },
+  })
+
+  useEffect(() => {
+    if (sessionTokenQuery.data) {
+      setDesktopToken(sessionTokenQuery.data)
+    }
+  }, [sessionTokenQuery.data])
+
   useEffect(() => {
     if (!desktopToken) {
       return
@@ -95,6 +123,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       window.clearTimeout(timer)
     }
   }, [countdown])
+
+  const handleGithubLogin = () => {
+    if (githubMutation.isPending) {
+      return
+    }
+    githubMutation.mutate()
+  }
 
   const handleLoginSuccess = (data: PasswordSignInResult) => {
     if (desktop) {
@@ -287,29 +322,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       )}
       {desktop && <p className={styles.DesktopHint}>登录完成后会自动返回桌面客户端。</p>}
 
-      <div className={styles.ModeTabs} role="tablist" aria-label="登录方式">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'otp'}
-          className={styles.ModeTab}
-          data-active={mode === 'otp' ? 'true' : undefined}
-          onClick={() => switchMode('otp')}
-        >
-          验证码登录
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'password'}
-          className={styles.ModeTab}
-          data-active={mode === 'password' ? 'true' : undefined}
-          onClick={() => switchMode('password')}
-        >
-          密码登录
-        </button>
-      </div>
-
       <form className={styles.Form} onSubmit={(event) => handleSubmit(event)}>
         {mode === 'otp' ? (
           <>
@@ -413,6 +425,34 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           {isSubmitting ? '登录中…' : '登录'}
         </Button>
       </form>
+
+      <div className={styles.Divider}>
+        <span>或</span>
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        block
+        className={styles.GithubButton}
+        loading={githubMutation.isPending}
+        disabled={!githubEnabled}
+        title={githubEnabled ? undefined : '请先配置 GITHUB_CLIENT_ID 和 GITHUB_CLIENT_SECRET'}
+        onClick={() => handleGithubLogin()}
+      >
+        <GithubIcon className={styles.GithubIcon} />
+        使用 GitHub 登录
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        block
+        className={styles.ModeSwitch}
+        onClick={() => switchMode(mode === 'otp' ? 'password' : 'otp')}
+      >
+        {mode === 'otp' ? '使用密码登录' : '使用验证码登录'}
+      </Button>
     </>
   )
 }
