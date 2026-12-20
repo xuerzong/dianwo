@@ -27,7 +27,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 
 ### 传递凭证
 
-推荐通过请求头传递：
+普通用户凭证推荐通过请求头传递：
 
 ```json
 {
@@ -49,19 +49,27 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 - `x-user-id: <userId>` + `Authorization: Bearer <accessToken>`
 - 查询参数：`?userId=<userId>&accessToken=<accessToken>`
 
-> 不要把 `accessToken` 写入公开代码仓库或分享给他人。
+### 公共内容超级令牌
+
+服务端配置 `SUPER_TOKEN` 后，可以直接使用超级令牌调用 MCP，创建公共集合和公共内容，无需提供 `userId` 和 `accessToken`：
+
+- `Authorization: Bearer <SUPER_TOKEN>`
+- 或 `x-api-key: <SUPER_TOKEN>`
+
+> 不要把 `accessToken` 或 `SUPER_TOKEN` 写入公开代码仓库或分享给他人。
 
 ## 2. 可用工具
 
-| 工具 | 作用 |
-| --- | --- |
-| `list_collections` | 列出当前账号可访问的集合（合集/单词本/句库） |
-| `list_contents` | 查询当前账号已有内容，可按 `kind`、`query`、`collection_id`、`limit` 过滤 |
-| `create_word` | 创建单词：按词性拆分释义，每个词性下挂短语，每个短语下挂例句 |
-| `create_phrase` | 创建短语，支持释义和例句 |
-| `create_sentence` | 创建句子，支持翻译、分块 `chunks` 与练习单元 `units` |
+| 工具                | 作用                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `list_collections`  | 列出内容集合；普通凭证返回当前账号可访问的集合，`SUPER_TOKEN` 返回公共集合               |
+| `list_contents`     | 查询内容；普通凭证查询当前账号内容，`SUPER_TOKEN` 查询公共内容                           |
+| `create_collection` | 创建公共集合（仅 `SUPER_TOKEN` 可用）                                                    |
+| `create_word`       | 创建单词：按词性拆分释义，每个词性下挂短语，每个短语下挂例句；`SUPER_TOKEN` 创建公共单词 |
+| `create_phrase`     | 创建短语，支持释义和例句；`SUPER_TOKEN` 创建公共短语                                     |
+| `create_sentence`   | 创建句子，支持翻译、分块 `chunks` 与练习单元 `units`；`SUPER_TOKEN` 创建公共句子         |
 
-注意：目前 MCP 没有创建合集的工具。请先让用户在应用中创建合集，再通过 `list_collections` 获取集合 ID 或名称。
+普通用户使用 MCP 时若没有合集，可在应用中创建合集，再通过 `list_collections` 获取集合 ID 或名称；使用 `SUPER_TOKEN` 时可直接调用 `create_collection` 创建公共合集。
 
 ## 3. 标准工作流程
 
@@ -70,6 +78,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 1. 调用 `list_collections`，确认目标合集是否存在，获取 `id` 与 `name`。
 2. 调用 `list_contents`，按 `kind` / `query` / `collection_id` 检查是否已存在相同内容，避免重复创建。
 3. 根据内容粒度选择工具：
+   - 公共集合 → `create_collection`（需要 `SUPER_TOKEN`）
    - 单个单词 → `create_word`
    - 固定搭配、习语、动词短语 → `create_phrase`
    - 完整句子 → `create_sentence`
@@ -79,7 +88,8 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 ### 合集参数
 
 - 优先使用 `collection_ids`（从 `list_collections` 获取的 `id`）。
-- 也可以用 `collection_names`，但必须是当前用户拥有（`role=owner`）的合集名称。
+- 普通用户使用 `collection_names` 时，必须是当前用户拥有（`role=owner`）的合集名称。
+- `SUPER_TOKEN` 创建公共内容时只能关联公共集合，`collection_ids` 和 `collection_names` 都按公共集合解析。
 - 除非用户明确要求不归类，否则创建内容时都应指定合集。
 
 ## 4. 数据质量要求（重要）
@@ -97,39 +107,39 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 
 ### `create_word` 字段要求
 
-| 字段 | 要求 |
-| --- | --- |
-| `text` | 英文单词，最长 100 字符 |
-| `phonetic` | 标准 IPA 音标，必须使用斜杠包裹，例如 `/ˈpeɪ.ʃənt/` |
-| `senses` | 必填，按词性拆分的释义数组，至少 1 项。每项结构：`{ "upos": "noun", "translation": "该词性的中文释义", "phrases": [ ... ] }` |
-| `senses[].upos` | 单个词性，例如 `noun`、`verb`、`adjective`、`adverb` |
-| `senses[].translation` | 该词性单独对应的准确中文释义，不要把多个词性混在一个 translation 中 |
-| `senses[].phrases` | 该词性对应的短语列表。每个短语结构：`{ "phrase": "短语", "translation": "短语中文翻译", "examples": [{ "sentence": "英文例句", "translation": "例句中文" }] }` |
-| `language` | 默认 `en` |
-| `inflections` | 完整常用词形变化，每项包含 `label`（如 复数、第三人称单数、过去式、过去分词、现在分词、比较级、最高级）和 `form`；不可数或无明显变化时可为空数组 |
-| `collection_ids` / `collection_names` | 指定归属合集 |
-| `auto_fill` | 默认 `false`；设为 `true` 时服务端会用内置大模型补全缺失的音标与词形变化，不会自动补全 `senses` |
+| 字段                                  | 要求                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`                                | 英文单词，最长 100 字符                                                                                                                                        |
+| `phonetic`                            | 标准 IPA 音标，必须使用斜杠包裹，例如 `/ˈpeɪ.ʃənt/`                                                                                                            |
+| `senses`                              | 必填，按词性拆分的释义数组，至少 1 项。每项结构：`{ "upos": "noun", "translation": "该词性的中文释义", "phrases": [ ... ] }`                                   |
+| `senses[].upos`                       | 单个词性，例如 `noun`、`verb`、`adjective`、`adverb`                                                                                                           |
+| `senses[].translation`                | 该词性单独对应的准确中文释义，不要把多个词性混在一个 translation 中                                                                                            |
+| `senses[].phrases`                    | 该词性对应的短语列表。每个短语结构：`{ "phrase": "短语", "translation": "短语中文翻译", "examples": [{ "sentence": "英文例句", "translation": "例句中文" }] }` |
+| `language`                            | 默认 `en`                                                                                                                                                      |
+| `inflections`                         | 完整常用词形变化，每项包含 `label`（如 复数、第三人称单数、过去式、过去分词、现在分词、比较级、最高级）和 `form`；不可数或无明显变化时可为空数组               |
+| `collection_ids` / `collection_names` | 指定归属合集                                                                                                                                                   |
+| `auto_fill`                           | 默认 `false`；设为 `true` 时服务端会用内置大模型补全缺失的音标与词形变化，不会自动补全 `senses`                                                                |
 
 ### `create_phrase` 字段要求
 
-| 字段 | 要求 |
-| --- | --- |
-| `text` | 英文短语/习语/动词短语，最长 100 字符 |
-| `translation` | 实际含义，必要时补充语域或使用场景 |
-| `examples` | 建议 2～4 条例句，覆盖不同语境，每项包含 `sentence` 和 `translation` |
-| `collection_ids` / `collection_names` | 指定归属合集 |
-| `auto_fill` | 默认 `false`；设为 `true` 可调用内置大模型补全缺失释义和最多 5 条例句，但仍需核对 |
+| 字段                                  | 要求                                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| `text`                                | 英文短语/习语/动词短语，最长 100 字符                                             |
+| `translation`                         | 实际含义，必要时补充语域或使用场景                                                |
+| `examples`                            | 建议 2～4 条例句，覆盖不同语境，每项包含 `sentence` 和 `translation`              |
+| `collection_ids` / `collection_names` | 指定归属合集                                                                      |
+| `auto_fill`                           | 默认 `false`；设为 `true` 可调用内置大模型补全缺失释义和最多 5 条例句，但仍需核对 |
 
 ### `create_sentence` 字段要求
 
-| 字段 | 要求 |
-| --- | --- |
-| `text` | 英文句子，最长 500 字符 |
-| `translation` | 自然、完整的整句中文翻译 |
-| `chunks` | 有意义的分块数组；推荐传对象数组，每项包含 `index`、`text`、`translation`、`role`、`role_label`、`start_char`、`end_char` |
-| `units` | 练习单元数组；每项包含 `index`、`text`、`kind`（`chunk` / `cumulative` / `full`）、`sentence_index`、`chunk_indexes` |
-| `collection_ids` / `collection_names` | 指定归属合集 |
-| `auto_fill` | 默认 `false`；设为 `true` 时，缺失的 `chunks`/`units` 会通过分词服务生成，并用内置大模型补全整句翻译和缺失的分块翻译 |
+| 字段                                  | 要求                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `text`                                | 英文句子，最长 500 字符                                                                                                   |
+| `translation`                         | 自然、完整的整句中文翻译                                                                                                  |
+| `chunks`                              | 有意义的分块数组；推荐传对象数组，每项包含 `index`、`text`、`translation`、`role`、`role_label`、`start_char`、`end_char` |
+| `units`                               | 练习单元数组；每项包含 `index`、`text`、`kind`（`chunk` / `cumulative` / `full`）、`sentence_index`、`chunk_indexes`      |
+| `collection_ids` / `collection_names` | 指定归属合集                                                                                                              |
+| `auto_fill`                           | 默认 `false`；设为 `true` 时，缺失的 `chunks`/`units` 会通过分词服务生成，并用内置大模型补全整句翻译和缺失的分块翻译      |
 
 句子分块注意事项：
 
@@ -350,6 +360,29 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 ```
 
 ## 6. 直接通过 MCP JSON-RPC 调用
+
+### 使用超级令牌创建公共集合
+
+```bash
+curl -s https://app.dianwo.cc/api/v1/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'Authorization: Bearer <SUPER_TOKEN>' \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "create_collection",
+      "arguments": {
+        "name": "公共英语词汇",
+        "color": "#3d8bff"
+      }
+    }
+  }'
+```
+
+使用 `SUPER_TOKEN` 调用 `create_word`、`create_phrase`、`create_sentence` 时，创建的内容为公共内容，归属集合也必须是公共集合。
 
 ### 列出工具
 

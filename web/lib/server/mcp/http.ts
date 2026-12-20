@@ -51,7 +51,7 @@ export const handleMcpPost = async (
     )
   }
 
-  const server = createMcpServer({ userId: auth.userId, runtime })
+  const server = createMcpServer({ auth, runtime })
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -61,7 +61,10 @@ export const handleMcpPost = async (
     await server.connect(transport)
     return await transport.handleRequest(request)
   } catch (error) {
-    logger.error({ err: error, userId: auth.userId }, 'mcp request failed')
+    logger.error(
+      { err: error, authKind: auth.kind, userId: auth.kind === 'user' ? auth.userId : undefined },
+      'mcp request failed'
+    )
     return sendJsonRpcError(500, -32603, '服务器内部错误')
   } finally {
     await transport.close().catch(() => undefined)

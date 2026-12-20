@@ -6,9 +6,10 @@ import {
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js'
 import { createToolRuntime, runToolSafely, toolInputJsonSchema, type McpToolRuntime } from './tools'
+import type { McpAuthContext } from './auth'
 
 export interface CreateMcpServerOptions {
-  userId: string
+  auth: McpAuthContext
   runtime?: McpToolRuntime
 }
 
@@ -27,7 +28,7 @@ const toErrorResult = (code: string, message: string): CallToolResult => ({
 })
 
 export const createMcpServer = ({
-  userId,
+  auth,
   runtime = createToolRuntime(),
 }: CreateMcpServerOptions) => {
   const server = new Server(
@@ -40,7 +41,7 @@ export const createMcpServer = ({
         tools: {},
       },
       instructions:
-        '本服务用于在英语学习应用中创建单词、短语和句子内容。建议先调用 list_collections 获取集合，再使用 create_word / create_phrase / create_sentence 创建内容。',
+        '本服务用于在英语学习应用中创建单词、短语和句子内容。建议先调用 list_collections 获取集合，再使用 create_collection / create_word / create_phrase / create_sentence 创建内容。使用 SUPER_TOKEN 时创建公共集合和公共内容，无需提供用户 ID 和 Access Token。',
     }
   )
 
@@ -55,7 +56,7 @@ export const createMcpServer = ({
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params
-    const outcome = await runToolSafely(runtime, userId, name, args)
+    const outcome = await runToolSafely(runtime, auth, name, args)
     if (outcome.isError) {
       return toErrorResult(outcome.error.code, outcome.error.message)
     }

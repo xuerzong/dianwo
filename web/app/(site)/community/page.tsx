@@ -3,15 +3,8 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button } from '@dianwo/ui'
-import {
-  LuArrowLeft,
-  LuArrowRight,
-  LuBookOpen,
-  LuFileText,
-  LuFolderOpen,
-  LuSearch,
-} from 'react-icons/lu'
+import { Button, Checkbox, FolderIcon } from '@dianwo/ui'
+import { LuArrowLeft, LuArrowRight, LuBookOpen, LuFileText, LuSearch } from 'react-icons/lu'
 import {
   fetchCommunityCollections,
   fetchCommunityContents,
@@ -19,19 +12,12 @@ import {
   type CommunityContent,
   type CommunityContentKind,
 } from '@/services/community'
+import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import styles from './page.module.less'
 
 const pageSize = 12
 
-type CommunityTab = 'collections' | 'contents'
-type KindFilter = 'all' | CommunityContentKind
-
-const KIND_OPTIONS: { value: KindFilter; label: string }[] = [
-  { value: 'all', label: '全部' },
-  { value: 'word', label: '单词' },
-  { value: 'phrase', label: '短语' },
-  { value: 'sentence', label: '句子' },
-]
+const CONTENT_KINDS: CommunityContentKind[] = ['word', 'phrase', 'sentence']
 
 const KIND_LABELS: Record<CommunityContentKind, string> = {
   word: '单词',
@@ -59,11 +45,13 @@ const formatCount = (value: number): string => {
 }
 
 const CommunityPage: React.FC = () => {
-  const [tab, setTab] = useState<CommunityTab>('collections')
+  const [selectedCollection, setSelectedCollection] = useState<CommunityCollection | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<KindFilter>('all')
+  const [selectedKinds, setSelectedKinds] = useState<CommunityContentKind[]>([])
   const [offset, setOffset] = useState(0)
+  const [detailContent, setDetailContent] = useState<CommunityContent | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -78,34 +66,67 @@ const CommunityPage: React.FC = () => {
   const collectionsQuery = useQuery({
     queryKey: ['community', 'collections', query, offset],
     queryFn: () => fetchCommunityCollections({ query, limit: pageSize, offset }),
-    enabled: tab === 'collections',
+    enabled: !selectedCollection,
   })
 
+  const activeKinds =
+    selectedKinds.length === 0 || selectedKinds.length === CONTENT_KINDS.length
+      ? []
+      : CONTENT_KINDS.filter((item) => selectedKinds.includes(item))
+  const allKindsChecked = activeKinds.length === 0
+
   const contentsQuery = useQuery({
-    queryKey: ['community', 'contents', query, kind, offset],
+    queryKey: [
+      'community',
+      'contents',
+      query,
+      activeKinds.join(','),
+      offset,
+      selectedCollection?.id ?? null,
+    ],
     queryFn: () =>
       fetchCommunityContents({
         query,
-        kind: kind === 'all' ? undefined : kind,
+        kinds: activeKinds.length > 0 ? activeKinds : undefined,
+        collection_id: selectedCollection?.id,
         limit: pageSize,
         offset,
       }),
-    enabled: tab === 'contents',
+    enabled: Boolean(selectedCollection),
   })
 
-  const activeQuery = tab === 'collections' ? collectionsQuery : contentsQuery
+  const activeQuery = selectedCollection ? contentsQuery : collectionsQuery
   const total = activeQuery.data?.total ?? 0
   const currentPage = Math.floor(offset / pageSize) + 1
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const items = activeQuery.data?.items ?? []
 
-  const changeTab = (nextTab: CommunityTab) => {
-    setTab(nextTab)
+  const openCollection = (collection: CommunityCollection) => {
+    setSelectedCollection(collection)
+    setSearchInput('')
+    setQuery('')
+    setSelectedKinds([])
     setOffset(0)
   }
 
-  const changeKind = (nextKind: KindFilter) => {
-    setKind(nextKind)
+  const backToCollections = () => {
+    setSelectedCollection(null)
+    setSearchInput('')
+    setQuery('')
+    setSelectedKinds([])
+    setOffset(0)
+  }
+
+  const toggleKind = (kind: CommunityContentKind, checked: boolean) => {
+    setSelectedKinds((current) => {
+      const next = checked ? [...current, kind] : current.filter((item) => item !== kind)
+      return CONTENT_KINDS.filter((item) => next.includes(item))
+    })
+    setOffset(0)
+  }
+
+  const selectAllKinds = () => {
+    setSelectedKinds([])
     setOffset(0)
   }
 
@@ -113,19 +134,30 @@ const CommunityPage: React.FC = () => {
     setOffset((nextPage - 1) * pageSize)
   }
 
+  const openContentDetail = (content: CommunityContent) => {
+    setDetailContent(content)
+    setDetailOpen(true)
+  }
+
   const renderCollections = () => {
     return (
       <div className={styles.CardGrid}>
         {(items as CommunityCollection[]).map((collection) => {
           return (
-            <article key={collection.id} className={styles.CollectionCard}>
+            <button
+              key={collection.id}
+              type="button"
+              className={styles.CollectionCard}
+              aria-label={`查看集合 ${collection.name}`}
+              onClick={() => openCollection(collection)}
+            >
               <div className={styles.CollectionHead}>
-                <span
-                  className={styles.CollectionIcon}
-                  style={{ backgroundColor: collection.color }}
-                >
-                  <LuFolderOpen />
-                </span>
+                <FolderIcon
+                  color={collection.color}
+                  label={collection.name}
+                  showLabel={false}
+                  className={styles.CollectionFolder}
+                />
                 <div className={styles.CollectionInfo}>
                   <h2 className={styles.CollectionName}>{collection.name}</h2>
                   <p className={styles.CollectionMeta}>公开集合</p>
@@ -143,7 +175,7 @@ const CommunityPage: React.FC = () => {
                 </span>
               </div>
               <p className={styles.CardDate}>更新于 {formatDate(collection.updated_at)}</p>
-            </article>
+            </button>
           )
         })}
       </div>
@@ -155,7 +187,13 @@ const CommunityPage: React.FC = () => {
       <div className={styles.ContentGrid}>
         {(items as CommunityContent[]).map((content) => {
           return (
-            <article key={content.id} className={styles.ContentCard}>
+            <button
+              key={content.id}
+              type="button"
+              className={styles.ContentCard}
+              aria-label={`查看${KIND_LABELS[content.kind]}详情 ${content.text}`}
+              onClick={() => openContentDetail(content)}
+            >
               <div className={styles.ContentHead}>
                 <span className={styles.KindBadge} data-kind={content.kind}>
                   {KIND_LABELS[content.kind]}
@@ -180,7 +218,7 @@ const CommunityPage: React.FC = () => {
                 </div>
                 <span className={styles.CardDate}>{formatDate(content.updated_at)}</span>
               </div>
-            </article>
+            </button>
           )
         })}
       </div>
@@ -192,7 +230,7 @@ const CommunityPage: React.FC = () => {
       return (
         <div className={styles.StateCard}>
           <LuSearch className={styles.StateIcon} />
-          <p>正在加载社区内容…</p>
+          <p>{selectedCollection ? '正在加载集合内容…' : '正在加载集合…'}</p>
         </div>
       )
     }
@@ -215,16 +253,23 @@ const CommunityPage: React.FC = () => {
       )
     }
     if (items.length === 0) {
+      const emptyText = selectedCollection
+        ? query
+          ? `该集合中没有找到与「${query}」相关的内容`
+          : '这个集合暂时还没有公开内容'
+        : query
+          ? `没有找到与「${query}」相关的集合`
+          : '社区暂时还没有公开集合'
       return (
         <div className={styles.StateCard}>
           <LuSearch className={styles.StateIcon} />
-          <p>{query ? `没有找到与「${query}」相关的内容` : '社区暂时还没有公开内容'}</p>
+          <p>{emptyText}</p>
         </div>
       )
     }
     return (
       <>
-        {tab === 'collections' ? renderCollections() : renderContents()}
+        {selectedCollection ? renderContents() : renderCollections()}
         <div className={styles.Pagination}>
           <Button
             type="button"
@@ -268,35 +313,7 @@ const CommunityPage: React.FC = () => {
           </p>
         </section>
 
-        <section className={styles.Toolbar} aria-label="社区筛选">
-          <div className={styles.Tabs} role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'collections'}
-              className={styles.Tab}
-              data-active={tab === 'collections' ? 'true' : undefined}
-              onClick={() => {
-                changeTab('collections')
-              }}
-            >
-              <LuFolderOpen />
-              集合
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'contents'}
-              className={styles.Tab}
-              data-active={tab === 'contents' ? 'true' : undefined}
-              onClick={() => {
-                changeTab('contents')
-              }}
-            >
-              <LuBookOpen />
-              内容
-            </button>
-          </div>
+        <section className={styles.Toolbar} aria-label="社区搜索">
           <label className={styles.Search}>
             <LuSearch className={styles.SearchIcon} />
             <input
@@ -305,36 +322,71 @@ const CommunityPage: React.FC = () => {
               onChange={(event) => {
                 setSearchInput(event.target.value)
               }}
-              placeholder={tab === 'collections' ? '搜索集合名称' : '搜索单词、短语、句子或翻译'}
-              aria-label="搜索社区内容"
+              placeholder={selectedCollection ? '搜索当前集合内容' : '搜索集合名称'}
+              aria-label={selectedCollection ? '搜索当前集合内容' : '搜索集合名称'}
             />
           </label>
         </section>
 
-        {tab === 'contents' && (
-          <div className={styles.KindFilters} aria-label="内容类型">
-            {KIND_OPTIONS.map((option) => {
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={styles.KindFilter}
-                  data-active={kind === option.value ? 'true' : undefined}
-                  onClick={() => {
-                    changeKind(option.value)
+        <section className={styles.Results} aria-live="polite">
+          {selectedCollection && (
+            <div className={styles.ActiveCollection}>
+              <button
+                type="button"
+                className={styles.BackButton}
+                onClick={() => backToCollections()}
+              >
+                <LuArrowLeft />
+                返回集合
+              </button>
+              <div className={styles.ActiveCollectionInfo}>
+                <FolderIcon
+                  color={selectedCollection.color}
+                  label={selectedCollection.name}
+                  showLabel={false}
+                  className={styles.ActiveCollectionFolder}
+                />
+                <div>
+                  <h2 className={styles.ActiveCollectionName}>{selectedCollection.name}</h2>
+                  <p className={styles.ActiveCollectionMeta}>
+                    {formatCount(selectedCollection.word_count)} 个单词/短语 ·{' '}
+                    {formatCount(selectedCollection.sentence_count)} 个句子
+                  </p>
+                </div>
+              </div>
+              <div className={styles.KindFilters} aria-label="内容类型">
+                <Checkbox
+                  className={styles.KindCheckbox}
+                  checked={allKindsChecked}
+                  onCheckedChange={(checked) => {
+                    if (checked) {
+                      selectAllKinds()
+                    }
                   }}
                 >
-                  {option.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        <section className={styles.Results} aria-live="polite">
+                  全部
+                </Checkbox>
+                {CONTENT_KINDS.map((kind) => {
+                  return (
+                    <Checkbox
+                      key={kind}
+                      className={styles.KindCheckbox}
+                      checked={selectedKinds.includes(kind)}
+                      onCheckedChange={(checked) => {
+                        toggleKind(kind, checked)
+                      }}
+                    >
+                      {KIND_LABELS[kind]}
+                    </Checkbox>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           {renderBody()}
         </section>
       </main>
+      <ContentDetailDialog content={detailContent} open={detailOpen} onOpenChange={setDetailOpen} />
     </div>
   )
 }

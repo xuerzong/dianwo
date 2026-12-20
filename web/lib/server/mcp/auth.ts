@@ -3,9 +3,14 @@ import { queryUserById } from '@/lib/server/db/queries/user'
 import { verifyToken } from '@/lib/server/jwt'
 import { ResponseError, UnauthorizedResponseError } from '@/lib/error/response'
 
-export interface McpAuthContext {
-  userId: string
-}
+export type McpAuthContext =
+  | {
+      kind: 'user'
+      userId: string
+    }
+  | {
+      kind: 'super'
+    }
 
 const getBearerToken = (request: Request): string | null => {
   const authorization = request.headers.get('authorization')
@@ -41,6 +46,14 @@ const getQueryValue = (request: Request, name: string): string | null => {
   return value?.trim() ? value.trim() : null
 }
 
+const resolveSuperToken = (token: string): McpAuthContext | null => {
+  const configuredToken = process.env.SUPER_TOKEN?.trim()
+  if (!configuredToken || !safeEqual(token, configuredToken)) {
+    return null
+  }
+  return { kind: 'super' }
+}
+
 const resolveAccessTokenUser = async (
   request: Request
 ): Promise<McpAuthContext | null | undefined> => {
@@ -58,7 +71,7 @@ const resolveAccessTokenUser = async (
   if (!user?.accessToken || !safeEqual(accessToken, user.accessToken)) {
     return null
   }
-  return { userId: user.id }
+  return { kind: 'user', userId: user.id }
 }
 
 const resolveApiKeyUser = async (token: string): Promise<McpAuthContext | null> => {
@@ -77,7 +90,7 @@ const resolveApiKeyUser = async (token: string): Promise<McpAuthContext | null> 
   if (!user) {
     throw new UnauthorizedResponseError('MCP_USER_ID 对应的用户不存在。')
   }
-  return { userId: user.id }
+  return { kind: 'user', userId: user.id }
 }
 
 const resolveJwtUser = async (token: string): Promise<McpAuthContext | null> => {
@@ -89,7 +102,7 @@ const resolveJwtUser = async (token: string): Promise<McpAuthContext | null> => 
   if (!user) {
     return null
   }
-  return { userId: user.id }
+  return { kind: 'user', userId: user.id }
 }
 
 export const authenticateMcpRequest = async (request: Request): Promise<McpAuthContext | null> => {
@@ -100,6 +113,10 @@ export const authenticateMcpRequest = async (request: Request): Promise<McpAuthC
   const token = getBearerToken(request)
   if (!token) {
     return null
+  }
+  const superContext = resolveSuperToken(token)
+  if (superContext) {
+    return superContext
   }
   const apiKeyContext = await resolveApiKeyUser(token)
   if (apiKeyContext) {

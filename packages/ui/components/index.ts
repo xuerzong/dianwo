@@ -38,6 +38,8 @@ export type {
 } from './DropdownMenu'
 export { Field } from './Field'
 export type { FieldProps } from './Field'
+export { FolderIcon } from './FolderIcon'
+export type { FolderIconProps } from './FolderIcon'
 export { Input } from './Input'
 export type { InputProps } from './Input'
 export { NumberInput } from './NumberInput'

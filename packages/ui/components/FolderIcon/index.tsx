@@ -1,11 +1,14 @@
 import type React from 'react'
 import { useId } from 'react'
+import { cx } from '../lib/cx'
 import s from './index.module.less'
 
-interface FolderIconProps {
+export interface FolderIconProps {
   color: string
-  label: string
-  onOpen: () => void
+  label?: string
+  onOpen?: () => void
+  showLabel?: boolean
+  className?: string
 }
 
 type Rgb = [number, number, number]
@@ -58,7 +61,13 @@ const BACK_PATH =
 const FRONT_PATH =
   'M 42 326 C 42 298 66 269 112 269 H 911 C 957 269 981 298 981 326 V 816 C 981 864 959 888 921 888 H 102 C 64 888 42 864 42 816 Z'
 
-export const FolderIcon: React.FC<FolderIconProps> = ({ color, label, onOpen }) => {
+export const FolderIcon: React.FC<FolderIconProps> = ({
+  color,
+  label,
+  onOpen,
+  showLabel = true,
+  className,
+}) => {
   const base = parseHex(color) ?? REFERENCE_COLOR
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const backId = `folder-back-${rawId}`
@@ -67,14 +76,8 @@ export const FolderIcon: React.FC<FolderIconProps> = ({ color, label, onOpen }) 
   const clipId = `folder-clip-${rawId}`
   const blurId = `folder-blur-${rawId}`
 
-  return (
-    <button
-      type="button"
-      className={s.Folder}
-      title={label}
-      aria-label={label}
-      onClick={onOpen}
-    >
+  const content = (
+    <>
       <svg className={s.Svg} viewBox="0 0 1024 1024" aria-hidden="true">
         <defs>
           <linearGradient
@@ -134,7 +137,27 @@ export const FolderIcon: React.FC<FolderIconProps> = ({ color, label, onOpen }) 
           />
         </g>
       </svg>
-      <span className={s.Label}>{label}</span>
+      {showLabel && label ? <span className={s.Label}>{label}</span> : null}
+    </>
+  )
+
+  if (!onOpen) {
+    return (
+      <span className={cx(s.Folder, className)} title={label}>
+        {content}
+      </span>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      className={cx(s.Folder, s.Interactive, className)}
+      title={label}
+      aria-label={label}
+      onClick={onOpen}
+    >
+      {content}
     </button>
   )
 }

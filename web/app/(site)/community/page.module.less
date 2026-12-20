@@ -96,61 +96,16 @@
 .Toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
   width: 100%;
   margin-top: 2.5rem;
-  padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  background-color: var(--background-color);
-}
-
-.Tabs {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.Tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.875rem;
-  border: 1px solid transparent;
-  border-radius: 0.75rem;
-  background-color: transparent;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: bold;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-
-  svg {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  &:hover {
-    color: var(--ink);
-  }
-
-  &[data-active='true'] {
-    border-color: var(--accent-border);
-    background-color: var(--primary-soft);
-    color: var(--primary-strong);
-  }
 }
 
 .Search {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex: 1;
-  max-width: 28rem;
+  width: 100%;
+  height: 2.75rem;
   padding: 0 0.875rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
@@ -171,7 +126,8 @@
 
 .SearchInput {
   width: 100%;
-  padding: 0.625rem 0;
+  height: 100%;
+  padding: 0;
   border: 0;
   outline: 0;
   background-color: transparent;
@@ -187,33 +143,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
   width: 100%;
-  margin-top: 1rem;
 }
 
-.KindFilter {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 62.5rem;
-  background-color: var(--background-color);
+.KindCheckbox {
   color: var(--muted);
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    border-color 0.15s;
+  font-size: 0.875rem;
+  transition: color 0.15s;
 
-  &:hover {
+  &:hover,
+  &:has([data-state='checked']) {
     color: var(--ink);
-  }
-
-  &[data-active='true'] {
-    border-color: var(--accent-border);
-    background-color: var(--primary-soft);
-    color: var(--primary-strong);
-    font-weight: bold;
   }
 }
 
@@ -246,7 +187,31 @@
   transition: border-color 0.15s;
 
   &:hover {
-    border-color: var(--accent-border);
+    border-color: rgb(var(--color-primary-600));
+  }
+}
+
+.CollectionCard {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.ContentCard {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
@@ -256,19 +221,69 @@
   gap: 0.75rem;
 }
 
-.CollectionIcon {
-  display: grid;
-  place-items: center;
+.CollectionFolder {
+  --folder-size: 3.5rem;
   flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
-  color: rgb(var(--color-white));
+}
+
+.ActiveCollection {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background-color: var(--background-color);
+}
+
+.BackButton {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: color 0.15s;
 
   svg {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 0.875rem;
+    height: 0.875rem;
   }
+
+  &:hover {
+    color: var(--ink);
+  }
+}
+
+.ActiveCollectionInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ActiveCollectionFolder {
+  --folder-size: 3rem;
+  flex-shrink: 0;
+}
+
+.ActiveCollectionName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: bold;
+  line-height: 1.3;
+}
+
+.ActiveCollectionMeta {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 .CollectionInfo {
@@ -543,19 +558,6 @@
 
   .Main {
     padding: 3rem 1.25rem;
-  }
-
-  .Toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .Tabs {
-    justify-content: center;
-  }
-
-  .Search {
-    max-width: none;
   }
 
   .CardGrid,

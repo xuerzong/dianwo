@@ -294,8 +294,16 @@ export const queryAppCollections = async (
   return rows.map((row) => mapCollection(row, userId))
 }
 
+export const queryPublicAppCollections = async (): Promise<AppCollectionResource[]> => {
+  const rows = await collectionBaseQuery(null)
+    .where(eq(dbSchema.appCollections.visibility, 'public'))
+    .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`)
+
+  return rows.map((row) => mapCollection(row, null))
+}
+
 export const queryAppCollection = async (
-  userId: string,
+  userId: string | null,
   collectionId: string
 ): Promise<AppCollectionResource | null> => {
   const [row] = await collectionBaseQuery(userId)
@@ -374,7 +382,10 @@ const contentIdsInCollectionsQuery = (
     .from(dbSchema.appCollectionContents)
     .where(inArray(dbSchema.appCollectionContents.collectionId, collectionIds))
 
-const accessibleContentCondition = (userId: string) => {
+const accessibleContentCondition = (userId: string | null) => {
+  if (!userId) {
+    return eq(dbSchema.appContents.visibility, 'public')
+  }
   const accessibleContentIds = contentIdsInCollectionsQuery(accessibleCollectionIdsQuery(userId))
   return or(
     eq(dbSchema.appContents.ownerId, userId),
@@ -455,7 +466,7 @@ export const queryAppContents = async (
 }
 
 export const queryAppContent = async (
-  userId: string,
+  userId: string | null,
   contentId: string
 ): Promise<AppContentResource | null> => {
   const [row] = await contentBaseQuery(userId)
@@ -827,12 +838,18 @@ const publicContentCondition = () => {
 
 const buildCommunityContentCondition = (opts: CommunityContentListQuery) => {
   const pattern = opts.query ? `%${opts.query}%` : undefined
+  const kindCondition =
+    opts.kinds && opts.kinds.length > 0
+      ? inArray(dbSchema.appContents.kind, opts.kinds)
+      : opts.kind
+        ? eq(dbSchema.appContents.kind, opts.kind)
+        : undefined
   return and(
     publicContentCondition(),
     opts.collection_id
       ? inArray(dbSchema.appContents.id, contentIdsInCollection(opts.collection_id))
       : undefined,
-    opts.kind ? eq(dbSchema.appContents.kind, opts.kind) : undefined,
+    kindCondition,
     pattern
       ? or(
           ilike(sql`coalesce(${dbSchema.appContents.lemma}, '')`, pattern),

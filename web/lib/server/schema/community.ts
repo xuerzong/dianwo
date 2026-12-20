@@ -11,6 +11,15 @@ export type CommunityListQuery = z.infer<typeof CommunityListQuerySchema>
 
 export const CommunityContentListQuerySchema = CommunityListQuerySchema.extend({
   kind: AppContentKindSchema.optional(),
+  kinds: z.preprocess((value) => {
+    if (typeof value === 'string') {
+      return value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    }
+    return value
+  }, z.array(AppContentKindSchema).max(3).optional()),
   collection_id: z.string().min(1).optional(),
 })
 

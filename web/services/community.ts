@@ -20,6 +20,67 @@ export interface CommunityContentCollection {
   color: string
 }
 
+export interface CommunityContentExample {
+  sentence: string
+  translation: string | null
+}
+
+export interface CommunityContentPhrase {
+  phrase: string
+  translation: string
+  examples: CommunityContentExample[]
+}
+
+export interface CommunityContentSense {
+  upos: string
+  translation: string
+  phrases: CommunityContentPhrase[]
+}
+
+export interface CommunityContentInflection {
+  label: string
+  form: string
+}
+
+export interface CommunityContentCollocation {
+  phrase: string
+  meaning: string | null
+  example: string | null
+  example_translation: string | null
+  examples: CommunityContentExample[]
+}
+
+export interface CommunityContentChunk {
+  index: number
+  text: string
+  translation: string | null
+  role: string
+  role_label: string
+  start_char: number | null
+  end_char: number | null
+}
+
+export interface CommunityContentUnit {
+  index: number
+  text: string
+  kind: 'chunk' | 'cumulative' | 'full'
+  sentence_index: number
+  chunk_indexes: number[]
+}
+
+export interface CommunityContentMeta {
+  language: string | null
+  phonetic: string | null
+  upos: string[] | null
+  senses: CommunityContentSense[]
+  generated_at: string | null
+  inflections: CommunityContentInflection[]
+  collocations: CommunityContentCollocation[]
+  examples: CommunityContentExample[]
+  chunks: CommunityContentChunk[]
+  units: CommunityContentUnit[]
+}
+
 export interface CommunityContent {
   id: string
   owner_id: string | null
@@ -34,9 +95,7 @@ export interface CommunityContent {
   practice_count: number
   last_practiced_at: string | null
   best_accuracy: number | null
-  meta: {
-    phonetic: string | null
-  }
+  meta: CommunityContentMeta
   created_at: string
   updated_at: string
 }
@@ -61,7 +120,7 @@ interface CommunityListParams {
 }
 
 interface CommunityContentListParams extends CommunityListParams {
-  kind?: CommunityContentKind
+  kinds?: CommunityContentKind[]
   collection_id?: string
 }
 
@@ -109,7 +168,7 @@ export const fetchCommunityContents = async (
     query: params.query,
     limit: params.limit,
     offset: params.offset,
-    kind: params.kind,
+    kinds: params.kinds?.join(','),
     collection_id: params.collection_id,
   })
 }

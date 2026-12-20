@@ -90,6 +90,24 @@ const ensureCollectionsOwned = async (userId: string, collectionIds: string[]) =
   }
 }
 
+const ensurePublicCollections = async (collectionIds: string[]) => {
+  if (collectionIds.length === 0) {
+    return
+  }
+  const rows = await db
+    .select({ id: dbSchema.appCollections.id })
+    .from(dbSchema.appCollections)
+    .where(
+      and(
+        inArray(dbSchema.appCollections.id, collectionIds),
+        eq(dbSchema.appCollections.visibility, 'public')
+      )
+    )
+  if (rows.length !== collectionIds.length) {
+    throw appNotFound('集合不存在或不是公共集合。')
+  }
+}
+
 const loadContentCollectionIds = async (contentId: string): Promise<string[]> => {
   const rows = await db
     .select({ collectionId: dbSchema.appCollectionContents.collectionId })
@@ -133,7 +151,7 @@ const normalizeKind = (kind: string): AppContentKind => {
 }
 
 const findContentInCollection = async (
-  userId: string,
+  userId: string | null,
   kind: AppContentKind,
   collectionId: string,
   textHash: string,
@@ -148,7 +166,9 @@ const findContentInCollection = async (
     )
     .where(
       and(
-        eq(dbSchema.appContents.ownerId, userId),
+        userId
+          ? eq(dbSchema.appContents.ownerId, userId)
+          : eq(dbSchema.appContents.visibility, 'public'),
         eq(dbSchema.appContents.kind, kind),
         eq(dbSchema.appCollectionContents.collectionId, collectionId),
         eq(dbSchema.appCollectionContents.textHash, textHash),
@@ -278,6 +298,39 @@ const hasLexicalDetails = (translation: string | null | undefined, patch: AppCon
     (patch.collocations !== undefined && patch.collocations !== null) ||
     (patch.examples !== undefined && patch.examples !== null)
   )
+}
+
+export const createPublicAppCollection = async (
+  data: CreateAppCollectionInput
+): Promise<AppCollectionResource> => {
+  const [duplicate] = await db
+    .select({ id: dbSchema.appCollections.id })
+    .from(dbSchema.appCollections)
+    .where(
+      and(
+        eq(dbSchema.appCollections.visibility, 'public'),
+        sql`lower(${dbSchema.appCollections.name}) = lower(${data.name})`
+      )
+    )
+    .limit(1)
+  if (duplicate) {
+    throw appConflict(`公共集合「${data.name}」已存在。`)
+  }
+
+  const [inserted] = await db
+    .insert(dbSchema.appCollections)
+    .values({
+      name: data.name,
+      color: data.color ?? '#3d8bff',
+      visibility: 'public',
+    })
+    .returning({ id: dbSchema.appCollections.id })
+
+  const collection = await queryAppCollection(null, inserted.id)
+  if (!collection) {
+    throw appNotFound('集合创建失败。')
+  }
+  return collection
 }
 
 export const createAppCollection = async (
@@ -506,7 +559,7 @@ export const unshareAppCollection = async (
 }
 
 const createAppLexicalContent = async (
-  userId: string,
+  ownerId: string | null,
   kind: 'word' | 'phrase',
   data: CreateAppContentInput
 ): Promise<AppContentResource> => {
@@ -515,7 +568,11 @@ const createAppLexicalContent = async (
     throw appBadRequest('单词长度需在 1 到 100 个字符之间。')
   }
   const collectionIds = normalizeCollectionIds(data.collection_ids)
-  await ensureCollectionsOwned(userId, collectionIds)
+  if (ownerId) {
+    await ensureCollectionsOwned(ownerId, collectionIds)
+  } else {
+    await ensurePublicCollections(collectionIds)
+  }
 
   const patch = getMetaPatch(data)
   let translation = normalizeOptionalText(data.translation)
@@ -523,7 +580,7 @@ const createAppLexicalContent = async (
   const textHash = appTextHash(text)
   const now = new Date()
   for (const collectionId of collectionIds) {
-    const duplicate = await findContentInCollection(userId, kind, collectionId, textHash)
+    const duplicate = await findContentInCollection(ownerId, kind, collectionId, textHash)
     if (duplicate) {
       throw appDuplicateInCollection(kind, text)
     }
@@ -561,8 +618,8 @@ const createAppLexicalContent = async (
     const [created] = await tx
       .insert(dbSchema.appContents)
       .values({
-        ownerId: userId,
-        visibility: data.visibility ?? 'private',
+        ownerId,
+        visibility: ownerId ? (data.visibility ?? 'private') : 'public',
         kind,
         text,
         lemma: text.toLowerCase(),
@@ -571,12 +628,14 @@ const createAppLexicalContent = async (
         meta,
       })
       .returning({ id: dbSchema.appContents.id })
-    await tx.insert(dbSchema.appUserContents).values({
-      userId,
-      contentId: created.id,
-      createdAt: now,
-      updatedAt: now,
-    })
+    if (ownerId) {
+      await tx.insert(dbSchema.appUserContents).values({
+        userId: ownerId,
+        contentId: created.id,
+        createdAt: now,
+        updatedAt: now,
+      })
+    }
     if (collectionIds.length > 0) {
       await tx.insert(dbSchema.appCollectionContents).values(
         collectionIds.map((collectionId) => ({
@@ -590,7 +649,7 @@ const createAppLexicalContent = async (
     return [created]
   })
 
-  const content = await queryAppContent(userId, inserted.id)
+  const content = await queryAppContent(ownerId, inserted.id)
   if (!content) {
     throw appNotFound('内容创建失败。')
   }
@@ -598,7 +657,7 @@ const createAppLexicalContent = async (
 }
 
 const createAppSentenceContent = async (
-  userId: string,
+  ownerId: string | null,
   data: CreateAppContentInput
 ): Promise<AppContentResource> => {
   const text = normalizeAppWhitespace(data.text)
@@ -606,11 +665,15 @@ const createAppSentenceContent = async (
     throw appBadRequest('句子长度需在 1 到 500 个字符之间。')
   }
   const collectionIds = normalizeCollectionIds(data.collection_ids)
-  await ensureCollectionsOwned(userId, collectionIds)
+  if (ownerId) {
+    await ensureCollectionsOwned(ownerId, collectionIds)
+  } else {
+    await ensurePublicCollections(collectionIds)
+  }
 
   const textHash = appTextHash(text)
   for (const collectionId of collectionIds) {
-    const duplicate = await findContentInCollection(userId, 'sentence', collectionId, textHash)
+    const duplicate = await findContentInCollection(ownerId, 'sentence', collectionId, textHash)
     if (duplicate) {
       throw appDuplicateInCollection('sentence', text)
     }
@@ -627,8 +690,8 @@ const createAppSentenceContent = async (
     const [created] = await tx
       .insert(dbSchema.appContents)
       .values({
-        ownerId: userId,
-        visibility: data.visibility ?? 'private',
+        ownerId,
+        visibility: ownerId ? (data.visibility ?? 'private') : 'public',
         kind: 'sentence',
         text,
         lemma: null,
@@ -637,12 +700,14 @@ const createAppSentenceContent = async (
         meta,
       })
       .returning({ id: dbSchema.appContents.id })
-    await tx.insert(dbSchema.appUserContents).values({
-      userId,
-      contentId: created.id,
-      createdAt: now,
-      updatedAt: now,
-    })
+    if (ownerId) {
+      await tx.insert(dbSchema.appUserContents).values({
+        userId: ownerId,
+        contentId: created.id,
+        createdAt: now,
+        updatedAt: now,
+      })
+    }
     if (collectionIds.length > 0) {
       await tx.insert(dbSchema.appCollectionContents).values(
         collectionIds.map((collectionId) => ({
@@ -656,11 +721,20 @@ const createAppSentenceContent = async (
     return [created]
   })
 
-  const content = await queryAppContent(userId, inserted.id)
+  const content = await queryAppContent(ownerId, inserted.id)
   if (!content) {
     throw appNotFound('内容创建失败。')
   }
   return content
+}
+
+export const createPublicAppContent = async (
+  data: CreateAppContentInput
+): Promise<AppContentResource> => {
+  if (data.kind === 'sentence') {
+    return createAppSentenceContent(null, data)
+  }
+  return createAppLexicalContent(null, data.kind, data)
 }
 
 export const createAppContent = async (

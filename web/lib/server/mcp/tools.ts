@@ -1,6 +1,15 @@
 import { z } from 'zod'
-import { createAppContent } from '@/lib/server/db/mutations/app'
-import { queryAppCollections, queryAppContents } from '@/lib/server/db/queries/app'
+import {
+  createAppContent,
+  createPublicAppCollection,
+  createPublicAppContent,
+} from '@/lib/server/db/mutations/app'
+import {
+  queryAppCollections,
+  queryAppContents,
+  queryCommunityContents,
+  queryPublicAppCollections,
+} from '@/lib/server/db/queries/app'
 import {
   AppChunkSchema,
   AppContentKindSchema,
@@ -11,12 +20,14 @@ import {
   type AppContentResource,
   type AppUnit,
   type AppWordExample,
+  type CreateAppContentInput,
 } from '@/lib/server/schema/app'
 import { previewAppChunks } from '@/lib/server/services/app-chunker'
 import { generateWordDetails, translateSentence } from '@/lib/server/services/app-llm'
 import { ResponseError } from '@/lib/error/response'
 import { appBadRequest } from '@/lib/server/utils/app'
 import { logger } from '@/lib/server/logger'
+import type { McpAuthContext } from './auth'
 
 const optionalText = (max: number, description: string) =>
   z.string().trim().max(max).nullable().optional().describe(description)
@@ -100,6 +111,18 @@ const ListContentsInputSchema = z.object({
   scope: AppScopeSchema.default('all').describe('查询范围：mine / public / all，默认 all'),
   limit: z.number().int().min(1).max(100).default(20).describe('返回数量，默认 20，最大 100'),
 })
+
+const CreateCollectionInputSchema = z.object({
+  name: z.string().trim().min(1).max(50).describe('集合名称'),
+  color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional()
+    .describe('集合颜色，格式为 #RRGGBB'),
+})
+
+type CreateCollectionInput = z.infer<typeof CreateCollectionInputSchema>
 
 const CreateWordInputSchema = z.object({
   text: z.string().trim().min(1).max(100).describe('英文单词'),
@@ -185,12 +208,39 @@ const normalizeExamples = (
 }
 
 const resolveCollectionIds = async (
-  deps: Pick<McpToolDeps, 'queryAppCollections'>,
-  userId: string,
+  deps: Pick<McpToolDeps, 'queryAppCollections' | 'queryPublicAppCollections'>,
+  auth: McpAuthContext,
   collectionIds: string[] | undefined,
   collectionNames: string[] | undefined
 ): Promise<string[]> => {
   const resolved = new Set<string>()
+  if (auth.kind === 'super') {
+    const publicCollections = await deps.queryPublicAppCollections()
+    const publicIds = new Set(publicCollections.map((collection) => collection.id))
+    for (const id of collectionIds ?? []) {
+      const trimmed = id.trim()
+      if (!publicIds.has(trimmed)) {
+        throw new ResponseError(`集合「${trimmed}」不存在或不是公共集合。`, 404)
+      }
+      resolved.add(trimmed)
+    }
+    for (const name of collectionNames ?? []) {
+      const target = name.trim().toLowerCase()
+      const matched = publicCollections.find(
+        (collection) =>
+          collection.role === 'public' && collection.name.trim().toLowerCase() === target
+      )
+      if (!matched) {
+        const available =
+          publicCollections.map((collection) => collection.name).join('、') || '（无）'
+        throw new ResponseError(`公共集合「${name}」不存在。可用公共集合：${available}`, 404)
+      }
+      resolved.add(matched.id)
+    }
+    return Array.from(resolved)
+  }
+
+  const userId = auth.userId
   for (const id of collectionIds ?? []) {
     resolved.add(id.trim())
   }
@@ -283,8 +333,12 @@ const normalizeUnits = (
 
 export interface McpToolDeps {
   createAppContent: typeof createAppContent
+  createPublicAppContent: typeof createPublicAppContent
+  createPublicAppCollection: typeof createPublicAppCollection
   queryAppCollections: typeof queryAppCollections
+  queryPublicAppCollections: typeof queryPublicAppCollections
   queryAppContents: typeof queryAppContents
+  queryCommunityContents: typeof queryCommunityContents
   generateWordDetails: typeof generateWordDetails
   previewAppChunks: typeof previewAppChunks
   translateSentence: typeof translateSentence
@@ -293,8 +347,12 @@ export interface McpToolDeps {
 
 const defaultDeps: McpToolDeps = {
   createAppContent,
+  createPublicAppContent,
+  createPublicAppCollection,
   queryAppCollections,
+  queryPublicAppCollections,
   queryAppContents,
+  queryCommunityContents,
   generateWordDetails,
   previewAppChunks,
   translateSentence,
@@ -305,7 +363,18 @@ export interface McpToolDefinition {
   name: string
   description: string
   schema: z.ZodTypeAny
-  execute: (userId: string, input: any, deps: McpToolDeps) => Promise<unknown>
+  execute: (auth: McpAuthContext, input: any, deps: McpToolDeps) => Promise<unknown>
+}
+
+const createContentForAuth = async (
+  deps: Pick<McpToolDeps, 'createAppContent' | 'createPublicAppContent'>,
+  auth: McpAuthContext,
+  payload: CreateAppContentInput
+): Promise<AppContentResource> => {
+  if (auth.kind === 'super') {
+    return deps.createPublicAppContent(payload)
+  }
+  return deps.createAppContent(auth.userId, payload)
 }
 
 const summarizeContent = (content: AppContentResource) => ({
@@ -326,10 +395,13 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
   {
     name: 'list_collections',
     description:
-      '列出当前账号可访问的内容集合（单词本/句库），返回集合 id、名称、角色与内容数量。创建内容前可先调用本工具获取 collection_ids 或确认 collection_names。',
+      '列出内容集合（单词本/句库），返回集合 id、名称、角色与内容数量。普通凭证返回当前账号可访问的集合；SUPER_TOKEN 返回全部公共集合。创建内容前可先调用本工具获取 collection_ids 或确认 collection_names。',
     schema: z.object({}).strict(),
-    execute: async (userId, _input, deps) => {
-      const collections = await deps.queryAppCollections(userId)
+    execute: async (auth, _input, deps) => {
+      const collections =
+        auth.kind === 'super'
+          ? await deps.queryPublicAppCollections()
+          : await deps.queryAppCollections(auth.userId)
       return {
         ok: true,
         collections: collections.map((collection) => ({
@@ -346,17 +418,29 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
   {
     name: 'list_contents',
     description:
-      '查询当前账号已有的内容（单词/短语/句子），可按 kind、关键字 query、collection_id 过滤，用于查看或避免重复创建。',
+      '查询已有内容（单词/短语/句子），可按 kind、关键字 query、collection_id 过滤，用于查看或避免重复创建。普通凭证查询当前账号内容；SUPER_TOKEN 查询公共内容。',
     schema: ListContentsInputSchema,
-    execute: async (userId, input: z.infer<typeof ListContentsInputSchema>, deps) => {
-      const contents = await deps.queryAppContents(userId, {
-        kind: input.kind,
-        query: input.query,
-        collection_id: input.collection_id,
-        scope: input.scope,
-        limit: input.limit,
-        offset: 0,
-      })
+    execute: async (auth, input: z.infer<typeof ListContentsInputSchema>, deps) => {
+      let contents: AppContentResource[]
+      if (auth.kind === 'super') {
+        const result = await deps.queryCommunityContents(null, {
+          query: input.query,
+          kind: input.kind,
+          collection_id: input.collection_id,
+          limit: input.limit,
+          offset: 0,
+        })
+        contents = result.items
+      } else {
+        contents = await deps.queryAppContents(auth.userId, {
+          kind: input.kind,
+          query: input.query,
+          collection_id: input.collection_id,
+          scope: input.scope,
+          limit: input.limit,
+          offset: 0,
+        })
+      }
       return {
         ok: true,
         count: contents.length,
@@ -365,14 +449,27 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
     },
   },
   {
+    name: 'create_collection',
+    description:
+      '创建一个公共集合（单词本/句库）。仅 SUPER_TOKEN 可用，使用 SUPER_TOKEN 调用时无需提供用户 ID 和 Access Token。',
+    schema: CreateCollectionInputSchema,
+    execute: async (auth, input: CreateCollectionInput, deps) => {
+      if (auth.kind !== 'super') {
+        throw new ResponseError('创建公共集合需要 SUPER_TOKEN。', 403)
+      }
+      const collection = await deps.createPublicAppCollection(input)
+      return { ok: true, collection }
+    },
+  },
+  {
     name: 'create_word',
     description:
-      '创建一个英文单词内容。必须按词性提供 senses：每个词性对应一个 translation，并可包含该词性下的 phrases（每个短语包含翻译和例句）。可附带音标、词形变化，并可加入一个或多个集合。',
+      '创建一个英文单词内容。必须按词性提供 senses：每个词性对应一个 translation，并可包含该词性下的 phrases（每个短语包含翻译和例句）。可附带音标、词形变化，并可加入一个或多个集合。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容（需使用公共集合）。',
     schema: CreateWordInputSchema,
-    execute: async (userId, input: CreateWordInput, deps) => {
+    execute: async (auth, input: CreateWordInput, deps) => {
       const collectionIds = await resolveCollectionIds(
         deps,
-        userId,
+        auth,
         input.collection_ids,
         input.collection_names
       )
@@ -421,19 +518,19 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
           ? inflections.map((item) => ({ label: item.label, form: item.form }))
           : undefined,
       })
-      const content = await deps.createAppContent(userId, payload)
+      const content = await createContentForAuth(deps, auth, payload)
       return { ok: true, content }
     },
   },
   {
     name: 'create_phrase',
     description:
-      '创建一个英文短语内容，可附带中文释义与例句，并可加入一个或多个集合。auto_fill=true 时调用内置大模型补全缺失的释义和例句；指定 collection_names 时会按集合名称解析集合。',
+      '创建一个英文短语内容，可附带中文释义与例句，并可加入一个或多个集合。auto_fill=true 时调用内置大模型补全缺失的释义和例句；指定 collection_names 时会按集合名称解析集合。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容。',
     schema: CreatePhraseInputSchema,
-    execute: async (userId, input: CreatePhraseInput, deps) => {
+    execute: async (auth, input: CreatePhraseInput, deps) => {
       const collectionIds = await resolveCollectionIds(
         deps,
-        userId,
+        auth,
         input.collection_ids,
         input.collection_names
       )
@@ -469,19 +566,19 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         collection_ids: collectionIds,
         examples: normalizeExamples(examples),
       })
-      const content = await deps.createAppContent(userId, payload)
+      const content = await createContentForAuth(deps, auth, payload)
       return { ok: true, content }
     },
   },
   {
     name: 'create_sentence',
     description:
-      '创建一个英文句子内容，可附带中文翻译与分块（chunks/units），并可加入一个或多个集合。auto_fill=true 时会调用分词服务自动生成分块与练习单元，并调用内置大模型补全整句翻译和分块翻译。',
+      '创建一个英文句子内容，可附带中文翻译与分块（chunks/units），并可加入一个或多个集合。auto_fill=true 时会调用分词服务自动生成分块与练习单元，并调用内置大模型补全整句翻译和分块翻译。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容。',
     schema: CreateSentenceInputSchema,
-    execute: async (userId, input: CreateSentenceInput, deps) => {
+    execute: async (auth, input: CreateSentenceInput, deps) => {
       const collectionIds = await resolveCollectionIds(
         deps,
-        userId,
+        auth,
         input.collection_ids,
         input.collection_names
       )
@@ -533,14 +630,14 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         chunks,
         units,
       })
-      const content = await deps.createAppContent(userId, payload)
+      const content = await createContentForAuth(deps, auth, payload)
       return { ok: true, content }
     },
   },
 ]
 
 export type McpRuntimeToolDefinition = Omit<McpToolDefinition, 'execute'> & {
-  execute: (userId: string, input: any) => Promise<unknown>
+  execute: (auth: McpAuthContext, input: any) => Promise<unknown>
 }
 
 export interface McpToolRuntime {
@@ -552,7 +649,7 @@ export const createToolRuntime = (overrides: Partial<McpToolDeps> = {}): McpTool
   const deps: McpToolDeps = { ...defaultDeps, ...overrides }
   const definitions: McpRuntimeToolDefinition[] = createToolDefinitions().map((definition) => ({
     ...definition,
-    execute: (userId: string, input: unknown) => definition.execute(userId, input, deps),
+    execute: (auth: McpAuthContext, input: unknown) => definition.execute(auth, input, deps),
   }))
   const byName = new Map(definitions.map((definition) => [definition.name, definition]))
   return {
@@ -598,7 +695,7 @@ const responseErrorCode = (error: ResponseError): string => {
 
 export const runToolSafely = async (
   runtime: McpToolRuntime,
-  userId: string,
+  auth: McpAuthContext,
   name: string,
   args: unknown,
   deps: Pick<McpToolDeps, 'logger'> = defaultDeps
@@ -618,7 +715,7 @@ export const runToolSafely = async (
     }
   }
   try {
-    const result = await tool.execute(userId, parsed.data)
+    const result = await tool.execute(auth, parsed.data)
     return { isError: false, result }
   } catch (error) {
     if (error instanceof ResponseError) {
