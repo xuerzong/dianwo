@@ -1,5 +1,5 @@
 import type React from 'react'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { ResourceCollectionView } from '@/components/ResourceCollectionView'
 import { getCurrentSession } from '@/lib/auth/session'
 import { queryAppCollection } from '@/lib/db/queries/app'
@@ -20,12 +20,6 @@ const Page: React.FC<ResourceDetailPageProps> = async ({ params, searchParams })
   const session = await getCurrentSession()
   const collection = await queryAppCollection(session?.id ?? null, id)
   if (!collection) {
-    notFound()
-  }
-  if (!collection.editable && collection.share_id) {
-    redirect(`/share/${encodeURIComponent(collection.share_id)}`)
-  }
-  if (!collection.editable && collection.owner_id) {
     notFound()
   }
 

@@ -22,6 +22,11 @@ test('登录后可以创建集合、生成分享链接，其他用户可以加�
   await expect(shareCode).toHaveText(/\/share\/[A-Za-z0-9]{8}$/)
   const shareUrl = (await shareCode.textContent())?.trim() ?? ''
 
+  await page.goto(`/users/${encodeURIComponent(owner.userId)}`)
+  await page.getByRole('link', { name: `查看集合 ${collectionName}` }).click()
+  await expect(page).toHaveURL(/\/resources\/[^/]+$/)
+  await expect(page.getByRole('heading', { name: collectionName })).toBeVisible()
+
   const guestContext = await browser.newContext({
     baseURL: 'http://localhost:9898',
     locale: 'zh-CN',

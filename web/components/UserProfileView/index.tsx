@@ -91,11 +91,6 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                   <CollectionListItem
                     key={collection.id}
                     collection={collection}
-                    href={
-                      collection.share_id
-                        ? `/share/${encodeURIComponent(collection.share_id)}`
-                        : `/resources/${encodeURIComponent(collection.id)}`
-                    }
                     showOrigin
                   />
                 )
