@@ -1,7 +1,7 @@
 import { withAuthHandler } from '@/lib/middleware/auth'
 import { withBaseHandler } from '@/lib/middleware/base'
-import { queryAppDashboardStats } from '@/lib/server/db/queries/app'
-import { parseInput, readQuery } from '@/lib/server/http'
+import { queryAppDashboardStats } from '@/lib/db/queries/app'
+import { parseInput, readQuery } from '@/lib/http'
 import { AppDashboardRequestData } from '@/lib/schemas/app'
 
 export const GET = withBaseHandler(

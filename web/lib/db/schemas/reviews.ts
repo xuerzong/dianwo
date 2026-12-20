@@ -8,7 +8,7 @@ import {
   timestamp,
   varchar,
 } from 'drizzle-orm/pg-core'
-import { createId } from '@/lib/server/id'
+import { createId } from '@/lib/id'
 import { users } from './users'
 import { appContents } from './contents'
 

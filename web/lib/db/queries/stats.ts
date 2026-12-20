@@ -7,7 +7,7 @@ import type {
   AppContentStatsResponseData,
   AppDashboardResponseData,
 } from '@/lib/schemas/app'
-import { addDays, getDayString } from '@/lib/server/utils/date'
+import { addDays, getDayString } from '@/lib/utils/date'
 
 const toDayExpression = (column: unknown) =>
   sql<string>`to_char(${column} at time zone 'Asia/Shanghai', 'YYYY-MM-DD')`

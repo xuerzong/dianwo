@@ -1,7 +1,7 @@
 import { withAuthHandler } from '@/lib/middleware/auth'
 import { withBaseHandler } from '@/lib/middleware/base'
-import { recordAppContentPractice } from '@/lib/server/db/mutations/app'
-import { parseInput, readJsonBody, readRouteParam } from '@/lib/server/http'
+import { recordAppContentPractice } from '@/lib/db/mutations/app'
+import { parseInput, readJsonBody, readRouteParam } from '@/lib/http'
 import { RecordAppContentPracticeRequestData } from '@/lib/schemas/app'
 
 export const POST = withBaseHandler(

@@ -3,9 +3,9 @@ import type React from 'react'
 import { notFound } from 'next/navigation'
 import { UserProfileView } from '@/components/UserProfileView'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryUserById, queryUserByUnionId } from '@/lib/server/db/queries/user'
-import { queryUserCollections } from '@/lib/server/db/queries/app'
-import { parseResourcePagination } from '@/lib/server/resource-query'
+import { queryUserById, queryUserByUnionId } from '@/lib/db/queries/user'
+import { queryUserCollections } from '@/lib/db/queries/app'
+import { parseResourcePagination } from '@/lib/resource-query'
 
 export const dynamic = 'force-dynamic'
 

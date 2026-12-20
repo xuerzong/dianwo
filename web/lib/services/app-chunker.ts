@@ -1,7 +1,4 @@
-import type {
-  PreviewChunksRequestData,
-  PreviewChunksResponseData,
-} from '@/lib/schemas/chunker'
+import type { PreviewChunksRequestData, PreviewChunksResponseData } from '@/lib/schemas/chunker'
 import { ResponseError } from '@/lib/error/response'
 
 interface ChunkerErrorPayload {

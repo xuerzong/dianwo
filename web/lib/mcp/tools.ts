@@ -3,13 +3,13 @@ import {
   createAppContent,
   createPublicAppCollection,
   createPublicAppContent,
-} from '@/lib/server/db/mutations/app'
+} from '@/lib/db/mutations/app'
 import {
   queryAppCollections,
   queryAppContents,
   queryCommunityContents,
   queryPublicAppCollections,
-} from '@/lib/server/db/queries/app'
+} from '@/lib/db/queries/app'
 import {
   AppChunkSchema,
   AppContentKindSchema,
@@ -21,10 +21,10 @@ import {
   type AppUnit,
   type AppWordExample,
 } from '@/lib/schemas/app'
-import { previewAppChunks } from '@/lib/server/services/app-chunker'
-import { generateWordDetails, translateSentence } from '@/lib/server/services/app-llm'
+import { previewAppChunks } from '@/lib/services/app-chunker'
+import { generateWordDetails, translateSentence } from '@/lib/services/app-llm'
 import { ResponseError, badRequestError } from '@/lib/error/response'
-import { logger } from '@/lib/server/logger'
+import { logger } from '@/lib/logger'
 import type { McpAuthContext } from './auth'
 
 const optionalText = (max: number, description: string) =>

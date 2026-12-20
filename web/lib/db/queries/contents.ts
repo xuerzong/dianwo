@@ -12,11 +12,8 @@ import {
   type AppScope,
   type AppVisibility,
 } from '@/lib/schemas/app'
-import { normalizeAppMeta, toIso } from '@/lib/server/utils/app'
-import {
-  collectionAccessCondition,
-  publiclyVisibleCollectionCondition,
-} from './collections'
+import { normalizeAppMeta, toIso } from '@/lib/utils/app'
+import { collectionAccessCondition, publiclyVisibleCollectionCondition } from './collections'
 
 export const contentSelect = {
   id: dbSchema.appContents.id,

@@ -22,7 +22,7 @@ import {
   normalizeWordSenses,
   normalizeAppWhitespace,
   normalizeOptionalText,
-} from '@/lib/server/utils/app'
+} from '@/lib/utils/app'
 import { queryAppContent } from '../queries/contents'
 import { findOwnedCollection } from './collections'
 

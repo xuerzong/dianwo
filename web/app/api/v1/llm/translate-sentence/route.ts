@@ -1,8 +1,8 @@
 import { withAuthHandler } from '@/lib/middleware/auth'
 import { withBaseHandler } from '@/lib/middleware/base'
-import { parseInput, readJsonBody } from '@/lib/server/http'
+import { parseInput, readJsonBody } from '@/lib/http'
 import { TranslateSentenceRequestData } from '@/lib/schemas/llm'
-import { translateSentence } from '@/lib/server/services/app-llm'
+import { translateSentence } from '@/lib/services/app-llm'
 
 export const POST = withBaseHandler(
   withAuthHandler(async (request) => {

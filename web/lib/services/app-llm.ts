@@ -1,5 +1,5 @@
 import { APICallError, generateText } from 'ai'
-import { deepSeekFlash } from '@/lib/server/ai/models/deepseek'
+import { deepSeekFlash } from '@/lib/ai/models/deepseek'
 import type {
   GenerateWordDetailsOptions,
   TranslateSentenceResponseData,
@@ -265,7 +265,10 @@ const normalizePhonetic = (value: string | null): string | null => {
   return `/${inner.slice(0, 98)}/`
 }
 
-const parseWordDetails = (content: string, options: ResolvedWordOptions): GenerateWordDetailsResponseData => {
+const parseWordDetails = (
+  content: string,
+  options: ResolvedWordOptions
+): GenerateWordDetailsResponseData => {
   const raw = parseModelJson(content, '大模型返回的内容不是有效的 JSON。', '大模型返回格式不正确。')
 
   const inflections: AppWordInflection[] = []
@@ -363,7 +366,10 @@ const parseWordDetails = (content: string, options: ResolvedWordOptions): Genera
   }
 }
 
-const parsePhraseDetails = (content: string, options: ResolvedWordOptions): GenerateWordDetailsResponseData => {
+const parsePhraseDetails = (
+  content: string,
+  options: ResolvedWordOptions
+): GenerateWordDetailsResponseData => {
   const raw = parseModelJson(content, '大模型返回的内容不是有效的 JSON。', '大模型返回格式不正确。')
 
   const examples: AppWordExample[] = []

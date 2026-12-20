@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
-import { logger } from '@/lib/server/logger'
+import { logger } from '@/lib/logger'
 import { ResponseError } from '@/lib/error/response'
 import { authenticateMcpRequest } from './auth'
 import { createMcpServer } from './server'

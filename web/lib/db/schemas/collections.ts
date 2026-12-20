@@ -9,7 +9,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { createId } from '@/lib/server/id'
+import { createId } from '@/lib/id'
 import { users } from './users'
 
 export const appVisibilityEnum = pgEnum('app_visibility', ['private', 'public'])

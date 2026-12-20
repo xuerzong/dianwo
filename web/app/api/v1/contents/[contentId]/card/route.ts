@@ -4,8 +4,8 @@ import {
   addAppContentCard,
   deleteAppContentCard,
   upsertAppContentCard,
-} from '@/lib/server/db/mutations/app'
-import { parseInput, readJsonBody, readRouteParam } from '@/lib/server/http'
+} from '@/lib/db/mutations/app'
+import { parseInput, readJsonBody, readRouteParam } from '@/lib/http'
 import { AppCardRequestData } from '@/lib/schemas/app'
 
 export const POST = withBaseHandler(

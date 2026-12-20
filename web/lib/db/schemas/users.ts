@@ -8,7 +8,7 @@ import {
   varchar,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
-import { createId, generateInviteCode } from '@/lib/server/id'
+import { createId, generateInviteCode } from '@/lib/id'
 
 export const users = pgTable(
   'users',

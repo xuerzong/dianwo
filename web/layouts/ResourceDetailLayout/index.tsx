@@ -1,7 +1,7 @@
 import type React from 'react'
 import { ResourceBreadcrumb } from '@/components/ResourceBreadcrumb'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryAppCollection } from '@/lib/server/db/queries/app'
+import { queryAppCollection } from '@/lib/db/queries/app'
 
 interface LayoutProps {
   params: Promise<{

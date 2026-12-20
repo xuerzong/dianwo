@@ -12,7 +12,7 @@ import type {
 import { queryAppCollection } from '../queries/collections'
 import { queryUserByAccount, queryUserById } from '../queries/user'
 import { addDays, getDayStart, getDayString } from '../../utils/date'
-import { createId, createShareId } from '@/lib/server/id'
+import { createId, createShareId } from '@/lib/id'
 
 const MAX_USER_COLLECTIONS = 10000
 const MAX_DAILY_USER_COLLECTIONS = 100

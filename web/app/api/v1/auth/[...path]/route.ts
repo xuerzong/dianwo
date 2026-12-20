@@ -8,14 +8,14 @@ import {
   VerifyAccessTokenRequestData,
   readSchemaMessage,
 } from '@/lib/schemas'
-import db from '@/lib/server/db'
-import * as dbSchema from '@/lib/server/db/schema'
+import db from '@/lib/db'
+import * as dbSchema from '@/lib/db/schema'
 import {
   queryUserAccessToken,
   queryUserAccessTokens,
   queryUserById,
   queryUserByUnionId,
-} from '@/lib/server/db/queries/user'
+} from '@/lib/db/queries/user'
 
 const MAX_USER_ACCESS_TOKENS = 100
 const TOKEN_PREFIX = 'dwa_'

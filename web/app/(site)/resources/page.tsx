@@ -1,7 +1,7 @@
 import type React from 'react'
 import { ResourceCollectionsView } from '@/components/ResourceCollectionsView'
-import { queryCommunityCollections } from '@/lib/server/db/queries/app'
-import { parseResourcePagination, parseResourceQuery } from '@/lib/server/resource-query'
+import { queryCommunityCollections } from '@/lib/db/queries/app'
+import { parseResourcePagination, parseResourceQuery } from '@/lib/resource-query'
 
 export const dynamic = 'force-dynamic'
 

@@ -7,7 +7,7 @@ import type {
   AppCollectionResponseData,
   AppVisibility,
 } from '@/lib/schemas/app'
-import { isShareId } from '@/lib/server/id'
+import { isShareId } from '@/lib/id'
 
 export const collectionSelect = {
   id: dbSchema.appCollections.id,
@@ -78,7 +78,10 @@ export type CollectionRow = {
   addCount: number
 }
 
-export const mapCollection = (row: CollectionRow, userId: string | null): AppCollectionResponseData => {
+export const mapCollection = (
+  row: CollectionRow,
+  userId: string | null
+): AppCollectionResponseData => {
   const isOwner = userId !== null && row.ownerId === userId
   const role = isOwner ? 'owner' : row.memberRole ? 'member' : 'public'
   return {
@@ -120,10 +123,7 @@ export const collectionAccessCondition = (userId: string | null) => {
   if (!userId) {
     return publiclyVisibleCollectionCondition()
   }
-  return or(
-    eq(dbSchema.appCollectionsToUsers.userId, userId),
-    publiclyVisibleCollectionCondition()
-  )
+  return or(eq(dbSchema.appCollectionsToUsers.userId, userId), publiclyVisibleCollectionCondition())
 }
 
 export const collectionBaseQuery = (userId: string | null) =>
@@ -137,7 +137,6 @@ export const collectionBaseQuery = (userId: string | null) =>
         userId ? eq(dbSchema.appCollectionsToUsers.userId, userId) : sql`false`
       )
     )
-
 
 export const queryAppCollections = async (
   userId: string,

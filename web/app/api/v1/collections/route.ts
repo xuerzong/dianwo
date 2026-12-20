@@ -1,8 +1,8 @@
 import { withAuthHandler } from '@/lib/middleware/auth'
 import { withBaseHandler } from '@/lib/middleware/base'
-import { createAppCollection } from '@/lib/server/db/mutations/app'
-import { queryAppCollections } from '@/lib/server/db/queries/app'
-import { parseInput, readJsonBody, readQuery } from '@/lib/server/http'
+import { createAppCollection } from '@/lib/db/mutations/app'
+import { queryAppCollections } from '@/lib/db/queries/app'
+import { parseInput, readJsonBody, readQuery } from '@/lib/http'
 import { ListAppCollectionsRequestData, CreateAppCollectionRequestData } from '@/lib/schemas/app'
 
 export const GET = withBaseHandler(

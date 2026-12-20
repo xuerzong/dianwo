@@ -1,12 +1,12 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { bearer, emailOTP, phoneNumber } from 'better-auth/plugins'
-import db from '@/lib/server/db'
-import * as dbSchema from '@/lib/server/db/schema'
-import { sendOtpEmail } from '@/lib/server/auth/email'
-import { hashPassword, verifyPassword } from '@/lib/server/auth/password'
+import db from '@/lib/db'
+import * as dbSchema from '@/lib/db/schema'
+import { sendOtpEmail } from '@/lib/auth/email'
+import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { PhoneNumber } from '@/lib/schemas'
-import { sendThirdPhoneOtp, verifyThirdPhoneOtp } from '@/lib/server/third'
+import { sendThirdPhoneOtp, verifyThirdPhoneOtp } from '@/lib/third'
 
 const baseURL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, '') || 'http://localhost:9898'
 

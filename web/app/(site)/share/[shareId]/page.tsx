@@ -9,14 +9,14 @@ import {
   queryAppCollectionByShareId,
   queryCommunityContents,
   queryHasJoinedCollection,
-} from '@/lib/server/db/queries/app'
-import { queryUserById } from '@/lib/server/db/queries/user'
+} from '@/lib/db/queries/app'
+import { queryUserById } from '@/lib/db/queries/user'
 import {
   normalizeResourceContent,
   parseResourceKinds,
   parseResourcePagination,
   parseResourceQuery,
-} from '@/lib/server/resource-query'
+} from '@/lib/resource-query'
 
 export const dynamic = 'force-dynamic'
 

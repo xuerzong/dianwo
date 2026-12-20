@@ -1,9 +1,9 @@
 import { withAuthHandler } from '@/lib/middleware/auth'
 import { withBaseHandler } from '@/lib/middleware/base'
 import { ResponseError } from '@/lib/error/response'
-import { shareAppCollection } from '@/lib/server/db/mutations/app'
-import { queryAppCollectionMembers } from '@/lib/server/db/queries/app'
-import { parseInput, readJsonBody, readRouteParam } from '@/lib/server/http'
+import { shareAppCollection } from '@/lib/db/mutations/app'
+import { queryAppCollectionMembers } from '@/lib/db/queries/app'
+import { parseInput, readJsonBody, readRouteParam } from '@/lib/http'
 import { ShareAppCollectionRequestData } from '@/lib/schemas/app'
 
 export const GET = withBaseHandler(

@@ -1,7 +1,7 @@
 import { withAuthHandler } from '@/lib/middleware/auth'
 import { withBaseHandler } from '@/lib/middleware/base'
-import { unshareAppCollection } from '@/lib/server/db/mutations/app'
-import { readRouteParam } from '@/lib/server/http'
+import { unshareAppCollection } from '@/lib/db/mutations/app'
+import { readRouteParam } from '@/lib/http'
 
 export const DELETE = withBaseHandler(
   withAuthHandler(async (request, props) => {

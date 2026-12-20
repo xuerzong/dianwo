@@ -2,7 +2,7 @@ import type React from 'react'
 import { Suspense } from 'react'
 import { ResourceBreadcrumb } from '@/components/ResourceBreadcrumb'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryAppCollectionByShareId } from '@/lib/server/db/queries/app'
+import { queryAppCollectionByShareId } from '@/lib/db/queries/app'
 
 interface LayoutProps {
   params: Promise<{

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { auth } from '@/lib/auth/server'
-import { queryUserById, queryUserByUnionId } from '@/lib/server/db/queries/user'
-import { queryUserAccessToken } from '@/lib/server/db/queries/user'
+import { queryUserById, queryUserByUnionId } from '@/lib/db/queries/user'
+import { queryUserAccessToken } from '@/lib/db/queries/user'
 import { ResponseError, UnauthorizedResponseError } from '@/lib/error/response'
 
 export type McpAuthContext =

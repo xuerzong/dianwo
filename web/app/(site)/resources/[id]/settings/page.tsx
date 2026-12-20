@@ -3,7 +3,7 @@ import type React from 'react'
 import { notFound } from 'next/navigation'
 import { ResourceCollectionSettings } from '@/components/ResourceCollectionSettings'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryAppCollection } from '@/lib/server/db/queries/app'
+import { queryAppCollection } from '@/lib/db/queries/app'
 
 export const dynamic = 'force-dynamic'
 

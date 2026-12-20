@@ -55,7 +55,7 @@ npm run web:test:e2e
 - `app/api/v1`：桌面端同步、统计、大模型与分词接口
 - `app/(site)/resources`：资源集合与内容页面，服务端直接查询数据库，分页使用 `pageNo` / `pageSize`
 - `app/api/v1/mcp`、`app/mcp`：MCP 服务接口
-- `lib/server`：数据库表结构、查询、变更与服务端逻辑
+- `lib`：数据库表结构、查询、变更与服务端逻辑
 - `next.config.ts`：SSR 与共享 UI 编译配置
 
 ## 共享 UI

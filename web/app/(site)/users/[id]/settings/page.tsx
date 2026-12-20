@@ -3,7 +3,7 @@ import type React from 'react'
 import { notFound } from 'next/navigation'
 import { UserSettingsView } from '@/components/UserSettingsView'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryUserById, queryUserByUnionId } from '@/lib/server/db/queries/user'
+import { queryUserById, queryUserByUnionId } from '@/lib/db/queries/user'
 
 export const dynamic = 'force-dynamic'
 

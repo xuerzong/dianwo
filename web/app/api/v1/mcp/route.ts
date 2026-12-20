@@ -1,4 +1,4 @@
-import { createMcpPostHandler, handleMcpMethodNotAllowed } from '@/lib/server/mcp/http'
+import { createMcpPostHandler, handleMcpMethodNotAllowed } from '@/lib/mcp/http'
 
 export { handleMcpMethodNotAllowed as GET, handleMcpMethodNotAllowed as DELETE }
 
