@@ -2,10 +2,10 @@
 
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { Button, FolderIcon } from '@dianwo/ui'
-import { LuArrowLeft, LuArrowRight, LuChevronRight, LuSearch } from 'react-icons/lu'
+import { Button } from '@dianwo/ui'
+import { LuArrowLeft, LuArrowRight, LuSearch } from 'react-icons/lu'
 import type { CommunityCollection } from '@/services/community'
+import { CollectionListItem } from '@/components/CollectionListItem'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
 import { usePagination } from '@/hooks/usePagination'
 import styles from './index.module.less'
@@ -15,25 +15,6 @@ interface ResourceCollectionsViewProps {
   query: string
   pageSize: number
   total: number
-}
-
-const formatDate = (value: string): string => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date)
-}
-
-const formatCount = (value: number): string => {
-  if (value >= 10000) {
-    return `${(value / 10000).toFixed(1)} 万`
-  }
-  return String(value)
 }
 
 export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = ({
@@ -112,34 +93,7 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
         ) : (
           <div className={styles.CollectionList}>
             {collections.map((collection) => {
-              return (
-                <Link
-                  key={collection.id}
-                  href={`/resources/${collection.id}`}
-                  className={styles.CollectionRow}
-                  aria-label={`查看集合 ${collection.name}`}
-                >
-                  <FolderIcon
-                    color={collection.color}
-                    label={collection.name}
-                    showLabel={false}
-                    className={styles.CollectionFolder}
-                  />
-                  <div className={styles.CollectionInfo}>
-                    <div className={styles.CollectionTitleRow}>
-                      <h2 className={styles.CollectionName}>{collection.name}</h2>
-                    </div>
-                    <div className={styles.CollectionMetaRow}>
-                      <span>{formatCount(collection.word_count)} 个单词/短语</span>
-                      <span className={styles.MetaSeparator}>·</span>
-                      <span>{formatCount(collection.sentence_count)} 个句子</span>
-                      <span className={styles.MetaSeparator}>·</span>
-                      <span>更新于 {formatDate(collection.updated_at)}</span>
-                    </div>
-                  </div>
-                  <LuChevronRight className={styles.RowArrow} />
-                </Link>
-              )
+              return <CollectionListItem key={collection.id} collection={collection} />
             })}
           </div>
         )}
