@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { UserProfileView } from '@/components/UserProfileView'
 import { getCurrentSession } from '@/lib/auth/session'
 import { queryUserById, queryUserByUnionId } from '@/lib/server/db/queries/user'
-import { queryUserOwnedCollections } from '@/lib/server/db/queries/app'
+import { queryUserCollections } from '@/lib/server/db/queries/app'
 import { parseResourcePagination } from '@/lib/server/resource-query'
 
 export const dynamic = 'force-dynamic'
@@ -53,7 +53,7 @@ const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
   const session = await getCurrentSession()
   const isOwner = session?.id === localUser.id
   const { pageSize, offset } = parseResourcePagination(queryParams)
-  const result = await queryUserOwnedCollections(
+  const result = await queryUserCollections(
     localUser.id,
     {
       limit: pageSize,

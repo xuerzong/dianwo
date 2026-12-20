@@ -900,8 +900,8 @@ export const queryCommunityCollections = async (
   }
 }
 
-export const queryUserOwnedCollections = async (
-  ownerId: string,
+export const queryUserCollections = async (
+  userId: string,
   opts: CommunityListQuery,
   includePrivate = false
 ): Promise<AppPageResult<AppCollectionResource>> => {
@@ -915,8 +915,7 @@ export const queryUserOwnedCollections = async (
         .where(
           and(
             eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
-            eq(dbSchema.appCollectionsToUsers.userId, ownerId),
-            eq(dbSchema.appCollectionsToUsers.role, 'owner')
+            eq(dbSchema.appCollectionsToUsers.userId, userId)
           )
         )
     ),
