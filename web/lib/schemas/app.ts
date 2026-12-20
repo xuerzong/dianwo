@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { CollectionColor, CollectionName, PaginationRequestData } from './common'
+
+export { PaginationRequestData } from './common'
 
 export const APP_CONTENT_KINDS = ['word', 'phrase', 'sentence'] as const
 
@@ -106,18 +109,20 @@ export const AppWordSenseSchema = z.object({
 
 export type AppWordSense = z.infer<typeof AppWordSenseSchema>
 
-export interface AppContentMeta {
-  language: string | null
-  phonetic: string | null
-  upos: string[] | null
-  senses: AppWordSense[]
-  generated_at: string | null
-  inflections: AppWordInflection[]
-  collocations: AppWordCollocation[]
-  examples: AppWordExample[]
-  chunks: AppChunk[]
-  units: AppUnit[]
-}
+export const AppContentMetaSchema = z.object({
+  language: z.string().nullable(),
+  phonetic: z.string().nullable(),
+  upos: z.array(z.string()).nullable(),
+  senses: z.array(AppWordSenseSchema),
+  generated_at: z.string().nullable(),
+  inflections: z.array(AppWordInflectionSchema),
+  collocations: z.array(AppWordCollocationSchema),
+  examples: z.array(AppWordExampleSchema),
+  chunks: z.array(AppChunkSchema),
+  units: z.array(AppUnitSchema),
+})
+
+export type AppContentMeta = z.infer<typeof AppContentMetaSchema>
 
 const AppUposSchema = z
   .union([z.string().max(32), z.array(z.string().max(32)).max(8)])
@@ -159,39 +164,36 @@ export const AppScopeSchema = z.enum(APP_SCOPES)
 
 export type AppScope = z.infer<typeof AppScopeSchema>
 
-export const CreateAppCollectionSchema = z.object({
-  name: z.string().trim().min(1).max(50),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#[0-9a-fA-F]{6}$/, '颜色必须是 #RRGGBB 格式')
-    .optional(),
+export const CreateCollectionFormData = z.object({
+  name: CollectionName,
+  color: CollectionColor.optional(),
+})
+
+export type CreateCollectionFormData = z.infer<typeof CreateCollectionFormData>
+
+export const CreateAppCollectionRequestData = CreateCollectionFormData.extend({
   visibility: AppVisibilitySchema.optional(),
 })
 
-export type CreateAppCollectionInput = z.infer<typeof CreateAppCollectionSchema>
+export type CreateAppCollectionRequestData = z.infer<typeof CreateAppCollectionRequestData>
 
-export const UpdateAppCollectionSchema = z
-  .object({
-    name: z.string().trim().min(1).max(50).optional(),
-    color: z
-      .string()
-      .trim()
-      .regex(/^#[0-9a-fA-F]{6}$/, '颜色必须是 #RRGGBB 格式')
-      .optional(),
-    visibility: AppVisibilitySchema.optional(),
-  })
-  .refine(
-    (value) =>
-      value.name !== undefined || value.color !== undefined || value.visibility !== undefined,
-    {
-      message: '至少需要更新一个字段',
-    }
-  )
+export const UpdateCollectionFormData = CreateCollectionFormData.extend({
+  color: CollectionColor,
+})
 
-export type UpdateAppCollectionInput = z.infer<typeof UpdateAppCollectionSchema>
+export type UpdateCollectionFormData = z.infer<typeof UpdateCollectionFormData>
 
-export const ShareAppCollectionSchema = z
+export const UpdateAppCollectionRequestData = CreateAppCollectionRequestData.partial().refine(
+  (value) =>
+    value.name !== undefined || value.color !== undefined || value.visibility !== undefined,
+  {
+    message: '至少需要更新一个字段',
+  }
+)
+
+export type UpdateAppCollectionRequestData = z.infer<typeof UpdateAppCollectionRequestData>
+
+export const ShareAppCollectionRequestData = z
   .object({
     user_id: z.string().trim().min(1).optional(),
     account: z.string().trim().min(1).optional(),
@@ -203,7 +205,7 @@ export const ShareAppCollectionSchema = z
     }
   )
 
-export type ShareAppCollectionInput = z.infer<typeof ShareAppCollectionSchema>
+export type ShareAppCollectionRequestData = z.infer<typeof ShareAppCollectionRequestData>
 
 const AppContentMetaFlatFields = {
   phonetic: z.string().max(100).nullable().optional(),
@@ -218,7 +220,7 @@ const AppContentMetaFlatFields = {
   units: z.array(AppUnitSchema).max(100).nullable().optional(),
 }
 
-export const CreateAppContentSchema = z
+export const CreateAppContentRequestData = z
   .object({
     kind: AppContentKindSchema,
     text: z.string().trim().min(1).max(500),
@@ -246,9 +248,9 @@ export const CreateAppContentSchema = z
     }
   })
 
-export type CreateAppContentInput = z.infer<typeof CreateAppContentSchema>
+export type CreateAppContentRequestData = z.infer<typeof CreateAppContentRequestData>
 
-export const UpdateAppContentSchema = z.object({
+export const UpdateAppContentRequestData = z.object({
   text: z.string().trim().min(1).max(500).optional(),
   translation: z.string().max(1000).nullable().optional(),
   collection_ids: z.array(z.string().min(1)).max(100).nullable().optional(),
@@ -258,16 +260,16 @@ export const UpdateAppContentSchema = z.object({
   chunk_translations: z.array(z.string().nullable()).max(100).nullable().optional(),
 })
 
-export type UpdateAppContentInput = z.infer<typeof UpdateAppContentSchema>
+export type UpdateAppContentRequestData = z.infer<typeof UpdateAppContentRequestData>
 
-export const RecordAppContentPracticeSchema = z.object({
+export const RecordAppContentPracticeRequestData = z.object({
   accuracy: z.number().min(0).max(1).nullable().optional(),
   duration_seconds: z.number().min(0).nullable().optional(),
 })
 
-export type RecordAppContentPracticeInput = z.infer<typeof RecordAppContentPracticeSchema>
+export type RecordAppContentPracticeRequestData = z.infer<typeof RecordAppContentPracticeRequestData>
 
-export const AppCardInputSchema = z.object({
+export const AppCardRequestData = z.object({
   card_json: JsonObjectSchema.optional(),
   due: AppDateSchema.optional(),
   state: AppCardStateSchema.default('learning'),
@@ -276,148 +278,171 @@ export const AppCardInputSchema = z.object({
   last_review: AppDateSchema.nullable().optional(),
 })
 
-export type AppCardInput = z.infer<typeof AppCardInputSchema>
+export type AppCardRequestData = z.infer<typeof AppCardRequestData>
 
-export const CreateAppReviewSchema = z.object({
+export const CreateAppReviewRequestData = z.object({
   rating: z.number().int().min(1).max(4),
   reviewed_at: AppDateSchema.optional(),
   review_json: JsonObjectSchema.optional(),
-  card: AppCardInputSchema.optional(),
+  card: AppCardRequestData.optional(),
 })
 
-export type CreateAppReviewInput = z.infer<typeof CreateAppReviewSchema>
+export type CreateAppReviewRequestData = z.infer<typeof CreateAppReviewRequestData>
 
-export const AppPaginationQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(1000).default(500),
-  offset: z.coerce.number().int().min(0).default(0),
-})
-
-export const AppCollectionListQuerySchema = z.object({
+export const ListAppCollectionsRequestData = z.object({
   scope: AppScopeSchema.default('all'),
 })
 
-export type AppCollectionListQuery = z.infer<typeof AppCollectionListQuerySchema>
+export type ListAppCollectionsRequestData = z.infer<typeof ListAppCollectionsRequestData>
 
-export const AppContentListQuerySchema = AppPaginationQuerySchema.extend({
+export const ListAppContentsRequestData = PaginationRequestData.extend({
   collection_id: z.string().min(1).optional(),
   query: z.string().trim().min(1).optional(),
   kind: AppContentKindSchema.optional(),
   scope: AppScopeSchema.default('all'),
 })
 
-export type AppContentListQuery = z.infer<typeof AppContentListQuerySchema>
+export type ListAppContentsRequestData = z.infer<typeof ListAppContentsRequestData>
 
-export const AppContentStatsQuerySchema = z.object({
+export const AppContentStatsRequestData = z.object({
   kind: AppContentKindSchema.optional(),
 })
 
-export type AppContentStatsQuery = z.infer<typeof AppContentStatsQuerySchema>
+export type AppContentStatsRequestData = z.infer<typeof AppContentStatsRequestData>
 
-export const AppReviewQueueQuerySchema = z.object({
+export const AppReviewQueueRequestData = z.object({
   collection_id: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 })
 
-export type AppReviewQueueQuery = z.infer<typeof AppReviewQueueQuerySchema>
+export type AppReviewQueueRequestData = z.infer<typeof AppReviewQueueRequestData>
 
-export const AppDashboardQuerySchema = z.object({
+export const AppDashboardRequestData = z.object({
   days: z.coerce.number().int().min(1).max(3660).default(365),
 })
 
-export type AppDashboardQuery = z.infer<typeof AppDashboardQuerySchema>
+export type AppDashboardRequestData = z.infer<typeof AppDashboardRequestData>
 
-export const AppActivityQuerySchema = z.object({
+export const AppActivityRequestData = z.object({
   year: z.coerce.number().int().min(1970).max(3000).optional(),
 })
 
-export type AppActivityQuery = z.infer<typeof AppActivityQuerySchema>
+export type AppActivityRequestData = z.infer<typeof AppActivityRequestData>
 
-export interface AppCollectionResource {
-  id: string
-  name: string
-  color: string
-  owner_id: string
-  visibility: AppVisibility
-  role: AppCollectionRole
-  editable: boolean
-  sentence_count: number
-  word_count: number
-  created_at: string
-  updated_at: string
-}
+export const AppCollectionResponseData = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+  owner_id: z.string(),
+  visibility: AppVisibilitySchema,
+  role: AppCollectionRoleSchema,
+  editable: z.boolean(),
+  sentence_count: z.number(),
+  word_count: z.number(),
+  created_at: z.string(),
+  updated_at: z.string(),
+})
 
-export interface AppCollectionMemberResource {
-  user_id: string
-  name: string | null
-  role: AppCollectionRole
-  created_at: string
-}
+export type AppCollectionResponseData = z.infer<typeof AppCollectionResponseData>
 
-export interface AppContentReviewResource {
-  rating: number
-  reviewed_at: string
-}
+export const AppCollectionMemberResponseData = z.object({
+  user_id: z.string(),
+  name: z.string().nullable(),
+  role: AppCollectionRoleSchema,
+  created_at: z.string(),
+})
 
-export interface AppContentCollectionResource {
-  id: string
-  name: string
-  color: string
-}
+export type AppCollectionMemberResponseData = z.infer<typeof AppCollectionMemberResponseData>
 
-export interface AppContentCardResource {
-  state: AppCardState
-  due: string
-  reps: number
-  lapses: number
-  last_review: string | null
-}
+export const AppContentReviewResponseData = z.object({
+  rating: z.number(),
+  reviewed_at: z.string(),
+})
 
-export interface AppContentResource {
-  id: string
-  owner_id: string | null
-  visibility: AppVisibility
-  editable: boolean
-  kind: AppContentKind
-  collections: AppContentCollectionResource[]
-  text: string
-  lemma: string | null
-  text_hash: string
-  translation: string | null
-  practice_count: number
-  last_practiced_at: string | null
-  best_accuracy: number | null
-  meta: AppContentMeta
-  card: AppContentCardResource | null
-  created_at: string
-  updated_at: string
-  reviews?: AppContentReviewResource[]
-}
+export type AppContentReviewResponseData = z.infer<typeof AppContentReviewResponseData>
 
-export interface AppContentDetailResource extends AppContentResource {
-  reviews: AppContentReviewResource[]
-}
+export const AppContentCollectionResponseData = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+})
 
-export interface AppActivityDayResource {
-  date: string
-  count: number
-}
+export type AppContentCollectionResponseData = z.infer<typeof AppContentCollectionResponseData>
 
-export interface AppDashboardStatsResource {
-  words: number
-  sentences: number
-  collections: number
-  due_words: number
-  due_sentences: number
-  new_words: number
-  new_sentences: number
-  reviews_today: number
-  activity: AppActivityDayResource[]
-}
+export const AppContentCardResponseData = z.object({
+  state: AppCardStateSchema,
+  due: z.string(),
+  reps: z.number(),
+  lapses: z.number(),
+  last_review: z.string().nullable(),
+})
 
-export interface AppContentStatsResource {
-  total: number
-  unadded: number
-  due: number
-  learning: number
-  review: number
-}
+export type AppContentCardResponseData = z.infer<typeof AppContentCardResponseData>
+
+export const AppContentResponseData = z.object({
+  id: z.string(),
+  owner_id: z.string().nullable(),
+  visibility: AppVisibilitySchema,
+  editable: z.boolean(),
+  kind: AppContentKindSchema,
+  collections: z.array(AppContentCollectionResponseData),
+  text: z.string(),
+  lemma: z.string().nullable(),
+  text_hash: z.string(),
+  translation: z.string().nullable(),
+  practice_count: z.number(),
+  last_practiced_at: z.string().nullable(),
+  best_accuracy: z.number().nullable(),
+  meta: AppContentMetaSchema,
+  card: AppContentCardResponseData.nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  reviews: z.array(AppContentReviewResponseData).optional(),
+})
+
+export type AppContentResponseData = z.infer<typeof AppContentResponseData>
+
+export const AppContentDetailResponseData = AppContentResponseData.extend({
+  reviews: z.array(AppContentReviewResponseData),
+})
+
+export type AppContentDetailResponseData = z.infer<typeof AppContentDetailResponseData>
+
+export const AppActivityDayResponseData = z.object({
+  date: z.string(),
+  count: z.number(),
+})
+
+export type AppActivityDayResponseData = z.infer<typeof AppActivityDayResponseData>
+
+export const AppDashboardResponseData = z.object({
+  words: z.number(),
+  sentences: z.number(),
+  collections: z.number(),
+  due_words: z.number(),
+  due_sentences: z.number(),
+  new_words: z.number(),
+  new_sentences: z.number(),
+  reviews_today: z.number(),
+  activity: z.array(AppActivityDayResponseData),
+})
+
+export type AppDashboardResponseData = z.infer<typeof AppDashboardResponseData>
+
+export const AppContentStatsResponseData = z.object({
+  total: z.number(),
+  unadded: z.number(),
+  due: z.number(),
+  learning: z.number(),
+  review: z.number(),
+})
+
+export type AppContentStatsResponseData = z.infer<typeof AppContentStatsResponseData>
+
+export const JoinCollectionResponseData = z.object({
+  collection_id: z.string(),
+  joined: z.boolean(),
+  already_joined: z.boolean(),
+})
+
+export type JoinCollectionResponseData = z.infer<typeof JoinCollectionResponseData>

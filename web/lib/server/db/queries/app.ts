@@ -16,28 +16,28 @@ import db from '..'
 import * as dbSchema from '../schema'
 import {
   appStateFromCardState,
-  type AppActivityDayResource,
+  type AppActivityDayResponseData,
   type AppCardState,
-  type AppCollectionListQuery,
-  type AppCollectionMemberResource,
-  type AppCollectionResource,
-  type AppContentCollectionResource,
+  type ListAppCollectionsRequestData,
+  type AppCollectionMemberResponseData,
+  type AppCollectionResponseData,
+  type AppContentCollectionResponseData,
   type AppContentKind,
-  type AppContentListQuery,
+  type ListAppContentsRequestData,
   type AppContentMeta,
-  type AppContentResource,
-  type AppContentReviewResource,
-  type AppContentStatsResource,
-  type AppDashboardStatsResource,
-  type AppReviewQueueQuery,
+  type AppContentResponseData,
+  type AppContentReviewResponseData,
+  type AppContentStatsResponseData,
+  type AppDashboardResponseData,
+  type AppReviewQueueRequestData,
   type AppScope,
   type AppVisibility,
-} from '@/lib/server/schema/app'
+} from '@/lib/schemas/app'
 import type {
-  AppPageResult,
-  CommunityContentListQuery,
-  CommunityListQuery,
-} from '@/lib/server/schema/community'
+  PageResponseData,
+  ListCommunityContentsRequestData,
+  ListCommunityRequestData,
+} from '@/lib/schemas/community'
 import { appNotFound, normalizeAppMeta, toIso } from '@/lib/server/utils/app'
 import { addDays, getDayString } from '@/lib/server/utils/date'
 
@@ -82,7 +82,7 @@ type CollectionRow = {
   wordCount: number
 }
 
-const mapCollection = (row: CollectionRow, userId: string | null): AppCollectionResource => {
+const mapCollection = (row: CollectionRow, userId: string | null): AppCollectionResponseData => {
   const isOwner = userId !== null && row.ownerId === userId
   const role = isOwner ? 'owner' : row.memberRole ? 'member' : 'public'
   return {
@@ -175,9 +175,9 @@ const normalizeKind = (kind: string): AppContentKind => {
 
 const mapContent = (
   row: ContentRow,
-  collections: AppContentCollectionResource[],
+  collections: AppContentCollectionResponseData[],
   userId: string | null
-): AppContentResource => ({
+): AppContentResponseData => ({
   id: row.id,
   owner_id: row.ownerId,
   visibility: (row.visibility === 'public' ? 'public' : 'private') as AppVisibility,
@@ -228,8 +228,8 @@ const contentBaseQuery = (userId: string | null) =>
 const loadContentCollections = async (
   userId: string | null,
   contentIds: string[]
-): Promise<Map<string, AppContentCollectionResource[]>> => {
-  const grouped = new Map<string, AppContentCollectionResource[]>()
+): Promise<Map<string, AppContentCollectionResponseData[]>> => {
+  const grouped = new Map<string, AppContentCollectionResponseData[]>()
   if (contentIds.length === 0) {
     return grouped
   }
@@ -271,7 +271,7 @@ const loadContentCollections = async (
 const mapContents = async (
   userId: string | null,
   rows: ContentRow[]
-): Promise<AppContentResource[]> => {
+): Promise<AppContentResponseData[]> => {
   const collections = await loadContentCollections(
     userId,
     rows.map((row) => row.id)
@@ -284,15 +284,15 @@ const reviewSelect = {
   reviewedAt: dbSchema.appContentReviews.reviewedAt,
 }
 
-const mapReview = (row: { rating: number; reviewedAt: Date }): AppContentReviewResource => ({
+const mapReview = (row: { rating: number; reviewedAt: Date }): AppContentReviewResponseData => ({
   rating: row.rating,
   reviewed_at: row.reviewedAt.toISOString(),
 })
 
 export const queryAppCollections = async (
   userId: string,
-  opts: AppCollectionListQuery = { scope: 'all' }
-): Promise<AppCollectionResource[]> => {
+  opts: ListAppCollectionsRequestData = { scope: 'all' }
+): Promise<AppCollectionResponseData[]> => {
   const scopeCondition =
     opts.scope === 'mine'
       ? eq(dbSchema.appCollectionsToUsers.userId, userId)
@@ -307,7 +307,7 @@ export const queryAppCollections = async (
   return rows.map((row) => mapCollection(row, userId))
 }
 
-export const queryPublicAppCollections = async (): Promise<AppCollectionResource[]> => {
+export const queryPublicAppCollections = async (): Promise<AppCollectionResponseData[]> => {
   const rows = await collectionBaseQuery(null)
     .where(eq(dbSchema.appCollections.visibility, 'public'))
     .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`)
@@ -318,7 +318,7 @@ export const queryPublicAppCollections = async (): Promise<AppCollectionResource
 export const queryAppCollection = async (
   userId: string | null,
   collectionId: string
-): Promise<AppCollectionResource | null> => {
+): Promise<AppCollectionResponseData | null> => {
   const [row] = await collectionBaseQuery(userId)
     .where(and(eq(dbSchema.appCollections.id, collectionId), collectionAccessCondition(userId)))
     .limit(1)
@@ -329,7 +329,7 @@ export const queryAppCollection = async (
 export const queryAppCollectionMembers = async (
   userId: string,
   collectionId: string
-): Promise<AppCollectionMemberResource[] | null> => {
+): Promise<AppCollectionMemberResponseData[] | null> => {
   const collection = await queryAppCollection(userId, collectionId)
   if (!collection) {
     return null
@@ -433,8 +433,8 @@ const contentIdsInCollection = (collectionId: string) =>
 
 export const queryAppContents = async (
   userId: string,
-  opts: AppContentListQuery
-): Promise<AppContentResource[]> => {
+  opts: ListAppContentsRequestData
+): Promise<AppContentResponseData[]> => {
   const pattern = opts.query ? `%${opts.query.toLowerCase()}%` : undefined
   let orderBy
   if (opts.kind === 'sentence') {
@@ -481,7 +481,7 @@ export const queryAppContents = async (
 export const queryAppContent = async (
   userId: string | null,
   contentId: string
-): Promise<AppContentResource | null> => {
+): Promise<AppContentResponseData | null> => {
   const [row] = await contentBaseQuery(userId)
     .where(and(accessibleContentCondition(userId), eq(dbSchema.appContents.id, contentId)))
     .limit(1)
@@ -497,7 +497,7 @@ export const queryAppContentReviews = async (
   userId: string,
   contentId: string,
   limit = 20
-): Promise<AppContentReviewResource[]> => {
+): Promise<AppContentReviewResponseData[]> => {
   const rows = await db
     .select(reviewSelect)
     .from(dbSchema.appContentReviews)
@@ -520,7 +520,7 @@ export const queryAppActivityRange = async (
   userId: string,
   startDay: string,
   endDay: string
-): Promise<AppActivityDayResource[]> => {
+): Promise<AppActivityDayResponseData[]> => {
   const day = toDayExpression(dbSchema.appContentReviews.reviewedAt)
   const rows = await db
     .select({ date: day, count: count() })
@@ -541,7 +541,7 @@ export const queryAppActivityRange = async (
 export const queryAppActivityForYear = async (
   userId: string,
   year?: number
-): Promise<AppActivityDayResource[]> => {
+): Promise<AppActivityDayResponseData[]> => {
   const targetYear = year ?? Number(getDayString().slice(0, 4))
   return queryAppActivityRange(userId, `${targetYear}-01-01`, `${targetYear}-12-31`)
 }
@@ -549,7 +549,7 @@ export const queryAppActivityForYear = async (
 export const queryAppContentStats = async (
   userId: string,
   kind?: AppContentKind
-): Promise<AppContentStatsResource> => {
+): Promise<AppContentStatsResponseData> => {
   const now = new Date()
   const [row] = await db
     .select({
@@ -609,7 +609,7 @@ const countFrom = async (query: Promise<{ count: number }[]>) => {
 export const queryAppDashboardStats = async (
   userId: string,
   days: number
-): Promise<AppDashboardStatsResource> => {
+): Promise<AppDashboardResponseData> => {
   const now = new Date()
   const today = getDayString()
   const startDay = addDays(today, -(days - 1))
@@ -790,8 +790,8 @@ export const queryAppDashboardStats = async (
 
 export const queryAppReviewQueue = async (
   userId: string,
-  opts: AppReviewQueueQuery
-): Promise<AppContentResource[]> => {
+  opts: AppReviewQueueRequestData
+): Promise<AppContentResponseData[]> => {
   if (opts.collection_id) {
     const collection = await queryAppCollection(userId, opts.collection_id)
     if (!collection) {
@@ -849,7 +849,7 @@ const publicContentCondition = () => {
   )
 }
 
-const buildCommunityContentCondition = (opts: CommunityContentListQuery) => {
+const buildCommunityContentCondition = (opts: ListCommunityContentsRequestData) => {
   const pattern = opts.query ? `%${opts.query}%` : undefined
   const kindCondition =
     opts.kinds && opts.kinds.length > 0
@@ -875,8 +875,8 @@ const buildCommunityContentCondition = (opts: CommunityContentListQuery) => {
 
 export const queryCommunityCollections = async (
   userId: string | null,
-  opts: CommunityListQuery
-): Promise<AppPageResult<AppCollectionResource>> => {
+  opts: ListCommunityRequestData
+): Promise<PageResponseData<AppCollectionResponseData>> => {
   const pattern = opts.query ? `%${opts.query}%` : undefined
   const condition = and(
     eq(dbSchema.appCollections.visibility, 'public'),
@@ -902,9 +902,9 @@ export const queryCommunityCollections = async (
 
 export const queryUserCollections = async (
   userId: string,
-  opts: CommunityListQuery,
+  opts: ListCommunityRequestData,
   includePrivate = false
-): Promise<AppPageResult<AppCollectionResource>> => {
+): Promise<PageResponseData<AppCollectionResponseData>> => {
   const pattern = opts.query ? `%${opts.query}%` : undefined
   const condition = and(
     includePrivate ? undefined : eq(dbSchema.appCollections.visibility, 'public'),
@@ -941,8 +941,8 @@ export const queryUserCollections = async (
 
 export const queryCommunityContents = async (
   userId: string | null,
-  opts: CommunityContentListQuery
-): Promise<AppPageResult<AppContentResource>> => {
+  opts: ListCommunityContentsRequestData
+): Promise<PageResponseData<AppContentResponseData>> => {
   const [rows, [countRow]] = await Promise.all([
     contentBaseQuery(userId)
       .where(buildCommunityContentCondition(opts))

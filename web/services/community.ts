@@ -1,18 +1,7 @@
-export type CommunityContentKind = 'word' | 'phrase' | 'sentence'
+import type { AppCollectionResponseData, AppContentKind } from '@/lib/schemas'
 
-export interface CommunityCollection {
-  id: string
-  name: string
-  color: string
-  owner_id: string
-  visibility: 'private' | 'public'
-  role: 'owner' | 'member' | 'public'
-  editable: boolean
-  sentence_count: number
-  word_count: number
-  created_at: string
-  updated_at: string
-}
+export type CommunityContentKind = AppContentKind
+export type CommunityCollection = AppCollectionResponseData
 
 export interface CommunityContentCollection {
   id: string

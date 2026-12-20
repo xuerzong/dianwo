@@ -36,6 +36,8 @@ export type {
   DropdownMenuSeparatorProps,
   DropdownMenuTriggerProps,
 } from './DropdownMenu'
+export { EmailOtpForm } from './EmailOtpForm'
+export type { EmailOtpFormProps } from './EmailOtpForm'
 export { Field } from './Field'
 export type { FieldProps } from './Field'
 export { FolderIcon } from './FolderIcon'
@@ -46,6 +48,8 @@ export type { InputProps } from './Input'
 export { NumberInput } from './NumberInput'
 export { PasswordInput } from './PasswordInput'
 export type { PasswordInputProps } from './PasswordInput'
+export { PhoneOtpForm } from './PhoneOtpForm'
+export type { PhoneOtpFormProps } from './PhoneOtpForm'
 export { Select } from './Select'
 export type { SelectProps } from './Select'
 export { Switch } from './Switch'

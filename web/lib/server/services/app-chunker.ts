@@ -1,7 +1,7 @@
 import type {
-  AppPreviewChunksInput,
-  AppPreviewChunksResponse,
-} from '@/lib/server/schema/app-chunker'
+  PreviewChunksRequestData,
+  PreviewChunksResponseData,
+} from '@/lib/schemas/chunker'
 import { ResponseError } from '@/lib/error/response'
 
 interface ChunkerErrorPayload {
@@ -28,8 +28,8 @@ const readErrorDetail = (data: ChunkerErrorPayload | null, status: number) => {
 }
 
 export const previewAppChunks = async (
-  payload: AppPreviewChunksInput
-): Promise<AppPreviewChunksResponse> => {
+  payload: PreviewChunksRequestData
+): Promise<PreviewChunksResponseData> => {
   const baseUrl = getChunkerBaseUrl()
   let response: Response
   try {
@@ -53,7 +53,7 @@ export const previewAppChunks = async (
   }
 
   const data = (await response.json().catch(() => null)) as
-    (AppPreviewChunksResponse & ChunkerErrorPayload) | ChunkerErrorPayload | null
+    (PreviewChunksResponseData & ChunkerErrorPayload) | ChunkerErrorPayload | null
 
   if (!response.ok) {
     const status =
@@ -69,5 +69,5 @@ export const previewAppChunks = async (
     throw new ResponseError('分词服务返回数据格式不正确。', 502)
   }
 
-  return data as AppPreviewChunksResponse
+  return data as PreviewChunksResponseData
 }

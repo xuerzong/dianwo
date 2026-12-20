@@ -2,6 +2,12 @@ import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { and, eq } from 'drizzle-orm'
 import { auth } from '@/lib/auth/server'
+import {
+  CreateAccessTokenRequestData,
+  UpdateProfileRequestData,
+  VerifyAccessTokenRequestData,
+  readSchemaMessage,
+} from '@/lib/schemas'
 import db from '@/lib/server/db'
 import * as dbSchema from '@/lib/server/db/schema'
 import {
@@ -105,16 +111,16 @@ const handleTokens = async (request: NextRequest) => {
       return jsonError(`每个用户最多只能创建 ${MAX_USER_ACCESS_TOKENS} 个令牌。`, 400)
     }
     const body = await readJson(request)
-    const rawName = typeof body.name === 'string' ? body.name.trim() : ''
-    if (rawName.length > 100) {
-      return jsonError('令牌名称最多 100 个字符', 400)
+    const parsed = CreateAccessTokenRequestData.safeParse(body)
+    if (!parsed.success) {
+      return jsonError(readSchemaMessage(parsed.error), 400)
     }
     const token = generateAccessToken()
     const [created] = await db
       .insert(dbSchema.userAccessTokens)
       .values({
         userId,
-        name: rawName || 'Access Token',
+        name: parsed.data.name || 'Access Token',
         token,
       })
       .returning()
@@ -174,11 +180,12 @@ const handleAccessToken = async (request: NextRequest) => {
 
 const handleVerifyAccessToken = async (request: NextRequest) => {
   const body = await readJson(request)
-  const userId = typeof body.userId === 'string' ? body.userId.trim() : ''
-  const accessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : ''
-  if (!userId || !accessToken) {
-    return jsonError('缺少用户 ID 或 Access Token', 400)
+  const parsed = VerifyAccessTokenRequestData.safeParse(body)
+  if (!parsed.success) {
+    return jsonError(readSchemaMessage(parsed.error), 400)
   }
+  const userId = parsed.data.userId
+  const accessToken = parsed.data.accessToken
   const user = (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
   if (!user) {
     return jsonError('Access Token 无效', 401, 'UNAUTHORIZED')
@@ -203,10 +210,11 @@ const handleProfile = async (request: NextRequest) => {
     )
   }
   const body = await readJson(request)
-  const name = typeof body.name === 'string' ? body.name.trim() : ''
-  if (!name || name.length > 20) {
-    return jsonError('昵称长度需在 1 到 20 个字符之间', 400)
+  const parsed = UpdateProfileRequestData.safeParse(body)
+  if (!parsed.success) {
+    return jsonError(readSchemaMessage(parsed.error), 400)
   }
+  const name = parsed.data.name
   await db
     .update(dbSchema.users)
     .set({ name, updatedAt: new Date() })

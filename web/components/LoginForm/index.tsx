@@ -5,7 +5,26 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
-import { Button, Field, GithubIcon, Input, PasswordInput, toast } from '@dianwo/ui'
+import {
+  Button,
+  EmailOtpForm,
+  Field,
+  GithubIcon,
+  Input,
+  PasswordInput,
+  PhoneOtpForm,
+  toast,
+} from '@dianwo/ui'
+import {
+  EMAIL_OTP_CODE_LENGTH,
+  Email,
+  EmailOtpFormData,
+  PHONE_OTP_CODE_LENGTH,
+  PasswordLoginFormData,
+  PhoneNumber,
+  PhoneOtpFormData,
+  readSchemaMessage,
+} from '@/lib/schemas'
 import {
   fetchAuthProviders,
   fetchSessionToken,
@@ -28,10 +47,6 @@ interface LoginFormProps {
   onSuccess?: () => void
 }
 
-const PHONE_REG = /^1[3-9]\d{9}$/
-const EMAIL_REG = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const SEND_CODE_INTERVAL = 60
-
 const getDesktopProtocolUrl = (token: string): string => {
   return `dianwo://auth?token=${encodeURIComponent(token)}`
 }
@@ -48,7 +63,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [phoneNumber, setPhoneNumber] = useState('')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
-  const [countdown, setCountdown] = useState(0)
   const [desktopToken, setDesktopToken] = useState<string | null>(null)
 
   const providersQuery = useQuery({
@@ -69,13 +83,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     },
   })
 
-  const sendCodeMutation = useMutation({
-    mutationFn: (input: { type: OtpType; target: string }) => {
-      if (input.type === 'phone') {
-        return sendPhoneOtp(input.target)
-      }
-      return sendEmailOtp(input.target)
-    },
+  const sendPhoneMutation = useMutation({
+    mutationFn: sendPhoneOtp,
+  })
+
+  const sendEmailMutation = useMutation({
+    mutationFn: sendEmailOtp,
   })
 
   const otpLoginMutation = useMutation({
@@ -112,18 +125,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     }
   }, [desktopToken])
 
-  useEffect(() => {
-    if (countdown <= 0) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setCountdown((current) => Math.max(0, current - 1))
-    }, 1000)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [countdown])
-
   const handleGithubLogin = () => {
     if (githubMutation.isPending) {
       return
@@ -154,49 +155,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const switchOtpType = (nextType: OtpType) => {
     setOtpType(nextType)
     setCode('')
-    setCountdown(0)
-  }
-
-  const otpTarget = otpType === 'phone' ? phoneNumber.trim() : email.trim()
-  const codeLength = otpType === 'phone' ? 4 : 6
-  const targetLabel = otpType === 'phone' ? '手机号' : '邮箱'
-
-  const validateOtpTarget = (): string | null => {
-    if (!otpTarget) {
-      return `请输入${targetLabel}。`
-    }
-    if (otpType === 'phone' && !PHONE_REG.test(otpTarget)) {
-      return '请输入正确的手机号。'
-    }
-    if (otpType === 'email' && !EMAIL_REG.test(otpTarget)) {
-      return '请输入正确的邮箱。'
-    }
-    return null
-  }
-
-  const handleSendCode = () => {
-    if (sendCodeMutation.isPending || countdown > 0) {
-      return
-    }
-    const validationError = validateOtpTarget()
-    if (validationError) {
-      toast.error(validationError)
-      return
-    }
-    sendCodeMutation.mutate(
-      { type: otpType, target: otpTarget },
-      {
-        onSuccess: () => {
-          setCountdown(SEND_CODE_INTERVAL)
-          toast.success('验证码已发送，请注意查收')
-        },
-        onError: (nextError) => {
-          toast.error(
-            nextError instanceof Error ? nextError.message : '验证码发送失败，请稍后重试。'
-          )
-        },
-      }
-    )
   }
 
   const handlePasswordSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -204,13 +162,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     if (passwordMutation.isPending) {
       return
     }
-    const trimmedAccount = account.trim()
-    if (!trimmedAccount || !password) {
-      toast.error('请输入账号和密码。')
+    const parsed = PasswordLoginFormData.safeParse({ account, password })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
     passwordMutation.mutate(
-      { account: trimmedAccount, password },
+      { account: parsed.data.account, password: parsed.data.password },
       {
         onSuccess: handleLoginSuccess,
         onError: (nextError) => {
@@ -225,19 +183,30 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     if (otpLoginMutation.isPending) {
       return
     }
-    const validationError = validateOtpTarget()
-    if (validationError) {
-      toast.error(validationError)
+    if (otpType === 'phone') {
+      const parsed = PhoneOtpFormData.safeParse({ phoneNumber, code })
+      if (!parsed.success) {
+        toast.error(readSchemaMessage(parsed.error))
+        return
+      }
+      otpLoginMutation.mutate(
+        { type: 'phone', target: parsed.data.phoneNumber, code: parsed.data.code },
+        {
+          onSuccess: handleLoginSuccess,
+          onError: (nextError) => {
+            toast.error(nextError instanceof Error ? nextError.message : '登录失败，请稍后重试。')
+          },
+        }
+      )
       return
     }
-    const trimmedCode = code.trim()
-    const codeReg = new RegExp(`^\\d{${codeLength}}$`)
-    if (!codeReg.test(trimmedCode)) {
-      toast.error(`请输入${codeLength}位验证码。`)
+    const parsed = EmailOtpFormData.safeParse({ email, code })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
     otpLoginMutation.mutate(
-      { type: otpType, target: otpTarget, code: trimmedCode },
+      { type: 'email', target: parsed.data.email, code: parsed.data.code },
       {
         onSuccess: handleLoginSuccess,
         onError: (nextError) => {
@@ -347,51 +316,31 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                 邮箱
               </button>
             </div>
-            <Field label={targetLabel} htmlFor="login-otp-target">
-              <Input
-                id="login-otp-target"
-                value={otpType === 'phone' ? phoneNumber : email}
-                type={otpType === 'email' ? 'email' : 'tel'}
-                inputMode={otpType === 'phone' ? 'tel' : 'email'}
-                autoComplete={otpType === 'phone' ? 'tel' : 'email'}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                maxLength={otpType === 'phone' ? 11 : 254}
-                placeholder={otpType === 'phone' ? '请输入手机号' : '请输入邮箱'}
-                onChange={(event) => {
-                  if (otpType === 'phone') {
-                    setPhoneNumber(event.target.value)
-                  } else {
-                    setEmail(event.target.value)
-                  }
-                }}
+            {otpType === 'phone' ? (
+              <PhoneOtpForm
+                idPrefix="login-phone"
+                phoneNumber={phoneNumber}
+                code={code}
+                targetSchema={PhoneNumber}
+                codeMaxLength={PHONE_OTP_CODE_LENGTH}
+                disabled={otpLoginMutation.isPending}
+                onPhoneNumberChange={setPhoneNumber}
+                onCodeChange={setCode}
+                sendCode={(nextPhoneNumber) => sendPhoneMutation.mutateAsync(nextPhoneNumber)}
               />
-            </Field>
-            <Field label="验证码" htmlFor="login-otp-code">
-              <div className={styles.CodeRow}>
-                <Input
-                  id="login-otp-code"
-                  value={code}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={codeLength}
-                  placeholder={`请输入${codeLength}位验证码`}
-                  onChange={(event) => setCode(event.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="lg"
-                  className={styles.CodeButton}
-                  loading={sendCodeMutation.isPending}
-                  disabled={countdown > 0}
-                  onClick={() => handleSendCode()}
-                >
-                  {countdown > 0 ? `${countdown}s` : '获取验证码'}
-                </Button>
-              </div>
-            </Field>
+            ) : (
+              <EmailOtpForm
+                idPrefix="login-email"
+                email={email}
+                code={code}
+                targetSchema={Email}
+                codeMaxLength={EMAIL_OTP_CODE_LENGTH}
+                disabled={otpLoginMutation.isPending}
+                onEmailChange={setEmail}
+                onCodeChange={setCode}
+                sendCode={(nextEmail) => sendEmailMutation.mutateAsync(nextEmail)}
+              />
+            )}
           </>
         ) : (
           <>

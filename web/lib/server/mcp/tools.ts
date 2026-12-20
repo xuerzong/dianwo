@@ -15,13 +15,12 @@ import {
   AppContentKindSchema,
   AppScopeSchema,
   AppUnitSchema,
-  CreateAppContentSchema,
+  CreateAppContentRequestData,
   type AppChunk,
-  type AppContentResource,
+  type AppContentResponseData,
   type AppUnit,
   type AppWordExample,
-  type CreateAppContentInput,
-} from '@/lib/server/schema/app'
+} from '@/lib/schemas/app'
 import { previewAppChunks } from '@/lib/server/services/app-chunker'
 import { generateWordDetails, translateSentence } from '@/lib/server/services/app-llm'
 import { ResponseError } from '@/lib/error/response'
@@ -369,15 +368,15 @@ export interface McpToolDefinition {
 const createContentForAuth = async (
   deps: Pick<McpToolDeps, 'createAppContent' | 'createPublicAppContent'>,
   auth: McpAuthContext,
-  payload: CreateAppContentInput
-): Promise<AppContentResource> => {
+  payload: CreateAppContentRequestData
+): Promise<AppContentResponseData> => {
   if (auth.kind === 'super') {
     return deps.createPublicAppContent(payload)
   }
   return deps.createAppContent(auth.userId, payload)
 }
 
-const summarizeContent = (content: AppContentResource) => ({
+const summarizeContent = (content: AppContentResponseData) => ({
   id: content.id,
   owner_id: content.owner_id,
   visibility: content.visibility,
@@ -421,7 +420,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
       '查询已有内容（单词/短语/句子），可按 kind、关键字 query、collection_id 过滤，用于查看或避免重复创建。普通凭证查询当前账号内容；SUPER_TOKEN 查询公共内容。',
     schema: ListContentsInputSchema,
     execute: async (auth, input: z.infer<typeof ListContentsInputSchema>, deps) => {
-      let contents: AppContentResource[]
+      let contents: AppContentResponseData[]
       if (auth.kind === 'super') {
         const result = await deps.queryCommunityContents(null, {
           query: input.query,
@@ -506,7 +505,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         })),
       }))
       const translation = senses.map((sense) => sense.translation).join('；')
-      const payload = CreateAppContentSchema.parse({
+      const payload = CreateAppContentRequestData.parse({
         kind: 'word',
         text,
         translation,
@@ -559,7 +558,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         }
       }
 
-      const payload = CreateAppContentSchema.parse({
+      const payload = CreateAppContentRequestData.parse({
         kind: 'phrase',
         text,
         translation,
@@ -622,7 +621,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         }
       }
 
-      const payload = CreateAppContentSchema.parse({
+      const payload = CreateAppContentRequestData.parse({
         kind: 'sentence',
         text,
         translation,

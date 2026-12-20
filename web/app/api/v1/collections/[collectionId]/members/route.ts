@@ -4,7 +4,7 @@ import { ResponseError } from '@/lib/error/response'
 import { shareAppCollection } from '@/lib/server/db/mutations/app'
 import { queryAppCollectionMembers } from '@/lib/server/db/queries/app'
 import { parseInput, readJsonBody, readRouteParam } from '@/lib/server/http'
-import { ShareAppCollectionSchema } from '@/lib/server/schema/app'
+import { ShareAppCollectionRequestData } from '@/lib/schemas/app'
 
 export const GET = withBaseHandler(
   withAuthHandler(async (request, props) => {
@@ -22,7 +22,7 @@ export const POST = withBaseHandler(
   withAuthHandler(async (request, props) => {
     const userId = props.user.id
     const collectionId = readRouteParam((await props.params).collectionId)
-    const data = parseInput(ShareAppCollectionSchema, await readJsonBody(request))
+    const data = parseInput(ShareAppCollectionRequestData, await readJsonBody(request))
     const member = await shareAppCollection(userId, collectionId, data)
     return member
   })

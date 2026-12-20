@@ -18,6 +18,7 @@ import {
   Switch,
   toast,
 } from '@dianwo/ui'
+import { CreateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
 import { CollectionRequestError, createCollection } from '@/services/collections'
 import styles from './index.module.less'
 
@@ -90,14 +91,14 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
     if (createMutation.isPending) {
       return
     }
-    const trimmed = name.trim()
-    if (!trimmed) {
-      toast.error('请输入集合名称。')
+    const parsed = CreateCollectionFormData.safeParse({ name, color })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
     createMutation.mutate({
-      name: trimmed,
-      color,
+      name: parsed.data.name,
+      color: parsed.data.color,
       visibility: isPublic ? 'public' : 'private',
     })
   }

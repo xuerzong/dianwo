@@ -1,11 +1,11 @@
 import { APICallError, generateText } from 'ai'
 import { deepSeekFlash } from '@/lib/server/ai/models/deepseek'
 import type {
-  AppLlmWordOptions,
-  AppSentenceTranslation,
-  AppWordDetails,
-} from '@/lib/server/schema/app-llm'
-import type { AppWordExample, AppWordInflection, AppWordSense } from '@/lib/server/schema/app'
+  GenerateWordDetailsOptions,
+  TranslateSentenceResponseData,
+  GenerateWordDetailsResponseData,
+} from '@/lib/schemas/llm'
+import type { AppWordExample, AppWordInflection, AppWordSense } from '@/lib/schemas/app'
 import { ResponseError } from '@/lib/error/response'
 
 interface ResolvedWordOptions {
@@ -126,7 +126,7 @@ const translationSystemPrompt = (chunkCount: number): string => {
   )
 }
 
-const parseTranslation = (content: string, chunkCount: number): AppSentenceTranslation => {
+const parseTranslation = (content: string, chunkCount: number): TranslateSentenceResponseData => {
   const raw = parseModelJson(content, '大模型返回的内容不是有效的 JSON。', '大模型返回格式不正确。')
   const translation = raw.translation
   if (typeof translation !== 'string' || !translation.trim()) {
@@ -172,7 +172,7 @@ export const translateChineseToEnglish = async (text: string): Promise<string> =
 export const translateSentence = async (
   text: string,
   chunks: string[]
-): Promise<AppSentenceTranslation> => {
+): Promise<TranslateSentenceResponseData> => {
   const content = await chatCompletion(
     translationSystemPrompt(chunks.length),
     JSON.stringify({ sentence: text, chunks }),
@@ -265,7 +265,7 @@ const normalizePhonetic = (value: string | null): string | null => {
   return `/${inner.slice(0, 98)}/`
 }
 
-const parseWordDetails = (content: string, options: ResolvedWordOptions): AppWordDetails => {
+const parseWordDetails = (content: string, options: ResolvedWordOptions): GenerateWordDetailsResponseData => {
   const raw = parseModelJson(content, '大模型返回的内容不是有效的 JSON。', '大模型返回格式不正确。')
 
   const inflections: AppWordInflection[] = []
@@ -363,7 +363,7 @@ const parseWordDetails = (content: string, options: ResolvedWordOptions): AppWor
   }
 }
 
-const parsePhraseDetails = (content: string, options: ResolvedWordOptions): AppWordDetails => {
+const parsePhraseDetails = (content: string, options: ResolvedWordOptions): GenerateWordDetailsResponseData => {
   const raw = parseModelJson(content, '大模型返回的内容不是有效的 JSON。', '大模型返回格式不正确。')
 
   const examples: AppWordExample[] = []
@@ -398,7 +398,7 @@ const parsePhraseDetails = (content: string, options: ResolvedWordOptions): AppW
   }
 }
 
-const resolveOptions = (options?: AppLlmWordOptions): ResolvedWordOptions => {
+const resolveOptions = (options?: GenerateWordDetailsOptions): ResolvedWordOptions => {
   return {
     phonetic: options?.phonetic ?? DEFAULT_OPTIONS.phonetic,
     meaning: options?.meaning ?? DEFAULT_OPTIONS.meaning,
@@ -417,8 +417,8 @@ const resolveOptions = (options?: AppLlmWordOptions): ResolvedWordOptions => {
 export const generateWordDetails = async (
   word: string,
   kind: 'word' | 'phrase' = 'word',
-  options?: AppLlmWordOptions
-): Promise<AppWordDetails> => {
+  options?: GenerateWordDetailsOptions
+): Promise<GenerateWordDetailsResponseData> => {
   const resolved = resolveOptions(options)
   const systemPrompt = kind === 'phrase' ? phraseSystemPrompt(resolved) : wordSystemPrompt(resolved)
   const content = await chatCompletion(systemPrompt, JSON.stringify({ word }), 0.2)

@@ -6,7 +6,7 @@ import {
   upsertAppContentCard,
 } from '@/lib/server/db/mutations/app'
 import { parseInput, readJsonBody, readRouteParam } from '@/lib/server/http'
-import { AppCardInputSchema } from '@/lib/server/schema/app'
+import { AppCardRequestData } from '@/lib/schemas/app'
 
 export const POST = withBaseHandler(
   withAuthHandler(async (request, props) => {
@@ -21,7 +21,7 @@ export const PUT = withBaseHandler(
   withAuthHandler(async (request, props) => {
     const userId = props.user.id
     const contentId = readRouteParam((await props.params).contentId)
-    const data = parseInput(AppCardInputSchema, await readJsonBody(request))
+    const data = parseInput(AppCardRequestData, await readJsonBody(request))
     const content = await upsertAppContentCard(userId, contentId, data)
     return content
   })

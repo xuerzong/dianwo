@@ -16,6 +16,7 @@ import {
   Input,
   toast,
 } from '@dianwo/ui'
+import { CreateAccessTokenFormData, readSchemaMessage } from '@/lib/schemas'
 import {
   createAccessToken,
   deleteAccessToken,
@@ -234,7 +235,14 @@ export const UserTokenSettings: React.FC = () => {
               type="button"
               variant="primary"
               loading={createMutation.isPending}
-              onClick={() => createMutation.mutate()}
+              onClick={() => {
+                const parsed = CreateAccessTokenFormData.safeParse({ name })
+                if (!parsed.success) {
+                  toast.error(readSchemaMessage(parsed.error))
+                  return
+                }
+                createMutation.mutate()
+              }}
             >
               创建
             </Button>

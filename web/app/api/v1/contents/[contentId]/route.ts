@@ -4,7 +4,7 @@ import { ResponseError } from '@/lib/error/response'
 import { deleteAppContent, updateAppContent } from '@/lib/server/db/mutations/app'
 import { queryAppContent, queryAppContentReviews } from '@/lib/server/db/queries/app'
 import { parseInput, readJsonBody, readRouteParam } from '@/lib/server/http'
-import { UpdateAppContentSchema } from '@/lib/server/schema/app'
+import { UpdateAppContentRequestData } from '@/lib/schemas/app'
 
 export const GET = withBaseHandler(
   withAuthHandler(async (request, props) => {
@@ -23,7 +23,7 @@ export const PATCH = withBaseHandler(
   withAuthHandler(async (request, props) => {
     const userId = props.user.id
     const contentId = readRouteParam((await props.params).contentId)
-    const data = parseInput(UpdateAppContentSchema, await readJsonBody(request))
+    const data = parseInput(UpdateAppContentRequestData, await readJsonBody(request))
     const content = await updateAppContent(userId, contentId, data)
     return content
   })

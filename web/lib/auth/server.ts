@@ -5,6 +5,7 @@ import db from '@/lib/server/db'
 import * as dbSchema from '@/lib/server/db/schema'
 import { sendOtpEmail } from '@/lib/server/auth/email'
 import { hashPassword, verifyPassword } from '@/lib/server/auth/password'
+import { PhoneNumber } from '@/lib/schemas'
 import { sendThirdPhoneOtp, verifyThirdPhoneOtp } from '@/lib/server/third'
 
 const baseURL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, '') || 'http://localhost:9898'
@@ -69,7 +70,7 @@ export const auth = betterAuth({
       verifyOTP: async ({ phoneNumber: targetPhoneNumber, code }) => {
         return verifyThirdPhoneOtp(targetPhoneNumber, code)
       },
-      phoneNumberValidator: (phoneNumber) => /^1[3-9]\d{9}$/.test(phoneNumber),
+      phoneNumberValidator: (phoneNumber) => PhoneNumber.safeParse(phoneNumber).success,
       signUpOnVerification: {
         getTempEmail: (phoneNumber) => `${phoneNumber}@phone.local`,
         getTempName: (phoneNumber) => `用户${phoneNumber.slice(-4)}`,

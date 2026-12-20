@@ -17,7 +17,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { createId } from '@/lib/server/id'
-import type { AppContentMeta } from '@/lib/server/schema/app'
+import type { AppContentMeta } from '@/lib/schemas/app'
 
 const inviteAlphabet = '23456789abcdefghijkmnopqrstuvwxyz'
 

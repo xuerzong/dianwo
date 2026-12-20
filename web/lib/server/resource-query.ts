@@ -1,5 +1,5 @@
 import type { CommunityContent, CommunityContentKind } from '@/services/community'
-import type { AppContentResource } from '@/lib/server/schema/app'
+import type { AppContentResponseData } from '@/lib/schemas/app'
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@/lib/constant/pagination'
 
 export const DEFAULT_RESOURCE_PAGE_SIZE = DEFAULT_PAGE_SIZE
@@ -62,7 +62,7 @@ export const parseResourceKinds = (value: QueryValue): CommunityContentKind[] =>
   return RESOURCE_CONTENT_KINDS.filter((kind) => selected.includes(kind))
 }
 
-export const normalizeResourceContent = (content: AppContentResource): CommunityContent => {
+export const normalizeResourceContent = (content: AppContentResponseData): CommunityContent => {
   const meta = content.meta
   return {
     ...content,

@@ -1,14 +1,16 @@
-export interface JoinCollectionResult {
-  collection_id: string
-  joined: boolean
-  already_joined: boolean
-}
+import {
+  AppCollectionResponseData,
+  CreateAppCollectionRequestData,
+  JoinCollectionResponseData,
+  UpdateAppCollectionRequestData,
+  apiEnvelope,
+  parseSchema,
+} from '@/lib/schemas'
 
-interface BaseResponse<T> {
-  code: number
-  message?: string
-  data?: T
-}
+export type JoinCollectionResult = JoinCollectionResponseData
+export type CreateCollectionInput = CreateAppCollectionRequestData
+export type CreatedCollection = AppCollectionResponseData
+export type UpdateCollectionInput = UpdateAppCollectionRequestData
 
 export class CollectionRequestError extends Error {
   status: number
@@ -20,6 +22,29 @@ export class CollectionRequestError extends Error {
   }
 }
 
+const parseEnvelope = <T>(
+  schema: Parameters<typeof apiEnvelope>[0],
+  response: Response,
+  payload: unknown
+) => {
+  const parsed = apiEnvelope(schema).safeParse(payload)
+  if (!response.ok || !parsed.success || parsed.data.code !== 0 || parsed.data.data === undefined) {
+    throw new CollectionRequestError(
+      (parsed.success ? parsed.data.message : undefined) || `请求失败（${response.status}）`,
+      response.status
+    )
+  }
+  return parsed.data.data as T
+}
+
+const readPayload = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 export const joinPublicCollection = async (collectionId: string): Promise<JoinCollectionResult> => {
   const response = await fetch(`/api/v1/collections/${encodeURIComponent(collectionId)}/join`, {
     method: 'POST',
@@ -27,66 +52,32 @@ export const joinPublicCollection = async (collectionId: string): Promise<JoinCo
       Accept: 'application/json',
     },
   })
-  let payload: BaseResponse<JoinCollectionResult> | null = null
-  try {
-    payload = (await response.json()) as BaseResponse<JoinCollectionResult>
-  } catch {
-    payload = null
-  }
-  if (!response.ok || !payload || payload.code !== 0 || !payload.data) {
-    throw new CollectionRequestError(
-      payload?.message || `请求失败（${response.status}）`,
-      response.status
-    )
-  }
-  return payload.data
-}
-
-export interface CreateCollectionInput {
-  name: string
-  color?: string
-  visibility?: 'private' | 'public'
-}
-
-export interface CreatedCollection {
-  id: string
-  name: string
-  color: string
-  visibility: 'private' | 'public'
-}
-
-export interface UpdateCollectionInput {
-  name?: string
-  color?: string
-  visibility?: 'private' | 'public'
+  return parseEnvelope<JoinCollectionResult>(
+    JoinCollectionResponseData,
+    response,
+    await readPayload(response)
+  )
 }
 
 const parseCollectionResponse = async (response: Response): Promise<CreatedCollection> => {
-  let payload: BaseResponse<CreatedCollection> | null = null
-  try {
-    payload = (await response.json()) as BaseResponse<CreatedCollection>
-  } catch {
-    payload = null
-  }
-  if (!response.ok || !payload || payload.code !== 0 || !payload.data) {
-    throw new CollectionRequestError(
-      payload?.message || `请求失败（${response.status}）`,
-      response.status
-    )
-  }
-  return payload.data
+  return parseEnvelope<CreatedCollection>(
+    AppCollectionResponseData,
+    response,
+    await readPayload(response)
+  )
 }
 
 export const createCollection = async (
   input: CreateCollectionInput
 ): Promise<CreatedCollection> => {
+  const parsed = parseSchema(CreateAppCollectionRequestData, input)
   const response = await fetch('/api/v1/collections', {
     method: 'POST',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(input),
+    body: JSON.stringify(parsed),
   })
   return parseCollectionResponse(response)
 }
@@ -95,13 +86,14 @@ export const updateCollection = async (
   collectionId: string,
   input: UpdateCollectionInput
 ): Promise<CreatedCollection> => {
+  const parsed = parseSchema(UpdateAppCollectionRequestData, input)
   const response = await fetch(`/api/v1/collections/${encodeURIComponent(collectionId)}`, {
     method: 'PATCH',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(input),
+    body: JSON.stringify(parsed),
   })
   return parseCollectionResponse(response)
 }
@@ -113,15 +105,11 @@ export const deleteCollection = async (collectionId: string): Promise<void> => {
       Accept: 'application/json',
     },
   })
-  let payload: BaseResponse<null> | null = null
-  try {
-    payload = (await response.json()) as BaseResponse<null>
-  } catch {
-    payload = null
-  }
-  if (!response.ok || (payload && payload.code !== 0)) {
+  const payload = await readPayload(response)
+  const parsed = apiEnvelope(AppCollectionResponseData.nullable()).safeParse(payload)
+  if (!response.ok || (parsed.success && parsed.data.code !== 0)) {
     throw new CollectionRequestError(
-      payload?.message || `请求失败（${response.status}）`,
+      (parsed.success ? parsed.data.message : undefined) || `请求失败（${response.status}）`,
       response.status
     )
   }

@@ -17,6 +17,7 @@ import {
   Input,
   toast,
 } from '@dianwo/ui'
+import { UpdateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
 import type { CommunityCollection } from '@/services/community'
 import { CollectionRequestError, deleteCollection, updateCollection } from '@/services/collections'
 import styles from './index.module.less'
@@ -113,12 +114,12 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
     if (updateMutation.isPending) {
       return
     }
-    const trimmed = name.trim()
-    if (!trimmed) {
-      toast.error('请输入集合名称。')
+    const parsed = UpdateCollectionFormData.safeParse({ name, color })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
-    updateMutation.mutate({ name: trimmed, color })
+    updateMutation.mutate({ name: parsed.data.name, color: parsed.data.color })
   }
 
   const isCustomColor = !COLORS.some((value) => value.toLowerCase() === color.toLowerCase())

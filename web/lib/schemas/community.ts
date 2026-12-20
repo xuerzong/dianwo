@@ -1,15 +1,15 @@
 import { z } from 'zod'
+import { PaginationRequestData } from './common'
 import { AppContentKindSchema } from './app'
 
-export const CommunityListQuerySchema = z.object({
+export const ListCommunityRequestData = PaginationRequestData.extend({
   query: z.string().trim().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  offset: z.coerce.number().int().min(0).default(0),
 })
 
-export type CommunityListQuery = z.infer<typeof CommunityListQuerySchema>
+export type ListCommunityRequestData = z.infer<typeof ListCommunityRequestData>
 
-export const CommunityContentListQuerySchema = CommunityListQuerySchema.extend({
+export const ListCommunityContentsRequestData = ListCommunityRequestData.extend({
   kind: AppContentKindSchema.optional(),
   kinds: z.preprocess((value) => {
     if (typeof value === 'string') {
@@ -23,9 +23,9 @@ export const CommunityContentListQuerySchema = CommunityListQuerySchema.extend({
   collection_id: z.string().min(1).optional(),
 })
 
-export type CommunityContentListQuery = z.infer<typeof CommunityContentListQuerySchema>
+export type ListCommunityContentsRequestData = z.infer<typeof ListCommunityContentsRequestData>
 
-export interface AppPageResult<T> {
+export interface PageResponseData<T> {
   items: T[]
   total: number
   limit: number

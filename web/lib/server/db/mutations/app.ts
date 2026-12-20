@@ -4,24 +4,24 @@ import db from '..'
 import * as dbSchema from '../schema'
 import {
   appCardStateValue,
-  type CreateAppCollectionInput,
-  type CreateAppContentInput,
-  type CreateAppReviewInput,
-  type AppCollectionMemberResource,
-  type AppCardInput,
-  type AppCollectionResource,
+  type CreateAppCollectionRequestData,
+  type CreateAppContentRequestData,
+  type CreateAppReviewRequestData,
+  type AppCollectionMemberResponseData,
+  type AppCardRequestData,
+  type AppCollectionResponseData,
   type AppContentKind,
   type AppContentMeta,
   type AppContentMetaPatch,
-  type AppContentResource,
+  type AppContentResponseData,
   type AppWordCollocation,
   type AppWordExample,
   type AppWordInflection,
-  type RecordAppContentPracticeInput,
-  type ShareAppCollectionInput,
-  type UpdateAppCollectionInput,
-  type UpdateAppContentInput,
-} from '@/lib/server/schema/app'
+  type RecordAppContentPracticeRequestData,
+  type ShareAppCollectionRequestData,
+  type UpdateAppCollectionRequestData,
+  type UpdateAppContentRequestData,
+} from '@/lib/schemas/app'
 import {
   appBadRequest,
   appConflict,
@@ -305,8 +305,8 @@ const hasLexicalDetails = (translation: string | null | undefined, patch: AppCon
 }
 
 export const createPublicAppCollection = async (
-  data: CreateAppCollectionInput
-): Promise<AppCollectionResource> => {
+  data: CreateAppCollectionRequestData
+): Promise<AppCollectionResponseData> => {
   const [duplicate] = await db
     .select({ id: dbSchema.appCollections.id })
     .from(dbSchema.appCollections)
@@ -339,8 +339,8 @@ export const createPublicAppCollection = async (
 
 export const createAppCollection = async (
   userId: string,
-  data: CreateAppCollectionInput
-): Promise<AppCollectionResource> => {
+  data: CreateAppCollectionRequestData
+): Promise<AppCollectionResponseData> => {
   const ownerCondition = and(
     eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
     eq(dbSchema.appCollectionsToUsers.userId, userId),
@@ -416,8 +416,8 @@ export const createAppCollection = async (
 export const updateAppCollection = async (
   userId: string,
   collectionId: string,
-  data: UpdateAppCollectionInput
-): Promise<AppCollectionResource> => {
+  data: UpdateAppCollectionRequestData
+): Promise<AppCollectionResponseData> => {
   const existing = await findOwnedCollection(userId, collectionId)
   if (!existing) {
     throw appNotFound('集合不存在。')
@@ -563,8 +563,8 @@ export const joinPublicAppCollection = async (
 export const shareAppCollection = async (
   userId: string,
   collectionId: string,
-  data: ShareAppCollectionInput
-): Promise<AppCollectionMemberResource> => {
+  data: ShareAppCollectionRequestData
+): Promise<AppCollectionMemberResponseData> => {
   const collection = await findCollectionWithOwner(collectionId)
   if (!collection) {
     throw appNotFound('集合不存在。')
@@ -647,8 +647,8 @@ export const unshareAppCollection = async (
 const createAppLexicalContent = async (
   ownerId: string | null,
   kind: 'word' | 'phrase',
-  data: CreateAppContentInput
-): Promise<AppContentResource> => {
+  data: CreateAppContentRequestData
+): Promise<AppContentResponseData> => {
   const text = data.text.trim()
   if (!text || Array.from(text).length > 100) {
     throw appBadRequest('单词长度需在 1 到 100 个字符之间。')
@@ -744,8 +744,8 @@ const createAppLexicalContent = async (
 
 const createAppSentenceContent = async (
   ownerId: string | null,
-  data: CreateAppContentInput
-): Promise<AppContentResource> => {
+  data: CreateAppContentRequestData
+): Promise<AppContentResponseData> => {
   const text = normalizeAppWhitespace(data.text)
   if (!text || Array.from(text).length > 500) {
     throw appBadRequest('句子长度需在 1 到 500 个字符之间。')
@@ -815,8 +815,8 @@ const createAppSentenceContent = async (
 }
 
 export const createPublicAppContent = async (
-  data: CreateAppContentInput
-): Promise<AppContentResource> => {
+  data: CreateAppContentRequestData
+): Promise<AppContentResponseData> => {
   if (data.kind === 'sentence') {
     return createAppSentenceContent(null, data)
   }
@@ -825,8 +825,8 @@ export const createPublicAppContent = async (
 
 export const createAppContent = async (
   userId: string,
-  data: CreateAppContentInput
-): Promise<AppContentResource> => {
+  data: CreateAppContentRequestData
+): Promise<AppContentResponseData> => {
   if (data.kind === 'sentence') {
     return createAppSentenceContent(userId, data)
   }
@@ -836,10 +836,10 @@ export const createAppContent = async (
 const updateAppSentenceContent = async (
   userId: string,
   existing: ContentRow,
-  data: UpdateAppContentInput,
+  data: UpdateAppContentRequestData,
   nextText: string,
   nextCollectionIds: string[] | null
-): Promise<AppContentResource> => {
+): Promise<AppContentResponseData> => {
   const textChanged = nextText !== existing.text
   const collectionsChanged = nextCollectionIds !== null
   const nextTextHash = textChanged ? appTextHash(nextText) : existing.textHash
@@ -927,10 +927,10 @@ const updateAppSentenceContent = async (
 const updateAppLexicalContent = async (
   userId: string,
   existing: ContentRow,
-  data: UpdateAppContentInput,
+  data: UpdateAppContentRequestData,
   nextText: string,
   nextCollectionIds: string[] | null
-): Promise<AppContentResource> => {
+): Promise<AppContentResponseData> => {
   const textChanged = nextText !== existing.text
   const nextTextHash = textChanged ? appTextHash(nextText) : existing.textHash
 
@@ -1005,8 +1005,8 @@ const updateAppLexicalContent = async (
 export const updateAppContent = async (
   userId: string,
   contentId: string,
-  data: UpdateAppContentInput
-): Promise<AppContentResource> => {
+  data: UpdateAppContentRequestData
+): Promise<AppContentResponseData> => {
   const existing = await findContentRow(userId, contentId)
   if (!existing) {
     throw appNotFound('内容不存在。')
@@ -1052,8 +1052,8 @@ export const deleteAppContent = async (userId: string, contentId: string) => {
 export const recordAppContentPractice = async (
   userId: string,
   contentId: string,
-  data: RecordAppContentPracticeInput
-): Promise<AppContentResource> => {
+  data: RecordAppContentPracticeRequestData
+): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
     throw appNotFound('内容不存在。')
@@ -1094,7 +1094,7 @@ export const recordAppContentPractice = async (
   return content
 }
 
-const toCardValues = (data: AppCardInput, defaultDue: Date) => ({
+const toCardValues = (data: AppCardRequestData, defaultDue: Date) => ({
   cardJson: data.card_json ?? {},
   due: data.due ?? defaultDue,
   state: appCardStateValue(data.state),
@@ -1106,7 +1106,7 @@ const toCardValues = (data: AppCardInput, defaultDue: Date) => ({
 export const addAppContentCard = async (
   userId: string,
   contentId: string
-): Promise<AppContentResource> => {
+): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
     throw appNotFound('内容不存在。')
@@ -1161,8 +1161,8 @@ export const addAppContentCard = async (
 export const upsertAppContentCard = async (
   userId: string,
   contentId: string,
-  data: AppCardInput
-): Promise<AppContentResource> => {
+  data: AppCardRequestData
+): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
     throw appNotFound('内容不存在。')
@@ -1261,8 +1261,8 @@ const scheduleReviewCard = (
 export const createAppContentReview = async (
   userId: string,
   contentId: string,
-  data: CreateAppReviewInput
-): Promise<AppContentResource> => {
+  data: CreateAppReviewRequestData
+): Promise<AppContentResponseData> => {
   const accessible = await queryAppContent(userId, contentId)
   if (!accessible) {
     throw appNotFound('内容不存在。')

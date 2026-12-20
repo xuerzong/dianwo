@@ -14,9 +14,21 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmailOtpForm,
   Input,
+  PhoneOtpForm,
   toast,
 } from '@dianwo/ui'
+import {
+  EMAIL_OTP_CODE_LENGTH,
+  Email,
+  EmailOtpFormData,
+  PHONE_OTP_CODE_LENGTH,
+  PhoneNumber,
+  PhoneOtpFormData,
+  ProfileFormData,
+  readSchemaMessage,
+} from '@/lib/schemas'
 import {
   bindPhone,
   changeEmail,
@@ -28,10 +40,6 @@ import {
 } from '@/services/auth'
 import { UserAvatar } from '@/components/UserAvatar'
 import styles from './index.module.less'
-
-const PHONE_REG = /^1[3-9]\d{9}$/
-const EMAIL_REG = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const SEND_CODE_INTERVAL = 60
 
 const readErrorMessage = (error: unknown, fallback: string): string => {
   return error instanceof Error ? error.message : fallback
@@ -49,41 +57,15 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
 
   const [phoneNumber, setPhoneNumber] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
-  const [phoneCountdown, setPhoneCountdown] = useState(0)
   const [phoneOpen, setPhoneOpen] = useState(false)
 
   const [email, setEmail] = useState('')
   const [emailCode, setEmailCode] = useState('')
-  const [emailCountdown, setEmailCountdown] = useState(0)
   const [emailOpen, setEmailOpen] = useState(false)
 
   useEffect(() => {
     setName(user.name)
   }, [user])
-
-  useEffect(() => {
-    if (phoneCountdown <= 0) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setPhoneCountdown((current) => Math.max(0, current - 1))
-    }, 1000)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [phoneCountdown])
-
-  useEffect(() => {
-    if (emailCountdown <= 0) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setEmailCountdown((current) => Math.max(0, current - 1))
-    }, 1000)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [emailCountdown])
 
   const invalidateCurrentUser = () => {
     queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
@@ -103,13 +85,6 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
 
   const sendPhoneMutation = useMutation({
     mutationFn: sendPhoneOtp,
-    onSuccess: () => {
-      setPhoneCountdown(SEND_CODE_INTERVAL)
-      toast.success('验证码已发送，请注意查收')
-    },
-    onError: (nextError) => {
-      toast.error(readErrorMessage(nextError, '验证码发送失败。'))
-    },
   })
 
   const bindPhoneMutation = useMutation({
@@ -131,13 +106,6 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
 
   const sendEmailMutation = useMutation({
     mutationFn: sendChangeEmailOtp,
-    onSuccess: () => {
-      setEmailCountdown(SEND_CODE_INTERVAL)
-      toast.success('验证码已发送，请注意查收')
-    },
-    onError: (nextError) => {
-      toast.error(readErrorMessage(nextError, '验证码发送失败。'))
-    },
   })
 
   const bindEmailMutation = useMutation({
@@ -175,12 +143,12 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
     if (profileMutation.isPending) {
       return
     }
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      toast.error('请输入昵称。')
+    const parsed = ProfileFormData.safeParse({ name })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
-    profileMutation.mutate({ name: trimmedName })
+    profileMutation.mutate({ name: parsed.data.name })
   }
 
   const handlePhoneOpenChange = (nextOpen: boolean) => {
@@ -205,60 +173,31 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
     }
   }
 
-  const handleSendPhoneCode = () => {
-    if (sendPhoneMutation.isPending || phoneCountdown > 0) {
-      return
-    }
-    const normalized = phoneNumber.trim()
-    if (!PHONE_REG.test(normalized)) {
-      toast.error('请输入正确的手机号。')
-      return
-    }
-    sendPhoneMutation.mutate(normalized)
-  }
-
   const handleBindPhone = () => {
     if (bindPhoneMutation.isPending) {
       return
     }
-    const normalized = phoneNumber.trim()
-    if (!PHONE_REG.test(normalized)) {
-      toast.error('请输入正确的手机号。')
+    const parsed = PhoneOtpFormData.safeParse({ phoneNumber, code: phoneCode })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
-    if (!/^\d{4}$/.test(phoneCode.trim())) {
-      toast.error('请输入4位验证码。')
-      return
-    }
-    bindPhoneMutation.mutate({ phoneNumber: normalized, code: phoneCode.trim() })
-  }
-
-  const handleSendEmailCode = () => {
-    if (sendEmailMutation.isPending || emailCountdown > 0) {
-      return
-    }
-    const normalized = email.trim().toLowerCase()
-    if (!EMAIL_REG.test(normalized)) {
-      toast.error('请输入正确的邮箱。')
-      return
-    }
-    sendEmailMutation.mutate(normalized)
+    bindPhoneMutation.mutate({
+      phoneNumber: parsed.data.phoneNumber,
+      code: parsed.data.code,
+    })
   }
 
   const handleBindEmail = () => {
     if (bindEmailMutation.isPending) {
       return
     }
-    const normalized = email.trim().toLowerCase()
-    if (!EMAIL_REG.test(normalized)) {
-      toast.error('请输入正确的邮箱。')
+    const parsed = EmailOtpFormData.safeParse({ email, code: emailCode })
+    if (!parsed.success) {
+      toast.error(readSchemaMessage(parsed.error))
       return
     }
-    if (!/^\d{6}$/.test(emailCode.trim())) {
-      toast.error('请输入6位验证码。')
-      return
-    }
-    bindEmailMutation.mutate({ email: normalized, code: emailCode.trim() })
+    bindEmailMutation.mutate({ email: parsed.data.email, code: parsed.data.code })
   }
 
   return (
@@ -368,34 +307,24 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
             <DialogClose aria-label="关闭" disabled={bindPhoneMutation.isPending} />
           </DialogHeader>
           <div className={styles.DialogBody}>
-            <Input
+            <PhoneOtpForm
+              idPrefix="settings-phone"
+              labeled={false}
               autoFocus
-              value={phoneNumber}
-              maxLength={11}
-              inputMode="tel"
-              placeholder="新手机号"
-              aria-label="新手机号"
-              onChange={(event) => setPhoneNumber(event.target.value)}
+              phoneNumber={phoneNumber}
+              code={phoneCode}
+              targetSchema={PhoneNumber}
+              codeMaxLength={PHONE_OTP_CODE_LENGTH}
+              disabled={bindPhoneMutation.isPending}
+              phoneLabel="新手机号"
+              codeLabel="手机验证码"
+              phonePlaceholder="新手机号"
+              codePlaceholder="4位验证码"
+              sendButtonVariant="primary"
+              onPhoneNumberChange={setPhoneNumber}
+              onCodeChange={setPhoneCode}
+              sendCode={(nextPhoneNumber) => sendPhoneMutation.mutateAsync(nextPhoneNumber)}
             />
-            <div className={styles.Row}>
-              <Input
-                value={phoneCode}
-                maxLength={4}
-                inputMode="numeric"
-                placeholder="4位验证码"
-                aria-label="手机验证码"
-                onChange={(event) => setPhoneCode(event.target.value)}
-              />
-              <Button
-                type="button"
-                variant="primary"
-                loading={sendPhoneMutation.isPending}
-                disabled={phoneCountdown > 0}
-                onClick={() => handleSendPhoneCode()}
-              >
-                {phoneCountdown > 0 ? `${phoneCountdown}s` : '获取验证码'}
-              </Button>
-            </div>
           </div>
           <DialogFooter>
             <Button
@@ -429,36 +358,24 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
             <DialogClose aria-label="关闭" disabled={bindEmailMutation.isPending} />
           </DialogHeader>
           <div className={styles.DialogBody}>
-            <Input
+            <EmailOtpForm
+              idPrefix="settings-email"
+              labeled={false}
               autoFocus
-              value={email}
-              maxLength={254}
-              inputMode="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              placeholder="新邮箱"
-              aria-label="新邮箱"
-              onChange={(event) => setEmail(event.target.value)}
+              email={email}
+              code={emailCode}
+              targetSchema={Email}
+              codeMaxLength={EMAIL_OTP_CODE_LENGTH}
+              disabled={bindEmailMutation.isPending}
+              emailLabel="新邮箱"
+              codeLabel="邮箱验证码"
+              emailPlaceholder="新邮箱"
+              codePlaceholder="6位验证码"
+              sendButtonVariant="primary"
+              onEmailChange={setEmail}
+              onCodeChange={setEmailCode}
+              sendCode={(nextEmail) => sendEmailMutation.mutateAsync(nextEmail)}
             />
-            <div className={styles.Row}>
-              <Input
-                value={emailCode}
-                maxLength={6}
-                inputMode="numeric"
-                placeholder="6位验证码"
-                aria-label="邮箱验证码"
-                onChange={(event) => setEmailCode(event.target.value)}
-              />
-              <Button
-                type="button"
-                variant="primary"
-                loading={sendEmailMutation.isPending}
-                disabled={emailCountdown > 0}
-                onClick={() => handleSendEmailCode()}
-              >
-                {emailCountdown > 0 ? `${emailCountdown}s` : '获取验证码'}
-              </Button>
-            </div>
           </div>
           <DialogFooter>
             <Button

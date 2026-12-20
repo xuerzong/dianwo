@@ -1,27 +1,32 @@
-export interface AuthUser {
-  id: string
-  name: string
-  email: string | null
-  phoneNumber: string | null
-  avatar: string | null
-}
+import type {
+  AccessTokenResponseData,
+  AuthProvidersResponseData,
+  AuthUserResponseData,
+  PasswordSignInResponseData,
+  UpdateProfileRequestData,
+} from '@/lib/schemas'
+import {
+  AccessTokenListResponseData,
+  AuthProvidersResponseData as AuthProvidersResponseDataSchema,
+  AuthUserResponseData as AuthUserResponseDataSchema,
+  ChangeEmailFormData,
+  CreateAccessTokenFormData,
+  CreateAccessTokenResponseData,
+  Email,
+  EmailOtpFormData,
+  PasswordLoginFormData,
+  PasswordSignInResponseData as PasswordSignInResponseDataSchema,
+  PhoneNumber,
+  PhoneOtpFormData,
+  SessionTokenResponseData,
+  UpdateProfileRequestData as UpdateProfileRequestDataSchema,
+  parseSchema,
+} from '@/lib/schemas'
 
-export interface PasswordSignInResult {
-  token: string
-  user: AuthUser
-}
-
-export interface AccessToken {
-  id: string
-  name: string
-  token: string
-  createdAt: string
-  lastUsedAt: string | null
-}
-
-export interface UpdateProfileInput {
-  name: string
-}
+export type AuthUser = AuthUserResponseData
+export type PasswordSignInResult = PasswordSignInResponseData
+export type AccessToken = AccessTokenResponseData
+export type UpdateProfileInput = UpdateProfileRequestData
 
 const readErrorMessage = async (response: Response): Promise<string> => {
   const text = await response.text().catch(() => '')
@@ -40,37 +45,11 @@ const readErrorMessage = async (response: Response): Promise<string> => {
 }
 
 const normalizeUser = (value: unknown): AuthUser => {
-  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  const rawEmail = typeof record.email === 'string' ? record.email : null
-  const email = rawEmail?.endsWith('@phone.local') ? null : rawEmail
-  const image = typeof record.image === 'string' ? record.image : null
-  const avatar = typeof record.avatar === 'string' ? record.avatar : image
-  return {
-    id: typeof record.id === 'string' ? record.id : '',
-    name: typeof record.name === 'string' ? record.name : '',
-    email,
-    phoneNumber: typeof record.phoneNumber === 'string' ? record.phoneNumber : null,
-    avatar: avatar && avatar.trim() ? avatar : null,
-  }
+  return parseSchema(AuthUserResponseDataSchema, value)
 }
 
 const normalizeSignInResult = (data: unknown): PasswordSignInResult => {
-  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
-  return {
-    token: typeof record.token === 'string' ? record.token : '',
-    user: normalizeUser(record.user),
-  }
-}
-
-const normalizeAccessToken = (value: unknown): AccessToken => {
-  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  return {
-    id: typeof record.id === 'string' ? record.id : '',
-    name: typeof record.name === 'string' ? record.name : '',
-    token: typeof record.token === 'string' ? record.token : '',
-    createdAt: typeof record.createdAt === 'string' ? record.createdAt : '',
-    lastUsedAt: typeof record.lastUsedAt === 'string' ? record.lastUsedAt : null,
-  }
+  return parseSchema(PasswordSignInResponseDataSchema, data)
 }
 
 const requestJson = async (
@@ -129,31 +108,33 @@ export const signInWithPassword = async (
   account: string,
   password: string
 ): Promise<PasswordSignInResult> => {
-  const normalized = account.trim()
-  const isEmail = normalized.includes('@')
+  const parsed = parseSchema(PasswordLoginFormData, { account, password })
+  const isEmail = parsed.account.includes('@')
   const data = isEmail
     ? await requestBetterAuth('/sign-in/email', {
         method: 'POST',
-        body: { email: normalized, password },
+        body: { email: parsed.account, password: parsed.password },
       })
     : await requestBetterAuth('/sign-in/phone-number', {
         method: 'POST',
-        body: { phoneNumber: normalized, password },
+        body: { phoneNumber: parsed.account, password: parsed.password },
       })
   return normalizeSignInResult(data)
 }
 
 export const sendEmailOtp = async (email: string): Promise<void> => {
+  const parsed = parseSchema(Email, email)
   await requestBetterAuth('/email-otp/send-verification-otp', {
     method: 'POST',
-    body: { email: email.trim().toLowerCase(), type: 'sign-in' },
+    body: { email: parsed, type: 'sign-in' },
   })
 }
 
 export const sendPhoneOtp = async (phoneNumber: string): Promise<void> => {
+  const parsed = parseSchema(PhoneNumber, phoneNumber)
   await requestBetterAuth('/phone-number/send-otp', {
     method: 'POST',
-    body: { phoneNumber: phoneNumber.trim() },
+    body: { phoneNumber: parsed },
   })
 }
 
@@ -161,13 +142,13 @@ export const signInWithEmailOtp = async (
   email: string,
   code: string
 ): Promise<PasswordSignInResult> => {
-  const normalized = email.trim().toLowerCase()
+  const parsed = parseSchema(EmailOtpFormData, { email, code })
   const data = await requestBetterAuth('/sign-in/email-otp', {
     method: 'POST',
     body: {
-      email: normalized,
-      otp: code.trim(),
-      name: normalized.split('@')[0] || '用户',
+      email: parsed.email,
+      otp: parsed.code,
+      name: parsed.email.split('@')[0] || '用户',
     },
   })
   return normalizeSignInResult(data)
@@ -177,9 +158,10 @@ export const signInWithPhoneOtp = async (
   phoneNumber: string,
   code: string
 ): Promise<PasswordSignInResult> => {
+  const parsed = parseSchema(PhoneOtpFormData, { phoneNumber, code })
   const data = await requestBetterAuth('/phone-number/verify', {
     method: 'POST',
-    body: { phoneNumber: phoneNumber.trim(), code: code.trim() },
+    body: { phoneNumber: parsed.phoneNumber, code: parsed.code },
   })
   return normalizeSignInResult(data)
 }
@@ -204,9 +186,10 @@ export const signOut = async (): Promise<void> => {
 }
 
 export const updateProfile = async (input: UpdateProfileInput): Promise<AuthUser> => {
+  const parsed = parseSchema(UpdateProfileRequestDataSchema, input)
   const data = await requestLocalAuth('/profile', {
     method: 'PATCH',
-    body: { name: input.name },
+    body: { name: parsed.name },
   })
   return normalizeUser(data)
 }
@@ -217,16 +200,18 @@ export const bindEmail = async (email: string, code: string): Promise<AuthUser> 
 }
 
 export const sendChangeEmailOtp = async (newEmail: string): Promise<void> => {
+  const parsed = parseSchema(Email, newEmail)
   await requestBetterAuth('/email-otp/request-email-change', {
     method: 'POST',
-    body: { newEmail: newEmail.trim().toLowerCase() },
+    body: { newEmail: parsed },
   })
 }
 
 export const changeEmail = async (newEmail: string, code: string): Promise<AuthUser> => {
+  const parsed = parseSchema(ChangeEmailFormData, { email: newEmail, code })
   await requestBetterAuth('/email-otp/change-email', {
     method: 'POST',
-    body: { newEmail: newEmail.trim().toLowerCase(), otp: code.trim() },
+    body: { newEmail: parsed.email, otp: parsed.code },
   })
   const user = await fetchCurrentUser()
   if (!user) {
@@ -236,11 +221,12 @@ export const changeEmail = async (newEmail: string, code: string): Promise<AuthU
 }
 
 export const bindPhone = async (phoneNumber: string, code: string): Promise<AuthUser> => {
+  const parsed = parseSchema(PhoneOtpFormData, { phoneNumber, code })
   const data = await requestBetterAuth('/phone-number/verify', {
     method: 'POST',
     body: {
-      phoneNumber: phoneNumber.trim(),
-      code: code.trim(),
+      phoneNumber: parsed.phoneNumber,
+      code: parsed.code,
       updatePhoneNumber: true,
     },
   })
@@ -250,19 +236,17 @@ export const bindPhone = async (phoneNumber: string, code: string): Promise<Auth
 
 export const fetchAccessTokens = async (): Promise<AccessToken[]> => {
   const data = await requestLocalAuth('/tokens')
-  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
-  const tokens = Array.isArray(record.tokens) ? record.tokens : []
-  return tokens.map(normalizeAccessToken)
+  return parseSchema(AccessTokenListResponseData, data).tokens
 }
 
 export const createAccessToken = async (name?: string): Promise<AccessToken> => {
-  const body = name?.trim() ? { name: name.trim() } : {}
+  const parsed = parseSchema(CreateAccessTokenFormData, { name })
+  const body = parsed.name ? { name: parsed.name } : {}
   const data = await requestLocalAuth('/tokens', {
     method: 'POST',
     body,
   })
-  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
-  return normalizeAccessToken(record.token)
+  return parseSchema(CreateAccessTokenResponseData, data).token
 }
 
 export const deleteAccessToken = async (tokenId: string): Promise<void> => {
@@ -280,21 +264,18 @@ export const fetchSessionToken = async (): Promise<string | null> => {
     return null
   }
   try {
-    const data = (await response.json()) as { token?: unknown }
-    return typeof data.token === 'string' && data.token ? data.token : null
+    const data = parseSchema(SessionTokenResponseData, await response.json())
+    return data.token ? data.token : null
   } catch {
     return null
   }
 }
 
-export interface AuthProviders {
-  github: boolean
-}
+export type AuthProviders = AuthProvidersResponseData
 
 export const fetchAuthProviders = async (): Promise<AuthProviders> => {
-  const data = await requestLocalAuth('/providers')
-  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
-  return { github: record.github === true }
+  const data = parseSchema(AuthProvidersResponseDataSchema, await requestLocalAuth('/providers'))
+  return { github: data.github === true }
 }
 
 export const signInWithGithub = async (callbackURL: string): Promise<void> => {

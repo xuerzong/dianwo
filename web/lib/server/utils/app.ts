@@ -8,7 +8,7 @@ import type {
   AppWordInflection,
   AppWordPhrase,
   AppWordSense,
-} from '@/lib/server/schema/app'
+} from '@/lib/schemas/app'
 
 export const appBadRequest = (message: string) => new ResponseError(message)
 
