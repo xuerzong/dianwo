@@ -5,8 +5,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@dianwo/ui'
 import { FaApple, FaWindows } from 'react-icons/fa6'
-import { LuArrowLeft, LuDownload, LuGithub, LuMonitor } from 'react-icons/lu'
-import ThemeToggle from '@/components/ThemeToggle'
+import { LuMonitor } from 'react-icons/lu'
 import { fetchLatestRelease } from '@/services/latestRelease'
 import styles from './page.module.less'
 
@@ -49,36 +48,7 @@ const DownloadPage: React.FC = () => {
 
   return (
     <div className={styles.Page}>
-      <header className={styles.NavWrap}>
-        <nav className={styles.Nav} aria-label="主导航">
-          <a href="/" className={styles.Brand}>
-            <img className={styles.BrandMark} src="/logo.svg" alt="" />
-            <span>Dianwo 英语</span>
-          </a>
-
-          <div className={styles.NavLinks}>
-            <Button asChild variant="ghost" size="sm" className={styles.NavLink}>
-              <a href="/">
-                <LuArrowLeft />
-                返回首页
-              </a>
-            </Button>
-            <Button asChild variant="ghost" size="sm" className={styles.NavLink}>
-              <a href={repositoryUrl} target="_blank" rel="noreferrer">
-                <LuGithub />
-                GitHub
-              </a>
-            </Button>
-            <ThemeToggle />
-          </div>
-        </nav>
-      </header>
-
       <main className={styles.Main}>
-        <span className={styles.Eyebrow}>
-          <LuDownload />
-          下载 Dianwo 英语
-        </span>
         <h1 className={styles.Title}>选择你的平台</h1>
         <p className={styles.Subtitle}>
           模型与数据保存在本机，安装后即可离线使用。支持 macOS（Apple Silicon）与 Windows x64。
@@ -175,17 +145,6 @@ const DownloadPage: React.FC = () => {
           )}
         </p>
       </main>
-
-      <footer className={styles.Footer}>
-        <div className={styles.FooterInner}>
-          <div className={styles.FooterBrand}>
-            <img src="/logo.svg" alt="" />
-            <span>Dianwo 英语</span>
-            <span className={styles.FooterYear}>© 2026</span>
-          </div>
-          <p>本地运行 · 完全离线 · 支持 macOS（Apple Silicon）与 Windows x64</p>
-        </div>
-      </footer>
     </div>
   )
 }

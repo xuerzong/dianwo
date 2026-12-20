@@ -1,0 +1,66 @@
+.Footer {
+  padding: 0 1.5rem 2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.Inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.Brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: bold;
+
+  img {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 0.25rem;
+  }
+}
+
+.Year {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-weight: normal;
+}
+
+.Desc {
+  margin: 0;
+}
+
+.Link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--muted);
+  transition: color 0.15s;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover {
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 760px) {
+  .Inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

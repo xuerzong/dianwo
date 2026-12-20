@@ -168,7 +168,7 @@ export const translateChineseToEnglish = async (
 ): Promise<string> => {
   if (isRemoteMode()) {
     const result = await remoteRequest<{ translation: string }>(
-      '/app/llm/translate-chinese-to-english',
+      '/llm/translate-chinese-to-english',
       {
         method: 'POST',
         body: { text },
@@ -198,7 +198,7 @@ export const translateSentence = async (
   config: SentenceLLMConfig | null
 ): Promise<SentenceTranslation> => {
   if (isRemoteMode()) {
-    return remoteRequest<SentenceTranslation>('/app/llm/translate-sentence', {
+    return remoteRequest<SentenceTranslation>('/llm/translate-sentence', {
       method: 'POST',
       body: { text, chunks },
     })
@@ -464,7 +464,7 @@ export const generateWordDetails = async (
 ): Promise<WordDetails> => {
   const resolved = { ...DEFAULT_OPTIONS, ...(options ?? {}) }
   if (isRemoteMode()) {
-    return remoteRequest<WordDetails>('/app/llm/generate-word-details', {
+    return remoteRequest<WordDetails>('/llm/generate-word-details', {
       method: 'POST',
       body: { word, kind, options: resolved },
     })

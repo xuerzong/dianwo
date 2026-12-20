@@ -1,6 +1,7 @@
 'use client'
 
 import type React from 'react'
+import Link from 'next/link'
 import {
   LuBookOpen,
   LuCheck,
@@ -15,7 +16,6 @@ import {
 } from 'react-icons/lu'
 import { Button } from '@dianwo/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
-import ThemeToggle from '@/components/ThemeToggle'
 import styles from './page.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
@@ -26,22 +26,6 @@ const HomePage: React.FC = () => {
 
   return (
     <div className={styles.Site}>
-      <header className={styles.NavWrap}>
-        <nav className={styles.Nav} aria-label="主导航">
-          <a href="#top" className={styles.Brand}>
-            <img className={styles.BrandMark} src="/logo.svg" alt="" />
-            <span>Dianwo 英语</span>
-          </a>
-
-          <div className={styles.NavActions}>
-            <Button asChild size="sm">
-              <a href={downloadUrl}>下载应用</a>
-            </Button>
-            <ThemeToggle />
-          </div>
-        </nav>
-      </header>
-
       <main id="top">
         <section className={styles.Hero} aria-label="产品介绍">
           <div className={styles.HeroInner}>
@@ -53,10 +37,10 @@ const HomePage: React.FC = () => {
 
             <div className={styles.HeroActions}>
               <Button asChild size="lg">
-                <a href={downloadUrl}>
+                <Link href={downloadUrl}>
                   <LuDownload />
                   下载应用
-                </a>
+                </Link>
               </Button>
               <Button asChild variant="secondary" size="lg">
                 <a href={repositoryUrl} target="_blank" rel="noreferrer">
@@ -170,17 +154,6 @@ const HomePage: React.FC = () => {
           </div>
         </section>
       </main>
-
-      <footer className={styles.Footer}>
-        <div className={styles.FooterInner}>
-          <div className={styles.FooterBrand}>
-            <img src="/logo.svg" alt="" />
-            <span>Dianwo 英语</span>
-            <span className={styles.FooterYear}>© 2026</span>
-          </div>
-          <p>本地运行 · 完全离线 · 支持 macOS（Apple Silicon）与 Windows x64</p>
-        </div>
-      </footer>
     </div>
   )
 }

@@ -233,7 +233,7 @@ const previewChunksInternal = async (
   chunks?: string[] | null
 ): Promise<ChunkResponse> => {
   if (isRemoteMode()) {
-    return remoteRequest<ChunkResponse>('/app/preview-chunks', {
+    return remoteRequest<ChunkResponse>('/preview-chunks', {
       method: 'POST',
       body: { text, chunks: chunks ?? null },
     })
@@ -283,7 +283,7 @@ const createRemoteContent = async (payload: CreateContentPayload): Promise<Conte
     })
   }
 
-  return remoteRequest<Content>('/app/contents', { method: 'POST', body })
+  return remoteRequest<Content>('/contents', { method: 'POST', body })
 }
 
 const updateRemoteContent = async (
@@ -307,7 +307,7 @@ const updateRemoteContent = async (
       const manualChunks = payload.chunks && payload.chunks.length > 0 ? payload.chunks : null
       let rebuildChunks = Boolean(manualChunks)
       if (!manualChunks) {
-        const existing = await remoteRequest<Content>(`/app/contents/${encodeURIComponent(id)}`)
+        const existing = await remoteRequest<Content>(`/contents/${encodeURIComponent(id)}`)
         rebuildChunks =
           existing.kind !== 'sentence' ||
           normalizeWhitespace(existing.text) !== normalizeWhitespace(payload.text)
@@ -344,7 +344,7 @@ const updateRemoteContent = async (
     })
   }
 
-  return remoteRequest<Content>(`/app/contents/${encodeURIComponent(id)}`, {
+  return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body,
   })
@@ -372,14 +372,14 @@ export const api = {
     if (!isRemoteMode()) {
       return call<DashboardStats>('dashboard_stats')
     }
-    return remoteRequest<DashboardStats>('/app/stats/dashboard', { query: { days: 365 } })
+    return remoteRequest<DashboardStats>('/stats/dashboard', { query: { days: 365 } })
   },
 
   activity: async (year?: number): Promise<ActivityDay[]> => {
     if (!isRemoteMode()) {
       return call<ActivityDay[]>('activity_for_year', { year: year ?? null })
     }
-    return remoteRequest<ActivityDay[]>('/app/stats/activity', { query: { year } })
+    return remoteRequest<ActivityDay[]>('/stats/activity', { query: { year } })
   },
 
   previewChunks: (text: string, chunks?: string[] | null) =>
@@ -390,7 +390,7 @@ export const api = {
       const collections = await call<Collection[]>('list_collections')
       return collections.map(normalizeLocalCollection)
     }
-    return remoteRequest<Collection[]>('/app/collections')
+    return remoteRequest<Collection[]>('/collections')
   },
 
   getCollection: async (id: string): Promise<Collection> => {
@@ -400,7 +400,7 @@ export const api = {
       })
       return normalizeLocalCollection(collection)
     }
-    return remoteRequest<Collection>(`/app/collections/${encodeURIComponent(id)}`)
+    return remoteRequest<Collection>(`/collections/${encodeURIComponent(id)}`)
   },
 
   createCollection: async (name: string, color?: string): Promise<Collection> => {
@@ -410,7 +410,7 @@ export const api = {
       })
       return normalizeLocalCollection(collection)
     }
-    return remoteRequest<Collection>('/app/collections', {
+    return remoteRequest<Collection>('/collections', {
       method: 'POST',
       body: { name, ...(color ? { color } : {}) },
     })
@@ -427,7 +427,7 @@ export const api = {
       })
       return normalizeLocalCollection(collection)
     }
-    return remoteRequest<Collection>(`/app/collections/${encodeURIComponent(id)}`, {
+    return remoteRequest<Collection>(`/collections/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: payload,
     })
@@ -438,7 +438,7 @@ export const api = {
       await call<void>('delete_collection', { collectionId: toLocalId(id) })
       return
     }
-    await remoteRequest<void>(`/app/collections/${encodeURIComponent(id)}`, {
+    await remoteRequest<void>(`/collections/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     })
   },
@@ -471,7 +471,7 @@ export const contentsApi = {
       })
       return contents.map(normalizeLocalContent)
     }
-    return remoteRequest<Content[]>('/app/contents', {
+    return remoteRequest<Content[]>('/contents', {
       query: {
         query: params?.query,
         collection_id: params?.collection_id,
@@ -486,7 +486,7 @@ export const contentsApi = {
         kind: kind ?? null,
       })
     }
-    return remoteRequest<ContentStats>('/app/contents/stats', {
+    return remoteRequest<ContentStats>('/contents/stats', {
       query: { kind },
     })
   },
@@ -502,7 +502,7 @@ export const contentsApi = {
       })
       return contents.map(normalizeLocalContent)
     }
-    return remoteRequest<Content[]>('/app/reviews/queue', {
+    return remoteRequest<Content[]>('/reviews/queue', {
       query: {
         collection_id: params?.collection_id,
         limit: params?.limit ?? 20,
@@ -515,7 +515,7 @@ export const contentsApi = {
       const content = await call<Content>('get_content', { contentId: toLocalId(id) })
       return normalizeLocalContent(content)
     }
-    return remoteRequest<Content>(`/app/contents/${encodeURIComponent(id)}`)
+    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}`)
   },
 
   create: async (payload: CreateContentPayload): Promise<Content> => {
@@ -544,7 +544,7 @@ export const contentsApi = {
       await call<void>('delete_content', { contentId: toLocalId(id) })
       return
     }
-    await remoteRequest<void>(`/app/contents/${encodeURIComponent(id)}`, {
+    await remoteRequest<void>(`/contents/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     })
   },
@@ -554,7 +554,7 @@ export const contentsApi = {
       const content = await call<Content>('put_content_card', { contentId: toLocalId(id) })
       return normalizeLocalContent(content)
     }
-    return remoteRequest<Content>(`/app/contents/${encodeURIComponent(id)}/card`, {
+    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}/card`, {
       method: 'POST',
     })
   },
@@ -564,7 +564,7 @@ export const contentsApi = {
       await call<void>('delete_content_card', { contentId: toLocalId(id) })
       return
     }
-    await remoteRequest<void>(`/app/contents/${encodeURIComponent(id)}/card`, {
+    await remoteRequest<void>(`/contents/${encodeURIComponent(id)}/card`, {
       method: 'DELETE',
     })
   },
@@ -577,7 +577,7 @@ export const contentsApi = {
       })
       return normalizeLocalContent(content)
     }
-    return remoteRequest<Content>(`/app/contents/${encodeURIComponent(id)}/reviews`, {
+    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}/reviews`, {
       method: 'POST',
       body: { rating },
     })
@@ -591,7 +591,7 @@ export const contentsApi = {
       })
       return normalizeLocalContent(content)
     }
-    return remoteRequest<Content>(`/app/contents/${encodeURIComponent(id)}/practice`, {
+    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}/practice`, {
       method: 'POST',
       body: payload,
     })

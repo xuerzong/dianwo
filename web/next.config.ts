@@ -81,14 +81,42 @@ const withLess = (config: any): any => {
 }
 
 const nextConfig: NextConfig = {
-  output: 'export',
   images: {
     unoptimized: true,
   },
+  serverExternalPackages: ['pg'],
   agentRules: false,
   transpilePackages: ['@dianwo/constants', '@dianwo/ui'],
   webpack: (config) => {
     return withLess(config)
+  },
+  async headers() {
+    return [
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,PATCH,DELETE,OPTIONS' },
+          {
+            key: 'Access-Control-Allow-Headers',
+            value: 'Content-Type, Authorization, Accept, x-api-key, x-user-id, x-access-token',
+          },
+          { key: 'Access-Control-Max-Age', value: '86400' },
+        ],
+      },
+      {
+        source: '/mcp',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,PATCH,DELETE,OPTIONS' },
+          {
+            key: 'Access-Control-Allow-Headers',
+            value: 'Content-Type, Authorization, Accept, x-api-key, x-user-id, x-access-token',
+          },
+          { key: 'Access-Control-Max-Age', value: '86400' },
+        ],
+      },
+    ]
   },
   experimental: {
     agentUpgrade: false,

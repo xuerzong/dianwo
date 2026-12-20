@@ -1,4 +1,7 @@
 .Site {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   width: 100%;
   overflow: clip;
   color: var(--ink);
@@ -35,6 +38,17 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+
+  .NavLink {
+    gap: 0.375rem;
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
 }
 
 .Brand {
@@ -56,7 +70,7 @@
 
 .Hero {
   position: relative;
-  padding: 10rem 1.5rem 4rem;
+  padding: 5rem 1.5rem 4rem;
 }
 
 .HeroInner {
@@ -484,7 +498,7 @@
   }
 
   .Hero {
-    padding: 8rem 1.25rem 3rem;
+    padding: 3rem 1.25rem;
   }
 
   .HeroTitle {

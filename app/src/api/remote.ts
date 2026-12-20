@@ -226,11 +226,26 @@ export const remoteRequest = async <T>(
   if (!text) {
     return undefined as T
   }
+  let data: unknown
   try {
-    return JSON.parse(text) as T
+    data = JSON.parse(text)
   } catch {
     throw new ApiError(translate('error.remoteFormat'), response.status)
   }
+  if (data && typeof data === 'object' && 'code' in data && 'message' in data) {
+    const envelope = data as { code?: unknown; message?: unknown; data?: unknown }
+    if (typeof envelope.code === 'number') {
+      if (envelope.code !== 0) {
+        const message =
+          typeof envelope.message === 'string'
+            ? envelope.message
+            : translate('error.http', { status: response.status })
+        throw new ApiError(message, response.status, String(envelope.code))
+      }
+      return envelope.data as T
+    }
+  }
+  return data as T
 }
 
 const normalizeAccessToken = (raw: unknown): AuthAccessToken => {

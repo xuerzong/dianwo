@@ -1,6 +1,6 @@
 # Dianwo 官网
 
-使用 [Next.js](https://nextjs.org/) 构建的静态官网，包含应用下载入口。
+使用 [Next.js](https://nextjs.org/) 构建的官网与服务端 API，包含应用下载入口和桌面端同步接口。
 
 ## 开发
 
@@ -8,19 +8,27 @@
 npm run web:dev
 ```
 
-## 构建
+默认监听 `http://localhost:9898`。
+
+## 构建与启动
 
 ```bash
 npm run web:build
+npm run web:start
 ```
 
-构建产物输出到 `web/out`。
+也可以使用 `npm run web:preview` 启动构建后的服务。
 
-## 预览
+## 桌面端 API
 
-```bash
-npm run web:preview
-```
+桌面端同步接口位于 `app/api/v1`，由 Next.js 服务端路由提供，需要配置以下环境变量：
+
+- `DATABASE_URL`：PostgreSQL 连接地址
+- `AUTH_SECRET`：JWT 签名密钥（需与现有登录服务一致）
+- `DEEPSEEK_API_KEY`：大模型接口密钥
+- `CHUNKER_BASE_URL`：分词服务地址
+
+登录认证接口暂未迁移，桌面端仍使用现有登录服务签发的 Token 通过 `Authorization: Bearer <token>` 访问接口。
 
 ## 内容
 
@@ -28,7 +36,11 @@ npm run web:preview
 - `app/page.module.less`：首页样式（无渐变背景）
 - `app/layout.tsx`：站点标题、描述与图标
 - `app/globals.css`：全局样式与共享颜色变量
-- `next.config.ts`：静态导出与共享 UI 编译配置
+- `app/api/v1`：桌面端同步、统计、大模型与分词接口
+- `app/api/v1/community`：公共集合与公共内容查询接口，支持分页与搜索
+- `app/api/v1/mcp`、`app/mcp`：MCP 服务接口
+- `lib/server`：数据库表结构、查询、变更与服务端逻辑
+- `next.config.ts`：SSR 与共享 UI 编译配置
 
 ## 共享 UI
 

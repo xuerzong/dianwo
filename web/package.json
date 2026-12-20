@@ -5,22 +5,33 @@
   "type": "module",
   "scripts": {
     "predev": "node ../scripts/fetch-latest-json.mjs",
-    "dev": "next dev --webpack",
+    "dev": "next dev --webpack -p 9898",
     "prebuild": "node ../scripts/fetch-latest-json.mjs",
     "build": "next build --webpack",
-    "preview": "npx serve out"
+    "start": "next start -p 9898",
+    "preview": "next start -p 9898"
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "^3.0.73",
     "@dianwo/constants": "*",
     "@dianwo/ui": "*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@tanstack/react-query": "^5.108.7",
+    "ai": "^7.0.153",
+    "drizzle-orm": "^1.0.0-rc.4",
+    "jose": "^6.2.15",
     "next": "^16.5.1",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-icons": "^5.7.0"
+    "react-icons": "^5.7.0",
+    "ts-fsrs": "^5.4.2",
+    "ulid": "^3.0.2",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "less": "^4.4.2",
