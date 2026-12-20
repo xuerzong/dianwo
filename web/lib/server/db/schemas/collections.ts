@@ -10,7 +10,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { createId } from '@/lib/server/id'
-import { users } from './schema-users'
+import { users } from './users'
 
 export const appVisibilityEnum = pgEnum('app_visibility', ['private', 'public'])
 

@@ -9,8 +9,8 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { createId } from '@/lib/server/id'
-import { users } from './schema-users'
-import { appContents } from './schema-contents'
+import { users } from './users'
+import { appContents } from './contents'
 
 export const appContentCards = pgTable(
   'app_content_cards',

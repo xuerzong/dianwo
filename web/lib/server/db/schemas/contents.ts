@@ -11,8 +11,8 @@ import {
 } from 'drizzle-orm/pg-core'
 import { createId } from '@/lib/server/id'
 import type { AppContentMeta } from '@/lib/schemas/app'
-import { users } from './schema-users'
-import { appCollections, appVisibilityEnum } from './schema-collections'
+import { users } from './users'
+import { appCollections, appVisibilityEnum } from './collections'
 
 export const appContents = pgTable(
   'app_contents',
