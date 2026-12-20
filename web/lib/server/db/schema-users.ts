@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto'
 import {
   boolean,
   index,
@@ -9,17 +8,7 @@ import {
   varchar,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
-import { createId } from '@/lib/server/id'
-
-const inviteAlphabet = '23456789abcdefghijkmnopqrstuvwxyz'
-
-const generateInviteCode = (length = 6): string => {
-  let value = ''
-  for (let index = 0; index < length; index += 1) {
-    value += inviteAlphabet[randomInt(0, inviteAlphabet.length)]
-  }
-  return value.toUpperCase()
-}
+import { createId, generateInviteCode } from '@/lib/server/id'
 
 export const users = pgTable(
   'users',

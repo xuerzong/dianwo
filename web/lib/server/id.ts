@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { customAlphabet } from 'nanoid'
 import { ulid } from 'ulid'
 
@@ -16,4 +17,14 @@ export const createShareId = (): string => {
 
 export const isShareId = (value: string): boolean => {
   return /^[A-Za-z0-9]{8}$/.test(value)
+}
+
+const inviteAlphabet = '23456789abcdefghijkmnopqrstuvwxyz'
+
+export const generateInviteCode = (length = 6): string => {
+  let value = ''
+  for (let index = 0; index < length; index += 1) {
+    value += inviteAlphabet[randomInt(0, inviteAlphabet.length)]
+  }
+  return value.toUpperCase()
 }
