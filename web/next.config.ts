@@ -1,4 +1,8 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { NextConfig } from 'next'
+
+const webRoot = path.dirname(fileURLToPath(import.meta.url))
 
 const cloneRule = (rule: any): any => {
   return {
@@ -81,6 +85,8 @@ const withLess = (config: any): any => {
 }
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  outputFileTracingRoot: path.join(webRoot, '..'),
   images: {
     unoptimized: true,
   },

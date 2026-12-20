@@ -19,6 +19,13 @@ npm run web:start
 
 也可以使用 `npm run web:preview` 启动构建后的服务。
 
+使用 `web/Dockerfile` 以 Next.js standalone 模式构建并启动官网镜像。构建上下文需要是仓库根目录，因为官网依赖 workspace 包：
+
+```bash
+docker build -f web/Dockerfile -t dianwo-web .
+docker run --rm -p 9898:9898 --env-file web/.env dianwo-web
+```
+
 ## E2E 测试
 
 先确保本地 PostgreSQL 可用，并已配置 `web/.env`。首次运行需要安装浏览器：
@@ -48,12 +55,15 @@ npm run web:test:e2e
 
 ## 内容
 
-- `app/page.tsx`：首页布局，使用共享 UI 的下载按钮
-- `app/page.module.less`：首页样式（无渐变背景）
+- `app/(dianwo)/(site)/page.tsx`：首页布局，使用共享 UI 的下载按钮
+- `app/(dianwo)/(site)/page.module.less`：首页样式（无渐变背景）
+- `app/(dianwo)/(site)/download`：下载页
+- `app/(dianwo)/login`：登录页
+- `app/(dianwo.dash)/dash`：资源、用户和分享等应用页面
 - `app/layout.tsx`：站点标题、描述与图标
 - `app/globals.css`：全局样式与共享颜色变量
 - `app/api/v1`：桌面端同步、统计、大模型与分词接口
-- `app/(site)/resources`：资源集合与内容页面，服务端直接查询数据库，分页使用 `pageNo` / `pageSize`
+- `proxy.ts`、`lib/middleware/proxy.ts`：将 `BASE_URL/dash/*` 重定向到 `DASH_BASE_URL/*`，并在应用站点把公开路径改写到 `/dash`；`API_BASE_URL/*` 指向 `/api/*`，`BASE_URL/api/*` 仍可直接访问
 - `app/api/v1/mcp`、`app/mcp`：MCP 服务接口
 - `lib`：数据库表结构、查询、变更与服务端逻辑
 - `next.config.ts`：SSR 与共享 UI 编译配置

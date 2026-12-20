@@ -245,13 +245,15 @@ const handleLogout = async (request: NextRequest) => {
   return nextResponse
 }
 
-const handleRequest = async (request: NextRequest) => {
-  const url = new URL(request.url)
-  const segments = url.pathname
-    .replace(/^\/api\/v1\/auth\/?/, '')
-    .split('/')
-    .filter(Boolean)
-    .map((segment) => decodeURIComponent(segment))
+interface AuthRouteProps {
+  params: Promise<{
+    path: string[]
+  }>
+}
+
+const handleRequest = async (request: NextRequest, props: AuthRouteProps) => {
+  const { path } = await props.params
+  const segments = path.map((segment) => decodeURIComponent(segment))
   const [first, second] = segments
 
   if (first === 'me' && request.method === 'GET') {
