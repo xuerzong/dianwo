@@ -88,6 +88,10 @@ const collectionSelect = {
     where cc.collection_id = ${dbSchema.appCollections.id}
       and content.kind in ('word', 'phrase')
   )`.mapWith(Number),
+  addCount: sql<number>`(
+    select count(*) from app_collections fork
+    where fork.forked_from_collection_id = ${dbSchema.appCollections.id}
+  )`.mapWith(Number),
 }
 
 type CollectionRow = {
@@ -105,6 +109,7 @@ type CollectionRow = {
   updatedAt: Date
   sentenceCount: number
   wordCount: number
+  addCount: number
 }
 
 const mapCollection = (row: CollectionRow, userId: string | null): AppCollectionResponseData => {
@@ -120,6 +125,7 @@ const mapCollection = (row: CollectionRow, userId: string | null): AppCollection
     editable: isOwner,
     sentence_count: Number(row.sentenceCount ?? 0),
     word_count: Number(row.wordCount ?? 0),
+    add_count: Number(row.addCount ?? 0),
     forked_from_collection_id: row.forkedFromCollectionId,
     forked_from_owner_id: row.forkedFromOwnerId || null,
     forked_from_owner_name: row.forkedFromOwnerName || null,

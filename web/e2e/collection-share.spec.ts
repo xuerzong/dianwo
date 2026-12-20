@@ -63,6 +63,7 @@ test('登录后可以创建集合、生成分享链接，其他用户可以加�
   const guestPage = await guestContext.newPage()
   await guestPage.goto(shareUrl)
   await expect(guestPage.getByRole('heading', { name: collectionName })).toBeVisible()
+  await expect(guestPage.getByLabel('添加 0 次')).toBeVisible()
   await expect(guestPage.getByRole('button', { name: '加入' })).toBeVisible()
   await guestContext.close()
 
@@ -75,6 +76,7 @@ test('登录后可以创建集合、生成分享链接，其他用户可以加�
   await memberPage.goto(shareUrl)
   await memberPage.getByRole('button', { name: '加入' }).click()
   await expect(memberPage.getByRole('button', { name: '已加入' })).toBeVisible()
+  await expect(memberPage.getByLabel('添加 1 次')).toBeVisible()
 
   await memberPage.goto(`/users/${encodeURIComponent(member.userId)}`)
   await expect(memberPage.getByRole('link', { name: `查看集合 ${collectionName}` })).toBeVisible()

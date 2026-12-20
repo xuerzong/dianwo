@@ -339,6 +339,7 @@ export const AppCollectionResponseData = z.object({
   editable: z.boolean(),
   sentence_count: z.number(),
   word_count: z.number(),
+  add_count: z.number(),
   forked_from_collection_id: z.string().nullable(),
   forked_from_owner_id: z.string().nullable(),
   forked_from_owner_name: z.string().nullable(),

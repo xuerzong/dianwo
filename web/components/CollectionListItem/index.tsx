@@ -3,7 +3,7 @@
 import type React from 'react'
 import Link from 'next/link'
 import { FolderIcon } from '@dianwo/ui'
-import { LuChevronRight } from 'react-icons/lu'
+import { LuChevronRight, LuDownload } from 'react-icons/lu'
 import type { CommunityCollection } from '@/services/community'
 import styles from './index.module.less'
 
@@ -38,6 +38,7 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
   showOrigin = false,
 }) => {
   const detailHref = href ?? `/resources/${encodeURIComponent(collection.id)}`
+  const showAddCount = !collection.owner_id || Boolean(collection.share_id)
   const sourceOwnerName =
     collection.forked_from_owner_name ??
     (collection.forked_from_collection_id ? 'Dianwo 英语' : null)
@@ -58,6 +59,18 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
           <span>{formatCount(collection.word_count)} 个单词/短语</span>
           <span className={styles.MetaSeparator}>·</span>
           <span>{formatCount(collection.sentence_count)} 个句子</span>
+          {showAddCount && (
+            <>
+              <span className={styles.MetaSeparator}>·</span>
+              <span
+                className={styles.AddCount}
+                aria-label={`添加 ${formatCount(collection.add_count)} 次`}
+              >
+                <LuDownload className={styles.AddCountIcon} />
+                {formatCount(collection.add_count)}
+              </span>
+            </>
+          )}
           <span className={styles.MetaSeparator}>·</span>
           <span>更新于 {formatDate(collection.updated_at)}</span>
           {showOrigin && sourceOwnerName && (

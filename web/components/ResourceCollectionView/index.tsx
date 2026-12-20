@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, FolderIcon, toast } from '@dianwo/ui'
-import { LuArrowLeft, LuArrowRight, LuChevronRight, LuSearch } from 'react-icons/lu'
+import { LuArrowLeft, LuArrowRight, LuChevronRight, LuDownload, LuSearch } from 'react-icons/lu'
 import { Settings } from 'lucide-react'
 import type {
   CommunityCollection,
@@ -73,7 +73,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   total,
   joined = false,
 }) => {
-  const { queryParams } = useRouterStuff()
+  const { queryParams, router } = useRouterStuff()
   const { pagination, setPagination } = usePagination(pageSize)
   const pageNo = pagination.pageIndex
   const [searchInput, setSearchInput] = useState(query)
@@ -97,6 +97,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     onSuccess: () => {
       setIsJoined(true)
       toast.success('已加入')
+      router.refresh()
     },
     onError: (nextError) => {
       if (nextError instanceof CollectionRequestError && nextError.status === 401) {
@@ -155,6 +156,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     queryParams({ del: ['kinds', 'page', 'pageNo'] })
   }
 
+  const showAddCount = !collection.owner_id || Boolean(collection.share_id)
   const totalPages = Math.max(1, Math.ceil(total / pagination.pageSize))
   const goToPage = (nextPage: number) => {
     setPagination((previous) => {
@@ -188,6 +190,19 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
             <p className={styles.ActiveCollectionMeta}>
               {formatCount(collection.word_count)} 个单词/短语 ·{' '}
               {formatCount(collection.sentence_count)} 个句子
+              {showAddCount && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <span
+                    className={styles.AddCount}
+                    aria-label={`添加 ${formatCount(collection.add_count)} 次`}
+                  >
+                    <LuDownload className={styles.AddCountIcon} />
+                    {formatCount(collection.add_count)}
+                  </span>
+                </>
+              )}
               {collection.owner_id && ownerName && (
                 <>
                   {' '}
