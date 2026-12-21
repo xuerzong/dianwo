@@ -39,6 +39,29 @@ export const getRemoteBaseUrl = (): string => {
   return DEFAULT_REMOTE_BASE_URL
 }
 
+const rewriteAndroidEmulatorLoopback = (url: string): string => {
+  if (!import.meta.env.DEV || typeof navigator === 'undefined') {
+    return url
+  }
+  if (!/Android/i.test(navigator.userAgent)) {
+    return url
+  }
+  try {
+    const parsed = new URL(url)
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+      parsed.hostname = '10.0.2.2'
+      return parsed.toString().replace(/\/+$/, '')
+    }
+  } catch {
+    return url
+  }
+  return url
+}
+
+export const getRemoteRequestBaseUrl = (): string => {
+  return rewriteAndroidEmulatorLoopback(getRemoteBaseUrl())
+}
+
 export const setRemoteBaseUrl = (value: string): string => {
   const normalized = normalizeRemoteBaseUrl(value)
   try {
@@ -169,7 +192,7 @@ interface RemoteRequestOptions {
 }
 
 const buildUrl = (path: string, query?: Record<string, QueryValue>): string => {
-  const url = new URL(`${getRemoteBaseUrl()}/api/v1${path}`)
+  const url = new URL(`${getRemoteRequestBaseUrl()}/api/v1${path}`)
   if (query) {
     Object.entries(query).forEach(([key, value]) => {
       if (value === undefined || value === null || value === '') {
@@ -281,7 +304,7 @@ export const remoteRequest = async <T>(
 }
 
 const buildBetterAuthUrl = (path: string): string => {
-  return `${getRemoteBaseUrl()}/api/auth${path}`
+  return `${getRemoteRequestBaseUrl()}/api/auth${path}`
 }
 
 const requestBetterAuth = async <T>(

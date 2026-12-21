@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import {
   clearAuthSession,
   getAuthSession,
-  getRemoteBaseUrl,
+  getRemoteRequestBaseUrl,
   remoteAuth,
   setAuthSession,
   subscribeAuthSession,
@@ -67,7 +67,7 @@ const parseDeepLinkToken = (rawUrl: string): string | null => {
 }
 
 const getLoginUrl = (): string => {
-  const baseUrl = getRemoteBaseUrl().replace(/\/+$/, '')
+  const baseUrl = getRemoteRequestBaseUrl().replace(/\/+$/, '')
   return `${baseUrl}/login?desktop=1`
 }
 
