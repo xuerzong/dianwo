@@ -5,7 +5,7 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { FoldersIcon, LogOut, Menu, Settings, UserRound } from 'lucide-react'
+import { BookOpen, FoldersIcon, LogOut, Menu, Settings, UserRound } from 'lucide-react'
 import { LuDownload } from 'react-icons/lu'
 import {
   Button,
@@ -27,6 +27,8 @@ interface SiteNavItem {
   label: string
   Icon: React.ComponentType<{ className?: string }>
 }
+
+const docsUrl = 'https://docs.dianwo.cc'
 
 const NAV_ITEMS: SiteNavItem[] = [
   { href: '/download', label: '下载', Icon: LuDownload },
@@ -84,6 +86,12 @@ const SiteHeader: React.FC = () => {
                 </Button>
               )
             })}
+            <Button asChild variant="ghost" size="sm" className={styles.NavLink}>
+              <a href={docsUrl}>
+                <BookOpen />
+                文档
+              </a>
+            </Button>
           </div>
           <Suspense fallback={<div className={styles.SearchFallback} />}>
             <SiteHeaderSearch />
@@ -165,6 +173,12 @@ const SiteHeader: React.FC = () => {
                     </DropdownMenuItem>
                   )
                 })}
+                <DropdownMenuItem asChild>
+                  <a href={docsUrl}>
+                    <BookOpen />
+                    文档
+                  </a>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

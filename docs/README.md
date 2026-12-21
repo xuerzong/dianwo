@@ -8,7 +8,7 @@
 npm run docs:dev
 ```
 
-默认监听 `http://localhost:9900`，文档入口为 `/docs`。
+默认监听 `http://localhost:9900`，文档入口为 `/`。生产环境地址为 `https://docs.dianwo.cc`。
 
 ## 构建与启动
 

@@ -1,4 +1,5 @@
-import { source } from '@/lib/source';
+import type { Metadata } from 'next'
+import { source } from '@/lib/source'
 import {
   DocsBody,
   DocsDescription,
@@ -6,20 +7,28 @@ import {
   DocsTitle,
   MarkdownCopyButton,
   ViewOptionsPopover,
-} from 'fumadocs-ui/layouts/docs/page';
-import { notFound } from 'next/navigation';
-import { getMDXComponents } from '@/components/mdx';
-import type { Metadata } from 'next';
-import { createRelativeLink } from 'fumadocs-ui/mdx';
-import { getPageImageUrl, gitConfig } from '@/lib/shared';
+} from 'fumadocs-ui/layouts/docs/page'
+import { notFound } from 'next/navigation'
+import { getMDXComponents } from '@/components/mdx'
+import { createRelativeLink } from 'fumadocs-ui/mdx'
+import { getPageImageUrl, gitConfig } from '@/lib/shared'
 
-export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
-  const params = await props.params;
-  const page = source.getPage(params.slug);
-  if (!page) notFound();
+const getMarkdownUrl = (url: string): string => {
+  if (url === '/') {
+    return '/index.md'
+  }
+  return `${url}.md`
+}
 
-  const { body: MDX, toc } = await page.data.load();
-  const markdownUrl = `${page.url}.md`;
+const Page: React.FC<PageProps<'/[[...slug]]'>> = async (props) => {
+  const params = await props.params
+  const page = source.getPage(params.slug)
+  if (!page) {
+    notFound()
+  }
+
+  const { body: MDX, toc } = await page.data.load()
+  const markdownUrl = getMarkdownUrl(page.url)
 
   return (
     <DocsPage toc={toc} full={page.data.full}>
@@ -41,17 +50,19 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         />
       </DocsBody>
     </DocsPage>
-  );
+  )
 }
 
-export async function generateStaticParams() {
-  return source.generateParams();
+export const generateStaticParams = async () => {
+  return source.generateParams()
 }
 
-export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): Promise<Metadata> {
-  const params = await props.params;
-  const page = source.getPage(params.slug);
-  if (!page) notFound();
+export const generateMetadata = async (props: PageProps<'/[[...slug]]'>): Promise<Metadata> => {
+  const params = await props.params
+  const page = source.getPage(params.slug)
+  if (!page) {
+    notFound()
+  }
 
   return {
     title: page.data.title,
@@ -59,5 +70,7 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
     openGraph: {
       images: getPageImageUrl(page).url,
     },
-  };
+  }
 }
+
+export default Page

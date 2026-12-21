@@ -13,12 +13,35 @@ const config = {
   async rewrites() {
     return [
       {
-        source: '/docs/:path*.md',
-        destination: '/llms.mdx/docs/:path*.md',
+        source: '/index.md',
+        destination: '/llms.mdx/index.md',
       },
       {
-        source: '/docs/:path*.txt',
-        destination: '/llms.mdx/docs/:path*.txt',
+        source: '/:path((?!llms\\.mdx/).+)\\.md',
+        destination: '/llms.mdx/:path.md',
+      },
+      {
+        source: '/:path((?!llms\\.txt$|llms-full\\.txt$|llms\\.mdx/).+)\\.txt',
+        destination: '/llms.mdx/:path.txt',
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      {
+        source: '/docs',
+        destination: '/',
+        permanent: true,
+      },
+      {
+        source: '/docs.md',
+        destination: '/index.md',
+        permanent: true,
+      },
+      {
+        source: '/docs/:path*',
+        destination: '/:path*',
+        permanent: true,
       },
     ];
   },
