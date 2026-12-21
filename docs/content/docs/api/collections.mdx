@@ -1,0 +1,20 @@
+---
+title: 集合
+description: 集合的创建、更新、分享、加入与成员管理
+---
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/v1/collections` | 列出集合。查询参数 `scope`：`mine` / `public` / `all`，默认 `all` |
+| `POST` | `/v1/collections` | 创建集合。请求体包含 `name`，可选 `color`、`visibility` |
+| `GET` | `/v1/collections/{collectionId}` | 获取集合详情 |
+| `PATCH` | `/v1/collections/{collectionId}` | 更新名称、颜色或可见性 |
+| `DELETE` | `/v1/collections/{collectionId}` | 删除集合 |
+| `GET` | `/v1/collections/{collectionId}/members` | 列出集合成员 |
+| `POST` | `/v1/collections/{collectionId}/members` | 邀请成员。`user_id` 与 `account` 只能传一个 |
+| `DELETE` | `/v1/collections/{collectionId}/members/{memberUserId}` | 移除成员 |
+| `POST` | `/v1/collections/{collectionId}/share` | 生成分享信息 |
+| `POST` | `/v1/collections/{collectionId}/join` | 加入公开集合 |
+| `POST` | `/v1/collections/{collectionId}/fork` | 复制公开集合到当前账号 |
+
+集合名称最长 50 个字符。颜色格式为 `#RRGGBB`。`visibility` 为 `private` 或 `public`。

@@ -1,0 +1,40 @@
+---
+title: 返回结果
+description: MCP 成功响应、失败结构与常见错误码
+---
+
+成功时，MCP 的 `content` 文本是 JSON 字符串，例如：
+
+```json
+{
+  "ok": true,
+  "content": {
+    "id": "dct_xxx",
+    "kind": "word",
+    "text": "patient",
+    "translation": "病人；患者"
+  }
+}
+```
+
+失败时返回 `isError: true`：
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "COLLECTION_NOT_FOUND",
+    "message": "集合「xxx」不存在或你不是该集合的创建者。"
+  }
+}
+```
+
+常见错误：
+
+| 错误 | 说明 |
+| --- | --- |
+| `INVALID_ARGUMENTS` | 字段缺失或超出长度限制 |
+| `COLLECTION_NOT_FOUND` | 合集不存在，或不属于当前用户 |
+| `CONFLICT` | 内容已存在 |
+| `FORBIDDEN` | 当前凭证无权执行该操作 |
+| HTTP `401` | 凭证无效或缺失 |

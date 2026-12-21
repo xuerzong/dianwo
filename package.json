@@ -5,6 +5,7 @@
   "type": "module",
   "workspaces": [
     "app",
+    "docs",
     "packages/*",
     "web"
   ],
@@ -17,6 +18,9 @@
     "web:build": "npm --workspace web run build",
     "web:preview": "npm --workspace web run preview",
     "web:test:e2e": "npm --workspace web run test:e2e",
+    "docs:dev": "npm --workspace docs run dev",
+    "docs:build": "npm --workspace docs run build",
+    "docs:preview": "npm --workspace docs run preview",
     "tauri": "tauri",
     "sync:cf": "node scripts/sync2cf.mjs",
     "sync:models": "node scripts/sync-models2cf.mjs",

@@ -1,0 +1,10 @@
+---
+title: 复习与统计
+description: 待复习队列与学习统计接口
+---
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/v1/reviews/queue` | 获取待复习队列。可选 `collection_id`，`limit` 默认 20，最大 100 |
+| `GET` | `/v1/stats/dashboard` | 学习统计。`days` 默认 365 |
+| `GET` | `/v1/stats/activity` | 按年统计活跃天数。可选 `year` |

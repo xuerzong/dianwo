@@ -11,7 +11,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 
 ### MCP 地址
 
-- 生产环境：`https://app.dianwo.cc/api/v1/mcp`
+- 生产环境：`https://api.dianwo.cc/v1/mcp`
 - 本地开发：`http://localhost:9898/mcp` 或 `http://localhost:9898/api/v1/mcp`
 
 当前为无状态 Streamable HTTP MCP 服务，只支持 `POST` 请求。
@@ -34,7 +34,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
   "mcpServers": {
     "dianwo": {
       "type": "http",
-      "url": "https://app.dianwo.cc/api/v1/mcp",
+      "url": "https://api.dianwo.cc/v1/mcp",
       "headers": {
         "x-user-id": "<你的 userId>",
         "x-access-token": "<你的 accessToken>"
@@ -364,7 +364,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 ### 使用超级令牌创建公共集合
 
 ```bash
-curl -s https://app.dianwo.cc/api/v1/mcp \
+curl -s https://api.dianwo.cc/v1/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'Authorization: Bearer <SUPER_TOKEN>' \
@@ -387,7 +387,7 @@ curl -s https://app.dianwo.cc/api/v1/mcp \
 ### 列出工具
 
 ```bash
-curl -s https://app.dianwo.cc/api/v1/mcp \
+curl -s https://api.dianwo.cc/v1/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'x-user-id: <USER_ID>' \
@@ -403,7 +403,7 @@ curl -s https://app.dianwo.cc/api/v1/mcp \
 ### 调用创建工具
 
 ```bash
-curl -s https://app.dianwo.cc/api/v1/mcp \
+curl -s https://api.dianwo.cc/v1/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'x-user-id: <USER_ID>' \

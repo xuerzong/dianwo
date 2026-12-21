@@ -1,0 +1,20 @@
+---
+title: 认证
+description: 登录会话、用户资料与 Access Token 接口
+---
+
+Better Auth 接口位于 `/auth/*`，支持 GitHub 登录、邮箱验证码、手机验证码和账号密码登录。本地开发使用 `/api/auth/*`。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/v1/auth/providers` | 查询可用登录方式 |
+| `GET` | `/v1/auth/me` | 获取当前用户 |
+| `GET` | `/v1/auth/session-token` | 获取当前会话令牌 |
+| `PATCH` | `/v1/auth/profile` | 更新昵称 |
+| `POST` | `/v1/auth/logout` | 退出登录 |
+| `GET` | `/v1/auth/access-token` | 获取当前 Access Token |
+| `POST` | `/v1/auth/access-token` | 生成新的 Access Token |
+| `GET` | `/v1/auth/tokens` | 列出 Access Token |
+| `POST` | `/v1/auth/tokens` | 创建 Access Token |
+| `DELETE` | `/v1/auth/tokens/{id}` | 删除指定 Access Token |
+| `POST` | `/v1/auth/verify-access-token` | 校验 `userId` 与 `accessToken` |

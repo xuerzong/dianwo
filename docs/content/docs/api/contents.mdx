@@ -1,0 +1,41 @@
+---
+title: 内容
+description: 单词、短语、句子及其复习卡片接口
+---
+
+内容类型 `kind` 为 `word`、`phrase` 或 `sentence`。单词和短语最长 100 个字符，句子最长 500 个字符。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/v1/contents` | 列出内容。支持 `kind`、`query`、`collection_id`、`scope`、`limit`、`offset` |
+| `POST` | `/v1/contents` | 创建内容 |
+| `GET` | `/v1/contents/stats` | 内容统计。可选查询参数 `kind` |
+| `GET` | `/v1/contents/{contentId}` | 获取内容详情，包含最近复习记录 |
+| `PATCH` | `/v1/contents/{contentId}` | 更新内容 |
+| `DELETE` | `/v1/contents/{contentId}` | 删除内容 |
+| `POST` | `/v1/contents/{contentId}/card` | 将内容加入复习 |
+| `PUT` | `/v1/contents/{contentId}/card` | 更新复习卡片 |
+| `DELETE` | `/v1/contents/{contentId}/card` | 从复习中移除 |
+| `GET` | `/v1/contents/{contentId}/reviews` | 列出复习记录 |
+| `POST` | `/v1/contents/{contentId}/reviews` | 提交复习评分。`rating` 为 1 到 4 |
+| `POST` | `/v1/contents/{contentId}/practice` | 记录练习结果。可传 `accuracy`、`duration_seconds` |
+
+创建内容示例：
+
+```json
+{
+  "kind": "word",
+  "text": "patient",
+  "translation": "病人；有耐心的",
+  "collection_ids": ["col_xxx"],
+  "phonetic": "/ˈpeɪ.ʃənt/",
+  "senses": [
+    {
+      "upos": "noun",
+      "translation": "病人；患者"
+    }
+  ]
+}
+```
+
+单词可附带 `phonetic`、`senses`、`inflections`。短语可附带 `examples`。句子可附带 `chunks` 与 `units`。这些字段也可以放在 `meta` 中。

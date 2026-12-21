@@ -1,0 +1,82 @@
+---
+title: 调用示例
+description: 通过 JSON-RPC 列出 MCP 工具并创建内容
+---
+
+列出工具：
+
+```bash
+curl -s https://api.dianwo.cc/v1/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'x-user-id: <USER_ID>' \
+  -H 'x-access-token: <ACCESS_TOKEN>' \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list",
+    "params": {}
+  }'
+```
+
+创建单词：
+
+```bash
+curl -s https://api.dianwo.cc/v1/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'x-user-id: <USER_ID>' \
+  -H 'x-access-token: <ACCESS_TOKEN>' \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "create_word",
+      "arguments": {
+        "text": "patient",
+        "phonetic": "/ˈpeɪ.ʃənt/",
+        "senses": [
+          {
+            "upos": "noun",
+            "translation": "病人；患者",
+            "phrases": [
+              {
+                "phrase": "cancer patient",
+                "translation": "癌症患者",
+                "examples": [
+                  {
+                    "sentence": "The doctor spoke privately with each cancer patient.",
+                    "translation": "医生与每位癌症患者单独交谈。"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "collection_names": ["英语基础词汇"]
+      }
+    }
+  }'
+```
+
+使用超级令牌创建公共集合：
+
+```bash
+curl -s https://api.dianwo.cc/v1/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'Authorization: Bearer <SUPER_TOKEN>' \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "create_collection",
+      "arguments": {
+        "name": "公共英语词汇",
+        "color": "#3d8bff"
+      }
+    }
+  }'
+```
