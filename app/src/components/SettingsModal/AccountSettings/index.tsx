@@ -5,8 +5,14 @@ import copy from 'copy-to-clipboard'
 import { Copy, KeyRound, LogOut } from 'lucide-react'
 import { FaCloud, FaHardDrive } from 'react-icons/fa6'
 import { toast } from 'sonner'
-import { Button } from '@dianwo.co/ui'
-import { remoteAuth } from '@/api/remote'
+import { Button, Field, Input } from '@dianwo.co/ui'
+import {
+  DEFAULT_REMOTE_BASE_URL,
+  getRemoteBaseUrl,
+  isValidRemoteBaseUrl,
+  remoteAuth,
+  setRemoteBaseUrl,
+} from '@/api/remote'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslate } from '@/services/i18n'
@@ -22,6 +28,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
   const queryClient = useQueryClient()
   const { session, user, isAuthenticated, startLogin, logout } = useAuth()
   const [opening, setOpening] = useState(false)
+  const [serverInput, setServerInput] = useState(() => getRemoteBaseUrl())
   const accessTokenQueryKey = ['auth', 'access-token', session?.token ?? null]
 
   const accessTokenQuery = useQuery({
@@ -63,6 +70,23 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
     toast.success(t('account.loggedOut'))
   }
 
+  const handleSaveServer = () => {
+    const trimmed = serverInput.trim()
+    if (trimmed && !isValidRemoteBaseUrl(trimmed)) {
+      toast.error(t('account.serverInvalid'))
+      return
+    }
+    const previous = getRemoteBaseUrl()
+    const next = setRemoteBaseUrl(trimmed)
+    setServerInput(next)
+    if (next !== previous && isAuthenticated) {
+      logout()
+      toast.success(t('account.serverChanged'))
+      return
+    }
+    toast.success(t('account.serverSaved'))
+  }
+
   const displayName = user?.name || t('account.userName')
   const contact = user?.phoneNumber || user?.email || t('account.contactUnset')
   const accessTokenUserId = accessTokenQuery.data?.userId || user?.id || ''
@@ -96,6 +120,33 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
           <p>{t('settings.accountDesc')}</p>
         </div>
       )}
+
+      <div className={s.SubSection}>
+        <div className={s.SubHead}>
+          <h4>{t('account.serverTitle')}</h4>
+          <p>{t('account.serverDesc')}</p>
+        </div>
+        <Field
+          label={t('account.serverBaseUrl')}
+          htmlFor="remote-server-base-url"
+          hint={t('account.serverBaseUrlHint', { defaultUrl: DEFAULT_REMOTE_BASE_URL })}
+        >
+          <div className={s.ServerRow}>
+            <Input
+              id="remote-server-base-url"
+              value={serverInput}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={DEFAULT_REMOTE_BASE_URL}
+              onChange={(event) => setServerInput(event.target.value)}
+            />
+            <Button variant="secondary" size="sm" onClick={() => handleSaveServer()}>
+              {t('common.save')}
+            </Button>
+          </div>
+        </Field>
+      </div>
 
       {!standalone && (
         <div className={cx(s.ModeCard, isAuthenticated && s.ModeCardRemote)}>

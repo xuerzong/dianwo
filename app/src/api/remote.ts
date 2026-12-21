@@ -3,13 +3,14 @@ import { translate } from '@/services/i18n'
 import { ApiError } from './error'
 
 const AUTH_STORAGE_KEY = 'dianwo.auth.v1'
+const REMOTE_BASE_URL_STORAGE_KEY = 'dianwo.remote.v1'
 
 export const DEFAULT_REMOTE_BASE_URL = (() => {
   const configured = import.meta.env.VITE_REMOTE_API_BASE_URL
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim().replace(/\/+$/, '')
   }
-  return import.meta.env.DEV ? 'http://localhost:9898' : 'https://app.dianwo.cc'
+  return 'https://api.dianwo.co'
 })()
 
 export const normalizeRemoteBaseUrl = (value: string): string => {
@@ -17,8 +18,39 @@ export const normalizeRemoteBaseUrl = (value: string): string => {
   return trimmed || DEFAULT_REMOTE_BASE_URL
 }
 
+export const isValidRemoteBaseUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value.trim())
+    return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname)
+  } catch {
+    return false
+  }
+}
+
 export const getRemoteBaseUrl = (): string => {
+  try {
+    const stored = window.localStorage.getItem(REMOTE_BASE_URL_STORAGE_KEY)
+    if (stored && stored.trim()) {
+      return normalizeRemoteBaseUrl(stored)
+    }
+  } catch {
+    // Ignore storage failures and fall back to the default server.
+  }
   return DEFAULT_REMOTE_BASE_URL
+}
+
+export const setRemoteBaseUrl = (value: string): string => {
+  const normalized = normalizeRemoteBaseUrl(value)
+  try {
+    if (normalized === DEFAULT_REMOTE_BASE_URL) {
+      window.localStorage.removeItem(REMOTE_BASE_URL_STORAGE_KEY)
+    } else {
+      window.localStorage.setItem(REMOTE_BASE_URL_STORAGE_KEY, normalized)
+    }
+  } catch {
+    // Ignore storage failures; the current run keeps using the previous value.
+  }
+  return normalized
 }
 
 let sessionLoaded = false
