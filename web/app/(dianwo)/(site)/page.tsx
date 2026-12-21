@@ -14,6 +14,7 @@ import {
   LuSettings,
 } from 'react-icons/lu'
 import { Button, GithubIcon } from '@dianwo.co/ui'
+import { cdnUrl } from '@/lib/cdn'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import styles from './page.module.less'
 
@@ -69,7 +70,7 @@ const Page: React.FC = () => {
               <div className={styles.WindowBody}>
                 <aside className={styles.AppSidebar} aria-hidden="true">
                   <div className={styles.AppBrand}>
-                    <img src="/logo.svg" alt="" />
+                    <img src={cdnUrl('/logo.svg')} alt="" />
                     <span>Dianwo 英语</span>
                   </div>
 

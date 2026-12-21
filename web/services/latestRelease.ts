@@ -1,3 +1,5 @@
+import { cdnUrl } from '@/lib/cdn'
+
 export interface LatestReleasePlatform {
   signature: string
   url: string
@@ -10,7 +12,7 @@ export interface LatestRelease {
   platforms: Record<string, LatestReleasePlatform>
 }
 
-const latestReleaseUrl = '/latest.json'
+const latestReleaseUrl = cdnUrl('/latest.json')
 
 export const fetchLatestRelease = async (): Promise<LatestRelease> => {
   const response = await fetch(latestReleaseUrl, {

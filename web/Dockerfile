@@ -15,6 +15,9 @@ RUN npm ci
 
 FROM deps AS builder
 
+ARG NEXT_PUBLIC_CDN_BASE_URL=/
+ENV NEXT_PUBLIC_CDN_BASE_URL=$NEXT_PUBLIC_CDN_BASE_URL
+
 COPY packages ./packages
 COPY scripts ./scripts
 COPY web ./web

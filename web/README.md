@@ -26,6 +26,15 @@ docker build -f web/Dockerfile -t dianwo-web .
 docker run --rm -p 9898:9898 --env-file web/.env dianwo-web
 ```
 
+使用 `web/Dockerfile.cdn` 构建静态资源走 CDN 的镜像（默认 `https://cdn.dianwo.co/web-next`）。构建时会将 `.next/static` 和 `public` 上传到 OSS，镜像内不再包含静态资源：
+
+```bash
+docker build -f web/Dockerfile.cdn -t dianwo-web .
+docker run --rm -p 9898:9898 --env-file web/.env dianwo-web
+```
+
+上传 OSS 需要传入构建参数 `ALI_OSS_ACCESS_KEY_ID`、`ALI_OSS_ACCESS_SECRET`、`ALI_OSS_BUCKET`、`ALI_OSS_REGION`；未提供时会跳过上传。可通过 `NEXT_PUBLIC_CDN_BASE_URL` 覆盖 CDN 地址（本地预览可设为 `/`）。
+
 ## E2E 测试
 
 先确保本地 PostgreSQL 可用，并已配置 `web/.env`。首次运行需要安装浏览器：

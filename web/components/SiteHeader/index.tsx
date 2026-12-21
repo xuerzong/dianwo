@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
   toast,
 } from '@dianwo.co/ui'
+import { cdnUrl } from '@/lib/cdn'
 import { signOut } from '@/services/auth'
 import { useAuthMeQuery } from '@/hooks/queries/useAuthMeQuery'
 import { LoginDialog } from '@/components/LoginDialog'
@@ -61,7 +62,7 @@ const SiteHeader: React.FC = () => {
       <nav className={styles.Nav} aria-label="主导航">
         <div className={styles.Left}>
           <Link href="/" className={styles.Brand}>
-            <img className={styles.BrandMark} src="/logo.svg" alt="" />
+            <img className={styles.BrandMark} src={cdnUrl('/logo.svg')} alt="" />
             <span>Dianwo 英语</span>
           </Link>
           <div className={styles.NavLinks}>
