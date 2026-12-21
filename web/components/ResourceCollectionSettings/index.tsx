@@ -160,11 +160,6 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
 
   return (
     <div className={styles.Content}>
-      <header className={styles.Header}>
-        <h1 className={styles.Title}>集合设置</h1>
-        <p className={styles.Description}>{collection.name}</p>
-      </header>
-
       <form className={styles.Card} onSubmit={handleSubmit}>
         <section className={styles.Section}>
           <div className={styles.Field}>
