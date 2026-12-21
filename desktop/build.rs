@@ -1,4 +1,3 @@
-#[cfg(target_os = "macos")]
 fn link_clang_rt() {
     use std::path::PathBuf;
     use std::process::Command;
@@ -18,7 +17,8 @@ fn link_clang_rt() {
 }
 
 fn main() {
-    #[cfg(target_os = "macos")]
-    link_clang_rt();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        link_clang_rt();
+    }
     tauri_build::build();
 }

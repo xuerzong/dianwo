@@ -1,10 +1,30 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { MobileSettingsOverlay } from '@/components/MobileSettingsOverlay'
 import { SettingsModal } from '@/components/SettingsModal'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import type { SettingsTab } from '@/types'
 
 interface SettingsModalContextValue {
   openSettings: (tab?: SettingsTab) => void
   closeSettings: () => void
+  leaveMobileSettings: () => void
+  mobileInitialTab: SettingsTab | null
+  mobileSettingsOverlay: boolean
+  clearMobileInitialTab: () => void
+}
+
+const isPracticeLikeRoute = (): boolean => {
+  const hash = window.location.hash
+  return hash.startsWith('#/practice/') || hash.startsWith('#/spell')
+}
+
+const leaveSettingsRoute = () => {
+  const index = (window.history.state as { idx?: number } | null)?.idx ?? 0
+  if (index > 0) {
+    window.history.back()
+    return
+  }
+  window.location.hash = '#/'
 }
 
 const SettingsModalContext = createContext<SettingsModalContextValue | null>(null)
@@ -14,25 +34,85 @@ interface SettingsModalProviderProps {}
 export const SettingsModalProvider: React.FC<
   React.PropsWithChildren<SettingsModalProviderProps>
 > = ({ children }) => {
+  const mobile = useIsMobileViewport()
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<SettingsTab>('appearance')
+  const [mobileInitialTab, setMobileInitialTab] = useState<SettingsTab | null>(null)
+  const [mobileSettingsOverlay, setMobileSettingsOverlay] = useState(false)
 
-  const openSettings = useCallback((nextTab: SettingsTab = 'appearance') => {
-    setTab(nextTab)
-    setOpen(true)
+  const openSettings = useCallback(
+    (nextTab?: SettingsTab) => {
+      if (mobile) {
+        setOpen(false)
+        setMobileInitialTab(nextTab ?? null)
+        if (isPracticeLikeRoute()) {
+          setMobileSettingsOverlay(true)
+          return
+        }
+        if (window.location.hash !== '#/settings') {
+          window.location.hash = '#/settings'
+        }
+        return
+      }
+      setTab(nextTab ?? 'appearance')
+      setOpen(true)
+    },
+    [mobile]
+  )
+
+  const closeSettings = useCallback(() => {
+    setOpen(false)
   }, [])
 
-  const closeSettings = useCallback(() => setOpen(false), [])
+  const closeMobileSettingsOverlay = useCallback(() => {
+    setMobileSettingsOverlay(false)
+    setMobileInitialTab(null)
+  }, [])
+
+  const leaveMobileSettings = useCallback(() => {
+    if (mobileSettingsOverlay) {
+      closeMobileSettingsOverlay()
+      return
+    }
+    leaveSettingsRoute()
+  }, [closeMobileSettingsOverlay, mobileSettingsOverlay])
+
+  const clearMobileInitialTab = useCallback(() => {
+    setMobileInitialTab(null)
+  }, [])
+
+  useEffect(() => {
+    if (!mobile) {
+      closeMobileSettingsOverlay()
+    }
+  }, [closeMobileSettingsOverlay, mobile])
 
   const value = useMemo<SettingsModalContextValue>(
-    () => ({ openSettings, closeSettings }),
-    [closeSettings, openSettings]
+    () => ({
+      openSettings,
+      closeSettings,
+      leaveMobileSettings,
+      mobileInitialTab,
+      mobileSettingsOverlay,
+      clearMobileInitialTab,
+    }),
+    [
+      clearMobileInitialTab,
+      closeSettings,
+      leaveMobileSettings,
+      mobileInitialTab,
+      mobileSettingsOverlay,
+      openSettings,
+    ]
   )
 
   return (
     <SettingsModalContext.Provider value={value}>
       {children}
-      <SettingsModal open={open} tab={tab} onTabChange={setTab} onClose={closeSettings} />
+      {!mobile && (
+        <SettingsModal open={open} tab={tab} onTabChange={setTab} onClose={closeSettings} />
+      )}
+      {mobile && <MobileSettingsOverlay />}
     </SettingsModalContext.Provider>
   )
 }

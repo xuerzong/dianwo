@@ -1,9 +1,9 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, LoaderCircle, RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, RotateCcw, Sparkles } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
-import { Button } from '@dianwo.co/ui'
+import { Button, Spinner } from '@dianwo.co/ui'
 import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
@@ -144,7 +144,7 @@ const ReviewPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle className={s.Spin} />
+        <Spinner className={s.Spin} />
       </div>
     )
   }

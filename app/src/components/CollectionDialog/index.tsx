@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { Check, FolderPlus, LoaderCircle, Palette, Pencil } from 'lucide-react'
+import { Check, FolderPlus, Palette, Pencil } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
 import {
   Button,
@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Spinner,
 } from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
@@ -102,7 +103,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   const isCustom = !COLORS.some((value) => value.toLowerCase() === color.toLowerCase())
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange} mobilePresentation="page">
       <DialogContent size="md" className={s.Dialog}>
         <DialogHeader className={s.Header}>
           <div>
@@ -166,13 +167,19 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
             <Button
               variant="ghost"
               type="button"
+              className={s.CancelButton}
               disabled={busy}
               onClick={() => handleOpenChange(false)}
             >
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-              {busy && <LoaderCircle className={s.Spin} />}
+            <Button
+              type="submit"
+              variant="primary"
+              className={s.SubmitButton}
+              disabled={busy || !name.trim()}
+            >
+              {busy && <Spinner />}
               {editing ? t('common.save') : t('common.create')}
             </Button>
           </DialogFooter>

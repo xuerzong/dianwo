@@ -15,7 +15,7 @@ import zh from '@/i18n/zh'
 import { router } from '@/router'
 import { translate } from '@/services/i18n'
 import { useZIndexStore } from '@/stores/zIndex'
-import { isTauri } from '@/utils'
+import { isMobile, isTauri } from '@/utils'
 
 const SessionRouter: React.FC = () => {
   const { session } = useAuth()
@@ -24,7 +24,7 @@ const SessionRouter: React.FC = () => {
 
 const ReadyContent: React.FC = () => {
   const { isAuthenticated } = useAuth()
-  if (!isTauri() && !isAuthenticated) {
+  if ((!isTauri() || isMobile()) && !isAuthenticated) {
     return <LoginScreen />
   }
   return (

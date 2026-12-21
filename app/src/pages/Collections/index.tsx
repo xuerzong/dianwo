@@ -1,10 +1,10 @@
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FolderPlus, LoaderCircle } from 'lucide-react'
+import { FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/api/client'
-import { Button, Select } from '@dianwo.co/ui'
+import { Button, Select, Spinner } from '@dianwo.co/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { CollectionFolder } from '@/components/CollectionFolder'
 import { useTranslate } from '@/services/i18n'
@@ -92,7 +92,7 @@ const CollectionsPage: React.FC = () => {
 
       {loading && (
         <div className={s.Loading}>
-          <LoaderCircle className={s.Spin} />
+          <Spinner className={s.Spin} />
           {t('common.loading')}
         </div>
       )}

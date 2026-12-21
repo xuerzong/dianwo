@@ -1,6 +1,6 @@
 import type React from 'react'
 import { Fragment } from 'react'
-import { Ellipsis, LoaderCircle } from 'lucide-react'
+import { Ellipsis } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Spinner,
 } from '@dianwo.co/ui'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { useTranslate } from '@/services/i18n'
@@ -53,7 +54,7 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle className={s.Spin} />
+        <Spinner className={s.Spin} />
       </div>
     )
   }

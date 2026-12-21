@@ -22,6 +22,7 @@ fn is_auth_callback(url: &Url) -> bool {
 
 fn focus_main_window(app: &AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         let _ = main.unminimize();
         let _ = main.show();
         let _ = main.set_focus();
@@ -45,11 +46,13 @@ pub fn open_login_window(app: AppHandle, url: String) -> Result<(), String> {
     }
 
     let callback_app = app.clone();
-    WebviewWindowBuilder::new(&app, LOGIN_WINDOW_LABEL, WebviewUrl::External(parsed))
+    let builder = WebviewWindowBuilder::new(&app, LOGIN_WINDOW_LABEL, WebviewUrl::External(parsed))
         .title("登录 Dianwo")
         .inner_size(480.0, 720.0)
-        .min_inner_size(360.0, 560.0)
-        .center()
+        .min_inner_size(360.0, 560.0);
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    let builder = builder.center();
+    builder
         .on_navigation(move |url| {
             if is_auth_callback(url) {
                 let _ = callback_app.emit(AUTH_CALLBACK_EVENT, url.to_string());

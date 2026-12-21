@@ -2,6 +2,32 @@
   --toast-brand: rgb(var(--color-primary-600));
   font-family: var(--font-sans, var(--font-app, sans-serif)) !important;
 
+  &[data-y-position='top'] {
+    top: calc(var(--offset-top, 1.5rem) + env(safe-area-inset-top, 0px)) !important;
+
+    @media (max-width: 600px) {
+      top: calc(var(--mobile-offset-top, 1rem) + env(safe-area-inset-top, 0px)) !important;
+    }
+  }
+
+  @media (max-width: 600px) {
+    &[data-x-position='center'] {
+      left: 0 !important;
+      right: 0 !important;
+      width: min(
+        22rem,
+        calc(100vw - 2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+      ) !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      transform: none !important;
+    }
+
+    [data-sonner-toast] {
+      width: 100% !important;
+    }
+  }
+
   button {
     font-family: inherit !important;
   }

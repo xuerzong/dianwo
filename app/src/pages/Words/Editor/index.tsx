@@ -1,16 +1,18 @@
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, AlertCircle, LoaderCircle, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, AlertCircle, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
-import { Button, CommandSelect, Field, Input, Textarea } from '@dianwo.co/ui'
+import { Button, CommandSelect, Field, Input, Spinner, Textarea } from '@dianwo.co/ui'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
+import { EditorSectionTabs } from '@/components/EditorSectionTabs'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useTranslate } from '@/services/i18n'
 import { generateWordDetails } from '@/services/llm'
 import type {
@@ -85,6 +87,13 @@ const INFLECTION_LABEL_KEYS = [
   'words.inflectionSuperlative',
 ] as const
 
+type MobileEditorSection =
+  | 'basic'
+  | 'inflections'
+  | 'senses'
+  | 'collocations'
+  | 'examples'
+
 const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   phonetic: true,
   meaning: true,
@@ -139,6 +148,8 @@ const WordEditorPage: React.FC = () => {
   const [generateOpen, setGenerateOpen] = useState(false)
   const [collectionIds, setCollectionIds] = useState<string[]>(defaultCollectionIds)
   const [error, setError] = useState<string | null>(null)
+  const mobile = useIsMobileViewport()
+  const [mobileSection, setMobileSection] = useState<MobileEditorSection>('basic')
   const queryClient = useQueryClient()
 
   const wordQuery = useQuery({
@@ -519,6 +530,29 @@ const WordEditorPage: React.FC = () => {
 
   const currentSenseIndex = Math.min(activeSenseIndex, Math.max(senses.length - 1, 0))
   const activeSense = senses[currentSenseIndex] ?? null
+  const mobileSections = useMemo<Array<{ key: MobileEditorSection; label: string }>>(() => {
+    if (kind === 'phrase') {
+      return [
+        { key: 'basic', label: t('words.sectionBasic') },
+        { key: 'examples', label: t('words.examples') },
+      ]
+    }
+    const sections: Array<{ key: MobileEditorSection; label: string }> = [
+      { key: 'basic', label: t('words.sectionBasic') },
+      { key: 'inflections', label: t('words.inflections') },
+      { key: 'senses', label: t('words.senses') },
+    ]
+    if (senses.length === 0) {
+      sections.push({ key: 'collocations', label: t('words.collocations') })
+    }
+    return sections
+  }, [kind, senses.length, t])
+
+  useEffect(() => {
+    if (!mobileSections.some((section) => section.key === mobileSection)) {
+      setMobileSection('basic')
+    }
+  }, [mobileSection, mobileSections])
 
   return (
     <div className={s.Page}>
@@ -561,7 +595,7 @@ const WordEditorPage: React.FC = () => {
       <div className={s.Card}>
         {loading && (
           <div className={s.Loading}>
-            <LoaderCircle className={s.Spin} />
+            <Spinner className={s.Spin} />
             <span>{t('common.loading')}</span>
           </div>
         )}
@@ -578,7 +612,16 @@ const WordEditorPage: React.FC = () => {
 
         {!loading && !loadError && (
           <>
+            {mobile && (
+              <EditorSectionTabs
+                items={mobileSections}
+                active={mobileSection}
+                onChange={(key) => setMobileSection(key as MobileEditorSection)}
+              />
+            )}
             <div className={s.Body}>
+              {(!mobile || mobileSection === 'basic') && (
+                <>
               <Field label={t('words.kindLabel')} htmlFor="word-editor-kind">
                 <CommandSelect
                   id="word-editor-kind"
@@ -681,9 +724,12 @@ const WordEditorPage: React.FC = () => {
                   ariaLabel={t('library.collectionLabel')}
                 />
               </Field>
+                </>
+              )}
 
               {kind === 'word' && (
                 <>
+                  {(!mobile || mobileSection === 'inflections') && (
                   <section className={cx(s.Section, s.Block)}>
                     <div className={s.SectionHead}>
                       <h2>{t('words.inflections')}</h2>
@@ -747,7 +793,9 @@ const WordEditorPage: React.FC = () => {
                       </div>
                     )}
                   </section>
+                  )}
 
+                  {(!mobile || mobileSection === 'senses') && (
                   <section className={cx(s.Section, s.Block)}>
                     <div className={s.SectionHead}>
                       <h2>{t('words.senses')}</h2>
@@ -984,8 +1032,9 @@ const WordEditorPage: React.FC = () => {
                       </>
                     )}
                   </section>
+                  )}
 
-                  {senses.length === 0 && (
+                  {senses.length === 0 && (!mobile || mobileSection === 'collocations') && (
                   <section className={s.Section}>
                     <div className={s.SectionHead}>
                       <h2>{t('words.collocations')}</h2>
@@ -1113,7 +1162,7 @@ const WordEditorPage: React.FC = () => {
                 </>
               )}
 
-              {kind === 'phrase' && (
+              {kind === 'phrase' && (!mobile || mobileSection === 'examples') && (
                 <section className={s.Section}>
                   <div className={s.SectionHead}>
                     <h2>{t('words.examples')}</h2>

@@ -6,7 +6,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { ApiError, getBackendInfo, setBackendUnreachableHandler } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
-import { isTauri, sleep } from '@/utils'
+import { isMobile, isTauri, sleep } from '@/utils'
 
 export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
 
@@ -41,9 +41,13 @@ const probeHealth = async (): Promise<boolean> => {
   }
 }
 
+const usesNativeBackend = (): boolean => {
+  return isTauri() && !isMobile()
+}
+
 export const useBackend = () => {
   const [state, setState] = useState<BackendRuntimeState>(
-    isTauri() ? INITIAL_STATE : OUTSIDE_TAURI_STATE
+    usesNativeBackend() ? INITIAL_STATE : OUTSIDE_TAURI_STATE
   )
   const stateRef = useRef(state)
   const connectId = useRef(0)
@@ -59,7 +63,7 @@ export const useBackend = () => {
     if (!silent) {
       setState((previous) => ({ ...previous, status: 'connecting', error: null }))
     }
-    if (!isTauri()) {
+    if (!usesNativeBackend()) {
       setState(OUTSIDE_TAURI_STATE)
       return
     }
@@ -107,7 +111,7 @@ export const useBackend = () => {
 
   const requestRestart = useCallback(
     async (force = false) => {
-      if (!isTauri() || restarting.current) {
+      if (!usesNativeBackend() || restarting.current) {
         return
       }
       if (Date.now() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) {
@@ -143,7 +147,7 @@ export const useBackend = () => {
         throw error
       }
     },
-    enabled: isTauri() && state.status === 'ready',
+    enabled: usesNativeBackend() && state.status === 'ready',
     refetchInterval: HEALTH_POLL_INTERVAL,
     refetchIntervalInBackground: true,
     retry: false,
@@ -164,7 +168,7 @@ export const useBackend = () => {
   }, [requestRestart])
 
   const retry = useCallback(async () => {
-    if (isTauri()) {
+    if (usesNativeBackend()) {
       try {
         await invoke('restart_backend')
       } catch {
@@ -175,14 +179,14 @@ export const useBackend = () => {
   }, [connect])
 
   useEffect(() => {
-    if (!isTauri()) {
+    if (!usesNativeBackend()) {
       return
     }
     connect()
   }, [connect])
 
   useEffect(() => {
-    if (!isTauri()) {
+    if (!usesNativeBackend()) {
       return
     }
     let disposed = false

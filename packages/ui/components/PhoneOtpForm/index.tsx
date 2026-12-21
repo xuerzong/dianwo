@@ -65,6 +65,7 @@ export const PhoneOtpForm: React.FC<PhoneOtpFormProps> = ({
       value={phoneNumber}
       type="tel"
       inputMode="tel"
+      lang="en"
       autoComplete="tel"
       autoCapitalize="none"
       autoCorrect="off"

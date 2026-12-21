@@ -1,29 +1,85 @@
 import type React from 'react'
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { X } from 'lucide-react'
+import { Drawer } from 'vaul'
 import { cx } from '../lib/cx'
 import { useUiTranslate } from '../lib/i18n'
 import { useDialogZIndex } from '../lib/z-index'
 import s from './index.module.less'
 
-const DialogOpenContext = createContext(false)
+const MOBILE_DIALOG_QUERY = '(max-width: 640px)'
+
+const subscribeMobileDialog = (onChange: () => void): (() => void) => {
+  const media = window.matchMedia(MOBILE_DIALOG_QUERY)
+  media.addEventListener('change', onChange)
+  return () => {
+    media.removeEventListener('change', onChange)
+  }
+}
+
+const getMobileDialogSnapshot = (): boolean => {
+  return window.matchMedia(MOBILE_DIALOG_QUERY).matches
+}
+
+const getMobileDialogServerSnapshot = (): boolean => false
+
+const useMobileDialog = (): boolean => {
+  return useSyncExternalStore(
+    subscribeMobileDialog,
+    getMobileDialogSnapshot,
+    getMobileDialogServerSnapshot
+  )
+}
+
+type MobileDialogPresentation = 'sheet' | 'page'
+
+interface DialogOpenContextValue {
+  open: boolean
+  mobile: boolean
+  mobilePresentation: MobileDialogPresentation
+}
+
+const DialogOpenContext = createContext<DialogOpenContextValue>({
+  open: false,
+  mobile: false,
+  mobilePresentation: 'sheet',
+})
 
 export interface DialogProps extends Omit<React.ComponentProps<typeof RadixDialog.Root>, 'open'> {
   open: boolean
+  mobilePresentation?: MobileDialogPresentation
 }
 
 export const Dialog: React.FC<React.PropsWithChildren<DialogProps>> = ({
   open,
   children,
+  mobilePresentation = 'sheet',
   ...props
-}) => (
-  <DialogOpenContext.Provider value={open}>
-    <RadixDialog.Root open={open} {...props}>
-      {children}
-    </RadixDialog.Root>
-  </DialogOpenContext.Provider>
-)
+}) => {
+  const mobile = useMobileDialog()
+  const contextValue = useMemo<DialogOpenContextValue>(() => {
+    return { open, mobile, mobilePresentation }
+  }, [mobile, mobilePresentation, open])
+  const useSheet = mobile && mobilePresentation === 'sheet'
+
+  return (
+    <DialogOpenContext.Provider value={contextValue}>
+      {useSheet ? (
+        <Drawer.Root
+          open={open}
+          {...(props as React.ComponentProps<typeof Drawer.Root>)}
+        >
+          {children}
+        </Drawer.Root>
+      ) : (
+        <RadixDialog.Root open={open} {...props}>
+          {children}
+        </RadixDialog.Root>
+      )}
+    </DialogOpenContext.Provider>
+  )
+}
 
 type DialogSize = 'sm' | 'md' | 'lg' | 'xl'
 
@@ -45,8 +101,41 @@ export const DialogContent: React.FC<DialogContentProps> = ({
   size = 'md',
   ...props
 }) => {
-  const open = useContext(DialogOpenContext)
+  const { open, mobile, mobilePresentation } = useContext(DialogOpenContext)
   const zIndex = useDialogZIndex(open)
+
+  if (mobile && mobilePresentation === 'page') {
+    return (
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className={s.PageOverlay} style={{ zIndex }} />
+        <RadixDialog.Content
+          className={cx(s.PageContent, className)}
+          style={{ ...style, zIndex: zIndex + 1 }}
+          {...props}
+        >
+          {children}
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    )
+  }
+
+  if (mobile) {
+    return (
+      <Drawer.Portal>
+        <Drawer.Overlay className={s.DrawerOverlay} style={{ zIndex }} />
+        <Drawer.Content
+          className={s.DrawerContent}
+          style={{ zIndex: zIndex + 1 }}
+          {...props}
+        >
+          <div className={s.DrawerHandle} aria-hidden="true" />
+          <div className={cx(s.DrawerBody, className)} style={style}>
+            {children}
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    )
+  }
 
   return (
     <RadixDialog.Portal>

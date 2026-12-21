@@ -64,40 +64,6 @@
   }
 }
 
-.SubSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.SubHead {
-  h4 {
-    font-size: 0.875rem;
-    margin-bottom: 0.125rem;
-  }
-
-  p {
-    color: rgb(var(--color-neutral-500));
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-}
-
-.ServerRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-
-  > input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  > button {
-    flex-shrink: 0;
-  }
-}
-
 .Authenticated {
   display: flex;
   flex-direction: column;
@@ -264,7 +230,6 @@
 
 :global(html.dark) {
   .SectionHead p,
-  .SubHead p,
   .ModeText small,
   .AccountText small {
     color: rgb(var(--color-neutral-400));

@@ -3,13 +3,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   ChevronRight,
-  EllipsisVertical,
+  Ellipsis,
   FileText,
   Languages,
-  LoaderCircle,
   Pencil,
   Play,
-  Plus,
   Quote,
   Trash2,
 } from 'lucide-react'
@@ -24,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Select,
+  Spinner,
 } from '@dianwo.co/ui'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { CollectionDialog } from '@/components/CollectionDialog'
@@ -164,7 +163,7 @@ const CollectionDetailPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle className={s.Spin} />
+        <Spinner className={s.Spin} />
       </div>
     )
   }
@@ -203,18 +202,24 @@ const CollectionDetailPage: React.FC = () => {
           </p>
         </div>
         <div className={s.HeaderActions}>
-          <Button variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
-            <Play />
-            {t('collections.review')}
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="primary" size="sm">
-                <Plus />
-                {t('collections.newCard')}
+              <Button
+                variant="secondary"
+                size="sm"
+                icon
+                aria-label={t('common.more')}
+                title={t('common.more')}
+              >
+                <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
+                <Play />
+                {t('collections.review')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => navigate(`/sentences/new?collection=${collection.id}`)}
               >
@@ -233,26 +238,11 @@ const CollectionDetailPage: React.FC = () => {
                 <Quote />
                 {t('collections.newPhrase')}
               </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label={t('common.more')}
-                title={t('common.more')}
-              >
-                <EllipsisVertical />
-                {t('common.more')}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+              <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setEditOpen(true)}>
                 <Pencil />
                 {t('common.edit')}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
               <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
                 <Trash2 />
                 {t('common.delete')}

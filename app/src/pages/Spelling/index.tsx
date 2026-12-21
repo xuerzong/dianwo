@@ -2,11 +2,11 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
-import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
+import { AlertCircle, Settings2Icon, XIcon } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
-import { Button } from '@dianwo.co/ui'
+import { Button, Spinner } from '@dianwo.co/ui'
 import { Combo } from '@/components/Combo'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
@@ -450,7 +450,7 @@ const SpellingPage: React.FC = () => {
     return (
       <div className={s.Page}>
         <div className={s.EmptyWrapper}>
-          <LoaderCircle className={s.SpinFallback} />
+          <Spinner className={s.SpinFallback} />
           <div className={s.EmptyDesc}>{t('practice.loading')}</div>
         </div>
       </div>

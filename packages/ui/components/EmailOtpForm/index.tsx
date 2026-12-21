@@ -65,6 +65,7 @@ export const EmailOtpForm: React.FC<EmailOtpFormProps> = ({
       value={email}
       type="email"
       inputMode="email"
+      lang="en"
       autoComplete="email"
       autoCapitalize="none"
       autoCorrect="off"

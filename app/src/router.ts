@@ -8,6 +8,7 @@ import HomePage from '@/pages/Home'
 import PracticePage from '@/pages/Practice'
 import ReviewPage from '@/pages/Review'
 import SentenceEditorPage from '@/pages/Sentences/Editor'
+import SettingsPage from '@/pages/Settings'
 import SpellingPage from '@/pages/Spelling'
 import WordEditorPage from '@/pages/Words/Editor'
 
@@ -24,6 +25,7 @@ export const router = createHashRouter([
       { path: 'words/:id/edit', element: createElement(WordEditorPage) },
       { path: 'sentences/new', element: createElement(SentenceEditorPage) },
       { path: 'sentences/:id/edit', element: createElement(SentenceEditorPage) },
+      { path: 'settings', element: createElement(SettingsPage) },
 
       {
         path: '*',

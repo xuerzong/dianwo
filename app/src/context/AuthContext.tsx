@@ -23,6 +23,7 @@ interface AuthContextValue {
   user: AuthUser | null
   isAuthenticated: boolean
   startLogin: () => Promise<void>
+  loginWithToken: (token: string) => Promise<AuthUser>
   logout: () => void
 }
 
@@ -225,9 +226,10 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       user: session?.user ?? null,
       isAuthenticated: Boolean(session?.token),
       startLogin,
+      loginWithToken,
       logout,
     }
-  }, [logout, session, startLogin])
+  }, [loginWithToken, logout, session, startLogin])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

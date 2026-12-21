@@ -1,5 +1,5 @@
 import type React from 'react'
-import { AlertTriangle, LoaderCircle } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import {
   Button,
   Dialog,
@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
+  Spinner,
 } from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
@@ -57,7 +58,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {cancelLabel ?? t('common.cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
-            {busy && <LoaderCircle className={s.Spin} />}
+            {busy && <Spinner />}
             {confirmLabel}
           </Button>
         </DialogFooter>

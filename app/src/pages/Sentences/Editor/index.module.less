@@ -12,7 +12,7 @@
 
 .Header {
   position: sticky;
-  top: 0;
+  top: calc(var(--safe-area-top) + var(--mobile-shell-top, 0px));
   z-index: 10;
   display: flex;
   align-items: center;
@@ -211,8 +211,9 @@
   align-items: center;
   gap: 0.5rem;
 
-  input {
-    flex: 1;
+  input,
+  textarea {
+    flex: 1 1 auto;
     min-width: 0;
   }
 
@@ -232,6 +233,10 @@
   .TranslationRow {
     flex-direction: column;
     align-items: stretch;
+
+    button {
+      width: 100%;
+    }
   }
 }
 
@@ -350,7 +355,13 @@
 }
 
 .Spin {
-  animation: spin 0.9s linear infinite;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.PreviewSpin {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 :global(html.dark) {
@@ -378,6 +389,28 @@
     border-color: rgb(var(--color-red-800));
     background-color: rgb(var(--color-red-950));
     color: rgb(var(--color-red-300));
+  }
+}
+
+@media (max-width: 640px) {
+  .Header {
+    background-color: var(--background-color);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 100%;
+      left: 0;
+      height: var(--safe-area-top);
+      background-color: var(--background-color);
+    }
+  }
+
+  :global(html.dark) .Header {
+    background-color: var(--background-color);
   }
 }
 

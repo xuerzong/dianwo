@@ -10,7 +10,7 @@ export const DEFAULT_REMOTE_BASE_URL = (() => {
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim().replace(/\/+$/, '')
   }
-  return 'https://api.dianwo.co'
+  return import.meta.env.DEV ? 'http://localhost:9898' : 'https://api.dianwo.co'
 })()
 
 export const normalizeRemoteBaseUrl = (value: string): string => {
@@ -280,6 +280,65 @@ export const remoteRequest = async <T>(
   return data as T
 }
 
+const buildBetterAuthUrl = (path: string): string => {
+  return `${getRemoteBaseUrl()}/api/auth${path}`
+}
+
+const requestBetterAuth = async <T>(
+  path: string,
+  options: { method?: 'GET' | 'POST'; body?: unknown } = {}
+): Promise<T> => {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  }
+  let body: string | undefined
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(options.body)
+  }
+
+  let response: Response
+  try {
+    response = await fetch(buildBetterAuthUrl(path), {
+      method: options.method ?? 'GET',
+      headers,
+      body,
+    })
+  } catch {
+    throw new ApiError(translate('error.remoteNetwork'), 0, 'network_error')
+  }
+
+  if (!response.ok) {
+    const payload = await readErrorPayload(response)
+    throw new ApiError(
+      payload.message || translate('error.http', { status: response.status }),
+      response.status,
+      payload.code
+    )
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+  const text = await response.text()
+  if (!text) {
+    return undefined as T
+  }
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new ApiError(translate('error.remoteFormat'), response.status)
+  }
+}
+
+const readAuthToken = (data: unknown): string => {
+  const token = data && typeof data === 'object' ? (data as { token?: unknown }).token : undefined
+  if (typeof token !== 'string' || !token.trim()) {
+    throw new ApiError(translate('account.loginMissingToken'), 0, 'missing_token')
+  }
+  return token.trim()
+}
+
 const normalizeAccessToken = (raw: unknown): AuthAccessToken => {
   const data = raw && typeof raw === 'object' ? (raw as Partial<AuthAccessToken>) : {}
   return {
@@ -304,5 +363,48 @@ export const remoteAuth = {
       method: 'POST',
     })
     return normalizeAccessToken(data)
+  },
+  sendPhoneOtp: async (phoneNumber: string): Promise<void> => {
+    await requestBetterAuth('/phone-number/send-otp', {
+      method: 'POST',
+      body: { phoneNumber },
+    })
+  },
+  sendEmailOtp: async (email: string): Promise<void> => {
+    await requestBetterAuth('/email-otp/send-verification-otp', {
+      method: 'POST',
+      body: { email, type: 'sign-in' },
+    })
+  },
+  signInWithEmailOtp: async (email: string, code: string): Promise<string> => {
+    const data = await requestBetterAuth('/sign-in/email-otp', {
+      method: 'POST',
+      body: {
+        email,
+        otp: code,
+        name: email.split('@')[0] || '用户',
+      },
+    })
+    return readAuthToken(data)
+  },
+  signInWithPhoneOtp: async (phoneNumber: string, code: string): Promise<string> => {
+    const data = await requestBetterAuth('/phone-number/verify', {
+      method: 'POST',
+      body: { phoneNumber, code },
+    })
+    return readAuthToken(data)
+  },
+  signInWithPassword: async (account: string, password: string): Promise<string> => {
+    const isEmail = account.includes('@')
+    const data = isEmail
+      ? await requestBetterAuth('/sign-in/email', {
+          method: 'POST',
+          body: { email: account, password },
+        })
+      : await requestBetterAuth('/sign-in/phone-number', {
+          method: 'POST',
+          body: { phoneNumber: account, password },
+        })
+    return readAuthToken(data)
   },
 }

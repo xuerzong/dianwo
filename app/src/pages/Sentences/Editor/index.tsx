@@ -6,7 +6,6 @@ import {
   AlertCircle,
   ArrowLeft,
   FileText,
-  LoaderCircle,
   Scissors,
   Sparkles,
   Waypoints,
@@ -14,11 +13,13 @@ import {
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
-import { Button, Field, Input, Textarea } from '@dianwo.co/ui'
+import { Button, Field, Input, Spinner, Textarea } from '@dianwo.co/ui'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
+import { EditorSectionTabs } from '@/components/EditorSectionTabs'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { useGoBack } from '@/hooks/useGoBack'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
@@ -91,6 +92,8 @@ const SentenceEditorPage: React.FC = () => {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [translateError, setTranslateError] = useState<string | null>(null)
   const [translatedChunks, setTranslatedChunks] = useState<Array<string | null> | null>(null)
+  const mobile = useIsMobileViewport()
+  const [mobileSection, setMobileSection] = useState<'content' | 'preview'>('content')
   const isZhEn = !isEditing && direction === 'zh_en'
 
   const sentenceQuery = useQuery({
@@ -539,7 +542,7 @@ const SentenceEditorPage: React.FC = () => {
               disabled={saving || (!chunkerReady && !manualMode)}
               onClick={() => handleSave()}
             >
-              {saving ? <LoaderCircle className={s.Spin} /> : <FileText />}
+              {saving ? <Spinner /> : <FileText />}
               {saving
                 ? t('library.saving')
                 : isEditing
@@ -553,7 +556,7 @@ const SentenceEditorPage: React.FC = () => {
       <div className={s.Card}>
         {loading && (
           <div className={s.Loading}>
-            <LoaderCircle className={s.Spin} />
+            <Spinner className={s.Spin} />
             <span>{t('common.loading')}</span>
           </div>
         )}
@@ -570,8 +573,18 @@ const SentenceEditorPage: React.FC = () => {
 
         {!loading && !loadError && (
           <>
+            {mobile && (
+              <EditorSectionTabs
+                items={[
+                  { key: 'content', label: t('library.sectionContent') },
+                  { key: 'preview', label: t('library.previewTitle') },
+                ]}
+                active={mobileSection}
+                onChange={(key) => setMobileSection(key === 'preview' ? 'preview' : 'content')}
+              />
+            )}
             <div className={s.Body}>
-              {!isEditing && (
+              {(!mobile || mobileSection === 'content') && !isEditing && (
                 <Field
                   label={t('library.directionLabel')}
                   hint={isZhEn ? t('library.directionZhEnHint') : t('library.directionEnZhHint')}
@@ -601,6 +614,8 @@ const SentenceEditorPage: React.FC = () => {
                 </Field>
               )}
 
+              {(!mobile || mobileSection === 'content') && (
+                <>
               {isZhEn ? (
                 <>
                   <Field
@@ -777,7 +792,10 @@ const SentenceEditorPage: React.FC = () => {
                   ariaLabel={t('library.collectionLabel')}
                 />
               </Field>
+                </>
+              )}
 
+              {(!mobile || mobileSection === 'preview') && (
               <div className={s.Preview}>
                 <div className={s.PreviewHead}>
                   <span>
@@ -785,7 +803,7 @@ const SentenceEditorPage: React.FC = () => {
                     {t('library.previewTitle')}
                   </span>
                   <div className={s.PreviewActions}>
-                    {previewLoading && <LoaderCircle className={s.Spin} />}
+                    {previewLoading && <Spinner className={s.PreviewSpin} />}
                     <button
                       type="button"
                       className={cx(s.ManualToggle, manualMode && s.ManualToggleActive)}
@@ -883,6 +901,7 @@ const SentenceEditorPage: React.FC = () => {
                   </>
                 )}
               </div>
+              )}
 
               {saveError && (
                 <div className={s.ErrorBanner}>

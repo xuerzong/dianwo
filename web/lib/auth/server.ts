@@ -10,10 +10,17 @@ import { sendThirdPhoneOtp, verifyThirdPhoneOtp } from '@/lib/third'
 
 const baseURL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, '') || 'http://localhost:9898'
 
-const trustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '')
+const mobileTrustedOrigins = [
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://localhost:1420',
+]
+const configuredTrustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean)
+const trustedOrigins = Array.from(new Set([...mobileTrustedOrigins, ...configuredTrustedOrigins]))
 
 const githubClientId = process.env.GITHUB_CLIENT_ID?.trim() ?? ''
 const githubClientSecret = process.env.GITHUB_CLIENT_SECRET?.trim() ?? ''
@@ -24,7 +31,7 @@ export const auth = betterAuth({
     process.env.BETTER_AUTH_SECRET?.trim() ||
     process.env.AUTH_SECRET?.trim() ||
     'dianwo-english-dev-secret-change-me',
-  trustedOrigins: trustedOrigins.length > 0 ? trustedOrigins : undefined,
+  trustedOrigins,
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: {

@@ -1,8 +1,7 @@
 import type React from 'react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { LoaderCircle } from 'lucide-react'
-import { Field, Input, PasswordInput } from '@dianwo.co/ui'
+import { Field, Input, PasswordInput, Spinner } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
@@ -83,7 +82,7 @@ export const ModelsSettings: React.FC = () => {
 
       {modelsLoading && (
         <p className={s.LoadingHint}>
-          <LoaderCircle className={s.Spin} />
+          <Spinner className={s.Spin} />
           {t('common.loading')}
         </p>
       )}
