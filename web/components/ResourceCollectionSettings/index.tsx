@@ -18,7 +18,7 @@ import {
   toast,
 } from '@dianwo.co/ui'
 import { UpdateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
-import type { CommunityCollection } from '@/services/community'
+import type { AppCollectionResponseData } from '@/lib/schemas/app'
 import {
   CollectionRequestError,
   deleteCollection,
@@ -39,7 +39,7 @@ const COLORS = [
 ]
 
 interface ResourceCollectionSettingsProps {
-  collection: CommunityCollection
+  collection: AppCollectionResponseData
 }
 
 export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProps> = ({

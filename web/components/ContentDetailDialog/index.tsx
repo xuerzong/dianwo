@@ -6,25 +6,22 @@ import { X } from 'lucide-react'
 import { Drawer } from 'vaul'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo.co/ui'
 import type {
-  CommunityContent,
-  CommunityContentCollocation,
-  CommunityContentExample,
-} from '@/services/community'
+  AppContentResponseData,
+  AppWordCollocation,
+  AppWordExample,
+} from '@/lib/schemas/app'
+import { CONTENT_KIND_LABELS } from '@/lib/utils/display'
 import styles from './index.module.less'
 
 interface ContentDetailDialogProps {
-  content: CommunityContent | null
+  content: AppContentResponseData | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 const MOBILE_MEDIA_QUERY = '(max-width: 760px)'
 
-const KIND_LABELS: Record<CommunityContent['kind'], string> = {
-  word: '单词',
-  phrase: '短语',
-  sentence: '句子',
-}
+const KIND_LABELS = CONTENT_KIND_LABELS
 
 const UPOS_LABELS: Record<string, string> = {
   noun: '名词(n.)',
@@ -85,8 +82,8 @@ const formatUpos = (value: string): string => {
 }
 
 const getCollocationExamples = (
-  collocation: CommunityContentCollocation
-): CommunityContentExample[] => {
+  collocation: AppWordCollocation
+): AppWordExample[] => {
   if (collocation.examples?.length > 0) {
     return collocation.examples
   }
@@ -119,7 +116,7 @@ const useIsMobile = (): boolean => {
   return isMobile
 }
 
-const ContentDetailBody: React.FC<{ content: CommunityContent }> = ({ content }) => {
+const ContentDetailBody: React.FC<{ content: AppContentResponseData }> = ({ content }) => {
   const [senseIndex, setSenseIndex] = useState(0)
 
   useEffect(() => {
@@ -137,7 +134,7 @@ const ContentDetailBody: React.FC<{ content: CommunityContent }> = ({ content })
   const activeSenseIndex = Math.min(senseIndex, Math.max(senses.length - 1, 0))
   const activeSense = senses[activeSenseIndex] ?? null
 
-  const renderExamples = (items: CommunityContentExample[]) => {
+  const renderExamples = (items: AppWordExample[]) => {
     if (items.length === 0) {
       return null
     }
@@ -209,14 +206,14 @@ const ContentDetailBody: React.FC<{ content: CommunityContent }> = ({ content })
         {activeSense && (
           <div className={styles.SensePanel} role="tabpanel">
             <p className={styles.MeaningText}>{activeSense.translation}</p>
-            {activeSense.phrases.length > 0 && (
+            {(activeSense.phrases ?? []).length > 0 && (
               <div className={styles.PhraseList}>
-                {activeSense.phrases.map((phrase, index) => {
+                {(activeSense.phrases ?? []).map((phrase, index) => {
                   return (
                     <article key={`${phrase.phrase}-${index}`} className={styles.PhraseCard}>
                       <strong className={styles.PhraseText}>{phrase.phrase}</strong>
                       <p className={styles.PhraseTranslation}>{phrase.translation}</p>
-                      {renderExamples(phrase.examples)}
+                      {renderExamples(phrase.examples ?? [])}
                     </article>
                   )
                 })}

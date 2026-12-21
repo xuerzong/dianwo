@@ -3,9 +3,10 @@ import type React from 'react'
 import { notFound } from 'next/navigation'
 import { UserProfileView } from '@/components/UserProfileView'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryUserById, queryUserByUnionId } from '@/lib/db/queries/user'
+import { queryUserByIdOrUnionId } from '@/lib/db/queries/user'
 import { queryUserCollections } from '@/lib/db/queries/app'
 import { parseResourcePagination } from '@/lib/resource-query'
+import { formatDisplayDate, formatDisplayUserName } from '@/lib/utils/display'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,18 +26,6 @@ interface UserPageProps {
   }>
 }
 
-const formatDate = (value: string): string => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date)
-}
-
 const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
   const { id } = await params
   const queryParams = await searchParams
@@ -45,7 +34,7 @@ const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
     notFound()
   }
 
-  const localUser = (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
+  const localUser = await queryUserByIdOrUnionId(userId)
   if (!localUser) {
     notFound()
   }
@@ -62,15 +51,12 @@ const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
     isOwner
   )
 
-  const displayName = localUser.name || `用户${localUser.id.slice(-4)}`
-  const joinedAt = formatDate(localUser.createdAt.toISOString())
-
   return (
     <UserProfileView
-      userName={displayName}
+      userName={formatDisplayUserName(localUser.name, localUser.id)}
       avatarSeed={localUser.id}
       userAvatar={localUser.image ?? null}
-      joinedAt={joinedAt}
+      joinedAt={formatDisplayDate(localUser.createdAt.toISOString())}
       isOwner={isOwner}
       collections={result.items}
       pageSize={pageSize}

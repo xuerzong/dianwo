@@ -4,7 +4,7 @@ import type React from 'react'
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { BookOpen, FoldersIcon, LogOut, Menu, Settings, UserRound } from 'lucide-react'
 import { LuDownload } from 'react-icons/lu'
 import {
@@ -15,7 +15,8 @@ import {
   DropdownMenuTrigger,
   toast,
 } from '@dianwo.co/ui'
-import { fetchCurrentUser, signOut } from '@/services/auth'
+import { signOut } from '@/services/auth'
+import { useAuthMeQuery } from '@/hooks/queries/useAuthMeQuery'
 import { LoginDialog } from '@/components/LoginDialog'
 import { SiteHeaderSearch } from '@/components/SiteHeaderSearch'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -45,11 +46,7 @@ const isActivePath = (pathname: string, href: string): boolean => {
 const SiteHeader: React.FC = () => {
   const pathname = usePathname() ?? '/'
   const [loginOpen, setLoginOpen] = useState(false)
-  const userQuery = useQuery({
-    queryKey: ['auth', 'me'],
-    queryFn: fetchCurrentUser,
-    retry: false,
-  })
+  const userQuery = useAuthMeQuery()
   const logoutMutation = useMutation({
     mutationFn: signOut,
     onSuccess: () => {

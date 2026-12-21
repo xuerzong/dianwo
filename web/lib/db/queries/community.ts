@@ -24,27 +24,36 @@ const publicContentCondition = () => {
   )
 }
 
+const contentKindCondition = (opts: ListCommunityContentsRequestData) => {
+  if (opts.kinds && opts.kinds.length > 0) {
+    return inArray(dbSchema.appContents.kind, opts.kinds)
+  }
+  if (opts.kind) {
+    return eq(dbSchema.appContents.kind, opts.kind)
+  }
+  return undefined
+}
+
+const contentQueryCondition = (query?: string) => {
+  if (!query) {
+    return undefined
+  }
+  const pattern = `%${query}%`
+  return or(
+    ilike(sql`coalesce(${dbSchema.appContents.lemma}, '')`, pattern),
+    ilike(dbSchema.appContents.text, pattern),
+    ilike(sql`coalesce(${dbSchema.appContents.translation}, '')`, pattern)
+  )
+}
+
 const buildCommunityContentCondition = (opts: ListCommunityContentsRequestData) => {
-  const pattern = opts.query ? `%${opts.query}%` : undefined
-  const kindCondition =
-    opts.kinds && opts.kinds.length > 0
-      ? inArray(dbSchema.appContents.kind, opts.kinds)
-      : opts.kind
-        ? eq(dbSchema.appContents.kind, opts.kind)
-        : undefined
   return and(
     publicContentCondition(),
     opts.collection_id
       ? inArray(dbSchema.appContents.id, contentIdsInCollection(opts.collection_id))
       : undefined,
-    kindCondition,
-    pattern
-      ? or(
-          ilike(sql`coalesce(${dbSchema.appContents.lemma}, '')`, pattern),
-          ilike(dbSchema.appContents.text, pattern),
-          ilike(sql`coalesce(${dbSchema.appContents.translation}, '')`, pattern)
-        )
-      : undefined
+    contentKindCondition(opts),
+    contentQueryCondition(opts.query)
   )
 }
 
@@ -128,23 +137,10 @@ export const queryCommunityContents = async (
   if (opts.collection_id) {
     const collection = await queryAppCollection(userId, opts.collection_id)
     if (collection) {
-      const pattern = opts.query ? `%${opts.query}%` : undefined
-      const kindCondition =
-        opts.kinds && opts.kinds.length > 0
-          ? inArray(dbSchema.appContents.kind, opts.kinds)
-          : opts.kind
-            ? eq(dbSchema.appContents.kind, opts.kind)
-            : undefined
       condition = and(
         inArray(dbSchema.appContents.id, contentIdsInCollection(opts.collection_id)),
-        kindCondition,
-        pattern
-          ? or(
-              ilike(sql`coalesce(${dbSchema.appContents.lemma}, '')`, pattern),
-              ilike(dbSchema.appContents.text, pattern),
-              ilike(sql`coalesce(${dbSchema.appContents.translation}, '')`, pattern)
-            )
-          : undefined
+        contentKindCondition(opts),
+        contentQueryCondition(opts.query)
       )
     }
   }

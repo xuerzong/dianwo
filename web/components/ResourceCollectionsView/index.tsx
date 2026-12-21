@@ -1,17 +1,16 @@
 'use client'
 
 import type React from 'react'
-import { useEffect, useState } from 'react'
-import { Button } from '@dianwo.co/ui'
-import { LuArrowLeft, LuArrowRight, LuSearch } from 'react-icons/lu'
-import type { CommunityCollection } from '@/services/community'
+import { LuSearch } from 'react-icons/lu'
+import type { AppCollectionResponseData } from '@/lib/schemas/app'
 import { CollectionListItem } from '@/components/CollectionListItem'
-import { useRouterStuff } from '@/hooks/useRouterStuff'
+import { PaginationBar } from '@/components/PaginationBar'
+import { useDebouncedSearchParam } from '@/hooks/useDebouncedSearchParam'
 import { usePagination } from '@/hooks/usePagination'
 import styles from './index.module.less'
 
 interface ResourceCollectionsViewProps {
-  collections: CommunityCollection[]
+  collections: AppCollectionResponseData[]
   query: string
   pageSize: number
   total: number
@@ -23,44 +22,8 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
   pageSize,
   total,
 }) => {
-  const { queryParams } = useRouterStuff()
   const { pagination, setPagination } = usePagination(pageSize)
-  const pageNo = pagination.pageIndex
-  const [searchInput, setSearchInput] = useState(query)
-
-  useEffect(() => {
-    setSearchInput(query)
-  }, [query])
-
-  useEffect(() => {
-    const trimmed = searchInput.trim()
-    if (trimmed === query) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      if (trimmed) {
-        queryParams({ set: { q: trimmed }, del: ['page', 'pageNo'] })
-        return
-      }
-      queryParams({ del: ['q', 'page', 'pageNo'] })
-    }, 300)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [query, queryParams, searchInput])
-
-  const totalPages = Math.max(1, Math.ceil(total / pagination.pageSize))
-  const goToPage = (nextPage: number) => {
-    setPagination((previous) => {
-      if (previous.pageIndex === nextPage) {
-        return previous
-      }
-      return {
-        ...previous,
-        pageIndex: nextPage,
-      }
-    })
-  }
+  const { searchInput, setSearchInput } = useDebouncedSearchParam(query)
 
   return (
     <div className={styles.Content}>
@@ -97,33 +60,12 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
             })}
           </div>
         )}
-        {total > 0 && (
-          <div className={styles.Pagination}>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={pageNo <= 1}
-              onClick={() => goToPage(pageNo - 1)}
-            >
-              <LuArrowLeft className={styles.PageIcon} />
-              上一页
-            </Button>
-            <span className={styles.PageInfo}>
-              第 {pageNo} / {totalPages} 页 · 共 {total} 条
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={pageNo >= totalPages}
-              onClick={() => goToPage(pageNo + 1)}
-            >
-              下一页
-              <LuArrowRight className={styles.PageIcon} />
-            </Button>
-          </div>
-        )}
+        <PaginationBar
+          page={pagination.pageIndex}
+          pageSize={pagination.pageSize}
+          total={total}
+          setPagination={setPagination}
+        />
       </section>
     </div>
   )

@@ -22,27 +22,12 @@ import {
   UpdateProfileRequestData as UpdateProfileRequestDataSchema,
   parseSchema,
 } from '@/lib/schemas'
+import { readResponseErrorMessage } from '@/lib/client-http'
 
 export type AuthUser = AuthUserResponseData
 export type PasswordSignInResult = PasswordSignInResponseData
 export type AccessToken = AccessTokenResponseData
 export type UpdateProfileInput = UpdateProfileRequestData
-
-const readErrorMessage = async (response: Response): Promise<string> => {
-  const text = await response.text().catch(() => '')
-  if (!text) {
-    return `请求失败（HTTP ${response.status}）`
-  }
-  try {
-    const data = JSON.parse(text) as { message?: unknown }
-    if (typeof data.message === 'string' && data.message.trim()) {
-      return data.message.trim()
-    }
-  } catch {
-    // Fall through to raw text.
-  }
-  return text.slice(0, 300)
-}
 
 const normalizeUser = (value: unknown): AuthUser => {
   return parseSchema(AuthUserResponseDataSchema, value)
@@ -77,7 +62,7 @@ const requestJson = async (
     throw new Error('网络请求失败，请检查网络连接。')
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response))
+    throw new Error(await readResponseErrorMessage(response))
   }
   const text = await response.text()
   if (!text) {
@@ -175,7 +160,7 @@ export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
     return null
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response))
+    throw new Error(await readResponseErrorMessage(response))
   }
   const data = await response.json()
   return normalizeUser(data)
@@ -192,11 +177,6 @@ export const updateProfile = async (input: UpdateProfileInput): Promise<AuthUser
     body: { name: parsed.name },
   })
   return normalizeUser(data)
-}
-
-export const bindEmail = async (email: string, code: string): Promise<AuthUser> => {
-  const updated = await changeEmail(email, code)
-  return updated
 }
 
 export const sendChangeEmailOtp = async (newEmail: string): Promise<void> => {

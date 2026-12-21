@@ -24,6 +24,10 @@ export const queryUserByUnionId = async (unionId: string) => {
   return user ?? null
 }
 
+export const queryUserByIdOrUnionId = async (userId: string) => {
+  return (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
+}
+
 export const queryUserByPhoneNumber = async (phoneNumber: string) => {
   const [user] = await db
     .select()

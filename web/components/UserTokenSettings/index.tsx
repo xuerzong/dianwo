@@ -17,6 +17,7 @@ import {
   toast,
 } from '@dianwo.co/ui'
 import { CreateAccessTokenFormData, readSchemaMessage } from '@/lib/schemas'
+import { formatDisplayDateTime } from '@/lib/utils/display'
 import {
   createAccessToken,
   deleteAccessToken,
@@ -25,22 +26,6 @@ import {
 } from '@/services/auth'
 import styles from './index.module.less'
 
-const formatDate = (value: string | null): string => {
-  if (!value) {
-    return '-'
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return '-'
-  }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
-}
 
 const readErrorMessage = (error: unknown, fallback: string): string => {
   return error instanceof Error ? error.message : fallback
@@ -137,7 +122,7 @@ export const UserTokenSettings: React.FC = () => {
               <div className={styles.TokenInfo}>
                 <div className={styles.TokenTitleRow}>
                   <strong className={styles.TokenName}>{tokenItem.name || 'Access Token'}</strong>
-                  <span className={styles.TokenDate}>创建于 {formatDate(tokenItem.createdAt)}</span>
+                  <span className={styles.TokenDate}>创建于 {formatDisplayDateTime(tokenItem.createdAt)}</span>
                 </div>
                 <code className={styles.TokenValue}>{tokenItem.token}</code>
               </div>

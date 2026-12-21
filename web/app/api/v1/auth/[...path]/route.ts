@@ -14,8 +14,9 @@ import {
   queryUserAccessToken,
   queryUserAccessTokens,
   queryUserById,
-  queryUserByUnionId,
+  queryUserByIdOrUnionId,
 } from '@/lib/db/queries/user'
+import { displayEmail } from '@/lib/utils/display'
 
 const MAX_USER_ACCESS_TOKENS = 100
 const TOKEN_PREFIX = 'dwa_'
@@ -37,14 +38,20 @@ interface BetterAuthUser {
 }
 
 const serializeUser = (user: BetterAuthUser) => {
-  const isPhonePlaceholder = user.email?.endsWith('@phone.local')
   return {
     id: user.id,
     name: user.name || '用户',
-    email: isPhonePlaceholder ? null : (user.email ?? null),
+    email: displayEmail(user.email),
     phoneNumber: user.phoneNumber ?? null,
     avatar: typeof user.image === 'string' && user.image.trim() ? user.image : null,
   }
+}
+
+const methodNotAllowed = () => {
+  return NextResponse.json(
+    { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
+    { status: 405 }
+  )
 }
 
 const serializeToken = (token: typeof dbSchema.userAccessTokens.$inferSelect) => {
@@ -130,10 +137,7 @@ const handleTokens = async (request: NextRequest) => {
     return NextResponse.json({ token: serializeToken(created) })
   }
 
-  return NextResponse.json(
-    { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
-    { status: 405 }
-  )
+  return methodNotAllowed()
 }
 
 const handleAccessToken = async (request: NextRequest) => {
@@ -172,10 +176,7 @@ const handleAccessToken = async (request: NextRequest) => {
       .onConflictDoNothing()
     return NextResponse.json({ userId: user.id, accessToken })
   }
-  return NextResponse.json(
-    { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
-    { status: 405 }
-  )
+  return methodNotAllowed()
 }
 
 const handleVerifyAccessToken = async (request: NextRequest) => {
@@ -186,7 +187,7 @@ const handleVerifyAccessToken = async (request: NextRequest) => {
   }
   const userId = parsed.data.userId
   const accessToken = parsed.data.accessToken
-  const user = (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
+  const user = await queryUserByIdOrUnionId(userId)
   if (!user) {
     return jsonError('Access Token 无效', 401, 'UNAUTHORIZED')
   }
@@ -204,10 +205,7 @@ const handleProfile = async (request: NextRequest) => {
     return jsonError('未登录', 401, 'UNAUTHORIZED')
   }
   if (request.method !== 'PATCH') {
-    return NextResponse.json(
-      { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
-      { status: 405 }
-    )
+    return methodNotAllowed()
   }
   const body = await readJson(request)
   const parsed = UpdateProfileRequestData.safeParse(body)
@@ -291,10 +289,7 @@ const handleRequest = async (request: NextRequest, props: AuthRouteProps) => {
   if (first === 'tokens') {
     if (second) {
       if (request.method !== 'DELETE') {
-        return NextResponse.json(
-          { code: 'METHOD_NOT_ALLOWED', message: '不支持的请求方法' },
-          { status: 405 }
-        )
+        return methodNotAllowed()
       }
       const session = await getSessionForRequest(request)
       if (!session) {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { displayEmail } from '@/lib/utils/display'
 import {
   AccessTokenName,
   DisplayName,
@@ -113,7 +114,7 @@ export const AuthUserResponseData = z.preprocess((value) => {
   return {
     id: typeof record.id === 'string' ? record.id : '',
     name: typeof record.name === 'string' ? record.name : '',
-    email: rawEmail?.endsWith('@phone.local') ? null : rawEmail,
+    email: displayEmail(rawEmail),
     phoneNumber: typeof record.phoneNumber === 'string' ? record.phoneNumber : null,
     avatar: avatar && avatar.trim() ? avatar : null,
   }

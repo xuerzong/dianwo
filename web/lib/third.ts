@@ -1,3 +1,5 @@
+import { readResponseErrorMessage } from '@/lib/client-http'
+
 const DEFAULT_API_BASE_URL = 'http://localhost:9899'
 
 export const getThirdApiBaseUrl = (): string => {
@@ -6,22 +8,6 @@ export const getThirdApiBaseUrl = (): string => {
     return configured.replace(/\/+$/, '')
   }
   return DEFAULT_API_BASE_URL
-}
-
-const readErrorMessage = async (response: Response, fallback: string): Promise<string> => {
-  const text = await response.text().catch(() => '')
-  if (!text) {
-    return fallback
-  }
-  try {
-    const data = JSON.parse(text) as { message?: unknown }
-    if (typeof data.message === 'string' && data.message.trim()) {
-      return data.message.trim()
-    }
-  } catch {
-    // Fall through to raw text.
-  }
-  return text.slice(0, 300)
 }
 
 export const sendThirdPhoneOtp = async (phoneNumber: string): Promise<void> => {
@@ -40,7 +26,7 @@ export const sendThirdPhoneOtp = async (phoneNumber: string): Promise<void> => {
     throw new Error('无法连接短信服务，请稍后重试。')
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, '验证码发送失败，请稍后重试。'))
+    throw new Error(await readResponseErrorMessage(response, '验证码发送失败，请稍后重试。'))
   }
 }
 

@@ -6,20 +6,14 @@ import {
   LEGACY_PAGE_QUERY_PARAM,
   PAGE_QUERY_PARAM,
 } from '@/lib/constant/pagination'
+import { parsePositiveInt } from '@/lib/resource-query'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
 import { useTablePagination } from '@/hooks/useTablePagination'
 
 export type { PaginationState } from '@/hooks/useTablePagination'
 
 const parsePage = (value: string | null): number => {
-  if (!value) {
-    return 1
-  }
-  const parsed = Number.parseInt(value, 10)
-  if (!Number.isFinite(parsed) || parsed < 1) {
-    return 1
-  }
-  return parsed
+  return parsePositiveInt(value, 1)
 }
 
 const readPageParam = (searchParams: URLSearchParams): string | null => {

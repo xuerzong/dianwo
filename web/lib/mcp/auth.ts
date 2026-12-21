@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { auth } from '@/lib/auth/server'
-import { queryUserById, queryUserByUnionId } from '@/lib/db/queries/user'
-import { queryUserAccessToken } from '@/lib/db/queries/user'
+import { queryUserAccessToken, queryUserByIdOrUnionId } from '@/lib/db/queries/user'
 import { ResponseError, UnauthorizedResponseError } from '@/lib/error/response'
 
 export type McpAuthContext =
@@ -68,7 +67,7 @@ const resolveAccessTokenUser = async (
   if (!userId || !accessToken) {
     return null
   }
-  const user = (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
+  const user = await queryUserByIdOrUnionId(userId)
   if (!user) {
     return null
   }
@@ -92,7 +91,7 @@ const resolveApiKeyUser = async (token: string): Promise<McpAuthContext | null> 
       500
     )
   }
-  const user = (await queryUserById(userId)) ?? (await queryUserByUnionId(userId))
+  const user = await queryUserByIdOrUnionId(userId)
   if (!user) {
     throw new UnauthorizedResponseError('MCP_USER_ID 对应的用户不存在。')
   }

@@ -3,59 +3,36 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { Button, Checkbox, FolderIcon, toast } from '@dianwo.co/ui'
-import { LuArrowLeft, LuArrowRight, LuChevronRight, LuDownload, LuSearch } from 'react-icons/lu'
+import { LuChevronRight, LuDownload, LuSearch } from 'react-icons/lu'
 import { Settings } from 'lucide-react'
 import type {
-  CommunityCollection,
-  CommunityContent,
-  CommunityContentKind,
-} from '@/services/community'
-import { fetchCurrentUser } from '@/services/auth'
+  AppCollectionResponseData,
+  AppContentKind,
+  AppContentResponseData,
+} from '@/lib/schemas/app'
 import { CollectionRequestError, joinCollection } from '@/services/collections'
 import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import { LoginDialog } from '@/components/LoginDialog'
+import { PaginationBar } from '@/components/PaginationBar'
 import { UserAvatar } from '@/components/UserAvatar'
-import { useRouterStuff } from '@/hooks/useRouterStuff'
+import { useAuthMeQuery } from '@/hooks/queries/useAuthMeQuery'
+import { useDebouncedSearchParam } from '@/hooks/useDebouncedSearchParam'
 import { usePagination } from '@/hooks/usePagination'
+import { useRouterStuff } from '@/hooks/useRouterStuff'
+import { RESOURCE_CONTENT_KINDS } from '@/lib/resource-query'
+import { CONTENT_KIND_LABELS, formatCount, formatDisplayDate } from '@/lib/utils/display'
 import styles from './index.module.less'
 
-const CONTENT_KINDS: CommunityContentKind[] = ['word', 'phrase', 'sentence']
-
-const KIND_LABELS: Record<CommunityContentKind, string> = {
-  word: '单词',
-  phrase: '短语',
-  sentence: '句子',
-}
-
-const formatDate = (value: string): string => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date)
-}
-
-const formatCount = (value: number): string => {
-  if (value >= 10000) {
-    return `${(value / 10000).toFixed(1)} 万`
-  }
-  return String(value)
-}
-
 interface ResourceCollectionViewProps {
-  collection: CommunityCollection
+  collection: AppCollectionResponseData
   ownerName: string | null
   ownerAvatar: string | null
   ownerAvatarSeed: string | null
-  contents: CommunityContent[]
+  contents: AppContentResponseData[]
   query: string
-  kinds: CommunityContentKind[]
+  kinds: AppContentKind[]
   pageSize: number
   total: number
   joined?: boolean
@@ -73,12 +50,11 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   total,
   joined = false,
 }) => {
-  const { queryParams, router } = useRouterStuff()
   const { pagination, setPagination } = usePagination(pageSize)
-  const pageNo = pagination.pageIndex
-  const [searchInput, setSearchInput] = useState(query)
+  const { searchInput, setSearchInput, queryParams } = useDebouncedSearchParam(query)
+  const { router } = useRouterStuff()
   const [isJoined, setIsJoined] = useState(joined)
-  const [detailContent, setDetailContent] = useState<CommunityContent | null>(null)
+  const [detailContent, setDetailContent] = useState<AppContentResponseData | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
 
@@ -86,11 +62,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     setIsJoined(joined)
   }, [joined])
 
-  const userQuery = useQuery({
-    queryKey: ['auth', 'me'],
-    queryFn: fetchCurrentUser,
-    retry: false,
-  })
+  const userQuery = useAuthMeQuery()
 
   const addMutation = useMutation({
     mutationFn: () => joinCollection(collection.id),
@@ -119,32 +91,11 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
     addMutation.mutate()
   }
 
-  useEffect(() => {
-    setSearchInput(query)
-  }, [query])
+  const allKindsChecked = kinds.length === 0 || kinds.length === RESOURCE_CONTENT_KINDS.length
 
-  useEffect(() => {
-    const trimmed = searchInput.trim()
-    if (trimmed === query) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      if (trimmed) {
-        queryParams({ set: { q: trimmed }, del: ['page', 'pageNo'] })
-        return
-      }
-      queryParams({ del: ['q', 'page', 'pageNo'] })
-    }, 300)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [query, queryParams, searchInput])
-
-  const allKindsChecked = kinds.length === 0 || kinds.length === CONTENT_KINDS.length
-
-  const toggleKind = (kind: CommunityContentKind, checked: boolean) => {
+  const toggleKind = (kind: AppContentKind, checked: boolean) => {
     const next = checked ? [...kinds, kind] : kinds.filter((item) => item !== kind)
-    const ordered = CONTENT_KINDS.filter((item) => next.includes(item))
+    const ordered = RESOURCE_CONTENT_KINDS.filter((item) => next.includes(item))
     if (ordered.length === 0) {
       queryParams({ del: ['kinds', 'page', 'pageNo'] })
       return
@@ -157,20 +108,8 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   }
 
   const showAddCount = !collection.owner_id || Boolean(collection.share_id)
-  const totalPages = Math.max(1, Math.ceil(total / pagination.pageSize))
-  const goToPage = (nextPage: number) => {
-    setPagination((previous) => {
-      if (previous.pageIndex === nextPage) {
-        return previous
-      }
-      return {
-        ...previous,
-        pageIndex: nextPage,
-      }
-    })
-  }
 
-  const openContentDetail = (content: CommunityContent) => {
+  const openContentDetail = (content: AppContentResponseData) => {
     setDetailContent(content)
     setDetailOpen(true)
   }
@@ -276,7 +215,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
           >
             全部
           </Checkbox>
-          {CONTENT_KINDS.map((kind) => {
+          {RESOURCE_CONTENT_KINDS.map((kind) => {
             return (
               <Checkbox
                 key={kind}
@@ -286,7 +225,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                   toggleKind(kind, checked)
                 }}
               >
-                {KIND_LABELS[kind]}
+                {CONTENT_KIND_LABELS[kind]}
               </Checkbox>
             )
           })}
@@ -307,13 +246,13 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                   key={content.id}
                   type="button"
                   className={styles.ContentRow}
-                  aria-label={`查看${KIND_LABELS[content.kind]}详情 ${content.text}`}
+                  aria-label={`查看${CONTENT_KIND_LABELS[content.kind]}详情 ${content.text}`}
                   onClick={() => openContentDetail(content)}
                 >
                   <div className={styles.ContentMain}>
                     <div className={styles.ContentHead}>
                       <span className={styles.KindBadge} data-kind={content.kind}>
-                        {KIND_LABELS[content.kind]}
+                        {CONTENT_KIND_LABELS[content.kind]}
                       </span>
                       <h2 className={styles.ContentText}>{content.text}</h2>
                       {content.meta.phonetic && (
@@ -336,7 +275,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                     )}
                   </div>
                   <div className={styles.ContentSide}>
-                    <span className={styles.CardDate}>{formatDate(content.updated_at)}</span>
+                    <span className={styles.CardDate}>{formatDisplayDate(content.updated_at)}</span>
                     <LuChevronRight className={styles.RowArrow} />
                   </div>
                 </button>
@@ -344,33 +283,12 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
             })}
           </div>
         )}
-        {total > 0 && (
-          <div className={styles.Pagination}>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={pageNo <= 1}
-              onClick={() => goToPage(pageNo - 1)}
-            >
-              <LuArrowLeft className={styles.PageIcon} />
-              上一页
-            </Button>
-            <span className={styles.PageInfo}>
-              第 {pageNo} / {totalPages} 页 · 共 {total} 条
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={pageNo >= totalPages}
-              onClick={() => goToPage(pageNo + 1)}
-            >
-              下一页
-              <LuArrowRight className={styles.PageIcon} />
-            </Button>
-          </div>
-        )}
+        <PaginationBar
+          page={pagination.pageIndex}
+          pageSize={pagination.pageSize}
+          total={total}
+          setPagination={setPagination}
+        />
       </section>
       <ContentDetailDialog content={detailContent} open={detailOpen} onOpenChange={setDetailOpen} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />

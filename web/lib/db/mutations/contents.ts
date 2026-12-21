@@ -47,6 +47,36 @@ export const ensureCollectionsOwned = async (userId: string, collectionIds: stri
   }
 }
 
+const ensureContentCollections = async (ownerId: string | null, collectionIds: string[]) => {
+  if (ownerId) {
+    await ensureCollectionsOwned(ownerId, collectionIds)
+    return
+  }
+  await ensurePublicCollections(collectionIds)
+}
+
+const assertNoDuplicateInCollections = async (
+  ownerId: string | null,
+  kind: AppContentKind,
+  collectionIds: string[],
+  textHash: string,
+  text: string,
+  excludeId?: string
+) => {
+  for (const collectionId of collectionIds) {
+    const duplicate = await findContentInCollection(
+      ownerId,
+      kind,
+      collectionId,
+      textHash,
+      excludeId
+    )
+    if (duplicate) {
+      throw duplicateInCollectionError(kind, text)
+    }
+  }
+}
+
 export const ensurePublicCollections = async (collectionIds: string[]) => {
   if (collectionIds.length === 0) {
     return
@@ -150,43 +180,141 @@ type AppMetaInput = {
   units?: AppContentMeta['units'] | null
 }
 
+const META_PATCH_KEYS = [
+  'phonetic',
+  'upos',
+  'senses',
+  'language',
+  'generated_at',
+  'inflections',
+  'collocations',
+  'examples',
+  'chunks',
+  'units',
+] as const
+
 const getMetaPatch = (data: AppMetaInput): AppContentMetaPatch => {
   const patch: AppContentMetaPatch = { ...(data.meta ?? {}) }
-  if (data.phonetic !== undefined) {
-    patch.phonetic = data.phonetic
-  }
-  if (data.upos !== undefined) {
-    patch.upos = data.upos
-  }
-  if (data.senses !== undefined) {
-    patch.senses = data.senses
-  }
-  if (data.language !== undefined) {
-    patch.language = data.language
-  }
-  if (data.generated_at !== undefined) {
-    patch.generated_at = data.generated_at
-  }
-  if (data.inflections !== undefined) {
-    patch.inflections = data.inflections
-  }
-  if (data.collocations !== undefined) {
-    patch.collocations = data.collocations
-  }
-  if (data.examples !== undefined) {
-    patch.examples = data.examples
-  }
-  if (data.chunks !== undefined) {
-    patch.chunks = data.chunks
-  }
-  if (data.units !== undefined) {
-    patch.units = data.units
+  for (const key of META_PATCH_KEYS) {
+    if (data[key] !== undefined) {
+      patch[key] = data[key] as never
+    }
   }
   return patch
 }
 
 const cloneChunks = (chunks: AppContentMeta['chunks']) => {
   return chunks.map((chunk) => ({ ...chunk }))
+}
+
+const requireContent = async (userId: string | null, contentId: string, missingMessage: string) => {
+  const content = await queryAppContent(userId, contentId)
+  if (!content) {
+    throw notFoundError(missingMessage)
+  }
+  return content
+}
+
+const insertCreatedContent = async (input: {
+  ownerId: string | null
+  visibility: 'private' | 'public'
+  kind: AppContentKind
+  text: string
+  lemma: string | null
+  textHash: string
+  translation: string | null
+  meta: AppContentMeta
+  collectionIds: string[]
+  now: Date
+}) => {
+  const [inserted] = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(dbSchema.appContents)
+      .values({
+        ownerId: input.ownerId,
+        visibility: input.visibility,
+        kind: input.kind,
+        text: input.text,
+        lemma: input.lemma,
+        textHash: input.textHash,
+        translation: input.translation,
+        meta: input.meta,
+      })
+      .returning({ id: dbSchema.appContents.id })
+    if (input.ownerId) {
+      await tx.insert(dbSchema.appUserContents).values({
+        userId: input.ownerId,
+        contentId: created.id,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+    }
+    if (input.collectionIds.length > 0) {
+      await tx.insert(dbSchema.appCollectionContents).values(
+        input.collectionIds.map((collectionId) => ({
+          collectionId,
+          contentId: created.id,
+          textHash: input.textHash,
+          createdAt: input.now,
+        }))
+      )
+    }
+    return [created]
+  })
+  return requireContent(input.ownerId, inserted.id, '内容创建失败。')
+}
+
+const persistUpdatedContent = async (input: {
+  userId: string
+  contentId: string
+  text: string
+  lemma: string | null
+  textHash: string
+  translation: string | null
+  meta: AppContentMeta
+  visibility: 'private' | 'public'
+  textChanged: boolean
+  nextCollectionIds: string[] | null
+  now: Date
+}) => {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(dbSchema.appContents)
+      .set({
+        text: input.text,
+        lemma: input.lemma,
+        textHash: input.textHash,
+        translation: input.translation,
+        meta: input.meta,
+        visibility: input.visibility,
+        updatedAt: input.now,
+      })
+      .where(
+        and(eq(dbSchema.appContents.ownerId, input.userId), eq(dbSchema.appContents.id, input.contentId))
+      )
+    if (input.textChanged) {
+      await tx
+        .update(dbSchema.appCollectionContents)
+        .set({ textHash: input.textHash })
+        .where(eq(dbSchema.appCollectionContents.contentId, input.contentId))
+    }
+    if (input.nextCollectionIds !== null) {
+      await tx
+        .delete(dbSchema.appCollectionContents)
+        .where(eq(dbSchema.appCollectionContents.contentId, input.contentId))
+      if (input.nextCollectionIds.length > 0) {
+        await tx.insert(dbSchema.appCollectionContents).values(
+          input.nextCollectionIds.map((collectionId) => ({
+            collectionId,
+            contentId: input.contentId,
+            textHash: input.textHash,
+            createdAt: input.now,
+          }))
+        )
+      }
+    }
+  })
+  return requireContent(input.userId, input.contentId, '内容不存在。')
 }
 
 const applyMetaPatch = (current: AppContentMeta, patch: AppContentMetaPatch): AppContentMeta => {
@@ -267,23 +395,14 @@ const createAppLexicalContent = async (
     throw badRequestError('单词长度需在 1 到 100 个字符之间。')
   }
   const collectionIds = normalizeCollectionIds(data.collection_ids)
-  if (ownerId) {
-    await ensureCollectionsOwned(ownerId, collectionIds)
-  } else {
-    await ensurePublicCollections(collectionIds)
-  }
+  await ensureContentCollections(ownerId, collectionIds)
 
   const patch = getMetaPatch(data)
   let translation = normalizeOptionalText(data.translation)
   const details = hasLexicalDetails(data.translation, patch)
   const textHash = appTextHash(text)
   const now = new Date()
-  for (const collectionId of collectionIds) {
-    const duplicate = await findContentInCollection(ownerId, kind, collectionId, textHash)
-    if (duplicate) {
-      throw duplicateInCollectionError(kind, text)
-    }
-  }
+  await assertNoDuplicateInCollections(ownerId, kind, collectionIds, textHash, text)
 
   const meta = emptyAppMeta()
   meta.language =
@@ -313,46 +432,18 @@ const createAppLexicalContent = async (
   meta.chunks = cloneChunks(patch.chunks ?? [])
   meta.units = [...(patch.units ?? [])]
 
-  const [inserted] = await db.transaction(async (tx) => {
-    const [created] = await tx
-      .insert(dbSchema.appContents)
-      .values({
-        ownerId,
-        visibility: ownerId ? (data.visibility ?? 'private') : 'public',
-        kind,
-        text,
-        lemma: text.toLowerCase(),
-        textHash,
-        translation,
-        meta,
-      })
-      .returning({ id: dbSchema.appContents.id })
-    if (ownerId) {
-      await tx.insert(dbSchema.appUserContents).values({
-        userId: ownerId,
-        contentId: created.id,
-        createdAt: now,
-        updatedAt: now,
-      })
-    }
-    if (collectionIds.length > 0) {
-      await tx.insert(dbSchema.appCollectionContents).values(
-        collectionIds.map((collectionId) => ({
-          collectionId,
-          contentId: created.id,
-          textHash,
-          createdAt: now,
-        }))
-      )
-    }
-    return [created]
+  return insertCreatedContent({
+    ownerId,
+    visibility: ownerId ? (data.visibility ?? 'private') : 'public',
+    kind,
+    text,
+    lemma: text.toLowerCase(),
+    textHash,
+    translation,
+    meta,
+    collectionIds,
+    now,
   })
-
-  const content = await queryAppContent(ownerId, inserted.id)
-  if (!content) {
-    throw notFoundError('内容创建失败。')
-  }
-  return content
 }
 
 const createAppSentenceContent = async (
@@ -364,19 +455,10 @@ const createAppSentenceContent = async (
     throw badRequestError('句子长度需在 1 到 500 个字符之间。')
   }
   const collectionIds = normalizeCollectionIds(data.collection_ids)
-  if (ownerId) {
-    await ensureCollectionsOwned(ownerId, collectionIds)
-  } else {
-    await ensurePublicCollections(collectionIds)
-  }
+  await ensureContentCollections(ownerId, collectionIds)
 
   const textHash = appTextHash(text)
-  for (const collectionId of collectionIds) {
-    const duplicate = await findContentInCollection(ownerId, 'sentence', collectionId, textHash)
-    if (duplicate) {
-      throw duplicateInCollectionError('sentence', text)
-    }
-  }
+  await assertNoDuplicateInCollections(ownerId, 'sentence', collectionIds, textHash, text)
 
   const patch = getMetaPatch(data)
   const chunks = applyChunkTranslations(cloneChunks(patch.chunks ?? []), data.chunk_translations)
@@ -385,46 +467,18 @@ const createAppSentenceContent = async (
   meta.units = [...(patch.units ?? [])]
   const now = new Date()
 
-  const [inserted] = await db.transaction(async (tx) => {
-    const [created] = await tx
-      .insert(dbSchema.appContents)
-      .values({
-        ownerId,
-        visibility: ownerId ? (data.visibility ?? 'private') : 'public',
-        kind: 'sentence',
-        text,
-        lemma: null,
-        textHash,
-        translation: normalizeOptionalText(data.translation),
-        meta,
-      })
-      .returning({ id: dbSchema.appContents.id })
-    if (ownerId) {
-      await tx.insert(dbSchema.appUserContents).values({
-        userId: ownerId,
-        contentId: created.id,
-        createdAt: now,
-        updatedAt: now,
-      })
-    }
-    if (collectionIds.length > 0) {
-      await tx.insert(dbSchema.appCollectionContents).values(
-        collectionIds.map((collectionId) => ({
-          collectionId,
-          contentId: created.id,
-          textHash,
-          createdAt: now,
-        }))
-      )
-    }
-    return [created]
+  return insertCreatedContent({
+    ownerId,
+    visibility: ownerId ? (data.visibility ?? 'private') : 'public',
+    kind: 'sentence',
+    text,
+    lemma: null,
+    textHash,
+    translation: normalizeOptionalText(data.translation),
+    meta,
+    collectionIds,
+    now,
   })
-
-  const content = await queryAppContent(ownerId, inserted.id)
-  if (!content) {
-    throw notFoundError('内容创建失败。')
-  }
-  return content
 }
 
 export const createPublicAppContent = async (
@@ -459,18 +513,14 @@ const updateAppSentenceContent = async (
 
   if (textChanged || collectionsChanged) {
     const targetCollectionIds = nextCollectionIds ?? (await loadContentCollectionIds(existing.id))
-    for (const collectionId of targetCollectionIds) {
-      const duplicate = await findContentInCollection(
-        userId,
-        'sentence',
-        collectionId,
-        nextTextHash,
-        existing.id
-      )
-      if (duplicate) {
-        throw duplicateInCollectionError('sentence', nextText)
-      }
-    }
+    await assertNoDuplicateInCollections(
+      userId,
+      'sentence',
+      targetCollectionIds,
+      nextTextHash,
+      nextText,
+      existing.id
+    )
   }
 
   let nextTranslation = existing.translation
@@ -493,48 +543,19 @@ const updateAppSentenceContent = async (
   }
 
   const now = new Date()
-  await db.transaction(async (tx) => {
-    await tx
-      .update(dbSchema.appContents)
-      .set({
-        text: nextText,
-        textHash: nextTextHash,
-        translation: nextTranslation,
-        meta: nextMeta,
-        visibility: data.visibility ?? existing.visibility,
-        updatedAt: now,
-      })
-      .where(
-        and(eq(dbSchema.appContents.ownerId, userId), eq(dbSchema.appContents.id, existing.id))
-      )
-    if (textChanged) {
-      await tx
-        .update(dbSchema.appCollectionContents)
-        .set({ textHash: nextTextHash })
-        .where(eq(dbSchema.appCollectionContents.contentId, existing.id))
-    }
-    if (nextCollectionIds !== null) {
-      await tx
-        .delete(dbSchema.appCollectionContents)
-        .where(eq(dbSchema.appCollectionContents.contentId, existing.id))
-      if (nextCollectionIds.length > 0) {
-        await tx.insert(dbSchema.appCollectionContents).values(
-          nextCollectionIds.map((collectionId) => ({
-            collectionId,
-            contentId: existing.id,
-            textHash: nextTextHash,
-            createdAt: now,
-          }))
-        )
-      }
-    }
+  return persistUpdatedContent({
+    userId,
+    contentId: existing.id,
+    text: nextText,
+    lemma: existing.lemma,
+    textHash: nextTextHash,
+    translation: nextTranslation,
+    meta: nextMeta,
+    visibility: data.visibility ?? existing.visibility,
+    textChanged,
+    nextCollectionIds,
+    now,
   })
-
-  const content = await queryAppContent(userId, existing.id)
-  if (!content) {
-    throw notFoundError('内容不存在。')
-  }
-  return content
 }
 
 const updateAppLexicalContent = async (
@@ -549,18 +570,14 @@ const updateAppLexicalContent = async (
 
   if (textChanged || nextCollectionIds !== null) {
     const targetCollectionIds = nextCollectionIds ?? (await loadContentCollectionIds(existing.id))
-    for (const collectionId of targetCollectionIds) {
-      const duplicate = await findContentInCollection(
-        userId,
-        normalizeKind(existing.kind),
-        collectionId,
-        nextTextHash,
-        existing.id
-      )
-      if (duplicate) {
-        throw duplicateInCollectionError(existing.kind, nextText)
-      }
-    }
+    await assertNoDuplicateInCollections(
+      userId,
+      normalizeKind(existing.kind),
+      targetCollectionIds,
+      nextTextHash,
+      nextText,
+      existing.id
+    )
   }
 
   const patch = getMetaPatch(data)
@@ -569,50 +586,19 @@ const updateAppLexicalContent = async (
     data.translation !== undefined ? normalizeOptionalText(data.translation) : existing.translation
   const nextLemma = textChanged ? nextText.toLowerCase() : existing.lemma
   const now = new Date()
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(dbSchema.appContents)
-      .set({
-        text: nextText,
-        lemma: nextLemma,
-        textHash: nextTextHash,
-        translation: nextTranslation,
-        meta: nextMeta,
-        visibility: data.visibility ?? existing.visibility,
-        updatedAt: now,
-      })
-      .where(
-        and(eq(dbSchema.appContents.ownerId, userId), eq(dbSchema.appContents.id, existing.id))
-      )
-    if (textChanged) {
-      await tx
-        .update(dbSchema.appCollectionContents)
-        .set({ textHash: nextTextHash })
-        .where(eq(dbSchema.appCollectionContents.contentId, existing.id))
-    }
-    if (nextCollectionIds !== null) {
-      await tx
-        .delete(dbSchema.appCollectionContents)
-        .where(eq(dbSchema.appCollectionContents.contentId, existing.id))
-      if (nextCollectionIds.length > 0) {
-        await tx.insert(dbSchema.appCollectionContents).values(
-          nextCollectionIds.map((collectionId) => ({
-            collectionId,
-            contentId: existing.id,
-            textHash: nextTextHash,
-            createdAt: now,
-          }))
-        )
-      }
-    }
+  return persistUpdatedContent({
+    userId,
+    contentId: existing.id,
+    text: nextText,
+    lemma: nextLemma,
+    textHash: nextTextHash,
+    translation: nextTranslation,
+    meta: nextMeta,
+    visibility: data.visibility ?? existing.visibility,
+    textChanged,
+    nextCollectionIds,
+    now,
   })
-
-  const content = await queryAppContent(userId, existing.id)
-  if (!content) {
-    throw notFoundError('内容不存在。')
-  }
-  return content
 }
 
 export const updateAppContent = async (

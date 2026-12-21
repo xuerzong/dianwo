@@ -3,7 +3,8 @@ import type React from 'react'
 import { notFound } from 'next/navigation'
 import { UserSettingsView } from '@/components/UserSettingsView'
 import { getCurrentSession } from '@/lib/auth/session'
-import { queryUserById, queryUserByUnionId } from '@/lib/db/queries/user'
+import { queryUserByIdOrUnionId } from '@/lib/db/queries/user'
+import { displayEmail, formatDisplayUserName } from '@/lib/utils/display'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,19 +25,17 @@ const Page: React.FC<UserSettingsPageProps> = async ({ params }) => {
   if (!session) {
     notFound()
   }
-  const localUser = (await queryUserById(id)) ?? (await queryUserByUnionId(id))
+  const localUser = await queryUserByIdOrUnionId(id)
   if (!localUser || localUser.id !== session.id) {
     notFound()
   }
-  const displayName = localUser.name || session.name || `用户${localUser.id.slice(-4)}`
-  const email = localUser.email?.endsWith('@phone.local') ? null : localUser.email
 
   return (
     <UserSettingsView
       initialUser={{
         id: localUser.id,
-        name: displayName,
-        email,
+        name: formatDisplayUserName(localUser.name, localUser.id, session.name),
+        email: displayEmail(localUser.email),
         phoneNumber: localUser.phoneNumber ?? null,
         avatar: localUser.image ?? null,
       }}

@@ -4,32 +4,14 @@ import type React from 'react'
 import Link from 'next/link'
 import { FolderIcon } from '@dianwo.co/ui'
 import { LuChevronRight, LuDownload } from 'react-icons/lu'
-import type { CommunityCollection } from '@/services/community'
+import type { AppCollectionResponseData } from '@/lib/schemas/app'
+import { formatCount, formatDisplayDate } from '@/lib/utils/display'
 import styles from './index.module.less'
 
 interface CollectionListItemProps {
-  collection: CommunityCollection
+  collection: AppCollectionResponseData
   href?: string
   showOrigin?: boolean
-}
-
-const formatDate = (value: string): string => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date)
-}
-
-const formatCount = (value: number): string => {
-  if (value >= 10000) {
-    return `${(value / 10000).toFixed(1)} 万`
-  }
-  return String(value)
 }
 
 export const CollectionListItem: React.FC<CollectionListItemProps> = ({
@@ -72,7 +54,7 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
             </>
           )}
           <span className={styles.MetaSeparator}>·</span>
-          <span>更新于 {formatDate(collection.updated_at)}</span>
+          <span>更新于 {formatDisplayDate(collection.updated_at)}</span>
           {showOrigin && sourceOwnerName && (
             <>
               <span className={styles.MetaSeparator}>·</span>
