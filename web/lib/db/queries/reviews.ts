@@ -8,7 +8,12 @@ import type {
 } from '@/lib/schemas/app'
 import { notFoundError } from '@/lib/error/response'
 import { queryAppCollection } from './collections'
-import { contentBaseQuery, contentIdsInCollection, mapContents } from './contents'
+import {
+  accessibleContentCondition,
+  contentBaseQuery,
+  contentIdsInCollection,
+  mapContents,
+} from './contents'
 
 const reviewSelect = {
   rating: dbSchema.appContentReviews.rating,
@@ -59,7 +64,7 @@ export const queryAppReviewQueue = async (
     contentBaseQuery(userId)
       .where(
         and(
-          eq(dbSchema.appUserContents.userId, userId),
+          accessibleContentCondition(userId),
           sql`${dbSchema.appContentCards.due} is not null`,
           lte(dbSchema.appContentCards.due, now),
           collectionId
@@ -72,7 +77,7 @@ export const queryAppReviewQueue = async (
     contentBaseQuery(userId)
       .where(
         and(
-          eq(dbSchema.appUserContents.userId, userId),
+          accessibleContentCondition(userId),
           isNull(dbSchema.appContentCards.due),
           collectionId
             ? inArray(dbSchema.appContents.id, contentIdsInCollection(collectionId))
