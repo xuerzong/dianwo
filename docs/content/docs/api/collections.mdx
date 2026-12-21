@@ -3,18 +3,344 @@ title: 集合
 description: 集合的创建、更新、分享、加入与成员管理
 ---
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| `GET` | `/v1/collections` | 列出集合。查询参数 `scope`：`mine` / `public` / `all`，默认 `all` |
-| `POST` | `/v1/collections` | 创建集合。请求体包含 `name`，可选 `color`、`visibility` |
-| `GET` | `/v1/collections/{collectionId}` | 获取集合详情 |
-| `PATCH` | `/v1/collections/{collectionId}` | 更新名称、颜色或可见性 |
-| `DELETE` | `/v1/collections/{collectionId}` | 删除集合 |
-| `GET` | `/v1/collections/{collectionId}/members` | 列出集合成员 |
-| `POST` | `/v1/collections/{collectionId}/members` | 邀请成员。`user_id` 与 `account` 只能传一个 |
-| `DELETE` | `/v1/collections/{collectionId}/members/{memberUserId}` | 移除成员 |
-| `POST` | `/v1/collections/{collectionId}/share` | 生成分享信息 |
-| `POST` | `/v1/collections/{collectionId}/join` | 加入公开集合 |
-| `POST` | `/v1/collections/{collectionId}/fork` | 复制公开集合到当前账号 |
+除特别说明外，下列接口都需要登录会话：
+
+```http
+Authorization: Bearer <session-token>
+```
+
+成功时返回业务包装：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {}
+}
+```
 
 集合名称最长 50 个字符。颜色格式为 `#RRGGBB`。`visibility` 为 `private` 或 `public`。
+
+## 公共对象
+
+集合对象：
+
+```json
+{
+  "id": "col_xxx",
+  "name": "日常口语",
+  "color": "#3d8bff",
+  "owner_id": "usr_xxx",
+  "visibility": "public",
+  "role": "owner",
+  "editable": true,
+  "sentence_count": 12,
+  "word_count": 30,
+  "add_count": 2,
+  "forked_from_collection_id": null,
+  "forked_from_owner_id": null,
+  "forked_from_owner_name": null,
+  "share_id": "F8x56-LY",
+  "created_at": "2026-01-01T00:00:00.000Z",
+  "updated_at": "2026-01-01T00:00:00.000Z"
+}
+```
+
+`role` 为 `owner`、`member` 或 `public`。
+
+成员对象：
+
+```json
+{
+  "user_id": "usr_xxx",
+  "name": "用户",
+  "role": "member",
+  "created_at": "2026-01-01T00:00:00.000Z"
+}
+```
+
+## GET /v1/collections
+
+列出集合。
+
+### 请求格式
+
+```http
+GET /v1/collections?scope=all
+Authorization: Bearer <session-token>
+```
+
+| 参数 | 位置 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `scope` | Query | 否 | `mine` / `public` / `all`，默认 `all` |
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "id": "col_xxx",
+      "name": "日常口语",
+      "color": "#3d8bff",
+      "owner_id": "usr_xxx",
+      "visibility": "public",
+      "role": "owner",
+      "editable": true,
+      "sentence_count": 12,
+      "word_count": 30,
+      "add_count": 2,
+      "forked_from_collection_id": null,
+      "forked_from_owner_id": null,
+      "forked_from_owner_name": null,
+      "share_id": "F8x56-LY",
+      "created_at": "2026-01-01T00:00:00.000Z",
+      "updated_at": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+## POST /v1/collections
+
+创建集合。
+
+### 请求格式
+
+```http
+POST /v1/collections
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "name": "日常口语",
+  "color": "#3d8bff",
+  "visibility": "public"
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `name` | 是 | 集合名称，最长 50 个字符 |
+| `color` | 否 | `#RRGGBB`，省略时使用 `#3d8bff` |
+| `visibility` | 否 | `private` 或 `public` |
+
+### 返回格式
+
+`data` 为新建的集合对象。
+
+## `GET /v1/collections/{collectionId}`
+
+获取集合详情。
+
+### 请求格式
+
+```http
+GET /v1/collections/col_xxx
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+`data` 为集合对象。集合不存在时返回 `404`。
+
+## `PATCH /v1/collections/{collectionId}`
+
+更新集合名称、颜色或可见性。至少需要更新一个字段。
+
+### 请求格式
+
+```http
+PATCH /v1/collections/col_xxx
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "name": "旅行英语",
+  "color": "#2563eb",
+  "visibility": "public"
+}
+```
+
+### 返回格式
+
+`data` 为更新后的集合对象。
+
+## `DELETE /v1/collections/{collectionId}`
+
+删除集合。
+
+### 请求格式
+
+```http
+DELETE /v1/collections/col_xxx
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": null
+}
+```
+
+## `GET /v1/collections/{collectionId}/members`
+
+列出集合成员。
+
+### 请求格式
+
+```http
+GET /v1/collections/col_xxx/members
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "user_id": "usr_xxx",
+      "name": "用户",
+      "role": "owner",
+      "created_at": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+## `POST /v1/collections/{collectionId}/members`
+
+邀请成员。`user_id` 与 `account` 只能传一个。
+
+### 请求格式
+
+```http
+POST /v1/collections/col_xxx/members
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "account": "user@example.com"
+}
+```
+
+也可以传：
+
+```json
+{
+  "user_id": "usr_xxx"
+}
+```
+
+### 返回格式
+
+`data` 为新增的成员对象。
+
+## `DELETE /v1/collections/{collectionId}/members/{memberUserId}`
+
+移除成员。
+
+### 请求格式
+
+```http
+DELETE /v1/collections/col_xxx/members/usr_xxx
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": null
+}
+```
+
+## `POST /v1/collections/{collectionId}/share`
+
+生成或返回集合分享信息。
+
+### 请求格式
+
+```http
+POST /v1/collections/col_xxx/share
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+`data` 为集合对象，其中包含 `share_id`。
+
+## `POST /v1/collections/{collectionId}/join`
+
+加入公开集合。
+
+### 请求格式
+
+```http
+POST /v1/collections/col_xxx/join
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "collection_id": "col_xxx",
+    "joined": true,
+    "already_joined": false
+  }
+}
+```
+
+若当前用户已经加入，`already_joined` 为 `true`。
+
+## `POST /v1/collections/{collectionId}/fork`
+
+复制公开集合到当前账号。
+
+### 请求格式
+
+```http
+POST /v1/collections/col_xxx/fork
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+`data` 为复制后的新集合对象。

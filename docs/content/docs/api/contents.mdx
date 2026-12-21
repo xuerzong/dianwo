@@ -3,24 +3,128 @@ title: 内容
 description: 单词、短语、句子及其复习卡片接口
 ---
 
+除特别说明外，下列接口都需要登录会话：
+
+```http
+Authorization: Bearer <session-token>
+```
+
+成功时返回业务包装：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {}
+}
+```
+
 内容类型 `kind` 为 `word`、`phrase` 或 `sentence`。单词和短语最长 100 个字符，句子最长 500 个字符。
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| `GET` | `/v1/contents` | 列出内容。支持 `kind`、`query`、`collection_id`、`scope`、`limit`、`offset` |
-| `POST` | `/v1/contents` | 创建内容 |
-| `GET` | `/v1/contents/stats` | 内容统计。可选查询参数 `kind` |
-| `GET` | `/v1/contents/{contentId}` | 获取内容详情，包含最近复习记录 |
-| `PATCH` | `/v1/contents/{contentId}` | 更新内容 |
-| `DELETE` | `/v1/contents/{contentId}` | 删除内容 |
-| `POST` | `/v1/contents/{contentId}/card` | 将内容加入复习 |
-| `PUT` | `/v1/contents/{contentId}/card` | 更新复习卡片 |
-| `DELETE` | `/v1/contents/{contentId}/card` | 从复习中移除 |
-| `GET` | `/v1/contents/{contentId}/reviews` | 列出复习记录 |
-| `POST` | `/v1/contents/{contentId}/reviews` | 提交复习评分。`rating` 为 1 到 4 |
-| `POST` | `/v1/contents/{contentId}/practice` | 记录练习结果。可传 `accuracy`、`duration_seconds` |
+## 公共对象
 
-创建内容示例：
+内容对象：
+
+```json
+{
+  "id": "cnt_xxx",
+  "owner_id": "usr_xxx",
+  "visibility": "private",
+  "editable": true,
+  "kind": "word",
+  "collections": [
+    {
+      "id": "col_xxx",
+      "name": "日常口语",
+      "color": "#3d8bff"
+    }
+  ],
+  "text": "patient",
+  "lemma": "patient",
+  "text_hash": "hash",
+  "translation": "病人；有耐心的",
+  "practice_count": 0,
+  "last_practiced_at": null,
+  "best_accuracy": null,
+  "meta": {
+    "language": "en",
+    "phonetic": "/ˈpeɪ.ʃənt/",
+    "upos": ["noun"],
+    "senses": [
+      {
+        "upos": "noun",
+        "translation": "病人；患者"
+      }
+    ],
+    "generated_at": null,
+    "inflections": [],
+    "collocations": [],
+    "examples": [],
+    "chunks": [],
+    "units": []
+  },
+  "card": {
+    "state": "learning",
+    "due": "2026-01-01T00:00:00.000Z",
+    "reps": 0,
+    "lapses": 0,
+    "last_review": null
+  },
+  "created_at": "2026-01-01T00:00:00.000Z",
+  "updated_at": "2026-01-01T00:00:00.000Z"
+}
+```
+
+未加入复习时，`card` 为 `null`。`card.state` 为 `learning`、`review` 或 `relearning`。
+
+单词可附带 `phonetic`、`senses`、`inflections`。短语可附带 `examples`。句子可附带 `chunks` 与 `units`。这些字段也可以放在 `meta` 中。
+
+复习记录对象：
+
+```json
+{
+  "rating": 3,
+  "reviewed_at": "2026-01-01T00:00:00.000Z"
+}
+```
+
+## GET /v1/contents
+
+列出内容。
+
+### 请求格式
+
+```http
+GET /v1/contents?kind=word&query=patient&collection_id=col_xxx&scope=all&limit=500&offset=0
+Authorization: Bearer <session-token>
+```
+
+| 参数 | 位置 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `kind` | Query | 否 | `word` / `phrase` / `sentence` |
+| `query` | Query | 否 | 按原文、词元或翻译搜索 |
+| `collection_id` | Query | 否 | 限定集合 |
+| `scope` | Query | 否 | `mine` / `public` / `all`，默认 `all` |
+| `limit` | Query | 否 | 默认 500，最大 1000 |
+| `offset` | Query | 否 | 默认 0 |
+
+无请求体。
+
+### 返回格式
+
+`data` 为内容对象数组。
+
+## POST /v1/contents
+
+创建内容。
+
+### 请求格式
+
+```http
+POST /v1/contents
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
 
 ```json
 {
@@ -38,4 +142,286 @@ description: 单词、短语、句子及其复习卡片接口
 }
 ```
 
-单词可附带 `phonetic`、`senses`、`inflections`。短语可附带 `examples`。句子可附带 `chunks` 与 `units`。这些字段也可以放在 `meta` 中。
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `kind` | 是 | `word` / `phrase` / `sentence` |
+| `text` | 是 | 原文 |
+| `translation` | 否 | 翻译 |
+| `collection_ids` | 否 | 所属集合 ID 列表 |
+| `visibility` | 否 | `private` 或 `public` |
+| `meta` | 否 | 结构化详情 |
+| `phonetic` / `senses` / `inflections` / `examples` / `chunks` / `units` | 否 | 也可写在顶层 |
+
+### 返回格式
+
+`data` 为新建的内容对象。
+
+## GET /v1/contents/stats
+
+获取内容统计。
+
+### 请求格式
+
+```http
+GET /v1/contents/stats?kind=word
+Authorization: Bearer <session-token>
+```
+
+| 参数 | 位置 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `kind` | Query | 否 | `word` / `phrase` / `sentence` |
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "total": 30,
+    "unadded": 8,
+    "due": 5,
+    "learning": 10,
+    "review": 7
+  }
+}
+```
+
+## `GET /v1/contents/{contentId}`
+
+获取内容详情，包含最近复习记录。
+
+### 请求格式
+
+```http
+GET /v1/contents/cnt_xxx
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+`data` 为内容对象，并额外包含 `reviews` 数组。内容不存在时返回 `404`。
+
+## `PATCH /v1/contents/{contentId}`
+
+更新内容。
+
+### 请求格式
+
+```http
+PATCH /v1/contents/cnt_xxx
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "patient",
+  "translation": "病人；有耐心的",
+  "collection_ids": ["col_xxx"],
+  "phonetic": "/ˈpeɪ.ʃənt/"
+}
+```
+
+可更新字段与创建内容相同，全部可选。
+
+### 返回格式
+
+`data` 为更新后的内容对象。
+
+## `DELETE /v1/contents/{contentId}`
+
+删除内容。
+
+### 请求格式
+
+```http
+DELETE /v1/contents/cnt_xxx
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": null
+}
+```
+
+## `POST /v1/contents/{contentId}/card`
+
+将内容加入复习。
+
+### 请求格式
+
+```http
+POST /v1/contents/cnt_xxx/card
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+`data` 为更新后的内容对象，其中包含新建的 `card`。
+
+## `PUT /v1/contents/{contentId}/card`
+
+更新复习卡片。
+
+### 请求格式
+
+```http
+PUT /v1/contents/cnt_xxx/card
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "state": "review",
+  "due": "2026-01-02T00:00:00.000Z",
+  "reps": 3,
+  "lapses": 0,
+  "last_review": "2026-01-01T00:00:00.000Z",
+  "card_json": {}
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `state` | 否 | `learning` / `review` / `relearning`，默认 `learning` |
+| `due` | 否 | 到期时间，ISO 8601 |
+| `reps` | 否 | 复习次数，默认 0 |
+| `lapses` | 否 | 遗忘次数，默认 0 |
+| `last_review` | 否 | 上次复习时间 |
+| `card_json` | 否 | 卡片原始数据 |
+
+### 返回格式
+
+`data` 为更新后的内容对象。
+
+## `DELETE /v1/contents/{contentId}/card`
+
+从复习中移除。
+
+### 请求格式
+
+```http
+DELETE /v1/contents/cnt_xxx/card
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": null
+}
+```
+
+## `GET /v1/contents/{contentId}/reviews`
+
+列出最近复习记录，最多 20 条。
+
+### 请求格式
+
+```http
+GET /v1/contents/cnt_xxx/reviews
+Authorization: Bearer <session-token>
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "rating": 3,
+      "reviewed_at": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+## `POST /v1/contents/{contentId}/reviews`
+
+提交复习评分。
+
+### 请求格式
+
+```http
+POST /v1/contents/cnt_xxx/reviews
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "rating": 3,
+  "reviewed_at": "2026-01-01T00:00:00.000Z",
+  "review_json": {},
+  "card": {
+    "state": "review",
+    "due": "2026-01-03T00:00:00.000Z",
+    "reps": 4,
+    "lapses": 0,
+    "last_review": "2026-01-01T00:00:00.000Z"
+  }
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `rating` | 是 | 1 到 4 |
+| `reviewed_at` | 否 | 复习时间 |
+| `review_json` | 否 | 复习原始数据 |
+| `card` | 否 | 同步更新后的卡片状态 |
+
+### 返回格式
+
+`data` 为内容对象，并额外包含最新的 `reviews` 数组。
+
+## `POST /v1/contents/{contentId}/practice`
+
+记录练习结果。
+
+### 请求格式
+
+```http
+POST /v1/contents/cnt_xxx/practice
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "accuracy": 0.92,
+  "duration_seconds": 48
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `accuracy` | 否 | 正确率，范围 0 到 1 |
+| `duration_seconds` | 否 | 练习时长，单位秒 |
+
+### 返回格式
+
+`data` 为更新后的内容对象。
