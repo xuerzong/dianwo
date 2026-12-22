@@ -78,9 +78,9 @@
 
 .Meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 1rem;
   color: rgb(var(--color-neutral-500));
   font-size: 0.75rem;
 }
@@ -158,6 +158,10 @@
 
   .MobileTitle {
     display: block;
+  }
+
+  .HeroActions > * {
+    flex: 1 1 auto;
   }
 
   :global(html.dark) .Header {

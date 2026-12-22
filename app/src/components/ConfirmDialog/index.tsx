@@ -40,7 +40,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const t = useTranslate()
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onCancel()} mobilePresentation="center">
       <DialogContent size="md" className={s.Dialog}>
         <div className={cx(s.Icon, danger && s.IconDanger)}>
           <AlertTriangle />
@@ -57,7 +57,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
             {cancelLabel ?? t('common.cancel')}
           </Button>
-          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
+          <Button
+            variant="primary"
+            className={danger ? s.DangerButton : undefined}
+            onClick={onConfirm}
+            disabled={busy}
+          >
             {busy && <Spinner />}
             {confirmLabel}
           </Button>

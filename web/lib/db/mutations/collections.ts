@@ -11,7 +11,7 @@ import type {
 } from '@/lib/schemas/app'
 import { queryAppCollection } from '../queries/collections'
 import { queryUserByAccount, queryUserById } from '../queries/user'
-import { addDays, getDayStart, getDayString } from '../../utils/date'
+import { addDays, getDayStart, getDayString, nowDate, toIsoString } from '../../utils/date'
 import { createId, createShareId } from '@/lib/id'
 
 const MAX_USER_COLLECTIONS = 10000
@@ -234,7 +234,7 @@ export const updateAppCollection = async (
       name: data.name ?? existing.name,
       color: data.color ?? existing.color,
       visibility: 'public',
-      updatedAt: new Date(),
+      updatedAt: nowDate(),
     })
     .where(eq(dbSchema.appCollections.id, collectionId))
 
@@ -284,7 +284,7 @@ export const createAppCollectionShare = async (
         .set({
           shareId,
           visibility: 'public',
-          updatedAt: new Date(),
+          updatedAt: nowDate(),
         })
         .where(
           and(eq(dbSchema.appCollections.id, collectionId), isNull(dbSchema.appCollections.shareId))
@@ -442,7 +442,7 @@ export const forkPublicAppCollection = async (
 
   const forkName = buildForkCollectionName(source.name, ownedNames)
   const forkCollectionId = createId('dcol')
-  const now = new Date()
+  const now = nowDate()
   const copiedContents = sourceContents.map((row) => ({
     id: createId('dct'),
     ownerId: userId,
@@ -553,7 +553,7 @@ export const joinPublicAppCollection = async (
     collectionId,
     userId,
     role: 'member',
-    createdAt: new Date(),
+    createdAt: nowDate(),
   })
 
   return {
@@ -600,7 +600,7 @@ export const shareAppCollection = async (
     throw conflictError('集合已分享给该用户。')
   }
 
-  const now = new Date()
+  const now = nowDate()
   await db.insert(dbSchema.appCollectionsToUsers).values({
     collectionId,
     userId: target.id,
@@ -612,7 +612,7 @@ export const shareAppCollection = async (
     user_id: target.id,
     name: target.name ?? null,
     role: 'member',
-    created_at: now.toISOString(),
+    created_at: toIsoString(now),
   }
 }
 

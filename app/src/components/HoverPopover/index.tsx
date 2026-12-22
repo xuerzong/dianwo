@@ -126,7 +126,7 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
             onAction()
           }}
         >
-          {done ? <CheckIcon /> : <PlusIcon />}
+          {loading ? <Spinner className={s.Spin} /> : done ? <CheckIcon /> : <PlusIcon />}
           {actionLabel}
         </DropdownMenuItem>
         {done && onView && (

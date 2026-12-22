@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import dayjs from '@/lib/dayjs'
 import { CollectionColor, CollectionName, PaginationRequestData } from './common'
 
 export { PaginationRequestData } from './common'
@@ -43,7 +44,7 @@ export const appStateFromCardState = (state: number | null | undefined): AppCont
 export const AppDateSchema = z
   .string()
   .datetime({ offset: true })
-  .transform((value) => new Date(value))
+  .transform((value) => dayjs(value).toDate())
 
 const JsonObjectSchema = z.record(z.string(), z.unknown())
 

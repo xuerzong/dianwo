@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { createId } from '@/lib/id'
+import { nowDate } from '@/lib/utils/date'
 import { users } from './users'
 
 export const appVisibilityEnum = pgEnum('app_visibility', ['private', 'public'])
@@ -32,7 +33,7 @@ export const appCollections = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
-      .$onUpdateFn(() => new Date()),
+      .$onUpdateFn(() => nowDate()),
   },
   (t) => [
     index('app_collections_name_idx').on(sql`lower(${t.name})`),

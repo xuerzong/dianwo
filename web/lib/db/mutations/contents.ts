@@ -23,6 +23,7 @@ import {
   normalizeAppWhitespace,
   normalizeOptionalText,
 } from '@/lib/utils/app'
+import { nowDate, toIsoString } from '@/lib/utils/date'
 import { queryAppContent } from '../queries/contents'
 import { findOwnedCollection } from './collections'
 
@@ -339,7 +340,7 @@ const applyMetaPatch = (current: AppContentMeta, patch: AppContentMetaPatch): Ap
     next.senses = normalizeWordSenses(patch.senses ?? [])
   }
   if (patch.generated_at !== undefined) {
-    next.generated_at = patch.generated_at ? patch.generated_at.toISOString() : null
+    next.generated_at = patch.generated_at ? toIsoString(patch.generated_at) : null
   }
   if (patch.inflections !== undefined) {
     next.inflections = [...(patch.inflections ?? [])]
@@ -401,7 +402,7 @@ const createAppLexicalContent = async (
   let translation = normalizeOptionalText(data.translation)
   const details = hasLexicalDetails(data.translation, patch)
   const textHash = appTextHash(text)
-  const now = new Date()
+  const now = nowDate()
   await assertNoDuplicateInCollections(ownerId, kind, collectionIds, textHash, text)
 
   const meta = emptyAppMeta()
@@ -422,9 +423,9 @@ const createAppLexicalContent = async (
     translation = meta.senses.map((sense) => sense.translation).join('；')
   }
   if (patch.generated_at !== undefined && patch.generated_at !== null) {
-    meta.generated_at = patch.generated_at.toISOString()
+    meta.generated_at = toIsoString(patch.generated_at)
   } else if (details) {
-    meta.generated_at = now.toISOString()
+    meta.generated_at = toIsoString(now)
   }
   meta.inflections = [...(patch.inflections ?? [])]
   meta.collocations = [...(patch.collocations ?? [])]
@@ -465,7 +466,7 @@ const createAppSentenceContent = async (
   const meta = emptyAppMeta()
   meta.chunks = chunks
   meta.units = [...(patch.units ?? [])]
-  const now = new Date()
+  const now = nowDate()
 
   return insertCreatedContent({
     ownerId,
@@ -542,7 +543,7 @@ const updateAppSentenceContent = async (
     nextMeta.chunks = applyChunkTranslations(nextMeta.chunks, data.chunk_translations)
   }
 
-  const now = new Date()
+  const now = nowDate()
   return persistUpdatedContent({
     userId,
     contentId: existing.id,
@@ -585,7 +586,7 @@ const updateAppLexicalContent = async (
   const nextTranslation =
     data.translation !== undefined ? normalizeOptionalText(data.translation) : existing.translation
   const nextLemma = textChanged ? nextText.toLowerCase() : existing.lemma
-  const now = new Date()
+  const now = nowDate()
   return persistUpdatedContent({
     userId,
     contentId: existing.id,
@@ -664,7 +665,7 @@ export const recordAppContentPractice = async (
     const accuracy = Math.min(1, Math.max(0, data.accuracy))
     bestAccuracy = bestAccuracy === null ? accuracy : Math.max(bestAccuracy, accuracy)
   }
-  const now = new Date()
+  const now = nowDate()
   await db
     .insert(dbSchema.appUserContents)
     .values({

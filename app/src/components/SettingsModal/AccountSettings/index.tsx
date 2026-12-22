@@ -14,8 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Spinner,
 } from '@dianwo.co/ui'
 import { remoteAuth } from '@/api/remote'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
@@ -30,6 +32,7 @@ export const AccountSettings: React.FC = () => {
   const [opening, setOpening] = useState(false)
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false)
   const [tokenName, setTokenName] = useState('')
+  const [deleteToken, setDeleteToken] = useState<{ id: string; name: string } | null>(null)
   const tokensQueryKey = ['auth', 'tokens', session?.token ?? null]
 
   const tokensQuery = useQuery({
@@ -57,6 +60,7 @@ export const AccountSettings: React.FC = () => {
     mutationFn: (tokenId: string) => remoteAuth.deleteAccessToken(tokenId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tokensQueryKey })
+      setDeleteToken(null)
       toast.success(t('account.accessTokenDeleted'))
     },
     onError: (error) => {
@@ -113,11 +117,11 @@ export const AccountSettings: React.FC = () => {
     createAccessTokenMutation.mutate(tokenName)
   }
 
-  const handleDeleteAccessToken = (tokenId: string) => {
-    if (deleteAccessTokenMutation.isPending) {
+  const handleDeleteAccessToken = () => {
+    if (!deleteToken || deleteAccessTokenMutation.isPending) {
       return
     }
-    deleteAccessTokenMutation.mutate(tokenId)
+    deleteAccessTokenMutation.mutate(deleteToken.id)
   }
 
   const handleCopy = async (value: string) => {
@@ -135,7 +139,12 @@ export const AccountSettings: React.FC = () => {
 
   let tokensContent: React.ReactNode
   if (tokensQuery.isPending) {
-    tokensContent = <div className={s.TokenEmpty}>{t('common.loading')}</div>
+    tokensContent = (
+      <div className={s.TokenLoading}>
+        <Spinner className={s.Spin} />
+        {t('common.loading')}
+      </div>
+    )
   } else if (tokensQuery.isError) {
     tokensContent = (
       <div className={s.TokenEmpty}>
@@ -186,7 +195,7 @@ export const AccountSettings: React.FC = () => {
                   aria-label={t('account.accessTokenDelete')}
                   loading={deleting}
                   disabled={deleteAccessTokenMutation.isPending}
-                  onClick={() => handleDeleteAccessToken(tokenItem.id)}
+                  onClick={() => setDeleteToken({ id: tokenItem.id, name: tokenItem.name })}
                 >
                   {!deleting && <Trash2 />}
                 </Button>
@@ -301,6 +310,23 @@ export const AccountSettings: React.FC = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={deleteToken !== null}
+        title={t('account.accessTokenDeleteTitle')}
+        description={t('account.accessTokenDeleteConfirm', {
+          name: deleteToken?.name ?? '',
+        })}
+        confirmLabel={t('common.delete')}
+        danger
+        busy={deleteAccessTokenMutation.isPending}
+        onConfirm={() => handleDeleteAccessToken()}
+        onCancel={() => {
+          if (!deleteAccessTokenMutation.isPending) {
+            setDeleteToken(null)
+          }
+        }}
+      />
     </section>
   )
 }

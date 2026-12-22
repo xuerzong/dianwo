@@ -7,7 +7,7 @@ import type {
   AppContentStatsResponseData,
   AppDashboardResponseData,
 } from '@/lib/schemas/app'
-import { addDays, getDayString } from '@/lib/utils/date'
+import { addDays, getDayString, nowDate } from '@/lib/utils/date'
 
 const toDayExpression = (column: unknown) =>
   sql<string>`to_char(${column} at time zone 'Asia/Shanghai', 'YYYY-MM-DD')`
@@ -46,7 +46,7 @@ export const queryAppContentStats = async (
   userId: string,
   kind?: AppContentKind
 ): Promise<AppContentStatsResponseData> => {
-  const now = new Date()
+  const now = nowDate()
   const [row] = await db
     .select({
       total: count(),
@@ -106,7 +106,7 @@ export const queryAppDashboardStats = async (
   userId: string,
   days: number
 ): Promise<AppDashboardResponseData> => {
-  const now = new Date()
+  const now = nowDate()
   const today = getDayString()
   const startDay = addDays(today, -(days - 1))
   const lexicalKinds = ['word', 'phrase']

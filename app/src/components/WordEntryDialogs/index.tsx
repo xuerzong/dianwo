@@ -54,6 +54,9 @@ interface BaseDialogProps<T> {
   editing: boolean
   value: T
   onSave: (value: T) => void
+}
+
+interface DeletableDialogProps<T> extends BaseDialogProps<T> {
   onDelete?: () => void
 }
 
@@ -127,7 +130,6 @@ export const WordInflectionDialog: React.FC<BaseDialogProps<WordInflection>> = (
   editing,
   value,
   onSave,
-  onDelete,
 }) => {
   const t = useTranslate()
   const [draft, setDraft] = useState(value)
@@ -186,12 +188,7 @@ export const WordInflectionDialog: React.FC<BaseDialogProps<WordInflection>> = (
               }
             />
           </Field>
-          <DialogActions
-            editing={editing}
-            canSave={canSave}
-            onDelete={onDelete}
-            onOpenChange={onOpenChange}
-          />
+          <DialogActions editing={editing} canSave={canSave} onOpenChange={onOpenChange} />
         </form>
       </DialogContent>
     </Dialog>
@@ -204,7 +201,6 @@ export const WordSenseDialog: React.FC<BaseDialogProps<WordSenseDialogValue>> = 
   editing,
   value,
   onSave,
-  onDelete,
 }) => {
   const t = useTranslate()
   const [draft, setDraft] = useState(value)
@@ -261,19 +257,14 @@ export const WordSenseDialog: React.FC<BaseDialogProps<WordSenseDialogValue>> = 
               }
             />
           </Field>
-          <DialogActions
-            editing={editing}
-            canSave={canSave}
-            onDelete={onDelete}
-            onOpenChange={onOpenChange}
-          />
+          <DialogActions editing={editing} canSave={canSave} onOpenChange={onOpenChange} />
         </form>
       </DialogContent>
     </Dialog>
   )
 }
 
-export const WordPhraseDialog: React.FC<BaseDialogProps<WordPhraseDialogValue>> = ({
+export const WordPhraseDialog: React.FC<DeletableDialogProps<WordPhraseDialogValue>> = ({
   open,
   onOpenChange,
   editing,
@@ -343,7 +334,7 @@ export const WordPhraseDialog: React.FC<BaseDialogProps<WordPhraseDialogValue>> 
   )
 }
 
-export const WordCollocationDialog: React.FC<BaseDialogProps<WordCollocationDialogValue>> = ({
+export const WordCollocationDialog: React.FC<DeletableDialogProps<WordCollocationDialogValue>> = ({
   open,
   onOpenChange,
   editing,
@@ -416,7 +407,7 @@ export const WordCollocationDialog: React.FC<BaseDialogProps<WordCollocationDial
   )
 }
 
-export const WordExampleDialog: React.FC<BaseDialogProps<WordExample>> = ({
+export const WordExampleDialog: React.FC<DeletableDialogProps<WordExample>> = ({
   open,
   onOpenChange,
   editing,

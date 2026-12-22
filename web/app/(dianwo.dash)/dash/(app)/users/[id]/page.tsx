@@ -56,7 +56,7 @@ const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
       userName={formatDisplayUserName(localUser.name, localUser.id)}
       avatarSeed={localUser.id}
       userAvatar={localUser.image ?? null}
-      joinedAt={formatDisplayDate(localUser.createdAt.toISOString())}
+      joinedAt={formatDisplayDate(localUser.createdAt)}
       isOwner={isOwner}
       collections={result.items}
       pageSize={pageSize}

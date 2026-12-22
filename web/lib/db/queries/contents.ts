@@ -89,14 +89,14 @@ export const mapContent = (
     row.cardState !== null && row.cardDue !== null
       ? {
           state: appStateFromCardState(row.cardState) as AppCardState,
-          due: row.cardDue.toISOString(),
+          due: toIso(row.cardDue) ?? '',
           reps: row.cardReps ?? 0,
           lapses: row.cardLapses ?? 0,
           last_review: toIso(row.cardLastReview),
         }
       : null,
-  created_at: row.createdAt.toISOString(),
-  updated_at: row.updatedAt.toISOString(),
+  created_at: toIso(row.createdAt) ?? '',
+  updated_at: toIso(row.updatedAt) ?? '',
 })
 
 export const contentBaseQuery = (userId: string | null) =>

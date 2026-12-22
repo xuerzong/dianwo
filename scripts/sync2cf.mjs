@@ -6,6 +6,10 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc.js'
+
+dayjs.extend(utc)
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const envFile = process.env.ENV_FILE?.trim() || join(root, '.env')
@@ -122,7 +126,7 @@ const putObject = async (key, body, contentType, cacheControl) => {
   const canonicalUri = `${basePath}/${encodeRfc3986(bucket)}/${keyPath}`
   const url = `${endpointUrl.origin}${canonicalUri}`
   const payloadHash = sha256Hex(body)
-  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '')
+  const amzDate = dayjs.utc().format('YYYYMMDDTHHmmss[Z]')
   const dateStamp = amzDate.slice(0, 8)
   const headerValues = {
     'cache-control': cacheControl,

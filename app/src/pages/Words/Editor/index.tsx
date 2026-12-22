@@ -32,7 +32,7 @@ import {
   type WordPhraseDialogValue,
   type WordSenseDialogValue,
 } from '@/components/WordEntryDialogs'
-import { WordGenerateDialog } from '@/components/WordGenerateDialog'
+import { WordGenerateDialog, type WordGenerateScope } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
@@ -120,9 +120,11 @@ interface ExampleDialogState {
 }
 
 type DeleteConfirmState =
+  | { type: 'inflection'; index: number; label: string; form: string }
   | { type: 'sense'; index: number; upos: string; phrases: number; examples: number }
   | { type: 'phrase'; senseIndex: number; phraseIndex: number; phrase: string; examples: number }
   | { type: 'collocation'; index: number; phrase: string; examples: number }
+  | { type: 'example'; target: ExampleTarget; index: number; sentence: string }
 
 const EMPTY_INFLECTION: WordInflection = { label: '', form: '' }
 const EMPTY_SENSE: WordSenseDialogValue = { upos: '', translation: '' }
@@ -141,6 +143,50 @@ const DEFAULT_GENERATE_OPTIONS: WordGenerateOptions = {
   examples: true,
   example_limit: 3,
   overwrite_examples: false,
+}
+
+const optionsForScope = (
+  scope: WordGenerateScope,
+  source: WordGenerateOptions,
+  kind: WordKind
+): WordGenerateOptions => {
+  if (scope === 'basic') {
+    return {
+      ...source,
+      phonetic: kind === 'word' && source.phonetic,
+      meaning: source.meaning,
+      inflections: false,
+      collocations: false,
+      examples: false,
+    }
+  }
+  if (scope === 'inflections') {
+    return {
+      ...source,
+      phonetic: false,
+      meaning: false,
+      inflections: true,
+      collocations: false,
+      examples: false,
+    }
+  }
+  if (scope === 'senses' || scope === 'collocations') {
+    return {
+      ...source,
+      phonetic: false,
+      meaning: false,
+      inflections: false,
+      examples: false,
+    }
+  }
+  return {
+    ...source,
+    phonetic: false,
+    meaning: false,
+    inflections: false,
+    collocations: false,
+    examples: source.examples,
+  }
 }
 
 const WordEditorPage: React.FC = () => {
@@ -181,6 +227,7 @@ const WordEditorPage: React.FC = () => {
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
   const [generateOpen, setGenerateOpen] = useState(false)
+  const [generateScope, setGenerateScope] = useState<WordGenerateScope>('basic')
   const [collectionIds, setCollectionIds] = useState<string[]>(defaultCollectionIds)
   const [error, setError] = useState<string | null>(null)
   const [inflectionDialog, setInflectionDialog] = useState<InflectionDialogState | null>(null)
@@ -280,13 +327,13 @@ const WordEditorPage: React.FC = () => {
   const goBack = useGoBack(backPath)
 
   const generateMutation = useMutation({
-    mutationFn: async (options: WordGenerateOptions) => {
+    mutationFn: async ({ options }: { options: WordGenerateOptions; scope: WordGenerateScope }) => {
       if (!llmAvailable) {
         throw new Error(t('words.llmRequired'))
       }
       return generateWordDetails(word.trim(), llm, kind, options)
     },
-    onSuccess: (details, options) => {
+    onSuccess: (details, { options, scope }) => {
       if (options.phonetic) {
         setPhonetic(details.phonetic ?? '')
       }
@@ -295,16 +342,22 @@ const WordEditorPage: React.FC = () => {
       }
       if (kind === 'word') {
         const generatedSenses = details.senses ?? []
-        if ((options.meaning || options.collocations) && generatedSenses.length > 0) {
+        const shouldUpdateSenses = scope === 'senses' || scope === 'collocations'
+        if (shouldUpdateSenses && generatedSenses.length > 0) {
           setSenses(generatedSenses)
           setCollocations([])
+          setActiveSenseIndex(0)
+          setActiveSection('senses')
+          setMeaning((current) =>
+            current.trim() ? current : generatedSenses.map((sense) => sense.translation).join('；')
+          )
         }
         if (options.meaning) {
           setMeaning(
             details.meaning ?? generatedSenses.map((sense) => sense.translation).join('；')
           )
         }
-        if (options.collocations && generatedSenses.length === 0) {
+        if (shouldUpdateSenses && options.collocations && generatedSenses.length === 0) {
           const generated = details.collocations.map(normalizeCollocation)
           setCollocations((previous) => {
             const next = previous.map((collocation) => ({
@@ -350,7 +403,7 @@ const WordEditorPage: React.FC = () => {
   })
   const generating = generateMutation.isPending
 
-  const generate = (options: WordGenerateOptions) => {
+  const generate = (options: WordGenerateOptions, scope: WordGenerateScope) => {
     if (!word.trim()) {
       setError(t('words.needWord'))
       return
@@ -359,7 +412,16 @@ const WordEditorPage: React.FC = () => {
       setError(t('words.llmRequired'))
       return
     }
-    generateMutation.mutate(options)
+    generateMutation.mutate({ options: optionsForScope(scope, options, kind), scope })
+  }
+
+  const openGenerate = (scope: WordGenerateScope) => {
+    if (scope === 'inflections') {
+      generate(generateOptions, scope)
+      return
+    }
+    setGenerateScope(scope)
+    setGenerateOpen(true)
   }
 
   const saveMutation = useMutation({
@@ -507,15 +569,6 @@ const WordEditorPage: React.FC = () => {
     setInflectionDialog(null)
   }
 
-  const handleDeleteInflection = () => {
-    if (!inflectionDialog || inflectionDialog.index === null) {
-      return
-    }
-    const targetIndex = inflectionDialog.index
-    setInflections((items) => items.filter((_, itemIndex) => itemIndex !== targetIndex))
-    setInflectionDialog(null)
-  }
-
   const handleSaveSense = (value: WordSenseDialogValue) => {
     const targetIndex = senseDialog?.index ?? null
     if (targetIndex === null) {
@@ -631,7 +684,7 @@ const WordEditorPage: React.FC = () => {
     setExampleDialog(null)
   }
 
-  const handleDeleteExample = (target: ExampleTarget, exampleIndex: number) => {
+  const performDeleteExample = (target: ExampleTarget, exampleIndex: number) => {
     if (target.type === 'sensePhrase') {
       setSenses((items) =>
         items.map((sense, senseIndex) => {
@@ -671,6 +724,39 @@ const WordEditorPage: React.FC = () => {
     setExamples((items) => items.filter((_, index) => index !== exampleIndex))
   }
 
+  const requestDeleteInflection = (targetIndex: number) => {
+    const inflection = inflections[targetIndex]
+    if (!inflection) {
+      return
+    }
+    setDeleteConfirm({
+      type: 'inflection',
+      index: targetIndex,
+      label: inflection.label,
+      form: inflection.form,
+    })
+  }
+
+  const requestDeleteExample = (target: ExampleTarget, exampleIndex: number) => {
+    let example: WordExample | undefined
+    if (target.type === 'sensePhrase') {
+      example = senses[target.senseIndex]?.phrases[target.phraseIndex]?.examples[exampleIndex]
+    } else if (target.type === 'collocation') {
+      example = collocations[target.collocationIndex]?.examples[exampleIndex]
+    } else {
+      example = examples[exampleIndex]
+    }
+    if (!example) {
+      return
+    }
+    setDeleteConfirm({
+      type: 'example',
+      target,
+      index: exampleIndex,
+      sentence: example.sentence,
+    })
+  }
+
   const performDeleteSense = (targetIndex: number) => {
     const next = senses.filter((_, index) => index !== targetIndex)
     setSenses(next)
@@ -683,17 +769,13 @@ const WordEditorPage: React.FC = () => {
       return
     }
     const examples = sense.phrases.reduce((total, phrase) => total + phrase.examples.length, 0)
-    if (sense.phrases.length > 0 || examples > 0) {
-      setDeleteConfirm({
-        type: 'sense',
-        index: targetIndex,
-        upos: sense.upos,
-        phrases: sense.phrases.length,
-        examples,
-      })
-      return
-    }
-    performDeleteSense(targetIndex)
+    setDeleteConfirm({
+      type: 'sense',
+      index: targetIndex,
+      upos: sense.upos,
+      phrases: sense.phrases.length,
+      examples,
+    })
   }
 
   const performDeletePhrase = (senseIndex: number, phraseIndex: number) => {
@@ -715,17 +797,13 @@ const WordEditorPage: React.FC = () => {
     if (!phrase) {
       return
     }
-    if (phrase.examples.length > 0) {
-      setDeleteConfirm({
-        type: 'phrase',
-        senseIndex,
-        phraseIndex,
-        phrase: phrase.phrase,
-        examples: phrase.examples.length,
-      })
-      return
-    }
-    performDeletePhrase(senseIndex, phraseIndex)
+    setDeleteConfirm({
+      type: 'phrase',
+      senseIndex,
+      phraseIndex,
+      phrase: phrase.phrase,
+      examples: phrase.examples.length,
+    })
   }
 
   const performDeleteCollocation = (targetIndex: number) => {
@@ -737,16 +815,12 @@ const WordEditorPage: React.FC = () => {
     if (!collocation) {
       return
     }
-    if (collocation.examples.length > 0) {
-      setDeleteConfirm({
-        type: 'collocation',
-        index: targetIndex,
-        phrase: collocation.phrase,
-        examples: collocation.examples.length,
-      })
-      return
-    }
-    performDeleteCollocation(targetIndex)
+    setDeleteConfirm({
+      type: 'collocation',
+      index: targetIndex,
+      phrase: collocation.phrase,
+      examples: collocation.examples.length,
+    })
   }
 
   const handleConfirmDelete = () => {
@@ -754,32 +828,18 @@ const WordEditorPage: React.FC = () => {
     if (!target) {
       return
     }
-    if (target.type === 'sense') {
+    if (target.type === 'inflection') {
+      setInflections((items) => items.filter((_, itemIndex) => itemIndex !== target.index))
+    } else if (target.type === 'sense') {
       performDeleteSense(target.index)
     } else if (target.type === 'phrase') {
       performDeletePhrase(target.senseIndex, target.phraseIndex)
-    } else {
+    } else if (target.type === 'collocation') {
       performDeleteCollocation(target.index)
+    } else {
+      performDeleteExample(target.target, target.index)
     }
     setDeleteConfirm(null)
-  }
-
-  const handleDeleteSenseFromDialog = () => {
-    if (!senseDialog || senseDialog.index === null) {
-      return
-    }
-    const targetIndex = senseDialog.index
-    setSenseDialog(null)
-    requestDeleteSense(targetIndex)
-  }
-
-  const handleDeletePhraseFromDialog = () => {
-    if (!phraseDialog || phraseDialog.phraseIndex === null) {
-      return
-    }
-    const { senseIndex, phraseIndex } = phraseDialog
-    setPhraseDialog(null)
-    requestDeletePhrase(senseIndex, phraseIndex)
   }
 
   const handleDeleteCollocationFromDialog = () => {
@@ -789,14 +849,6 @@ const WordEditorPage: React.FC = () => {
     const targetIndex = collocationDialog.index
     setCollocationDialog(null)
     requestDeleteCollocation(targetIndex)
-  }
-
-  const handleDeleteExampleFromDialog = () => {
-    if (!exampleDialog || exampleDialog.index === null) {
-      return
-    }
-    handleDeleteExample(exampleDialog.target, exampleDialog.index)
-    setExampleDialog(null)
   }
 
   const currentSenseIndex = Math.min(activeSenseIndex, Math.max(senses.length - 1, 0))
@@ -866,24 +918,52 @@ const WordEditorPage: React.FC = () => {
   let deleteConfirmTitle = ''
   let deleteConfirmDescription = ''
   if (deleteConfirm) {
-    if (deleteConfirm.type === 'sense') {
-      deleteConfirmTitle = t('words.deleteSenseTitle')
-      deleteConfirmDescription = t('words.deleteSenseConfirm', {
-        upos: formatUpos(deleteConfirm.upos) || deleteConfirm.upos,
-        phrases: deleteConfirm.phrases,
-        examples: deleteConfirm.examples,
+    if (deleteConfirm.type === 'inflection') {
+      deleteConfirmTitle = t('words.deleteInflectionTitle')
+      deleteConfirmDescription = t('words.deleteInflectionConfirm', {
+        label: deleteConfirm.label,
+        form: deleteConfirm.form,
       })
+    } else if (deleteConfirm.type === 'sense') {
+      deleteConfirmTitle = t('words.deleteSenseTitle')
+      const upos = formatUpos(deleteConfirm.upos) || deleteConfirm.upos
+      if (deleteConfirm.phrases > 0 || deleteConfirm.examples > 0) {
+        deleteConfirmDescription = t('words.deleteSenseConfirmCascade', {
+          upos,
+          phrases: deleteConfirm.phrases,
+          examples: deleteConfirm.examples,
+        })
+      } else {
+        deleteConfirmDescription = t('words.deleteSenseConfirm', { upos })
+      }
     } else if (deleteConfirm.type === 'phrase') {
       deleteConfirmTitle = t('words.deletePhraseTitle')
-      deleteConfirmDescription = t('words.deletePhraseConfirm', {
-        phrase: deleteConfirm.phrase,
-        examples: deleteConfirm.examples,
-      })
-    } else {
+      if (deleteConfirm.examples > 0) {
+        deleteConfirmDescription = t('words.deletePhraseConfirmCascade', {
+          phrase: deleteConfirm.phrase,
+          examples: deleteConfirm.examples,
+        })
+      } else {
+        deleteConfirmDescription = t('words.deletePhraseConfirm', {
+          phrase: deleteConfirm.phrase,
+        })
+      }
+    } else if (deleteConfirm.type === 'collocation') {
       deleteConfirmTitle = t('words.deleteCollocationTitle')
-      deleteConfirmDescription = t('words.deleteCollocationConfirm', {
-        phrase: deleteConfirm.phrase,
-        examples: deleteConfirm.examples,
+      if (deleteConfirm.examples > 0) {
+        deleteConfirmDescription = t('words.deleteCollocationConfirmCascade', {
+          phrase: deleteConfirm.phrase,
+          examples: deleteConfirm.examples,
+        })
+      } else {
+        deleteConfirmDescription = t('words.deleteCollocationConfirm', {
+          phrase: deleteConfirm.phrase,
+        })
+      }
+    } else {
+      deleteConfirmTitle = t('words.deleteExampleTitle')
+      deleteConfirmDescription = t('words.deleteExampleConfirm', {
+        sentence: deleteConfirm.sentence,
       })
     }
   }
@@ -902,6 +982,7 @@ const WordEditorPage: React.FC = () => {
       <Button
         variant="primary"
         size="sm"
+        className={s.HeaderAction}
         onClick={() => setInflectionDialog({ index: null, value: { ...EMPTY_INFLECTION } })}
       >
         <Plus />
@@ -913,6 +994,7 @@ const WordEditorPage: React.FC = () => {
       <Button
         variant="primary"
         size="sm"
+        className={s.HeaderAction}
         onClick={() => setSenseDialog({ index: null, value: { ...EMPTY_SENSE } })}
       >
         <Plus />
@@ -924,6 +1006,7 @@ const WordEditorPage: React.FC = () => {
       <Button
         variant="ghost"
         size="sm"
+        className={s.HeaderAction}
         onClick={() => setCollocationDialog({ index: null, value: { ...EMPTY_COLLOCATION } })}
       >
         <Plus />
@@ -933,8 +1016,9 @@ const WordEditorPage: React.FC = () => {
   } else if (activeSection === 'examples') {
     sectionAction = (
       <Button
-        variant="ghost"
+        variant="soft"
         size="sm"
+        className={s.HeaderAction}
         onClick={() =>
           setExampleDialog({
             target: { type: 'content' },
@@ -1045,7 +1129,7 @@ const WordEditorPage: React.FC = () => {
                       size="sm"
                       loading={generating}
                       disabled={!llmAvailable || !word.trim()}
-                      onClick={() => setGenerateOpen(true)}
+                      onClick={() => openGenerate('basic')}
                     >
                       <Sparkles />
                       {generating
@@ -1113,6 +1197,34 @@ const WordEditorPage: React.FC = () => {
                 <>
                   {activeSection === 'inflections' && (
                     <section className={s.Section}>
+                      <div className={s.GenerateRow}>
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          loading={generating}
+                          disabled={!llmAvailable || !word.trim()}
+                          onClick={() => openGenerate('inflections')}
+                        >
+                          <Sparkles />
+                          {generating
+                            ? t('words.generating')
+                            : isEditing
+                              ? t('words.generate')
+                              : t('words.generateNew')}
+                        </Button>
+                        {!llmAvailable && (
+                          <p className={s.Hint}>
+                            {t('words.llmRequired')}{' '}
+                            <button
+                              type="button"
+                              className={s.LinkButton}
+                              onClick={() => openSettings('models')}
+                            >
+                              {t('words.openSettings')}
+                            </button>
+                          </p>
+                        )}
+                      </div>
                       {inflections.length === 0 ? (
                         <p className={s.Muted}>{t('words.noInflections')}</p>
                       ) : (
@@ -1150,11 +1262,7 @@ const WordEditorPage: React.FC = () => {
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       variant="danger"
-                                      onSelect={() =>
-                                        setInflections((items) =>
-                                          items.filter((_, itemIndex) => itemIndex !== index)
-                                        )
-                                      }
+                                      onSelect={() => requestDeleteInflection(index)}
                                     >
                                       <Trash2 />
                                       {t('words.remove')}
@@ -1171,6 +1279,34 @@ const WordEditorPage: React.FC = () => {
 
                   {activeSection === 'senses' && (
                     <section className={s.Section}>
+                      <div className={s.GenerateRow}>
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          loading={generating}
+                          disabled={!llmAvailable || !word.trim()}
+                          onClick={() => openGenerate('senses')}
+                        >
+                          <Sparkles />
+                          {generating
+                            ? t('words.generating')
+                            : isEditing
+                              ? t('words.generate')
+                              : t('words.generateNew')}
+                        </Button>
+                        {!llmAvailable && (
+                          <p className={s.Hint}>
+                            {t('words.llmRequired')}{' '}
+                            <button
+                              type="button"
+                              className={s.LinkButton}
+                              onClick={() => openSettings('models')}
+                            >
+                              {t('words.openSettings')}
+                            </button>
+                          </p>
+                        )}
+                      </div>
                       {senses.length === 0 ? (
                         <p className={s.Muted}>{t('words.noSenses')}</p>
                       ) : (
@@ -1241,7 +1377,7 @@ const WordEditorPage: React.FC = () => {
                               <div className={s.SubHead}>
                                 <span className={s.SubLabel}>{t('words.phraseLabel')}</span>
                                 <Button
-                                  variant="secondary"
+                                  variant="soft"
                                   size="sm"
                                   onClick={() =>
                                     setPhraseDialog({
@@ -1357,7 +1493,7 @@ const WordEditorPage: React.FC = () => {
                                                   <DropdownMenuItem
                                                     variant="danger"
                                                     onSelect={() =>
-                                                      handleDeleteExample(
+                                                      requestDeleteExample(
                                                         {
                                                           type: 'sensePhrase',
                                                           senseIndex: currentSenseIndex,
@@ -1376,7 +1512,7 @@ const WordEditorPage: React.FC = () => {
                                           </div>
                                         ))}
                                         <Button
-                                          variant="ghost"
+                                          variant="soft"
                                           size="sm"
                                           onClick={() =>
                                             setExampleDialog({
@@ -1407,6 +1543,34 @@ const WordEditorPage: React.FC = () => {
 
                   {senses.length === 0 && activeSection === 'collocations' && (
                     <section className={s.Section}>
+                      <div className={s.GenerateRow}>
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          loading={generating}
+                          disabled={!llmAvailable || !word.trim()}
+                          onClick={() => openGenerate('collocations')}
+                        >
+                          <Sparkles />
+                          {generating
+                            ? t('words.generating')
+                            : isEditing
+                              ? t('words.generate')
+                              : t('words.generateNew')}
+                        </Button>
+                        {!llmAvailable && (
+                          <p className={s.Hint}>
+                            {t('words.llmRequired')}{' '}
+                            <button
+                              type="button"
+                              className={s.LinkButton}
+                              onClick={() => openSettings('models')}
+                            >
+                              {t('words.openSettings')}
+                            </button>
+                          </p>
+                        )}
+                      </div>
                       {collocations.length === 0 ? (
                         <p className={s.Muted}>{t('words.noCollocations')}</p>
                       ) : (
@@ -1500,7 +1664,7 @@ const WordEditorPage: React.FC = () => {
                                           <DropdownMenuItem
                                             variant="danger"
                                             onSelect={() =>
-                                              handleDeleteExample(
+                                              requestDeleteExample(
                                                 { type: 'collocation', collocationIndex: index },
                                                 exampleIndex
                                               )
@@ -1515,7 +1679,7 @@ const WordEditorPage: React.FC = () => {
                                   </div>
                                 ))}
                                 <Button
-                                  variant="ghost"
+                                  variant="soft"
                                   size="sm"
                                   onClick={() =>
                                     setExampleDialog({
@@ -1540,6 +1704,34 @@ const WordEditorPage: React.FC = () => {
 
               {kind === 'phrase' && activeSection === 'examples' && (
                 <section className={s.Section}>
+                  <div className={s.GenerateRow}>
+                    <Button
+                      variant="soft"
+                      size="sm"
+                      loading={generating}
+                      disabled={!llmAvailable || !word.trim()}
+                      onClick={() => openGenerate('examples')}
+                    >
+                      <Sparkles />
+                      {generating
+                        ? t('words.generating')
+                        : isEditing
+                          ? t('words.generate')
+                          : t('words.generateNew')}
+                    </Button>
+                    {!llmAvailable && (
+                      <p className={s.Hint}>
+                        {t('words.llmRequired')}{' '}
+                        <button
+                          type="button"
+                          className={s.LinkButton}
+                          onClick={() => openSettings('models')}
+                        >
+                          {t('words.openSettings')}
+                        </button>
+                      </p>
+                    )}
+                  </div>
                   {examples.length === 0 ? (
                     <p className={s.Muted}>{t('words.noExamples')}</p>
                   ) : (
@@ -1580,7 +1772,7 @@ const WordEditorPage: React.FC = () => {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   variant="danger"
-                                  onSelect={() => handleDeleteExample({ type: 'content' }, index)}
+                                  onSelect={() => requestDeleteExample({ type: 'content' }, index)}
                                 >
                                   <Trash2 />
                                   {t('words.remove')}
@@ -1610,10 +1802,11 @@ const WordEditorPage: React.FC = () => {
         open={generateOpen}
         onOpenChange={setGenerateOpen}
         kind={kind}
+        scope={generateScope}
         options={generateOptions}
         onConfirm={(options) => {
           setGenerateOptions(options)
-          generate(options)
+          generate(options, generateScope)
         }}
       />
 
@@ -1627,7 +1820,6 @@ const WordEditorPage: React.FC = () => {
         editing={inflectionDialog !== null && inflectionDialog.index !== null}
         value={inflectionDialog?.value ?? EMPTY_INFLECTION}
         onSave={handleSaveInflection}
-        onDelete={handleDeleteInflection}
       />
 
       <WordSenseDialog
@@ -1640,7 +1832,6 @@ const WordEditorPage: React.FC = () => {
         editing={senseDialog !== null && senseDialog.index !== null}
         value={senseDialog?.value ?? EMPTY_SENSE}
         onSave={handleSaveSense}
-        onDelete={handleDeleteSenseFromDialog}
       />
 
       <WordPhraseDialog
@@ -1653,7 +1844,6 @@ const WordEditorPage: React.FC = () => {
         editing={phraseDialog !== null && phraseDialog.phraseIndex !== null}
         value={phraseDialog?.value ?? EMPTY_PHRASE}
         onSave={handleSavePhrase}
-        onDelete={handleDeletePhraseFromDialog}
       />
 
       <WordCollocationDialog
@@ -1679,7 +1869,6 @@ const WordEditorPage: React.FC = () => {
         editing={exampleDialog !== null && exampleDialog.index !== null}
         value={exampleDialog?.value ?? EMPTY_EXAMPLE}
         onSave={handleSaveExample}
-        onDelete={handleDeleteExampleFromDialog}
       />
 
       <ConfirmDialog

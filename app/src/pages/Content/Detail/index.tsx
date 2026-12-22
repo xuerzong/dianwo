@@ -385,40 +385,61 @@ const ContentDetailPage: React.FC = () => {
     titleLine = (
       <>
         <h1 className={cx(s.Title, isSentence && s.SentenceTitle)}>{content.text}</h1>
-        <PronunciationButton text={content.text} />
-        {isPhrase && <span className={s.Kind}>{t('words.phraseBadge')}</span>}
-        {!isSentence && phonetic && <span className={s.Phonetic}>{phonetic}</span>}
+        <div className={s.TitleTools}>
+          <PronunciationButton text={content.text} />
+          {isPhrase && <span className={s.Kind}>{t('words.phraseBadge')}</span>}
+          {!isSentence && phonetic && <span className={s.Phonetic}>{phonetic}</span>}
+        </div>
         <span className={cx(s.State, s[`State_${card.state}`])}>{stateLabel(card.state, t)}</span>
       </>
     )
     meta = (
       <>
-        <span>
-          {t('words.reps')}：{card.reps}
-        </span>
-        <span>
-          {t('words.lapses')}：{card.lapses}
-        </span>
-        {card.due && <span>{t('words.dueAt', { value: formatDate(card.due) })}</span>}
-        <span>
-          {t('sentences.practiceCount')}：{content.practice_count}
-        </span>
-        {content.best_accuracy !== null && (
-          <span>
-            {t('sentences.bestAccuracy')}：{formatPercent(content.best_accuracy)}
-          </span>
-        )}
-        {content.last_practiced_at && (
-          <span>
-            {t('sentences.lastPracticedAt')}：{formatDate(content.last_practiced_at)}
-          </span>
-        )}
-        {collectionNames.length > 0 && (
-          <span>
-            {t('words.collectionLabel')}：{collectionNames.join('、')}
-          </span>
-        )}
-        {generatedAt && <span>{t('words.generatedAt', { value: formatDate(generatedAt) })}</span>}
+        <div className={s.Stats}>
+          <div className={s.Stat}>
+            <strong className={s.StatValue}>{card.reps}</strong>
+            <span className={s.StatLabel}>{t('words.reps')}</span>
+          </div>
+          <div className={s.Stat}>
+            <strong className={s.StatValue}>{card.lapses}</strong>
+            <span className={s.StatLabel}>{t('words.lapses')}</span>
+          </div>
+          <div className={s.Stat}>
+            <strong className={s.StatValue}>{content.practice_count}</strong>
+            <span className={s.StatLabel}>{t('sentences.practiceCount')}</span>
+          </div>
+          {content.best_accuracy !== null && (
+            <div className={s.Stat}>
+              <strong className={s.StatValue}>{formatPercent(content.best_accuracy)}</strong>
+              <span className={s.StatLabel}>{t('sentences.bestAccuracy')}</span>
+            </div>
+          )}
+        </div>
+        <div className={s.Facts}>
+          {card.due && (
+            <span className={s.FactDue}>{t('words.dueAt', { value: formatDate(card.due) })}</span>
+          )}
+          {content.last_practiced_at && (
+            <span>
+              {t('sentences.lastPracticedAt')} {formatDate(content.last_practiced_at)}
+            </span>
+          )}
+          {headerCollections.map((collection) => (
+            <button
+              key={collection.id}
+              type="button"
+              className={s.FactLink}
+              onClick={() =>
+                navigate(`/collections/${collection.id}`, {
+                  state: { collection } satisfies CollectionDetailState,
+                })
+              }
+            >
+              {collection.name}
+            </button>
+          ))}
+          {generatedAt && <span>{t('words.generatedAt', { value: formatDate(generatedAt) })}</span>}
+        </div>
       </>
     )
     heroActions = isSentence ? (

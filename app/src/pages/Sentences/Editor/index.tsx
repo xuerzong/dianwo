@@ -813,11 +813,20 @@ const SentenceEditorPage: React.FC = () => {
                       {isZhEn ? t('library.previewNeedEnglish') : t('library.previewEmpty')}
                     </p>
                   )}
+                  {text.trim() && !manualMode && !chunkerReady && modelsLoading && (
+                    <p className={s.PreviewLoading}>
+                      <Spinner className={s.PreviewSpin} />
+                      {t('common.loading')}
+                    </p>
+                  )}
                   {text.trim() && !manualMode && !chunkerReady && !modelsLoading && (
                     <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
                   )}
                   {text.trim() && (manualMode || chunkerReady) && previewLoading && !preview && (
-                    <p className={s.PreviewEmpty}>{t('library.previewLoading')}</p>
+                    <p className={s.PreviewLoading}>
+                      <Spinner className={s.PreviewSpin} />
+                      {t('library.previewLoading')}
+                    </p>
                   )}
                   {previewError && <p className={s.PreviewError}>{previewError}</p>}
 

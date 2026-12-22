@@ -18,6 +18,7 @@ import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import { AUDIO_PREFETCH_BATCH_SIZE, usePronunciation } from '@/hooks/usePronunciation'
+import dayjs from '@/lib/dayjs'
 import { getCdnUrl } from '@/lib/cdn'
 import { useTranslate } from '@/services/i18n'
 import { parseContent } from '@/utils/content'
@@ -140,7 +141,7 @@ const PracticePage: React.FC = () => {
     setResultOpen(false)
     setLeaveOpen(false)
     setSessionKey((previous) => previous + 1)
-    startedAtRef.current = Date.now()
+    startedAtRef.current = dayjs().valueOf()
   }, [])
 
   useEffect(() => {
@@ -387,7 +388,7 @@ const PracticePage: React.FC = () => {
 
   const handleSubmit = (finalResults: UnitResult[], finalMaxCombo: number) => {
     setResultOpen(true)
-    const seconds = Math.max(0.1, (Date.now() - startedAtRef.current) / 1000)
+    const seconds = Math.max(0.1, (dayjs().valueOf() - startedAtRef.current) / 1000)
     setMaxCombo(finalMaxCombo)
     playSuccessAudio()
     confetti({

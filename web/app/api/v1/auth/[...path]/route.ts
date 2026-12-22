@@ -17,6 +17,7 @@ import {
   queryUserByIdOrUnionId,
 } from '@/lib/db/queries/user'
 import { displayEmail } from '@/lib/utils/display'
+import { nowDate, toIsoString } from '@/lib/utils/date'
 
 const MAX_USER_ACCESS_TOKENS = 100
 const TOKEN_PREFIX = 'dwa_'
@@ -59,8 +60,8 @@ const serializeToken = (token: typeof dbSchema.userAccessTokens.$inferSelect) =>
     id: token.id,
     name: token.name,
     token: token.token,
-    createdAt: token.createdAt.toISOString(),
-    lastUsedAt: token.lastUsedAt ? token.lastUsedAt.toISOString() : null,
+    createdAt: toIsoString(token.createdAt),
+    lastUsedAt: token.lastUsedAt ? toIsoString(token.lastUsedAt) : null,
   }
 }
 
@@ -164,7 +165,7 @@ const handleAccessToken = async (request: NextRequest) => {
     const accessToken = generateAccessToken()
     await db
       .update(dbSchema.users)
-      .set({ accessToken, updatedAt: new Date() })
+      .set({ accessToken, updatedAt: nowDate() })
       .where(eq(dbSchema.users.id, user.id))
     await db
       .insert(dbSchema.userAccessTokens)
@@ -215,7 +216,7 @@ const handleProfile = async (request: NextRequest) => {
   const name = parsed.data.name
   await db
     .update(dbSchema.users)
-    .set({ name, updatedAt: new Date() })
+    .set({ name, updatedAt: nowDate() })
     .where(eq(dbSchema.users.id, session.user.id))
   const updated = await queryUserById(session.user.id)
   if (!updated) {
@@ -311,7 +312,7 @@ const handleRequest = async (request: NextRequest, props: AuthRouteProps) => {
       if (user?.accessToken === deleted.token) {
         await db
           .update(dbSchema.users)
-          .set({ accessToken: null, updatedAt: new Date() })
+          .set({ accessToken: null, updatedAt: nowDate() })
           .where(eq(dbSchema.users.id, user.id))
       }
       return NextResponse.json({ ok: true })

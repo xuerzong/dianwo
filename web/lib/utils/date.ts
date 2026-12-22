@@ -1,32 +1,30 @@
-const TIME_ZONE = 'Asia/Shanghai'
+import dayjs, { APP_TIME_ZONE } from '@/lib/dayjs'
 
-export const getDayString = (date = new Date()) => {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date)
+export const nowDate = (): Date => dayjs().toDate()
+
+export const toIsoString = (value: dayjs.ConfigType): string => dayjs(value).toISOString()
+
+export const getDayString = (date: dayjs.ConfigType = dayjs()) => {
+  return dayjs(date).tz(APP_TIME_ZONE).format('YYYY-MM-DD')
 }
 
 export const getDayStart = (day = getDayString()) => {
-  return new Date(`${day}T00:00:00+08:00`)
+  return dayjs.tz(`${day} 00:00:00`, 'YYYY-MM-DD HH:mm:ss', APP_TIME_ZONE).toDate()
 }
 
 export const addDays = (day: string, amount: number) => {
-  const date = new Date(`${day}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + amount)
-  return date.toISOString().slice(0, 10)
+  return dayjs.tz(day, 'YYYY-MM-DD', APP_TIME_ZONE).add(amount, 'day').format('YYYY-MM-DD')
 }
 
 export const getWeekStart = (day = getDayString()) => {
-  const date = new Date(`${day}T00:00:00Z`)
-  return addDays(day, -((date.getUTCDay() + 6) % 7))
+  const weekday = dayjs.tz(day, 'YYYY-MM-DD', APP_TIME_ZONE).day()
+  return addDays(day, -((weekday + 6) % 7))
 }
 
 export const getNextMonthStart = (day = getDayString()) => {
-  const [year, month] = day.split('-').map(Number)
-  const nextYear = month === 12 ? year + 1 : year
-  const nextMonth = month === 12 ? 1 : month + 1
-  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`
+  return dayjs
+    .tz(day, 'YYYY-MM-DD', APP_TIME_ZONE)
+    .add(1, 'month')
+    .startOf('month')
+    .format('YYYY-MM-DD')
 }

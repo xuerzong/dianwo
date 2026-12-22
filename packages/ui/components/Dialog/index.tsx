@@ -32,7 +32,7 @@ const useMobileDialog = (): boolean => {
   )
 }
 
-type MobileDialogPresentation = 'sheet' | 'page'
+type MobileDialogPresentation = 'sheet' | 'page' | 'center'
 
 interface DialogOpenContextValue {
   open: boolean
@@ -66,10 +66,7 @@ export const Dialog: React.FC<React.PropsWithChildren<DialogProps>> = ({
   return (
     <DialogOpenContext.Provider value={contextValue}>
       {useSheet ? (
-        <Drawer.Root
-          open={open}
-          {...(props as React.ComponentProps<typeof Drawer.Root>)}
-        >
+        <Drawer.Root open={open} {...(props as React.ComponentProps<typeof Drawer.Root>)}>
           {children}
         </Drawer.Root>
       ) : (
@@ -119,15 +116,11 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     )
   }
 
-  if (mobile) {
+  if (mobile && mobilePresentation === 'sheet') {
     return (
       <Drawer.Portal>
         <Drawer.Overlay className={s.DrawerOverlay} style={{ zIndex }} />
-        <Drawer.Content
-          className={s.DrawerContent}
-          style={{ zIndex: zIndex + 1 }}
-          {...props}
-        >
+        <Drawer.Content className={s.DrawerContent} style={{ zIndex: zIndex + 1 }} {...props}>
           <div className={s.DrawerHandle} aria-hidden="true" />
           <div className={cx(s.DrawerBody, className)} style={style}>
             {children}

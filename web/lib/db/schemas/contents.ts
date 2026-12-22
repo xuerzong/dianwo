@@ -10,6 +10,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { createId } from '@/lib/id'
+import { nowDate } from '@/lib/utils/date'
 import type { AppContentMeta } from '@/lib/schemas/app'
 import { users } from './users'
 import { appCollections, appVisibilityEnum } from './collections'
@@ -43,7 +44,7 @@ export const appContents = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
-      .$onUpdateFn(() => new Date()),
+      .$onUpdateFn(() => nowDate()),
   },
   (t) => [
     index('app_contents_owner_idx').on(t.ownerId),
@@ -70,7 +71,7 @@ export const appUserContents = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
-      .$onUpdateFn(() => new Date()),
+      .$onUpdateFn(() => nowDate()),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.contentId] }),

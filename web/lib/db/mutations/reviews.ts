@@ -10,6 +10,8 @@ import {
 import { notFoundError } from '@/lib/error/response'
 import { queryAppContent } from '../queries/contents'
 import { createEmptyCard, fsrs, State, type Card, type Grade } from 'ts-fsrs'
+import dayjs from '@/lib/dayjs'
+import { nowDate, toIsoString } from '@/lib/utils/date'
 
 const toCardValues = (data: AppCardRequestData, defaultDue: Date) => ({
   cardJson: data.card_json ?? {},
@@ -29,7 +31,7 @@ export const addAppContentCard = async (
     throw notFoundError('内容不存在。')
   }
 
-  const now = new Date()
+  const now = nowDate()
   const [card] = await db
     .select({ contentId: dbSchema.appContentCards.contentId })
     .from(dbSchema.appContentCards)
@@ -45,12 +47,12 @@ export const addAppContentCard = async (
     .values({ userId, contentId, createdAt: now, updatedAt: now })
     .onConflictDoNothing()
   if (!card) {
-    const due = now.toISOString()
+    const due = toIsoString(now)
     await db.insert(dbSchema.appContentCards).values({
       userId,
       contentId,
       cardJson: {
-        card_id: now.getTime(),
+        card_id: dayjs(now).valueOf(),
         state: 1,
         step: 0,
         stability: null,
@@ -85,7 +87,7 @@ export const upsertAppContentCard = async (
     throw notFoundError('内容不存在。')
   }
 
-  const now = new Date()
+  const now = nowDate()
   const cardValues = toCardValues(data, now)
   await db
     .insert(dbSchema.appUserContents)
@@ -155,7 +157,7 @@ const scheduleReviewCard = (
     last_review: lastReview ?? undefined,
   }
   const { card: nextCard } = reviewScheduler.next(card, reviewedAt, rating as Grade)
-  const cardId = cardNumber(cardJson.card_id) ?? reviewedAt.getTime()
+  const cardId = cardNumber(cardJson.card_id) ?? dayjs(reviewedAt).valueOf()
   const lastReviewValue = nextCard.last_review ?? reviewedAt
   return {
     cardJson: {
@@ -164,8 +166,8 @@ const scheduleReviewCard = (
       step: nextCard.learning_steps,
       stability: nextCard.stability,
       difficulty: nextCard.difficulty,
-      due: nextCard.due.toISOString(),
-      last_review: lastReviewValue.toISOString(),
+      due: toIsoString(nextCard.due),
+      last_review: toIsoString(lastReviewValue),
     },
     due: nextCard.due,
     state: nextCard.state,
@@ -184,7 +186,7 @@ export const createAppContentReview = async (
   if (!accessible) {
     throw notFoundError('内容不存在。')
   }
-  const reviewedAt = data.reviewed_at ?? new Date()
+  const reviewedAt = data.reviewed_at ?? nowDate()
 
   await db.transaction(async (tx) => {
     const [existingCard] = await tx
@@ -208,13 +210,13 @@ export const createAppContentReview = async (
 
     const existingCardJson = existingCard?.cardJson ?? {}
     const reviewJson = data.review_json ?? {
-      card_id: cardNumber(existingCardJson.card_id) ?? reviewedAt.getTime(),
+      card_id: cardNumber(existingCardJson.card_id) ?? dayjs(reviewedAt).valueOf(),
       rating: data.rating,
-      review_datetime: reviewedAt.toISOString(),
+      review_datetime: toIsoString(reviewedAt),
       review_duration: null,
     }
 
-    const now = new Date()
+    const now = nowDate()
     await tx
       .insert(dbSchema.appUserContents)
       .values({ userId, contentId, createdAt: now, updatedAt: now })

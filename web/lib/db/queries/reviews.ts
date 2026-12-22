@@ -7,6 +7,8 @@ import type {
   AppReviewQueueRequestData,
 } from '@/lib/schemas/app'
 import { notFoundError } from '@/lib/error/response'
+import { toIso } from '@/lib/utils/app'
+import { nowDate } from '@/lib/utils/date'
 import { queryAppCollection } from './collections'
 import {
   accessibleContentCondition,
@@ -22,7 +24,7 @@ const reviewSelect = {
 
 const mapReview = (row: { rating: number; reviewedAt: Date }): AppContentReviewResponseData => ({
   rating: row.rating,
-  reviewed_at: row.reviewedAt.toISOString(),
+  reviewed_at: toIso(row.reviewedAt) ?? '',
 })
 
 export const queryAppContentReviews = async (
@@ -56,7 +58,7 @@ export const queryAppReviewQueue = async (
     }
   }
 
-  const now = new Date()
+  const now = nowDate()
   const limit = opts.limit
   const collectionId = opts.collection_id
 

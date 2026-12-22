@@ -8,6 +8,7 @@ import {
   Languages,
   Pencil,
   Play,
+  Plus,
   Quote,
   Trash2,
 } from 'lucide-react'
@@ -244,6 +245,31 @@ const CollectionDetailPage: React.FC = () => {
             <Languages />
             <h2>{t('collections.noCards')}</h2>
             <p>{t('collections.noCardsDesc')}</p>
+            <div className={s.EmptyActions}>
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/sentences/new?collection=${headerCollection.id}`)}
+              >
+                <FileText />
+                {t('collections.newSentence')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/words/new?collection=${headerCollection.id}&kind=word`)}
+              >
+                <BookOpen />
+                {t('collections.newWord')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  navigate(`/words/new?collection=${headerCollection.id}&kind=phrase`)
+                }
+              >
+                <Quote />
+                {t('collections.newPhrase')}
+              </Button>
+            </div>
           </div>
         ) : (
           <div className={s.List}>
@@ -353,23 +379,12 @@ const CollectionDetailPage: React.FC = () => {
         <div className={s.HeaderActions}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon
-                disabled={loading}
-                aria-label={t('common.more')}
-                title={t('common.more')}
-              >
-                <Ellipsis />
+              <Button variant="primary" size="sm" disabled={loading}>
+                <Plus />
+                {t('collections.add')}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
-                <Play />
-                {t('collections.review')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => navigate(`/sentences/new?collection=${headerCollection.id}`)}
               >
@@ -389,6 +404,26 @@ const CollectionDetailPage: React.FC = () => {
               >
                 <Quote />
                 {t('collections.newPhrase')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon
+                disabled={loading}
+                aria-label={t('common.more')}
+                title={t('common.more')}
+              >
+                <Ellipsis />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
+                <Play />
+                {t('collections.review')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setEditOpen(true)}>

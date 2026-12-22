@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useState } from 'react'
+import { Children, isValidElement, useState } from 'react'
 import { Command } from 'cmdk'
 import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
 import { Dialog as RadixDialog } from 'radix-ui'
@@ -13,6 +13,29 @@ import s from './index.module.less'
 export interface CommandSelectOption {
   value: string
   label: React.ReactNode
+  keywords?: string[]
+}
+
+const nodeText = (node: React.ReactNode): string => {
+  return Children.toArray(node)
+    .map((child) => {
+      if (typeof child === 'string' || typeof child === 'number') {
+        return String(child)
+      }
+      if (isValidElement(child)) {
+        return nodeText((child.props as { children?: React.ReactNode }).children)
+      }
+      return ''
+    })
+    .join('')
+}
+
+const optionKeywords = (option: CommandSelectOption): string[] => {
+  if (option.keywords && option.keywords.length > 0) {
+    return option.keywords
+  }
+  const text = nodeText(option.label).trim()
+  return text ? [text] : []
 }
 
 interface CommandSelectBaseProps {
@@ -187,6 +210,8 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
         {options.map((option) => (
           <Command.Item
             key={option.value}
+            value={option.value}
+            keywords={optionKeywords(option)}
             className={s.Item}
             onSelect={() => handleSelect(option.value)}
           >

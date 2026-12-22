@@ -1,3 +1,4 @@
+import dayjs from '@/lib/dayjs'
 import { hasMessage, translate, type MessageKey } from '@/services/i18n'
 
 export const cx = (...values: Array<string | false | null | undefined>): string =>
@@ -131,16 +132,11 @@ export const formatDate = (value: string | null | undefined): string => {
   if (!value) {
     return translate('library.neverPracticed')
   }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
+  const date = dayjs(value)
+  if (!date.isValid()) {
     return value
   }
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
+  return date.format('M/D HH:mm')
 }
 
 export const unitKindLabel = (kind: string): string => {

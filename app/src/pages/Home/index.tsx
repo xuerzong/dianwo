@@ -5,8 +5,9 @@ import NumberFlow from '@number-flow/react'
 import { FaBook, FaFire, FaFolder } from 'react-icons/fa6'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
+import dayjs from '@/lib/dayjs'
 import { WEEKDAY_LABELS, dateKey } from '@/lib/date'
-import { Button } from '@dianwo.co/ui'
+import { Button, Spinner } from '@dianwo.co/ui'
 import { ActivityCalendarDialog } from '@/components/ActivityCalendarDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { useTranslate } from '@/services/i18n'
@@ -21,32 +22,28 @@ const buildWeekActivity = (
   streak: number
 } => {
   const counts = new Map(activity.map((day) => [day.date, day.count]))
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const monday = new Date(today)
-  const weekday = today.getDay()
-  monday.setDate(today.getDate() + (weekday === 0 ? -6 : 1 - weekday))
+  const today = dayjs().startOf('day')
+  const monday = today.startOf('isoWeek')
 
   const days = WEEKDAY_LABELS.map((label, index) => {
-    const date = new Date(monday)
-    date.setDate(monday.getDate() + index)
+    const date = monday.add(index, 'day')
     const key = dateKey(date)
     return {
       key,
       label,
       count: counts.get(key) ?? 0,
-      future: date > today,
+      future: date.isAfter(today),
     }
   })
 
   let streak = 0
-  const cursor = new Date(today)
+  let cursor = today
   if ((counts.get(dateKey(cursor)) ?? 0) === 0) {
-    cursor.setDate(cursor.getDate() - 1)
+    cursor = cursor.subtract(1, 'day')
   }
   while ((counts.get(dateKey(cursor)) ?? 0) > 0) {
     streak += 1
-    cursor.setDate(cursor.getDate() - 1)
+    cursor = cursor.subtract(1, 'day')
   }
 
   return { days, streak }
@@ -77,6 +74,7 @@ const HomePage: React.FC = () => {
     load()
   }, [load])
 
+  const loading = stats === null && error === null
   const week = useMemo(() => buildWeekActivity(stats?.activity ?? []), [stats?.activity])
   const dueTotal = (stats?.due_words ?? 0) + (stats?.due_sentences ?? 0)
   const newTotal = (stats?.new_words ?? 0) + (stats?.new_sentences ?? 0)
@@ -100,6 +98,16 @@ const HomePage: React.FC = () => {
       color: 'orange',
     },
   ]
+
+  if (loading) {
+    return (
+      <div className={s.Page}>
+        <div className={s.Loading}>
+          <Spinner className={s.Spin} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={s.Page}>

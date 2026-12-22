@@ -8,6 +8,7 @@ import type {
   AppVisibility,
 } from '@/lib/schemas/app'
 import { isShareId } from '@/lib/id'
+import { toIso } from '@/lib/utils/app'
 
 export const collectionSelect = {
   id: dbSchema.appCollections.id,
@@ -99,8 +100,8 @@ export const mapCollection = (
     forked_from_owner_id: row.forkedFromOwnerId || null,
     forked_from_owner_name: row.forkedFromOwnerName || null,
     share_id: row.shareId,
-    created_at: row.createdAt.toISOString(),
-    updated_at: row.updatedAt.toISOString(),
+    created_at: toIso(row.createdAt) ?? '',
+    updated_at: toIso(row.updatedAt) ?? '',
   }
 }
 
@@ -219,7 +220,7 @@ export const queryAppCollectionMembers = async (
     user_id: row.userId,
     name: row.name ?? null,
     role: row.userId === collection.owner_id ? 'owner' : 'member',
-    created_at: row.createdAt.toISOString(),
+    created_at: toIso(row.createdAt) ?? '',
   }))
 }
 

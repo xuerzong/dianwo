@@ -1,36 +1,28 @@
+import dayjs from '@/lib/dayjs'
+
 export const CONTENT_KIND_LABELS = {
   word: '单词',
   phrase: '短语',
   sentence: '句子',
 } as const
 
-export const formatDisplayDate = (value: string, fallback = ''): string => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
+export const formatDisplayDate = (value: string | Date, fallback = ''): string => {
+  const date = dayjs(value)
+  if (!date.isValid()) {
     return fallback
   }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date)
+  return date.format('YYYY年M月D日')
 }
 
-export const formatDisplayDateTime = (value: string | null, fallback = '-'): string => {
+export const formatDisplayDateTime = (value: string | Date | null, fallback = '-'): string => {
   if (!value) {
     return fallback
   }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
+  const date = dayjs(value)
+  if (!date.isValid()) {
     return fallback
   }
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
+  return date.format('YYYY年M月D日 HH:mm')
 }
 
 export const formatCount = (value: number): string => {

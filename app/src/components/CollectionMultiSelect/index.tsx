@@ -31,6 +31,7 @@ export const CollectionMultiSelect: React.FC<CollectionMultiSelectProps> = ({
       ariaLabel={ariaLabel}
       options={collections.map((collection) => ({
         value: collection.id,
+        keywords: [collection.name],
         label: (
           <span className={s.Option}>
             <span className={s.Dot} style={{ backgroundColor: collection.color }} />

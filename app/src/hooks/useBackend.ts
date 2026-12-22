@@ -6,6 +6,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { ApiError, getBackendInfo, setBackendUnreachableHandler } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
+import dayjs from '@/lib/dayjs'
 import { isMobile, isTauri, sleep } from '@/utils'
 
 export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
@@ -114,7 +115,7 @@ export const useBackend = () => {
       if (!usesNativeBackend() || restarting.current) {
         return
       }
-      if (Date.now() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) {
+      if (dayjs().valueOf() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) {
         return
       }
       if (!force && (await probeHealth())) {
@@ -122,7 +123,7 @@ export const useBackend = () => {
       }
 
       restarting.current = true
-      lastRestartAt.current = Date.now()
+      lastRestartAt.current = dayjs().valueOf()
       try {
         await invoke('restart_backend')
       } catch {

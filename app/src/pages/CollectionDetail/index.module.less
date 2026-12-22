@@ -114,6 +114,20 @@
   .MobileTitle {
     display: block;
   }
+
+  .Empty {
+    padding: 3rem 0;
+  }
+
+  .EmptyActions {
+    flex-direction: column;
+    width: 100%;
+    max-width: 20rem;
+
+    > button {
+      width: 100%;
+    }
+  }
 }
 
 .Filters {
@@ -243,7 +257,7 @@
   color: rgb(var(--color-neutral-500));
   text-align: center;
 
-  svg {
+  > svg {
     width: 1.75rem;
     height: 1.75rem;
   }
@@ -258,6 +272,14 @@
     font-size: 0.875rem;
     line-height: 1.6;
   }
+}
+
+.EmptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .Loading {

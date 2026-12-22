@@ -1,3 +1,4 @@
+import dayjs from '@/lib/dayjs'
 import type {
   AppChunk,
   AppContentMeta,
@@ -50,7 +51,7 @@ export const normalizeOptionalText = (value: string | null | undefined): string 
 }
 
 export const toIso = (value: Date | null | undefined): string | null => {
-  return value ? value.toISOString() : null
+  return value ? dayjs(value).toISOString() : null
 }
 
 export const normalizeAppWhitespace = (text: string) => {

@@ -9,6 +9,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { createId } from '@/lib/id'
+import { nowDate } from '@/lib/utils/date'
 import { users } from './users'
 import { appContents } from './contents'
 
@@ -31,7 +32,7 @@ export const appContentCards = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
-      .$onUpdateFn(() => new Date()),
+      .$onUpdateFn(() => nowDate()),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.contentId] }),
