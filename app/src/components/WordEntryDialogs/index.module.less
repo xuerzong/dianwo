@@ -1,0 +1,29 @@
+@import '../../styles/variables.less';
+
+.Form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.DeleteButton {
+  margin-right: auto;
+}
+
+.Header {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.Title {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .Dialog {
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
+      calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+  }
+}

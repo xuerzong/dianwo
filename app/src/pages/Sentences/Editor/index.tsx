@@ -2,7 +2,7 @@ import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounce } from 'ahooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Scissors, Sparkles, Waypoints } from 'lucide-react'
+import { AlertCircle, Scissors, Sparkles } from 'lucide-react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
@@ -14,7 +14,6 @@ import { EditorSectionTabs } from '@/components/EditorSectionTabs'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { useGoBack } from '@/hooks/useGoBack'
-import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
@@ -84,8 +83,7 @@ const SentenceEditorPage: React.FC = () => {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [translateError, setTranslateError] = useState<string | null>(null)
   const [translatedChunks, setTranslatedChunks] = useState<Array<string | null> | null>(null)
-  const mobile = useIsMobileViewport()
-  const [mobileSection, setMobileSection] = useState<'content' | 'preview'>('content')
+  const [activeSection, setActiveSection] = useState<'content' | 'preview'>('content')
   const isZhEn = !isEditing && direction === 'zh_en'
 
   const sentenceQuery = useQuery({
@@ -571,18 +569,16 @@ const SentenceEditorPage: React.FC = () => {
 
         {!loading && !loadError && (
           <>
-            {mobile && (
-              <EditorSectionTabs
-                items={[
-                  { key: 'content', label: t('library.sectionContent') },
-                  { key: 'preview', label: t('library.previewTitle') },
-                ]}
-                active={mobileSection}
-                onChange={(key) => setMobileSection(key === 'preview' ? 'preview' : 'content')}
-              />
-            )}
+            <EditorSectionTabs
+              items={[
+                { key: 'content', label: t('library.sectionContent') },
+                { key: 'preview', label: t('library.previewTitle') },
+              ]}
+              active={activeSection}
+              onChange={(key) => setActiveSection(key === 'preview' ? 'preview' : 'content')}
+            />
             <div className={s.Body}>
-              {(!mobile || mobileSection === 'content') && !isEditing && (
+              {activeSection === 'content' && !isEditing && (
                 <Field
                   label={t('library.directionLabel')}
                   hint={isZhEn ? t('library.directionZhEnHint') : t('library.directionEnZhHint')}
@@ -612,7 +608,7 @@ const SentenceEditorPage: React.FC = () => {
                 </Field>
               )}
 
-              {(!mobile || mobileSection === 'content') && (
+              {activeSection === 'content' && (
                 <>
                   {isZhEn ? (
                     <>
@@ -793,13 +789,9 @@ const SentenceEditorPage: React.FC = () => {
                 </>
               )}
 
-              {(!mobile || mobileSection === 'preview') && (
+              {activeSection === 'preview' && (
                 <div className={s.Preview}>
                   <div className={s.PreviewHead}>
-                    <span>
-                      <Waypoints />
-                      {t('library.previewTitle')}
-                    </span>
                     <div className={s.PreviewActions}>
                       {previewLoading && <Spinner className={s.PreviewSpin} />}
                       <button

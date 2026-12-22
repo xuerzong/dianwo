@@ -136,21 +136,10 @@
 .PreviewHead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   color: rgb(var(--color-neutral-700));
   font-size: 0.75rem;
   font-weight: bold;
-
-  span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-  }
-
-  > span svg {
-    width: 0.875rem;
-    height: 0.875rem;
-  }
 
   svg {
     color: rgb(var(--color-primary-600));
@@ -397,8 +386,14 @@
 }
 
 @media (max-width: 640px) {
+  .Page {
+    gap: 0;
+    padding-top: 0;
+  }
+
   .Header {
     min-height: 4rem;
+    margin: 0 -1rem;
     padding-top: 0;
     padding-bottom: 0;
     background-color: var(--background-color);
