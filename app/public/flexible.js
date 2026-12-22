@@ -14,8 +14,17 @@
   }
   setBodyFontSize()
 
+  function isPhone() {
+    return window.matchMedia('(max-width: 640px)').matches
+  }
+
   // set 1rem = viewWidth / 10
   function setRemUnit() {
+    if (isPhone()) {
+      // 手机端按 375px 基准缩放：1rem = 视口宽度 / 375 * 16
+      docEl.style.fontSize = (docEl.clientWidth / 375) * 16 + 'px'
+      return
+    }
     var hRem = (docEl.clientHeight / originHeight) * 16
     var wRem = (docEl.clientWidth / originWidth) * 16
     var maxFontSize = 24

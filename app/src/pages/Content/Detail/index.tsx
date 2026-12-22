@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
+import { BookOpen, Pencil, Play, Trash2 } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
 import { Button } from '@dianwo.co/ui'
@@ -163,44 +163,6 @@ const ContentDetailPage: React.FC = () => {
   const collectionId = primaryCollection?.id ?? null
   const collectionPath = collectionId ? `/collections/${collectionId}` : '/collections'
 
-  const toggleMutation = useMutation({
-    mutationFn: async () => {
-      if (!content) {
-        return
-      }
-      if (card.state === 'unadded') {
-        await contentsApi.putCard(content.id)
-      } else {
-        await contentsApi.deleteCard(content.id)
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['content', itemId] })
-      queryClient.invalidateQueries({ queryKey: ['contents'] })
-      queryClient.invalidateQueries({ queryKey: ['collections'] })
-      setActionError(null)
-    },
-    onError: (nextError) => {
-      if (!content) {
-        return
-      }
-      const message = nextError instanceof Error ? nextError.message : t('common.unknown')
-      if (content.kind === 'sentence') {
-        setActionError(
-          t(card.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed', {
-            message,
-          })
-        )
-      } else {
-        setActionError(
-          t(card.state === 'unadded' ? 'words.addCardFailed' : 'words.removeCardFailed', {
-            message,
-          })
-        )
-      }
-    },
-  })
-
   const deleteMutation = useMutation({
     mutationFn: () => contentsApi.remove(itemId),
     onSuccess: () => {
@@ -228,11 +190,7 @@ const ContentDetailPage: React.FC = () => {
       return
     }
     const chunkText = chunk.text.trim()
-    const existing = contentIndex.get(textHash(chunkText))
-    if (existing) {
-      if (!existing.card) {
-        navigate(editPathFor(existing), { state: { addToCard: true } })
-      }
+    if (contentIndex.has(textHash(chunkText))) {
       return
     }
     navigate('/words/new', {
@@ -241,7 +199,6 @@ const ContentDetailPage: React.FC = () => {
         kind: 'phrase',
         meaning: chunk.translation ?? '',
         collectionIds: content.collections.map((collection) => collection.id),
-        addToCard: true,
       },
     })
   }
@@ -250,11 +207,7 @@ const ContentDetailPage: React.FC = () => {
     if (!content) {
       return
     }
-    const existing = contentIndex.get(textHash(inflection.form))
-    if (existing) {
-      if (!existing.card) {
-        navigate(editPathFor(existing), { state: { addToCard: true } })
-      }
+    if (contentIndex.has(textHash(inflection.form))) {
       return
     }
     navigate('/words/new', {
@@ -265,7 +218,6 @@ const ContentDetailPage: React.FC = () => {
           ? `${content.translation}（${inflection.label}）`
           : inflection.label,
         collectionIds: content.collections.map((collection) => collection.id),
-        addToCard: true,
       },
     })
   }
@@ -274,11 +226,7 @@ const ContentDetailPage: React.FC = () => {
     if (!content) {
       return
     }
-    const existing = contentIndex.get(textHash(collocation.phrase))
-    if (existing) {
-      if (!existing.card) {
-        navigate(editPathFor(existing), { state: { addToCard: true } })
-      }
+    if (contentIndex.has(textHash(collocation.phrase))) {
       return
     }
     navigate('/words/new', {
@@ -287,7 +235,6 @@ const ContentDetailPage: React.FC = () => {
         kind: 'phrase',
         meaning: collocation.meaning ?? '',
         collectionIds: content.collections.map((collection) => collection.id),
-        addToCard: true,
       },
     })
   }
@@ -296,11 +243,7 @@ const ContentDetailPage: React.FC = () => {
     if (!content) {
       return
     }
-    const existing = contentIndex.get(textHash(example.sentence))
-    if (existing) {
-      if (!existing.card) {
-        navigate(editPathFor(existing), { state: { addToCard: true } })
-      }
+    if (contentIndex.has(textHash(example.sentence))) {
       return
     }
     navigate('/sentences/new', {
@@ -309,7 +252,6 @@ const ContentDetailPage: React.FC = () => {
         translation: example.translation ?? '',
         collectionIds: content.collections.map((collection) => collection.id),
         manual: true,
-        addToCard: true,
         skipLlm: true,
       },
     })
@@ -420,7 +362,6 @@ const ContentDetailPage: React.FC = () => {
   let deleteDescription = ''
 
   if (content) {
-    const unadded = card.state === 'unadded'
     deleteTitle = t(isSentence ? 'sentences.deleteTitle' : 'words.deleteTitle')
     deleteDescription = t(isSentence ? 'sentences.deleteConfirm' : 'words.deleteConfirm', {
       [isSentence ? 'text' : 'word']: content.text,
@@ -431,14 +372,6 @@ const ContentDetailPage: React.FC = () => {
         label: t(isSentence ? 'common.edit' : 'words.edit'),
         icon: <Pencil />,
         onSelect: () => navigate(editPathFor(content)),
-      },
-      {
-        key: 'toggle',
-        label: unadded
-          ? t(isSentence ? 'sentences.addToReview' : 'words.addToReview')
-          : t(isSentence ? 'sentences.removeFromReview' : 'words.removeFromReview'),
-        icon: unadded ? <Plus /> : <X />,
-        onSelect: () => toggleMutation.mutate(),
       },
       {
         key: 'delete',
@@ -504,10 +437,11 @@ const ContentDetailPage: React.FC = () => {
   return (
     <DetailPage
       breadcrumbs={breadcrumbs}
+      mobileTitle={content.text}
       backFallback={collectionPath}
       contentLoading={loading}
       error={error}
-      actionsDisabled={loading || toggleMutation.isPending || deleteMutation.isPending}
+      actionsDisabled={loading || deleteMutation.isPending}
       actions={actions}
       titleLine={titleLine}
       meta={meta}

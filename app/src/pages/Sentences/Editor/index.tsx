@@ -51,7 +51,6 @@ const SentenceEditorPage: React.FC = () => {
       translation?: string
       collectionIds?: string[]
       manual?: boolean
-      addToCard?: boolean
       skipLlm?: boolean
       direction?: TranslationDirection
     } | null
@@ -220,15 +219,7 @@ const SentenceEditorPage: React.FC = () => {
     if (!sentence) {
       return
     }
-    const existing = contentIndex.get(textHash(chunk.text))
-    if (existing) {
-      if (!existing.card) {
-        const target =
-          existing.kind === 'sentence'
-            ? `/sentences/${existing.id}/edit`
-            : `/words/${existing.id}/edit`
-        navigate(target, { state: { addToCard: true } })
-      }
+    if (contentIndex.has(textHash(chunk.text))) {
       return
     }
     navigate('/words/new', {
@@ -237,8 +228,7 @@ const SentenceEditorPage: React.FC = () => {
         kind: 'phrase',
         meaning: chunk.translation ?? '',
         collectionIds:
-          sentence?.collections.map((collection) => collection.id) ?? defaultCollectionIds,
-        addToCard: true,
+          sentence.collections.map((collection) => collection.id) ?? defaultCollectionIds,
       },
     })
   }
@@ -355,9 +345,6 @@ const SentenceEditorPage: React.FC = () => {
 
       if (isEditing && sentence) {
         await contentsApi.update(sentence.id, nextPayload)
-        if (draft?.addToCard) {
-          await contentsApi.putCard(sentence.id)
-        }
         return sentence.id
       }
 
@@ -365,9 +352,6 @@ const SentenceEditorPage: React.FC = () => {
         kind: 'sentence',
         ...nextPayload,
       })
-      if (draft?.addToCard) {
-        await contentsApi.putCard(created.id)
-      }
       return created.id
     },
     onSuccess: (id) => {
@@ -522,7 +506,7 @@ const SentenceEditorPage: React.FC = () => {
         ? ({ collection: primaryCollection } satisfies CollectionDetailState)
         : undefined,
     })
-  } else {
+  } else if (!collectionsQuery.isLoading) {
     breadcrumbs.push({ label: t('collections.uncategorized') })
   }
   breadcrumbs.push({ label: editorTitle })
@@ -532,7 +516,10 @@ const SentenceEditorPage: React.FC = () => {
       <header className={s.Header}>
         <BackButton className={s.Back} onClick={goBack} />
         <div className={s.HeaderMain}>
-          <Breadcrumbs items={breadcrumbs} />
+          <div className={s.DesktopBreadcrumbs}>
+            <Breadcrumbs items={breadcrumbs} />
+          </div>
+          <h1 className={s.MobileTitle}>{editorTitle}</h1>
         </div>
         {!loading && !loadError && (
           <div className={s.HeaderActions}>

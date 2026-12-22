@@ -36,11 +36,38 @@
   min-width: 0;
 }
 
+.DesktopBreadcrumbs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.MobileTitle {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: bold;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .HeaderActions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
+}
+
+.Unsaved {
+  color: var(--warning);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .Card {
@@ -115,29 +142,18 @@
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.875rem 1rem;
-  border: none;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
   border-bottom: var(--border-width) solid var(--border-color);
-  background-color: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.15s;
 
   &:last-child {
     border-bottom: 0;
   }
-
-  &:hover {
-    background-color: rgb(var(--color-neutral-100));
-  }
 }
 
-.InflectionChevron {
+.InflectionActions {
+  display: flex;
   flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--muted);
+  align-items: center;
 }
 
 .InflectionText {
@@ -166,10 +182,10 @@
 
 .EntryItem {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.5rem 0.625rem;
+  padding: 0.5rem;
   border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius-sm);
   background-color: var(--surface-2);
@@ -177,6 +193,19 @@
 
 .Collocation .EntryItem {
   background-color: var(--background-color);
+}
+
+.EntryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.EntryActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
 }
 
 .EntryMain {
@@ -207,20 +236,6 @@
   font-size: 0.875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
-}
-
-.EntryActions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.EntryRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
 }
 
 .SubHead {
@@ -398,10 +413,6 @@
     color: rgb(var(--color-neutral-400));
   }
 
-  .InflectionItem:hover {
-    background-color: rgb(var(--color-neutral-800));
-  }
-
   .ErrorBanner {
     border-color: rgb(var(--color-red-800));
     background-color: rgb(var(--color-red-950));
@@ -437,6 +448,14 @@
 
   .Header .Back {
     display: grid;
+  }
+
+  .DesktopBreadcrumbs {
+    display: none;
+  }
+
+  .MobileTitle {
+    display: block;
   }
 
   :global(html.dark) .Header {

@@ -1,14 +1,26 @@
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ChevronRight, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { AlertCircle, Ellipsis, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
-import { Button, CommandSelect, Field, Input, Spinner, Textarea } from '@dianwo.co/ui'
+import {
+  Button,
+  CommandSelect,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Field,
+  Input,
+  Spinner,
+  Textarea,
+} from '@dianwo.co/ui'
 import { BackButton } from '@/components/BackButton'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EditorSectionTabs } from '@/components/EditorSectionTabs'
 import {
   WordCollocationDialog,
@@ -107,6 +119,11 @@ interface ExampleDialogState {
   value: WordExample
 }
 
+type DeleteConfirmState =
+  | { type: 'sense'; index: number; upos: string; phrases: number; examples: number }
+  | { type: 'phrase'; senseIndex: number; phraseIndex: number; phrase: string; examples: number }
+  | { type: 'collocation'; index: number; phrase: string; examples: number }
+
 const EMPTY_INFLECTION: WordInflection = { label: '', form: '' }
 const EMPTY_SENSE: WordSenseDialogValue = { upos: '', translation: '' }
 const EMPTY_PHRASE: WordPhraseDialogValue = { phrase: '', translation: '' }
@@ -140,7 +157,6 @@ const WordEditorPage: React.FC = () => {
       meaning?: string
       kind?: WordKind
       collectionIds?: string[]
-      addToCard?: boolean
     } | null
   ).current
   const createDraft = !isEditing ? draft : null
@@ -172,7 +188,24 @@ const WordEditorPage: React.FC = () => {
   const [phraseDialog, setPhraseDialog] = useState<PhraseDialogState | null>(null)
   const [collocationDialog, setCollocationDialog] = useState<CollocationDialogState | null>(null)
   const [exampleDialog, setExampleDialog] = useState<ExampleDialogState | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<EditorSectionKey>('basic')
+  const [baseline, setBaseline] = useState<string | null>(() =>
+    isEditing
+      ? null
+      : JSON.stringify({
+          kind: kindParam,
+          word: createDraft?.word ?? '',
+          phonetic: '',
+          meaning: createDraft?.meaning ?? '',
+          collectionIds: defaultCollectionIds,
+          inflections: [],
+          senses: [],
+          collocations: [],
+          examples: [],
+        })
+  )
   const queryClient = useQueryClient()
 
   const wordQuery = useQuery({
@@ -212,6 +245,7 @@ const WordEditorPage: React.FC = () => {
       return
     }
     const parsed = parseContent(next)
+    const nextCollocations = parsed.meta.collocations.map(normalizeCollocation)
     setWord(parsed.text)
     setPhonetic(parsed.meta.phonetic ?? '')
     setMeaning(parsed.translation ?? '')
@@ -219,9 +253,22 @@ const WordEditorPage: React.FC = () => {
     setSenses(parsed.meta.senses)
     setActiveSenseIndex(0)
     setInflections(parsed.meta.inflections)
-    setCollocations(parsed.meta.collocations.map(normalizeCollocation))
+    setCollocations(nextCollocations)
     setExamples(parsed.meta.examples)
     setCollectionIds(parsed.collections.map((collection) => collection.id))
+    setBaseline(
+      JSON.stringify({
+        kind: parsed.kind === 'phrase' ? 'phrase' : 'word',
+        word: parsed.text,
+        phonetic: parsed.meta.phonetic ?? '',
+        meaning: parsed.translation ?? '',
+        collectionIds: parsed.collections.map((collection) => collection.id),
+        inflections: parsed.meta.inflections,
+        senses: parsed.meta.senses,
+        collocations: nextCollocations,
+        examples: parsed.meta.examples,
+      })
+    )
   }, [wordQuery.data])
 
   const backPath =
@@ -341,9 +388,6 @@ const WordEditorPage: React.FC = () => {
           examples: payload.examples,
           collection_ids: payload.collection_ids,
         })
-        if (draft?.addToCard) {
-          await contentsApi.putCard(wordId)
-        }
         return wordId
       }
       const created = await contentsApi.create({
@@ -357,9 +401,6 @@ const WordEditorPage: React.FC = () => {
         examples: payload.examples,
         collection_ids: payload.collection_ids,
       })
-      if (draft?.addToCard) {
-        await contentsApi.putCard(created.id)
-      }
       return created.id
     },
     onSuccess: (id) => {
@@ -630,6 +671,134 @@ const WordEditorPage: React.FC = () => {
     setExamples((items) => items.filter((_, index) => index !== exampleIndex))
   }
 
+  const performDeleteSense = (targetIndex: number) => {
+    const next = senses.filter((_, index) => index !== targetIndex)
+    setSenses(next)
+    setActiveSenseIndex(Math.max(0, Math.min(targetIndex, next.length - 1)))
+  }
+
+  const requestDeleteSense = (targetIndex: number) => {
+    const sense = senses[targetIndex]
+    if (!sense) {
+      return
+    }
+    const examples = sense.phrases.reduce((total, phrase) => total + phrase.examples.length, 0)
+    if (sense.phrases.length > 0 || examples > 0) {
+      setDeleteConfirm({
+        type: 'sense',
+        index: targetIndex,
+        upos: sense.upos,
+        phrases: sense.phrases.length,
+        examples,
+      })
+      return
+    }
+    performDeleteSense(targetIndex)
+  }
+
+  const performDeletePhrase = (senseIndex: number, phraseIndex: number) => {
+    setSenses((items) =>
+      items.map((sense, itemIndex) => {
+        if (itemIndex !== senseIndex) {
+          return sense
+        }
+        return {
+          ...sense,
+          phrases: sense.phrases.filter((_, index) => index !== phraseIndex),
+        }
+      })
+    )
+  }
+
+  const requestDeletePhrase = (senseIndex: number, phraseIndex: number) => {
+    const phrase = senses[senseIndex]?.phrases[phraseIndex]
+    if (!phrase) {
+      return
+    }
+    if (phrase.examples.length > 0) {
+      setDeleteConfirm({
+        type: 'phrase',
+        senseIndex,
+        phraseIndex,
+        phrase: phrase.phrase,
+        examples: phrase.examples.length,
+      })
+      return
+    }
+    performDeletePhrase(senseIndex, phraseIndex)
+  }
+
+  const performDeleteCollocation = (targetIndex: number) => {
+    setCollocations((items) => items.filter((_, index) => index !== targetIndex))
+  }
+
+  const requestDeleteCollocation = (targetIndex: number) => {
+    const collocation = collocations[targetIndex]
+    if (!collocation) {
+      return
+    }
+    if (collocation.examples.length > 0) {
+      setDeleteConfirm({
+        type: 'collocation',
+        index: targetIndex,
+        phrase: collocation.phrase,
+        examples: collocation.examples.length,
+      })
+      return
+    }
+    performDeleteCollocation(targetIndex)
+  }
+
+  const handleConfirmDelete = () => {
+    const target = deleteConfirm
+    if (!target) {
+      return
+    }
+    if (target.type === 'sense') {
+      performDeleteSense(target.index)
+    } else if (target.type === 'phrase') {
+      performDeletePhrase(target.senseIndex, target.phraseIndex)
+    } else {
+      performDeleteCollocation(target.index)
+    }
+    setDeleteConfirm(null)
+  }
+
+  const handleDeleteSenseFromDialog = () => {
+    if (!senseDialog || senseDialog.index === null) {
+      return
+    }
+    const targetIndex = senseDialog.index
+    setSenseDialog(null)
+    requestDeleteSense(targetIndex)
+  }
+
+  const handleDeletePhraseFromDialog = () => {
+    if (!phraseDialog || phraseDialog.phraseIndex === null) {
+      return
+    }
+    const { senseIndex, phraseIndex } = phraseDialog
+    setPhraseDialog(null)
+    requestDeletePhrase(senseIndex, phraseIndex)
+  }
+
+  const handleDeleteCollocationFromDialog = () => {
+    if (!collocationDialog || collocationDialog.index === null) {
+      return
+    }
+    const targetIndex = collocationDialog.index
+    setCollocationDialog(null)
+    requestDeleteCollocation(targetIndex)
+  }
+
+  const handleDeleteExampleFromDialog = () => {
+    if (!exampleDialog || exampleDialog.index === null) {
+      return
+    }
+    handleDeleteExample(exampleDialog.target, exampleDialog.index)
+    setExampleDialog(null)
+  }
+
   const currentSenseIndex = Math.min(activeSenseIndex, Math.max(senses.length - 1, 0))
   const activeSense = senses[currentSenseIndex] ?? null
   const editorSections = useMemo<Array<{ key: EditorSectionKey; label: string }>>(() => {
@@ -676,10 +845,56 @@ const WordEditorPage: React.FC = () => {
         ? ({ collection: primaryCollection } satisfies CollectionDetailState)
         : undefined,
     })
-  } else {
+  } else if (!collectionsQuery.isLoading) {
     breadcrumbs.push({ label: t('collections.uncategorized') })
   }
   breadcrumbs.push({ label: editorTitle })
+
+  const currentSnapshot = JSON.stringify({
+    kind,
+    word,
+    phonetic,
+    meaning,
+    collectionIds,
+    inflections,
+    senses,
+    collocations,
+    examples,
+  })
+  const isDirty = baseline !== null && currentSnapshot !== baseline
+
+  let deleteConfirmTitle = ''
+  let deleteConfirmDescription = ''
+  if (deleteConfirm) {
+    if (deleteConfirm.type === 'sense') {
+      deleteConfirmTitle = t('words.deleteSenseTitle')
+      deleteConfirmDescription = t('words.deleteSenseConfirm', {
+        upos: formatUpos(deleteConfirm.upos) || deleteConfirm.upos,
+        phrases: deleteConfirm.phrases,
+        examples: deleteConfirm.examples,
+      })
+    } else if (deleteConfirm.type === 'phrase') {
+      deleteConfirmTitle = t('words.deletePhraseTitle')
+      deleteConfirmDescription = t('words.deletePhraseConfirm', {
+        phrase: deleteConfirm.phrase,
+        examples: deleteConfirm.examples,
+      })
+    } else {
+      deleteConfirmTitle = t('words.deleteCollocationTitle')
+      deleteConfirmDescription = t('words.deleteCollocationConfirm', {
+        phrase: deleteConfirm.phrase,
+        examples: deleteConfirm.examples,
+      })
+    }
+  }
+
+  const handleBack = () => {
+    if (isDirty) {
+      setLeaveConfirmOpen(true)
+      return
+    }
+    goBack()
+  }
 
   let sectionAction: React.ReactNode = null
   if (activeSection === 'inflections') {
@@ -737,17 +952,21 @@ const WordEditorPage: React.FC = () => {
   return (
     <div className={s.Page}>
       <header className={s.Header}>
-        <BackButton className={s.Back} onClick={goBack} />
+        <BackButton className={s.Back} onClick={() => handleBack()} />
         <div className={s.HeaderMain}>
-          <Breadcrumbs items={breadcrumbs} />
+          <div className={s.DesktopBreadcrumbs}>
+            <Breadcrumbs items={breadcrumbs} />
+          </div>
+          <h1 className={s.MobileTitle}>{editorTitle}</h1>
         </div>
         {!loading && !loadError && (
           <div className={s.HeaderActions}>
+            {isDirty && <span className={s.Unsaved}>{t('words.unsavedIndicator')}</span>}
             <Button
               variant="primary"
               size="sm"
               loading={saving}
-              disabled={!word.trim()}
+              disabled={!word.trim() || (isEditing && !isDirty)}
               onClick={() => save()}
             >
               {saving ? t('words.saving') : t('common.save')}
@@ -899,23 +1118,51 @@ const WordEditorPage: React.FC = () => {
                       ) : (
                         <div className={s.InflectionList}>
                           {inflections.map((inflection, index) => (
-                            <button
-                              key={index}
-                              type="button"
-                              className={s.InflectionItem}
-                              onClick={() =>
-                                setInflectionDialog({
-                                  index,
-                                  value: { ...inflection },
-                                })
-                              }
-                            >
+                            <div key={index} className={s.InflectionItem}>
                               <div className={s.InflectionText}>
                                 <strong className={s.InflectionLabel}>{inflection.label}</strong>
                                 <span className={s.InflectionForm}>{inflection.form}</span>
                               </div>
-                              <ChevronRight className={s.InflectionChevron} />
-                            </button>
+                              <div className={s.InflectionActions}>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      icon
+                                      size="sm"
+                                      title={t('common.more')}
+                                      aria-label={t('common.more')}
+                                    >
+                                      <Ellipsis />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                      onSelect={() =>
+                                        setInflectionDialog({
+                                          index,
+                                          value: { ...inflection },
+                                        })
+                                      }
+                                    >
+                                      <Pencil />
+                                      {t('common.edit')}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      variant="danger"
+                                      onSelect={() =>
+                                        setInflections((items) =>
+                                          items.filter((_, itemIndex) => itemIndex !== index)
+                                        )
+                                      }
+                                    >
+                                      <Trash2 />
+                                      {t('words.remove')}
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </div>
+                            </div>
                           ))}
                         </div>
                       )}
@@ -949,42 +1196,42 @@ const WordEditorPage: React.FC = () => {
                             </div>
                             {activeSense && (
                               <div className={s.SenseActions}>
-                                <Button
-                                  variant="ghost"
-                                  icon
-                                  size="sm"
-                                  title={t('common.edit')}
-                                  aria-label={t('common.edit')}
-                                  onClick={() =>
-                                    setSenseDialog({
-                                      index: currentSenseIndex,
-                                      value: {
-                                        upos: activeSense.upos,
-                                        translation: activeSense.translation,
-                                      },
-                                    })
-                                  }
-                                >
-                                  <Pencil />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  icon
-                                  size="sm"
-                                  title={t('words.remove')}
-                                  aria-label={t('words.remove')}
-                                  onClick={() => {
-                                    const next = senses.filter(
-                                      (_, index) => index !== currentSenseIndex
-                                    )
-                                    setSenses(next)
-                                    setActiveSenseIndex(
-                                      Math.max(0, Math.min(currentSenseIndex, next.length - 1))
-                                    )
-                                  }}
-                                >
-                                  <Trash2 />
-                                </Button>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      icon
+                                      size="sm"
+                                      title={t('common.more')}
+                                      aria-label={t('common.more')}
+                                    >
+                                      <Ellipsis />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                      onSelect={() =>
+                                        setSenseDialog({
+                                          index: currentSenseIndex,
+                                          value: {
+                                            upos: activeSense.upos,
+                                            translation: activeSense.translation,
+                                          },
+                                        })
+                                      }
+                                    >
+                                      <Pencil />
+                                      {t('common.edit')}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      variant="danger"
+                                      onSelect={() => requestDeleteSense(currentSenseIndex)}
+                                    >
+                                      <Trash2 />
+                                      {t('words.remove')}
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
                               </div>
                             )}
                           </div>
@@ -1020,49 +1267,48 @@ const WordEditorPage: React.FC = () => {
                                           <span className={s.EntryText}>{phrase.translation}</span>
                                         </div>
                                         <div className={s.EntryActions}>
-                                          <Button
-                                            variant="ghost"
-                                            icon
-                                            size="sm"
-                                            title={t('common.edit')}
-                                            aria-label={t('common.edit')}
-                                            onClick={() =>
-                                              setPhraseDialog({
-                                                senseIndex: currentSenseIndex,
-                                                phraseIndex,
-                                                value: {
-                                                  phrase: phrase.phrase,
-                                                  translation: phrase.translation,
-                                                },
-                                              })
-                                            }
-                                          >
-                                            <Pencil />
-                                          </Button>
-                                          <Button
-                                            variant="ghost"
-                                            icon
-                                            size="sm"
-                                            title={t('words.remove')}
-                                            aria-label={t('words.remove')}
-                                            onClick={() => {
-                                              setSenses((items) =>
-                                                items.map((sense, senseIndex) => {
-                                                  if (senseIndex !== currentSenseIndex) {
-                                                    return sense
-                                                  }
-                                                  return {
-                                                    ...sense,
-                                                    phrases: sense.phrases.filter(
-                                                      (_, index) => index !== phraseIndex
-                                                    ),
-                                                  }
-                                                })
-                                              )
-                                            }}
-                                          >
-                                            <Trash2 />
-                                          </Button>
+                                          <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                              <Button
+                                                variant="ghost"
+                                                icon
+                                                size="sm"
+                                                title={t('common.more')}
+                                                aria-label={t('common.more')}
+                                              >
+                                                <Ellipsis />
+                                              </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                              <DropdownMenuItem
+                                                onSelect={() =>
+                                                  setPhraseDialog({
+                                                    senseIndex: currentSenseIndex,
+                                                    phraseIndex,
+                                                    value: {
+                                                      phrase: phrase.phrase,
+                                                      translation: phrase.translation,
+                                                    },
+                                                  })
+                                                }
+                                              >
+                                                <Pencil />
+                                                {t('common.edit')}
+                                              </DropdownMenuItem>
+                                              <DropdownMenuItem
+                                                variant="danger"
+                                                onSelect={() =>
+                                                  requestDeletePhrase(
+                                                    currentSenseIndex,
+                                                    phraseIndex
+                                                  )
+                                                }
+                                              >
+                                                <Trash2 />
+                                                {t('words.remove')}
+                                              </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                          </DropdownMenu>
                                         </div>
                                       </div>
                                       <div className={s.ExampleList}>
@@ -1079,45 +1325,53 @@ const WordEditorPage: React.FC = () => {
                                               )}
                                             </div>
                                             <div className={s.EntryActions}>
-                                              <Button
-                                                variant="ghost"
-                                                icon
-                                                size="sm"
-                                                title={t('common.edit')}
-                                                aria-label={t('common.edit')}
-                                                onClick={() =>
-                                                  setExampleDialog({
-                                                    target: {
-                                                      type: 'sensePhrase',
-                                                      senseIndex: currentSenseIndex,
-                                                      phraseIndex,
-                                                    },
-                                                    index: exampleIndex,
-                                                    value: { ...example },
-                                                  })
-                                                }
-                                              >
-                                                <Pencil />
-                                              </Button>
-                                              <Button
-                                                variant="ghost"
-                                                icon
-                                                size="sm"
-                                                title={t('words.remove')}
-                                                aria-label={t('words.remove')}
-                                                onClick={() =>
-                                                  handleDeleteExample(
-                                                    {
-                                                      type: 'sensePhrase',
-                                                      senseIndex: currentSenseIndex,
-                                                      phraseIndex,
-                                                    },
-                                                    exampleIndex
-                                                  )
-                                                }
-                                              >
-                                                <Trash2 />
-                                              </Button>
+                                              <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                  <Button
+                                                    variant="ghost"
+                                                    icon
+                                                    size="sm"
+                                                    title={t('common.more')}
+                                                    aria-label={t('common.more')}
+                                                  >
+                                                    <Ellipsis />
+                                                  </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                  <DropdownMenuItem
+                                                    onSelect={() =>
+                                                      setExampleDialog({
+                                                        target: {
+                                                          type: 'sensePhrase',
+                                                          senseIndex: currentSenseIndex,
+                                                          phraseIndex,
+                                                        },
+                                                        index: exampleIndex,
+                                                        value: { ...example },
+                                                      })
+                                                    }
+                                                  >
+                                                    <Pencil />
+                                                    {t('common.edit')}
+                                                  </DropdownMenuItem>
+                                                  <DropdownMenuItem
+                                                    variant="danger"
+                                                    onSelect={() =>
+                                                      handleDeleteExample(
+                                                        {
+                                                          type: 'sensePhrase',
+                                                          senseIndex: currentSenseIndex,
+                                                          phraseIndex,
+                                                        },
+                                                        exampleIndex
+                                                      )
+                                                    }
+                                                  >
+                                                    <Trash2 />
+                                                    {t('words.remove')}
+                                                  </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                              </DropdownMenu>
                                             </div>
                                           </div>
                                         ))}
@@ -1167,38 +1421,42 @@ const WordEditorPage: React.FC = () => {
                                   )}
                                 </div>
                                 <div className={s.EntryActions}>
-                                  <Button
-                                    variant="ghost"
-                                    icon
-                                    size="sm"
-                                    title={t('common.edit')}
-                                    aria-label={t('common.edit')}
-                                    onClick={() =>
-                                      setCollocationDialog({
-                                        index,
-                                        value: {
-                                          phrase: collocation.phrase,
-                                          meaning: collocation.meaning,
-                                        },
-                                      })
-                                    }
-                                  >
-                                    <Pencil />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    icon
-                                    size="sm"
-                                    title={t('words.remove')}
-                                    aria-label={t('words.remove')}
-                                    onClick={() =>
-                                      setCollocations((items) =>
-                                        items.filter((_, itemIndex) => itemIndex !== index)
-                                      )
-                                    }
-                                  >
-                                    <Trash2 />
-                                  </Button>
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        icon
+                                        size="sm"
+                                        title={t('common.more')}
+                                        aria-label={t('common.more')}
+                                      >
+                                        <Ellipsis />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      <DropdownMenuItem
+                                        onSelect={() =>
+                                          setCollocationDialog({
+                                            index,
+                                            value: {
+                                              phrase: collocation.phrase,
+                                              meaning: collocation.meaning,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        <Pencil />
+                                        {t('common.edit')}
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        variant="danger"
+                                        onSelect={() => requestDeleteCollocation(index)}
+                                      >
+                                        <Trash2 />
+                                        {t('words.remove')}
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
                                 </div>
                               </div>
                               <div className={s.ExampleList}>
@@ -1211,40 +1469,48 @@ const WordEditorPage: React.FC = () => {
                                       )}
                                     </div>
                                     <div className={s.EntryActions}>
-                                      <Button
-                                        variant="ghost"
-                                        icon
-                                        size="sm"
-                                        title={t('common.edit')}
-                                        aria-label={t('common.edit')}
-                                        onClick={() =>
-                                          setExampleDialog({
-                                            target: {
-                                              type: 'collocation',
-                                              collocationIndex: index,
-                                            },
-                                            index: exampleIndex,
-                                            value: { ...example },
-                                          })
-                                        }
-                                      >
-                                        <Pencil />
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        icon
-                                        size="sm"
-                                        title={t('words.remove')}
-                                        aria-label={t('words.remove')}
-                                        onClick={() =>
-                                          handleDeleteExample(
-                                            { type: 'collocation', collocationIndex: index },
-                                            exampleIndex
-                                          )
-                                        }
-                                      >
-                                        <Trash2 />
-                                      </Button>
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button
+                                            variant="ghost"
+                                            icon
+                                            size="sm"
+                                            title={t('common.more')}
+                                            aria-label={t('common.more')}
+                                          >
+                                            <Ellipsis />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                          <DropdownMenuItem
+                                            onSelect={() =>
+                                              setExampleDialog({
+                                                target: {
+                                                  type: 'collocation',
+                                                  collocationIndex: index,
+                                                },
+                                                index: exampleIndex,
+                                                value: { ...example },
+                                              })
+                                            }
+                                          >
+                                            <Pencil />
+                                            {t('common.edit')}
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            variant="danger"
+                                            onSelect={() =>
+                                              handleDeleteExample(
+                                                { type: 'collocation', collocationIndex: index },
+                                                exampleIndex
+                                              )
+                                            }
+                                          >
+                                            <Trash2 />
+                                            {t('words.remove')}
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
                                     </div>
                                   </div>
                                 ))}
@@ -1287,32 +1553,40 @@ const WordEditorPage: React.FC = () => {
                             )}
                           </div>
                           <div className={s.EntryActions}>
-                            <Button
-                              variant="ghost"
-                              icon
-                              size="sm"
-                              title={t('common.edit')}
-                              aria-label={t('common.edit')}
-                              onClick={() =>
-                                setExampleDialog({
-                                  target: { type: 'content' },
-                                  index,
-                                  value: { ...example },
-                                })
-                              }
-                            >
-                              <Pencil />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              icon
-                              size="sm"
-                              title={t('words.remove')}
-                              aria-label={t('words.remove')}
-                              onClick={() => handleDeleteExample({ type: 'content' }, index)}
-                            >
-                              <Trash2 />
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  icon
+                                  size="sm"
+                                  title={t('common.more')}
+                                  aria-label={t('common.more')}
+                                >
+                                  <Ellipsis />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    setExampleDialog({
+                                      target: { type: 'content' },
+                                      index,
+                                      value: { ...example },
+                                    })
+                                  }
+                                >
+                                  <Pencil />
+                                  {t('common.edit')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="danger"
+                                  onSelect={() => handleDeleteExample({ type: 'content' }, index)}
+                                >
+                                  <Trash2 />
+                                  {t('words.remove')}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </div>
                       ))}
@@ -1366,6 +1640,7 @@ const WordEditorPage: React.FC = () => {
         editing={senseDialog !== null && senseDialog.index !== null}
         value={senseDialog?.value ?? EMPTY_SENSE}
         onSave={handleSaveSense}
+        onDelete={handleDeleteSenseFromDialog}
       />
 
       <WordPhraseDialog
@@ -1378,6 +1653,7 @@ const WordEditorPage: React.FC = () => {
         editing={phraseDialog !== null && phraseDialog.phraseIndex !== null}
         value={phraseDialog?.value ?? EMPTY_PHRASE}
         onSave={handleSavePhrase}
+        onDelete={handleDeletePhraseFromDialog}
       />
 
       <WordCollocationDialog
@@ -1390,6 +1666,7 @@ const WordEditorPage: React.FC = () => {
         editing={collocationDialog !== null && collocationDialog.index !== null}
         value={collocationDialog?.value ?? EMPTY_COLLOCATION}
         onSave={handleSaveCollocation}
+        onDelete={handleDeleteCollocationFromDialog}
       />
 
       <WordExampleDialog
@@ -1402,6 +1679,30 @@ const WordEditorPage: React.FC = () => {
         editing={exampleDialog !== null && exampleDialog.index !== null}
         value={exampleDialog?.value ?? EMPTY_EXAMPLE}
         onSave={handleSaveExample}
+        onDelete={handleDeleteExampleFromDialog}
+      />
+
+      <ConfirmDialog
+        open={deleteConfirm !== null}
+        title={deleteConfirmTitle}
+        description={deleteConfirmDescription}
+        confirmLabel={t('common.delete')}
+        danger
+        onConfirm={() => handleConfirmDelete()}
+        onCancel={() => setDeleteConfirm(null)}
+      />
+
+      <ConfirmDialog
+        open={leaveConfirmOpen}
+        title={t('words.unsavedTitle')}
+        description={t('words.unsavedDesc')}
+        confirmLabel={t('words.unsavedLeave')}
+        danger
+        onConfirm={() => {
+          setLeaveConfirmOpen(false)
+          goBack()
+        }}
+        onCancel={() => setLeaveConfirmOpen(false)}
       />
     </div>
   )

@@ -5,6 +5,7 @@ import {
   Button,
   CommandSelect,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -14,6 +15,7 @@ import {
   Textarea,
 } from '@dianwo.co/ui'
 import { BackButton } from '@/components/BackButton'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useTranslate } from '@/services/i18n'
 import type { WordExample, WordInflection } from '@/types'
 import { formatUpos } from '@/utils/content'
@@ -74,10 +76,14 @@ const DialogHead: React.FC<{ title: string; onOpenChange: (open: boolean) => voi
   title,
   onOpenChange,
 }) => {
+  const t = useTranslate()
+  const isMobileViewport = useIsMobileViewport()
+
   return (
     <DialogHeader className={s.Header}>
-      <BackButton onClick={() => onOpenChange(false)} />
+      {isMobileViewport && <BackButton onClick={() => onOpenChange(false)} />}
       <DialogTitle className={s.Title}>{title}</DialogTitle>
+      {!isMobileViewport && <DialogClose aria-label={t('common.close')} />}
     </DialogHeader>
   )
 }

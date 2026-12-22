@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 import {
   Button,
@@ -20,9 +20,11 @@ export interface DetailPageAction {
   key: string
   label: React.ReactNode
   icon: React.ReactNode
-  onSelect: () => void
+  onSelect: (close: () => void) => void
   variant?: 'default' | 'danger'
   separatorBefore?: boolean
+  keepOpen?: boolean
+  loading?: boolean
 }
 
 interface DetailPageProps {
@@ -30,6 +32,7 @@ interface DetailPageProps {
   contentLoading?: boolean
   found?: boolean
   breadcrumbs: BreadcrumbItem[]
+  mobileTitle?: React.ReactNode
   backFallback?: string
   error?: string | null
   actionsDisabled?: boolean
@@ -45,6 +48,7 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   contentLoading = false,
   found = true,
   breadcrumbs,
+  mobileTitle,
   backFallback = '/',
   error,
   actionsDisabled = false,
@@ -57,6 +61,10 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
 }) => {
   const t = useTranslate()
   const goBack = useGoBack(backFallback)
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const lastBreadcrumbLabel = breadcrumbs[breadcrumbs.length - 1]?.label
+  const resolvedMobileTitle =
+    mobileTitle ?? (typeof lastBreadcrumbLabel === 'string' ? lastBreadcrumbLabel : null)
 
   if (loading) {
     return (
@@ -70,11 +78,14 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
     <header className={s.Header}>
       <BackButton className={s.Back} onClick={goBack} />
       <div className={s.HeaderMain}>
-        <Breadcrumbs items={breadcrumbs} />
+        <div className={s.DesktopBreadcrumbs}>
+          <Breadcrumbs items={breadcrumbs} />
+        </div>
+        <h1 className={s.MobileTitle}>{resolvedMobileTitle}</h1>
       </div>
       {actions && actions.length > 0 && (
         <div className={s.HeaderActions}>
-          <DropdownMenu>
+          <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
@@ -90,8 +101,17 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
               {actions.map((action) => (
                 <Fragment key={action.key}>
                   {action.separatorBefore && <DropdownMenuSeparator />}
-                  <DropdownMenuItem variant={action.variant} onSelect={action.onSelect}>
-                    {action.icon}
+                  <DropdownMenuItem
+                    variant={action.variant}
+                    disabled={action.loading}
+                    onSelect={(event) => {
+                      if (action.keepOpen) {
+                        event.preventDefault()
+                      }
+                      action.onSelect(() => setActionsOpen(false))
+                    }}
+                  >
+                    {action.loading ? <Spinner /> : action.icon}
                     {action.label}
                   </DropdownMenuItem>
                 </Fragment>

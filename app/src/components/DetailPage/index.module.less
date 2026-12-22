@@ -36,6 +36,27 @@
   min-width: 0;
 }
 
+.DesktopBreadcrumbs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.MobileTitle {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: bold;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .HeaderActions {
   display: flex;
   align-items: center;
@@ -129,6 +150,14 @@
 
   .Header .Back {
     display: grid;
+  }
+
+  .DesktopBreadcrumbs {
+    display: none;
+  }
+
+  .MobileTitle {
+    display: block;
   }
 
   :global(html.dark) .Header {

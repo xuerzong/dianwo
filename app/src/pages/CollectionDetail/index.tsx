@@ -201,7 +201,10 @@ const CollectionDetailPage: React.FC = () => {
         <header className={s.Header}>
           <BackButton className={s.Back} onClick={() => goBack()} />
           <div className={s.HeaderMain}>
-            <Breadcrumbs items={[{ label: t('collections.title'), to: '/collections' }]} />
+            <div className={s.DesktopBreadcrumbs}>
+              <Breadcrumbs items={[{ label: t('collections.title'), to: '/collections' }]} />
+            </div>
+            <h1 className={s.MobileTitle}>{t('collections.title')}</h1>
           </div>
         </header>
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
@@ -331,18 +334,21 @@ const CollectionDetailPage: React.FC = () => {
       <header className={s.Header}>
         <BackButton className={s.Back} onClick={() => goBack()} />
         <div className={s.HeaderMain}>
-          <Breadcrumbs
-            items={[
-              { label: t('collections.title'), to: '/collections' },
-              {
-                label: headerCollection.name,
-                prefix: (
-                  <span className={s.Dot} style={{ backgroundColor: headerCollection.color }} />
-                ),
-              },
-            ]}
-          />
-          <p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>
+          <div className={s.DesktopBreadcrumbs}>
+            <Breadcrumbs
+              items={[
+                { label: t('collections.title'), to: '/collections' },
+                {
+                  label: headerCollection.name,
+                  prefix: (
+                    <span className={s.Dot} style={{ backgroundColor: headerCollection.color }} />
+                  ),
+                },
+              ]}
+            />
+            <p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>
+          </div>
+          <h1 className={s.MobileTitle}>{headerCollection.name}</h1>
         </div>
         <div className={s.HeaderActions}>
           <DropdownMenu>
