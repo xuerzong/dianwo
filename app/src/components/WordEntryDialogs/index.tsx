@@ -1,6 +1,7 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Sparkles, Trash2 } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
 import {
   Button,
   CommandSelect,
@@ -15,9 +16,12 @@ import {
   Textarea,
 } from '@dianwo.co/ui'
 import { BackButton } from '@/components/BackButton'
+import { useApp } from '@/context/AppContext'
+import { useAuth } from '@/context/AuthContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useTranslate } from '@/services/i18n'
-import type { WordExample, WordInflection } from '@/types'
+import { translateChineseToEnglish, translateSentence } from '@/services/llm'
+import type { SentenceLLMConfig, WordExample, WordInflection } from '@/types'
 import { formatUpos } from '@/utils/content'
 import s from './index.module.less'
 
@@ -91,10 +95,81 @@ const DialogHead: React.FC<{ title: string; onOpenChange: (open: boolean) => voi
   )
 }
 
+const useAiTranslate = (
+  open: boolean,
+  source: string,
+  target: string,
+  onSourceChange: (value: string) => void,
+  onTargetChange: (value: string) => void
+) => {
+  const t = useTranslate()
+  const { settings } = useApp()
+  const { isAuthenticated } = useAuth()
+  const [error, setError] = useState<string | null>(null)
+  const llm = useMemo<SentenceLLMConfig | null>(() => {
+    const base_url = settings.llmBaseUrl.trim()
+    const api_key = settings.llmApiKey.trim()
+    const model = settings.llmModel.trim()
+    return base_url && api_key && model ? { base_url, api_key, model } : null
+  }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
+  const llmAvailable = isAuthenticated || llm !== null
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (!llmAvailable) {
+        throw new Error(t('words.llmRequired'))
+      }
+      const trimmedSource = source.trim()
+      if (trimmedSource) {
+        const result = await translateSentence(trimmedSource, [], llm)
+        return { field: 'target' as const, value: result.translation }
+      }
+      const trimmedTarget = target.trim()
+      if (!trimmedTarget) {
+        throw new Error(t('library.needText'))
+      }
+      const value = await translateChineseToEnglish(trimmedTarget, llm)
+      return { field: 'source' as const, value }
+    },
+    onSuccess: (result) => {
+      setError(null)
+      if (result.field === 'target') {
+        onTargetChange(result.value)
+      } else {
+        onSourceChange(result.value)
+      }
+    },
+    onError: (nextError) => {
+      setError(
+        t('library.translateFailed', {
+          message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+        })
+      )
+    },
+  })
+
+  useEffect(() => {
+    if (open) {
+      setError(null)
+    }
+  }, [open])
+
+  const generating = mutation.isPending
+  const disabled = !llmAvailable || generating || (!source.trim() && !target.trim())
+
+  return {
+    error,
+    generating,
+    disabled,
+    llmAvailable,
+    generate: () => mutation.mutate(),
+  }
+}
+
 interface DialogActionsProps {
   editing: boolean
   canSave: boolean
   onDelete?: () => void
+  leadingAction?: React.ReactNode
   onOpenChange: (open: boolean) => void
 }
 
@@ -102,17 +177,24 @@ const DialogActions: React.FC<DialogActionsProps> = ({
   editing,
   canSave,
   onDelete,
+  leadingAction,
   onOpenChange,
 }) => {
   const t = useTranslate()
+  const hasLeading = (editing && onDelete) || leadingAction
 
   return (
     <DialogFooter>
-      {editing && onDelete && (
-        <Button type="button" variant="danger" className={s.DeleteButton} onClick={onDelete}>
-          <Trash2 />
-          {t('words.remove')}
-        </Button>
+      {hasLeading && (
+        <div className={s.LeadingActions}>
+          {editing && onDelete && (
+            <Button type="button" variant="danger" className={s.DeleteButton} onClick={onDelete}>
+              <Trash2 />
+              {t('words.remove')}
+            </Button>
+          )}
+          {leadingAction}
+        </div>
       )}
       <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
         {t('common.cancel')}
@@ -282,6 +364,13 @@ export const WordPhraseDialog: React.FC<DeletableDialogProps<WordPhraseDialogVal
   }, [open, value])
 
   const canSave = Boolean(draft.phrase.trim() && draft.translation.trim())
+  const ai = useAiTranslate(
+    open,
+    draft.phrase,
+    draft.translation,
+    (value) => setDraft((current) => ({ ...current, phrase: value })),
+    (value) => setDraft((current) => ({ ...current, translation: value }))
+  )
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -322,10 +411,25 @@ export const WordPhraseDialog: React.FC<DeletableDialogProps<WordPhraseDialogVal
               }
             />
           </Field>
+          {!ai.llmAvailable && <p className={s.Hint}>{t('words.llmRequired')}</p>}
+          {ai.error && <p className={s.Error}>{ai.error}</p>}
           <DialogActions
             editing={editing}
             canSave={canSave}
             onDelete={onDelete}
+            leadingAction={
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                loading={ai.generating}
+                disabled={ai.disabled}
+                onClick={() => ai.generate()}
+              >
+                <Sparkles />
+                {ai.generating ? t('library.generating') : t('library.aiGenerate')}
+              </Button>
+            }
             onOpenChange={onOpenChange}
           />
         </form>
@@ -425,6 +529,13 @@ export const WordExampleDialog: React.FC<DeletableDialogProps<WordExample>> = ({
   }, [open, value])
 
   const canSave = Boolean(draft.sentence.trim())
+  const ai = useAiTranslate(
+    open,
+    draft.sentence,
+    draft.translation ?? '',
+    (value) => setDraft((current) => ({ ...current, sentence: value })),
+    (value) => setDraft((current) => ({ ...current, translation: value }))
+  )
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -469,10 +580,25 @@ export const WordExampleDialog: React.FC<DeletableDialogProps<WordExample>> = ({
               }
             />
           </Field>
+          {!ai.llmAvailable && <p className={s.Hint}>{t('words.llmRequired')}</p>}
+          {ai.error && <p className={s.Error}>{ai.error}</p>}
           <DialogActions
             editing={editing}
             canSave={canSave}
             onDelete={onDelete}
+            leadingAction={
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                loading={ai.generating}
+                disabled={ai.disabled}
+                onClick={() => ai.generate()}
+              >
+                <Sparkles />
+                {ai.generating ? t('library.generating') : t('library.aiGenerate')}
+              </Button>
+            }
             onOpenChange={onOpenChange}
           />
         </form>

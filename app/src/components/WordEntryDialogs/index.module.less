@@ -11,6 +11,38 @@
   margin-right: auto;
 }
 
+.LeadingActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+
+  .DeleteButton {
+    margin-right: 0;
+  }
+}
+
+.Error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Hint {
+  margin: 0;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+:global(html.dark) {
+  .Hint {
+    color: rgb(var(--color-neutral-400));
+  }
+}
+
 .Header {
   align-items: center;
   gap: 0.5rem;
