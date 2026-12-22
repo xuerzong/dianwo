@@ -11,7 +11,7 @@ import {
   Quote,
   Trash2,
 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
 import {
@@ -24,10 +24,13 @@ import {
   Select,
   Spinner,
 } from '@dianwo.co/ui'
+import { BackButton } from '@/components/BackButton'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
+import { useGoBack } from '@/hooks/useGoBack'
+import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Content } from '@/types'
 import { cx, formatDate } from '@/utils'
@@ -53,9 +56,17 @@ const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string =
 
 const CollectionDetailPage: React.FC = () => {
   const t = useTranslate()
+  const location = useLocation()
   const navigate = useNavigate()
+  const goBack = useGoBack('/collections')
   const { id } = useParams<{ id: string }>()
   const collectionId = id ?? ''
+
+  const routeCollection = useMemo(() => {
+    const state = location.state as CollectionDetailState | null
+    const next = state?.collection
+    return next && next.id === collectionId ? next : null
+  }, [collectionId, location.state])
 
   const [collection, setCollection] = useState<Collection | null>(null)
   const [contents, setContents] = useState<Content[]>([])
@@ -126,6 +137,23 @@ const CollectionDetailPage: React.FC = () => {
   }, [contents, filter])
   const visibleItems = items.slice(0, visibleCount)
   const hasMore = visibleCount < items.length
+  const headerCollection =
+    collection && collection.id === collectionId ? collection : routeCollection
+  const headerCounts = loading
+    ? {
+        sentences: headerCollection?.sentence_count ?? 0,
+        words: headerCollection?.word_count ?? 0,
+      }
+    : { sentences: sentenceCount, words: contents.length - sentenceCount }
+
+  const openContent = (content: Content) => {
+    if (!headerCollection) {
+      return
+    }
+    navigate(`/contents/${content.id}`, {
+      state: { content, collection: headerCollection } satisfies ContentDetailState,
+    })
+  }
 
   const handleDelete = async () => {
     if (!collection) {
@@ -160,18 +188,18 @@ const CollectionDetailPage: React.FC = () => {
     { key: 'phrase', label: t('collections.phrases') },
   ]
 
-  if (loading) {
-    return (
-      <div className={s.Loading}>
-        <Spinner className={s.Spin} />
-      </div>
-    )
-  }
-
-  if (!collection) {
+  if (!headerCollection) {
+    if (loading) {
+      return (
+        <div className={s.Loading}>
+          <Spinner className={s.Spin} />
+        </div>
+      )
+    }
     return (
       <div className={s.Page}>
         <header className={s.Header}>
+          <BackButton className={s.Back} onClick={() => goBack()} />
           <div className={s.HeaderMain}>
             <Breadcrumbs items={[{ label: t('collections.title'), to: '/collections' }]} />
           </div>
@@ -181,25 +209,140 @@ const CollectionDetailPage: React.FC = () => {
     )
   }
 
+  let contentBody: React.ReactNode
+  if (loading) {
+    contentBody = (
+      <div className={s.Loading}>
+        <Spinner className={s.Spin} />
+      </div>
+    )
+  } else {
+    contentBody = (
+      <>
+        <div className={s.Filters}>
+          <Select
+            value={filter}
+            aria-label={t('common.select')}
+            onChange={(event) => {
+              setFilter(event.target.value as CardFilter)
+              setVisibleCount(PAGE_SIZE)
+            }}
+          >
+            {filters.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label} ({counts[item.key]})
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        {items.length === 0 ? (
+          <div className={s.Empty}>
+            <Languages />
+            <h2>{t('collections.noCards')}</h2>
+            <p>{t('collections.noCardsDesc')}</p>
+          </div>
+        ) : (
+          <div className={s.List}>
+            {visibleItems.map((content) => {
+              if (content.kind === 'sentence') {
+                return (
+                  <article
+                    key={`sentence-${content.id}`}
+                    className={s.Row}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openContent(content)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        openContent(content)
+                      }
+                    }}
+                  >
+                    <span className={cx(s.Kind, s.KindSentence)}>
+                      {t('collections.sentenceBadge')}
+                    </span>
+                    <div className={s.RowMain}>
+                      <strong className={s.RowTitle}>{content.text}</strong>
+                      <span className={s.RowSub}>
+                        {content.translation || t('review.noTranslation')}
+                      </span>
+                    </div>
+                    <ChevronRight className={s.Chevron} />
+                  </article>
+                )
+              }
+              const parsed = parseContent(content)
+              return (
+                <article
+                  key={`content-${content.id}`}
+                  className={s.Row}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openContent(content)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      openContent(content)
+                    }
+                  }}
+                >
+                  <span
+                    className={cx(s.Kind, content.kind === 'phrase' ? s.KindPhrase : s.KindWord)}
+                  >
+                    {content.kind === 'phrase'
+                      ? t('collections.phraseBadge')
+                      : t('collections.wordBadge')}
+                  </span>
+                  <div className={s.RowMain}>
+                    <strong className={s.RowTitle}>{content.text}</strong>
+                    <span className={s.RowSub}>
+                      {content.translation || t('words.noMeaning')}
+                      {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
+                    </span>
+                  </div>
+                  <span className={cx(s.State, s[`State_${parsed.card.state}`])}>
+                    {stateLabel(parsed.card.state, t)}
+                  </span>
+                  <ChevronRight className={s.Chevron} />
+                </article>
+              )
+            })}
+          </div>
+        )}
+
+        {hasMore && (
+          <div className={s.LoadMore}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setVisibleCount((count) => count + PAGE_SIZE)
+              }}
+            >
+              {t('collections.loadMore')}
+            </Button>
+          </div>
+        )}
+      </>
+    )
+  }
+
   return (
     <div className={s.Page}>
       <header className={s.Header}>
+        <BackButton className={s.Back} onClick={() => goBack()} />
         <div className={s.HeaderMain}>
           <Breadcrumbs
             items={[
               { label: t('collections.title'), to: '/collections' },
               {
-                label: collection.name,
-                prefix: <span className={s.Dot} style={{ backgroundColor: collection.color }} />,
+                label: headerCollection.name,
+                prefix: (
+                  <span className={s.Dot} style={{ backgroundColor: headerCollection.color }} />
+                ),
               },
             ]}
           />
-          <p className={s.Subtitle}>
-            {t('collections.counts', {
-              sentences: sentenceCount,
-              words: contents.length - sentenceCount,
-            })}
-          </p>
+          <p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>
         </div>
         <div className={s.HeaderActions}>
           <DropdownMenu>
@@ -208,6 +351,7 @@ const CollectionDetailPage: React.FC = () => {
                 variant="secondary"
                 size="sm"
                 icon
+                disabled={loading}
                 aria-label={t('common.more')}
                 title={t('common.more')}
               >
@@ -221,19 +365,21 @@ const CollectionDetailPage: React.FC = () => {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() => navigate(`/sentences/new?collection=${collection.id}`)}
+                onSelect={() => navigate(`/sentences/new?collection=${headerCollection.id}`)}
               >
                 <FileText />
                 {t('collections.newSentence')}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=word`)}
+                onSelect={() => navigate(`/words/new?collection=${headerCollection.id}&kind=word`)}
               >
                 <BookOpen />
                 {t('collections.newWord')}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=phrase`)}
+                onSelect={() =>
+                  navigate(`/words/new?collection=${headerCollection.id}&kind=phrase`)
+                }
               >
                 <Quote />
                 {t('collections.newPhrase')}
@@ -254,117 +400,12 @@ const CollectionDetailPage: React.FC = () => {
 
       {error && <p className={s.Error}>{error}</p>}
 
-      <div className={s.Filters}>
-        <Select
-          value={filter}
-          aria-label={t('common.select')}
-          onChange={(event) => {
-            setFilter(event.target.value as CardFilter)
-            setVisibleCount(PAGE_SIZE)
-          }}
-        >
-          {filters.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.label} ({counts[item.key]})
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      {items.length === 0 ? (
-        <div className={s.Empty}>
-          <Languages />
-          <h2>{t('collections.noCards')}</h2>
-          <p>{t('collections.noCardsDesc')}</p>
-        </div>
-      ) : (
-        <div className={s.List}>
-          {visibleItems.map((content) => {
-            if (content.kind === 'sentence') {
-              return (
-                <article
-                  key={`sentence-${content.id}`}
-                  className={s.Row}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => navigate(`/contents/${content.id}`)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      navigate(`/contents/${content.id}`)
-                    }
-                  }}
-                >
-                  <span className={cx(s.Kind, s.KindSentence)}>
-                    {t('collections.sentenceBadge')}
-                  </span>
-                  <div className={s.RowMain}>
-                    <strong className={s.RowTitle}>{content.text}</strong>
-                    <span className={s.RowSub}>
-                      {content.translation || t('review.noTranslation')}
-                    </span>
-                  </div>
-                  <ChevronRight className={s.Chevron} />
-                </article>
-              )
-            }
-            const parsed = parseContent(content)
-            return (
-              <article
-                key={`content-${content.id}`}
-                className={s.Row}
-                role="button"
-                tabIndex={0}
-                onClick={() => navigate(`/contents/${content.id}`)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    navigate(`/contents/${content.id}`)
-                  }
-                }}
-              >
-                <span
-                  className={cx(
-                    s.Kind,
-                    content.kind === 'phrase' ? s.KindPhrase : s.KindWord
-                  )}
-                >
-                  {content.kind === 'phrase'
-                    ? t('collections.phraseBadge')
-                    : t('collections.wordBadge')}
-                </span>
-                <div className={s.RowMain}>
-                  <strong className={s.RowTitle}>{content.text}</strong>
-                  <span className={s.RowSub}>
-                    {content.translation || t('words.noMeaning')}
-                    {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
-                  </span>
-                </div>
-                <span className={cx(s.State, s[`State_${parsed.card.state}`])}>
-                  {stateLabel(parsed.card.state, t)}
-                </span>
-                <ChevronRight className={s.Chevron} />
-              </article>
-            )
-          })}
-        </div>
-      )}
-
-      {hasMore && (
-        <div className={s.LoadMore}>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setVisibleCount((count) => count + PAGE_SIZE)
-            }}
-          >
-            {t('collections.loadMore')}
-          </Button>
-        </div>
-      )}
+      {contentBody}
 
       <ReviewModeDialog
         open={reviewOpen}
         onOpenChange={setReviewOpen}
-        collectionId={collection.id}
+        collectionId={headerCollection.id}
       />
 
       <CollectionDialog
@@ -380,7 +421,9 @@ const CollectionDetailPage: React.FC = () => {
       <ConfirmDialog
         open={deleteOpen}
         title={t('library.collectionDeleteTitle')}
-        description={t('library.collectionDeleteConfirm', { name: collection.name })}
+        description={t('library.collectionDeleteConfirm', {
+          name: collection?.name ?? headerCollection.name,
+        })}
         confirmLabel={t('common.delete')}
         danger
         busy={deleting}

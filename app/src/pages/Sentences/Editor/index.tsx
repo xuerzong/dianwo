@@ -2,18 +2,13 @@ import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounce } from 'ahooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  AlertCircle,
-  ArrowLeft,
-  FileText,
-  Scissors,
-  Sparkles,
-  Waypoints,
-} from 'lucide-react'
+import { AlertCircle, Scissors, Sparkles, Waypoints } from 'lucide-react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
 import { Button, Field, Input, Spinner, Textarea } from '@dianwo.co/ui'
+import { BackButton } from '@/components/BackButton'
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { EditorSectionTabs } from '@/components/EditorSectionTabs'
 import { HoverPopover } from '@/components/HoverPopover'
@@ -24,10 +19,11 @@ import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import type { CollectionDetailState } from '@/lib/navigation'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import { translateChineseToEnglish, translateSentence } from '@/services/llm'
-import type { Chunk, Content, ContentPayload } from '@/types'
+import type { Chunk, Collection, Content, ContentPayload } from '@/types'
 import { cx, isTauri, unitKindLabel } from '@/utils'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
@@ -74,11 +70,7 @@ const SentenceEditorPage: React.FC = () => {
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
   const chunkerReady = isAuthenticated || spacyReady || !isTauri()
-  const {
-    play,
-    loading: audioLoading,
-    ttsReady,
-  } = usePlayText()
+  const { play, loading: audioLoading, ttsReady } = usePlayText()
 
   const queryClient = useQueryClient()
   const [direction, setDirection] = useState<TranslationDirection>(
@@ -121,9 +113,7 @@ const SentenceEditorPage: React.FC = () => {
         loadError = sentenceQuery.error.message
       } else {
         const message =
-          sentenceQuery.error instanceof Error
-            ? sentenceQuery.error.message
-            : t('common.unknown')
+          sentenceQuery.error instanceof Error ? sentenceQuery.error.message : t('common.unknown')
         loadError = t('library.loadFailed', { message })
       }
     }
@@ -132,10 +122,7 @@ const SentenceEditorPage: React.FC = () => {
   const contentIndex = useMemo(
     () =>
       new Map<string, Content>(
-        (contentsQuery.data ?? []).map((item) => [
-          item.text_hash ?? textHash(item.text),
-          item,
-        ])
+        (contentsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
       ),
     [contentsQuery.data]
   )
@@ -226,9 +213,7 @@ const SentenceEditorPage: React.FC = () => {
       previewError = previewQuery.error.message
     } else {
       const message =
-        previewQuery.error instanceof Error
-          ? previewQuery.error.message
-          : t('common.unknown')
+        previewQuery.error instanceof Error ? previewQuery.error.message : t('common.unknown')
       previewError = t('library.previewError', { message })
     }
   }
@@ -253,7 +238,8 @@ const SentenceEditorPage: React.FC = () => {
         word: chunk.text,
         kind: 'phrase',
         meaning: chunk.translation ?? '',
-        collectionIds: sentence?.collections.map((collection) => collection.id) ?? defaultCollectionIds,
+        collectionIds:
+          sentence?.collections.map((collection) => collection.id) ?? defaultCollectionIds,
         addToCard: true,
       },
     })
@@ -524,30 +510,42 @@ const SentenceEditorPage: React.FC = () => {
     setManualMode(true)
   }
 
+  const selectedCollections = collectionIds
+    .map((collectionId) => collections.find((collection) => collection.id === collectionId))
+    .filter((collection): collection is Collection => Boolean(collection))
+  const primaryCollection = selectedCollections[0] ?? null
+  const editorTitle = isEditing ? t('library.editTitle') : t('library.newTitle')
+  const breadcrumbs: BreadcrumbItem[] = [{ label: t('collections.title'), to: '/collections' }]
+  if (selectedCollections.length > 0) {
+    breadcrumbs.push({
+      label: selectedCollections.map((collection) => collection.name).join('、'),
+      to: primaryCollection ? `/collections/${primaryCollection.id}` : undefined,
+      state: primaryCollection
+        ? ({ collection: primaryCollection } satisfies CollectionDetailState)
+        : undefined,
+    })
+  } else {
+    breadcrumbs.push({ label: t('collections.uncategorized') })
+  }
+  breadcrumbs.push({ label: editorTitle })
+
   return (
     <div className={s.Page}>
       <header className={s.Header}>
-        <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft />
-          {t('common.back')}
-        </Button>
-        <h1 className={s.Title}>{isEditing ? t('library.editTitle') : t('library.newTitle')}</h1>
+        <BackButton className={s.Back} onClick={goBack} />
+        <div className={s.HeaderMain}>
+          <Breadcrumbs items={breadcrumbs} />
+        </div>
         {!loading && !loadError && (
           <div className={s.HeaderActions}>
-            <Button variant="ghost" disabled={saving} onClick={goBack}>
-              {t('common.cancel')}
-            </Button>
             <Button
               variant="primary"
+              size="sm"
+              loading={saving}
               disabled={saving || (!chunkerReady && !manualMode)}
               onClick={() => handleSave()}
             >
-              {saving ? <Spinner /> : <FileText />}
-              {saving
-                ? t('library.saving')
-                : isEditing
-                  ? t('library.saveChanges')
-                  : t('library.save')}
+              {saving ? t('library.saving') : t('common.save')}
             </Button>
           </div>
         )}
@@ -616,291 +614,291 @@ const SentenceEditorPage: React.FC = () => {
 
               {(!mobile || mobileSection === 'content') && (
                 <>
-              {isZhEn ? (
-                <>
+                  {isZhEn ? (
+                    <>
+                      <Field
+                        label={t('library.chineseTextLabel')}
+                        labelExtra={`${translation.length}/${MAX_TRANSLATION_LENGTH}`}
+                        htmlFor="sentence-editor-chinese"
+                      >
+                        <Textarea
+                          id="sentence-editor-chinese"
+                          value={translation}
+                          autoFocus
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          placeholder={t('library.chineseTextPlaceholder')}
+                          onChange={(event) => {
+                            setTranslation(event.target.value)
+                            if (manualMode) {
+                              setManualText('')
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                              event.preventDefault()
+                              handleSave()
+                            }
+                          }}
+                        />
+                      </Field>
+
+                      <Field
+                        label={t('library.textLabel')}
+                        labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
+                        hint={
+                          llmAvailable ? (
+                            t('library.englishAutoHint')
+                          ) : (
+                            <>
+                              {t('library.llmRequired')}{' '}
+                              <button
+                                type="button"
+                                className={s.LinkButton}
+                                onClick={() => openSettings('models')}
+                              >
+                                {t('library.openSettings')}
+                              </button>
+                            </>
+                          )
+                        }
+                        htmlFor="sentence-editor-text"
+                      >
+                        <div className={s.TranslationRow}>
+                          <Input
+                            id="sentence-editor-text"
+                            value={text}
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            placeholder={t('library.textPlaceholder')}
+                            onChange={(event) => {
+                              setText(event.target.value)
+                              if (manualMode) {
+                                setManualText('')
+                              }
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                                event.preventDefault()
+                                handleSave()
+                              }
+                            }}
+                          />
+                          <Button
+                            variant="soft"
+                            size="sm"
+                            loading={generatingEnglish}
+                            disabled={generateEnglishDisabled}
+                            onClick={handleGenerateEnglish}
+                          >
+                            <Sparkles />
+                            {generatingEnglish ? t('library.generating') : t('library.aiGenerate')}
+                          </Button>
+                        </div>
+                        {translateError && <p className={s.GenerateError}>{translateError}</p>}
+                      </Field>
+                    </>
+                  ) : (
+                    <>
+                      <Field
+                        label={t('library.textLabel')}
+                        labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
+                        htmlFor="sentence-editor-text"
+                      >
+                        <Textarea
+                          id="sentence-editor-text"
+                          value={text}
+                          autoFocus
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          placeholder={t('library.textPlaceholder')}
+                          onChange={(event) => {
+                            setText(event.target.value)
+                            if (manualMode) {
+                              setManualText('')
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                              event.preventDefault()
+                              handleSave()
+                            }
+                          }}
+                        />
+                      </Field>
+
+                      <Field
+                        label={t('library.translationLabel')}
+                        labelExtra={t('common.optional')}
+                        hint={
+                          llmAvailable ? (
+                            t('library.translationAutoHint')
+                          ) : (
+                            <>
+                              {t('library.llmRequired')}{' '}
+                              <button
+                                type="button"
+                                className={s.LinkButton}
+                                onClick={() => openSettings('models')}
+                              >
+                                {t('library.openSettings')}
+                              </button>
+                            </>
+                          )
+                        }
+                        htmlFor="sentence-editor-translation"
+                      >
+                        <div className={s.TranslationRow}>
+                          <Input
+                            id="sentence-editor-translation"
+                            value={translation}
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            placeholder={t('library.translationPlaceholder')}
+                            onChange={(event) => setTranslation(event.target.value)}
+                          />
+                          <Button
+                            variant="soft"
+                            size="sm"
+                            loading={translating}
+                            disabled={aiGenerateDisabled}
+                            onClick={handleAiGenerate}
+                          >
+                            <Sparkles />
+                            {translating ? t('library.generating') : t('library.aiGenerate')}
+                          </Button>
+                        </div>
+                        {translateError && <p className={s.GenerateError}>{translateError}</p>}
+                      </Field>
+                    </>
+                  )}
+
                   <Field
-                    label={t('library.chineseTextLabel')}
-                    labelExtra={`${translation.length}/${MAX_TRANSLATION_LENGTH}`}
-                    htmlFor="sentence-editor-chinese"
+                    label={t('library.collectionLabel')}
+                    htmlFor="sentence-editor-collection"
+                    hint={t('library.collectionHint')}
                   >
-                    <Textarea
-                      id="sentence-editor-chinese"
-                      value={translation}
-                      autoFocus
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder={t('library.chineseTextPlaceholder')}
-                      onChange={(event) => {
-                        setTranslation(event.target.value)
-                        if (manualMode) {
-                          setManualText('')
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                          event.preventDefault()
-                          handleSave()
-                        }
-                      }}
+                    <CollectionMultiSelect
+                      id="sentence-editor-collection"
+                      collections={collections}
+                      value={collectionIds}
+                      onChange={setCollectionIds}
+                      ariaLabel={t('library.collectionLabel')}
                     />
                   </Field>
-
-                  <Field
-                    label={t('library.textLabel')}
-                    labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
-                    hint={
-                      llmAvailable ? (
-                        t('library.englishAutoHint')
-                      ) : (
-                        <>
-                          {t('library.llmRequired')}{' '}
-                          <button
-                            type="button"
-                            className={s.LinkButton}
-                            onClick={() => openSettings('models')}
-                          >
-                            {t('library.openSettings')}
-                          </button>
-                        </>
-                      )
-                    }
-                    htmlFor="sentence-editor-text"
-                  >
-                    <div className={s.TranslationRow}>
-                      <Input
-                        id="sentence-editor-text"
-                        value={text}
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        placeholder={t('library.textPlaceholder')}
-                        onChange={(event) => {
-                          setText(event.target.value)
-                          if (manualMode) {
-                            setManualText('')
-                          }
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                            event.preventDefault()
-                            handleSave()
-                          }
-                        }}
-                      />
-                      <Button
-                        variant="soft"
-                        size="sm"
-                        loading={generatingEnglish}
-                        disabled={generateEnglishDisabled}
-                        onClick={handleGenerateEnglish}
-                      >
-                        <Sparkles />
-                        {generatingEnglish ? t('library.generating') : t('library.aiGenerate')}
-                      </Button>
-                    </div>
-                    {translateError && <p className={s.GenerateError}>{translateError}</p>}
-                  </Field>
-                </>
-              ) : (
-                <>
-                  <Field
-                    label={t('library.textLabel')}
-                    labelExtra={`${text.length}/${MAX_TEXT_LENGTH}`}
-                    htmlFor="sentence-editor-text"
-                  >
-                    <Textarea
-                      id="sentence-editor-text"
-                      value={text}
-                      autoFocus
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder={t('library.textPlaceholder')}
-                      onChange={(event) => {
-                        setText(event.target.value)
-                        if (manualMode) {
-                          setManualText('')
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                          event.preventDefault()
-                          handleSave()
-                        }
-                      }}
-                    />
-                  </Field>
-
-                  <Field
-                    label={t('library.translationLabel')}
-                    labelExtra={t('common.optional')}
-                    hint={
-                      llmAvailable ? (
-                        t('library.translationAutoHint')
-                      ) : (
-                        <>
-                          {t('library.llmRequired')}{' '}
-                          <button
-                            type="button"
-                            className={s.LinkButton}
-                            onClick={() => openSettings('models')}
-                          >
-                            {t('library.openSettings')}
-                          </button>
-                        </>
-                      )
-                    }
-                    htmlFor="sentence-editor-translation"
-                  >
-                    <div className={s.TranslationRow}>
-                      <Input
-                        id="sentence-editor-translation"
-                        value={translation}
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        placeholder={t('library.translationPlaceholder')}
-                        onChange={(event) => setTranslation(event.target.value)}
-                      />
-                      <Button
-                        variant="soft"
-                        size="sm"
-                        loading={translating}
-                        disabled={aiGenerateDisabled}
-                        onClick={handleAiGenerate}
-                      >
-                        <Sparkles />
-                        {translating ? t('library.generating') : t('library.aiGenerate')}
-                      </Button>
-                    </div>
-                    {translateError && <p className={s.GenerateError}>{translateError}</p>}
-                  </Field>
-                </>
-              )}
-
-              <Field
-                label={t('library.collectionLabel')}
-                htmlFor="sentence-editor-collection"
-                hint={t('library.collectionHint')}
-              >
-                <CollectionMultiSelect
-                  id="sentence-editor-collection"
-                  collections={collections}
-                  value={collectionIds}
-                  onChange={setCollectionIds}
-                  ariaLabel={t('library.collectionLabel')}
-                />
-              </Field>
                 </>
               )}
 
               {(!mobile || mobileSection === 'preview') && (
-              <div className={s.Preview}>
-                <div className={s.PreviewHead}>
-                  <span>
-                    <Waypoints />
-                    {t('library.previewTitle')}
-                  </span>
-                  <div className={s.PreviewActions}>
-                    {previewLoading && <Spinner className={s.PreviewSpin} />}
-                    <button
-                      type="button"
-                      className={cx(s.ManualToggle, manualMode && s.ManualToggleActive)}
-                      onClick={toggleManualMode}
-                    >
-                      <Scissors />
-                      {t('library.manualMode')}
-                    </button>
+                <div className={s.Preview}>
+                  <div className={s.PreviewHead}>
+                    <span>
+                      <Waypoints />
+                      {t('library.previewTitle')}
+                    </span>
+                    <div className={s.PreviewActions}>
+                      {previewLoading && <Spinner className={s.PreviewSpin} />}
+                      <button
+                        type="button"
+                        className={cx(s.ManualToggle, manualMode && s.ManualToggleActive)}
+                        onClick={toggleManualMode}
+                      >
+                        <Scissors />
+                        {t('library.manualMode')}
+                      </button>
+                    </div>
                   </div>
+
+                  {manualMode && (
+                    <div className={s.ManualEditor}>
+                      <Textarea
+                        value={manualText}
+                        rows={3}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder={t('library.manualPlaceholder')}
+                        aria-label={t('library.manualMode')}
+                        onChange={(event) => setManualText(event.target.value)}
+                      />
+                      <p className={s.ManualHint}>{t('library.manualHint')}</p>
+                    </div>
+                  )}
+
+                  {!text.trim() && (
+                    <p className={s.PreviewEmpty}>
+                      {isZhEn ? t('library.previewNeedEnglish') : t('library.previewEmpty')}
+                    </p>
+                  )}
+                  {text.trim() && !manualMode && !chunkerReady && !modelsLoading && (
+                    <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
+                  )}
+                  {text.trim() && (manualMode || chunkerReady) && previewLoading && !preview && (
+                    <p className={s.PreviewEmpty}>{t('library.previewLoading')}</p>
+                  )}
+                  {previewError && <p className={s.PreviewError}>{previewError}</p>}
+
+                  {preview && (
+                    <>
+                      <div className={s.ChunkList}>
+                        {preview.chunks.map((chunk) => {
+                          const text = chunk.text.trim()
+                          const hash = textHash(text)
+                          const entry = contentIndex.get(hash)
+                          const added = entry !== undefined
+                          const viewPath =
+                            entry && entry.id !== sentence?.id ? `/contents/${entry.id}` : null
+                          return (
+                            <LabeledPill
+                              key={chunk.index}
+                              label={chunk.role_label}
+                              variant="outline"
+                              size="sm"
+                            >
+                              {isEditing && sentence && text ? (
+                                <HoverPopover
+                                  actionLabel={added ? t('card.added') : t('card.addToCard')}
+                                  done={added}
+                                  onAction={() => openChunkDraft(chunk)}
+                                  onView={viewPath ? () => navigate(viewPath) : undefined}
+                                  onPlay={() => play(text)}
+                                  playDisabled={!ttsReady}
+                                  playLoading={audioLoading}
+                                >
+                                  <span>{chunk.text}</span>
+                                </HoverPopover>
+                              ) : (
+                                chunk.text
+                              )}
+                            </LabeledPill>
+                          )
+                        })}
+                      </div>
+                      <div className={s.UnitHead}>
+                        <span>{t('library.unitPreview')}</span>
+                        <span>{t('library.steps', { count: preview.units.length })}</span>
+                      </div>
+                      <ol className={s.UnitList}>
+                        {previewUnits.map((unit) => (
+                          <li key={unit.index} className={s.UnitItem}>
+                            <span className={s.UnitIndex}>{unit.index + 1}</span>
+                            <span className={s.UnitKind}>{unitKindLabel(unit.kind)}</span>
+                            <span className={s.UnitText}>{unit.text}</span>
+                          </li>
+                        ))}
+                      </ol>
+                      {hiddenUnits > 0 && (
+                        <p className={s.PreviewEmpty}>
+                          {t('library.unitsMore', { count: hiddenUnits })}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
-
-                {manualMode && (
-                  <div className={s.ManualEditor}>
-                    <Textarea
-                      value={manualText}
-                      rows={3}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder={t('library.manualPlaceholder')}
-                      aria-label={t('library.manualMode')}
-                      onChange={(event) => setManualText(event.target.value)}
-                    />
-                    <p className={s.ManualHint}>{t('library.manualHint')}</p>
-                  </div>
-                )}
-
-                {!text.trim() && (
-                  <p className={s.PreviewEmpty}>
-                    {isZhEn ? t('library.previewNeedEnglish') : t('library.previewEmpty')}
-                  </p>
-                )}
-                {text.trim() && !manualMode && !chunkerReady && !modelsLoading && (
-                  <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
-                )}
-                {text.trim() && (manualMode || chunkerReady) && previewLoading && !preview && (
-                  <p className={s.PreviewEmpty}>{t('library.previewLoading')}</p>
-                )}
-                {previewError && <p className={s.PreviewError}>{previewError}</p>}
-
-                {preview && (
-                  <>
-                    <div className={s.ChunkList}>
-                      {preview.chunks.map((chunk) => {
-                        const text = chunk.text.trim()
-                        const hash = textHash(text)
-                        const entry = contentIndex.get(hash)
-                        const added = entry !== undefined
-                        const viewPath =
-                          entry && entry.id !== sentence?.id ? `/contents/${entry.id}` : null
-                        return (
-                          <LabeledPill
-                            key={chunk.index}
-                            label={chunk.role_label}
-                            variant="outline"
-                            size="sm"
-                          >
-                            {isEditing && sentence && text ? (
-                              <HoverPopover
-                                actionLabel={added ? t('card.added') : t('card.addToCard')}
-                                done={added}
-                                onAction={() => openChunkDraft(chunk)}
-                                onView={viewPath ? () => navigate(viewPath) : undefined}
-                                onPlay={() => play(text)}
-                                playDisabled={!ttsReady}
-                                playLoading={audioLoading}
-                              >
-                                <span>{chunk.text}</span>
-                              </HoverPopover>
-                            ) : (
-                              chunk.text
-                            )}
-                          </LabeledPill>
-                        )
-                      })}
-                    </div>
-                    <div className={s.UnitHead}>
-                      <span>{t('library.unitPreview')}</span>
-                      <span>{t('library.steps', { count: preview.units.length })}</span>
-                    </div>
-                    <ol className={s.UnitList}>
-                      {previewUnits.map((unit) => (
-                        <li key={unit.index} className={s.UnitItem}>
-                          <span className={s.UnitIndex}>{unit.index + 1}</span>
-                          <span className={s.UnitKind}>{unitKindLabel(unit.kind)}</span>
-                          <span className={s.UnitText}>{unit.text}</span>
-                        </li>
-                      ))}
-                    </ol>
-                    {hiddenUnits > 0 && (
-                      <p className={s.PreviewEmpty}>
-                        {t('library.unitsMore', { count: hiddenUnits })}
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
               )}
 
               {saveError && (
@@ -910,7 +908,6 @@ const SentenceEditorPage: React.FC = () => {
                 </div>
               )}
             </div>
-
           </>
         )}
       </div>

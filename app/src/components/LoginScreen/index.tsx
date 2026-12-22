@@ -1,31 +1,22 @@
 import type React from 'react'
+import { Logo } from '@/components/Logo'
 import { MobileLogin } from '@/components/MobileLogin'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
-import { AccountSettings } from '@/components/SettingsModal/AccountSettings'
-import { useTranslate } from '@/services/i18n'
-import { cx, isMobile } from '@/utils'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
+import { cx } from '@/utils'
 import s from './index.module.less'
 
 export const LoginScreen: React.FC = () => {
-  const t = useTranslate()
-  const mobile = isMobile()
+  const isMobileViewport = useIsMobileViewport()
 
   return (
-    <div className={cx(s.Screen, mobile && s.ScreenFlat)}>
-      <div className={mobile ? s.Flat : s.Card}>
+    <div className={cx(s.Screen, isMobileViewport && s.ScreenFlat)}>
+      <div className={isMobileViewport ? s.Flat : s.Card}>
         <div className={s.Header}>
-          <img className={s.Logo} src="/logo.svg" alt="" />
-          <h1 className={s.Title}>{t('account.loginTitle')}</h1>
-          {!mobile && <p className={s.Desc}>{t('account.loginPageDesc')}</p>}
+          <Logo />
         </div>
-        {mobile ? (
-          <>
-            <MobileLogin />
-            <RemoteServerConfig />
-          </>
-        ) : (
-          <AccountSettings standalone />
-        )}
+        <MobileLogin />
+        <RemoteServerConfig />
       </div>
     </div>
   )

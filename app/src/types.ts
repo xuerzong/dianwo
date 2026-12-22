@@ -303,7 +303,6 @@ export interface DashboardStats {
   activity: ActivityDay[]
 }
 
-
 export interface AuthUser {
   id: string
   name: string
@@ -318,6 +317,9 @@ export interface AuthSession {
 }
 
 export interface AuthAccessToken {
-  userId: string
-  accessToken: string | null
+  id: string
+  name: string
+  token: string
+  createdAt: string
+  lastUsedAt: string | null
 }

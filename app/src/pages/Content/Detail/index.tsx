@@ -2,7 +2,7 @@ import type React from 'react'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Pencil, Play, Plus, Trash2, X } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
 import { Button } from '@dianwo.co/ui'
 import type { BreadcrumbItem } from '@/components/Breadcrumbs'
@@ -12,6 +12,7 @@ import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
 import { usePlayText } from '@/hooks/usePlayText'
+import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
 import type {
@@ -92,18 +93,19 @@ const editPathFor = (content: Content): string => {
 
 const ContentDetailPage: React.FC = () => {
   const t = useTranslate()
+  const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { id } = useParams<{ id: string }>()
   const itemId = id ?? ''
+  const locationState = location.state as ContentDetailState | null
+  const routeContent =
+    locationState?.content && locationState.content.id === itemId ? locationState.content : null
+  const routeCollection = locationState?.collection ?? null
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [senseIndex, setSenseIndex] = useState(0)
-  const {
-    play,
-    loading: audioLoading,
-    ttsReady,
-  } = usePlayText()
+  const { play, loading: audioLoading, ttsReady } = usePlayText()
 
   const contentQuery = useQuery({
     queryKey: ['content', itemId],
@@ -116,7 +118,7 @@ const ContentDetailPage: React.FC = () => {
     queryFn: () => contentsApi.list(),
   })
 
-  const content = contentQuery.data ?? null
+  const content = contentQuery.data ?? routeContent
   const loading = contentQuery.isLoading
   let error = actionError
   if (!itemId) {
@@ -149,15 +151,15 @@ const ContentDetailPage: React.FC = () => {
   const contentIndex = useMemo(
     () =>
       new Map<string, Content>(
-        (contentsQuery.data ?? []).map((item) => [
-          item.text_hash ?? textHash(item.text),
-          item,
-        ])
+        (contentsQuery.data ?? []).map((item) => [item.text_hash ?? textHash(item.text), item])
       ),
     [contentsQuery.data]
   )
-  const collectionNames = (parsed?.collections ?? []).map((collection) => collection.name)
-  const primaryCollection = parsed?.collections[0] ?? null
+  const parsedCollections = parsed?.collections ?? []
+  const headerCollections =
+    parsedCollections.length > 0 ? parsedCollections : routeCollection ? [routeCollection] : []
+  const collectionNames = headerCollections.map((collection) => collection.name)
+  const primaryCollection = headerCollections[0] ?? null
   const collectionId = primaryCollection?.id ?? null
   const collectionPath = collectionId ? `/collections/${collectionId}` : '/collections'
 
@@ -185,10 +187,9 @@ const ContentDetailPage: React.FC = () => {
       const message = nextError instanceof Error ? nextError.message : t('common.unknown')
       if (content.kind === 'sentence') {
         setActionError(
-          t(
-            card.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed',
-            { message }
-          )
+          t(card.state === 'unadded' ? 'sentences.addCardFailed' : 'sentences.removeCardFailed', {
+            message,
+          })
         )
       } else {
         setActionError(
@@ -205,7 +206,13 @@ const ContentDetailPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['contents'] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
-      navigate(collectionPath)
+      navigate(collectionPath, {
+        state: collectionId
+          ? ({
+              collection: routeCollection ?? primaryCollection,
+            } satisfies CollectionDetailState)
+          : undefined,
+      })
     },
     onError: (nextError) => {
       setActionError(
@@ -327,9 +334,7 @@ const ContentDetailPage: React.FC = () => {
             <strong>{collocation.phrase}</strong>
           </HoverPopover>
         </div>
-        {collocation.meaning && (
-          <p className={s.CollocationMeaning}>{collocation.meaning}</p>
-        )}
+        {collocation.meaning && <p className={s.CollocationMeaning}>{collocation.meaning}</p>}
         {collocationExamples(collocation).map((example, exampleIndex) => {
           const exampleEntry = contentIndex.get(textHash(example.sentence))
           const exampleAdded = exampleEntry !== undefined
@@ -348,9 +353,7 @@ const ContentDetailPage: React.FC = () => {
                   <span>{example.sentence}</span>
                 </HoverPopover>
               </p>
-              {example.translation && (
-                <p className={s.ExampleTranslation}>{example.translation}</p>
-              )}
+              {example.translation && <p className={s.ExampleTranslation}>{example.translation}</p>}
             </div>
           )
         })}
@@ -365,15 +368,24 @@ const ContentDetailPage: React.FC = () => {
 
   if (!content) {
     return (
-      <DetailPage loading={loading} found={false} breadcrumbs={fallbackBreadcrumbs} error={error} />
+      <DetailPage
+        loading={loading}
+        found={false}
+        breadcrumbs={fallbackBreadcrumbs}
+        backFallback="/collections"
+        error={error}
+      />
     )
   }
 
   const breadcrumbs: BreadcrumbItem[] = [{ label: t('collections.title'), to: '/collections' }]
-  if (collectionNames.length > 0) {
+  if (headerCollections.length > 0) {
     breadcrumbs.push({
       label: collectionNames.join('、'),
       to: collectionId ? `/collections/${collectionId}` : undefined,
+      state: collectionId
+        ? ({ collection: routeCollection ?? primaryCollection } satisfies CollectionDetailState)
+        : undefined,
     })
   } else {
     breadcrumbs.push({ label: t('collections.uncategorized') })
@@ -388,17 +400,16 @@ const ContentDetailPage: React.FC = () => {
   }
 
   const contentViewHandler = (entry: Content | undefined) => {
-    if (!entry) {
+    if (!entry || entry.id === itemId) {
       return undefined
     }
-    return () => navigate(`/contents/${entry.id}`)
-  }
-
-  const pathViewHandler = (path: string | null) => {
-    if (!path) {
-      return undefined
-    }
-    return () => navigate(path)
+    return () =>
+      navigate(`/contents/${entry.id}`, {
+        state: {
+          content: entry,
+          collection: routeCollection ?? primaryCollection,
+        } satisfies ContentDetailState,
+      })
   }
 
   const actions: DetailPageAction[] = []
@@ -443,12 +454,8 @@ const ContentDetailPage: React.FC = () => {
         <h1 className={cx(s.Title, isSentence && s.SentenceTitle)}>{content.text}</h1>
         <PronunciationButton text={content.text} />
         {isPhrase && <span className={s.Kind}>{t('words.phraseBadge')}</span>}
-        {!isSentence && phonetic && (
-          <span className={s.Phonetic}>{phonetic}</span>
-        )}
-        <span className={cx(s.State, s[`State_${card.state}`])}>
-          {stateLabel(card.state, t)}
-        </span>
+        {!isSentence && phonetic && <span className={s.Phonetic}>{phonetic}</span>}
+        <span className={cx(s.State, s[`State_${card.state}`])}>{stateLabel(card.state, t)}</span>
       </>
     )
     meta = (
@@ -478,11 +485,7 @@ const ContentDetailPage: React.FC = () => {
             {t('words.collectionLabel')}：{collectionNames.join('、')}
           </span>
         )}
-        {generatedAt && (
-          <span>
-            {t('words.generatedAt', { value: formatDate(generatedAt) })}
-          </span>
-        )}
+        {generatedAt && <span>{t('words.generatedAt', { value: formatDate(generatedAt) })}</span>}
       </>
     )
     heroActions = isSentence ? (
@@ -501,8 +504,10 @@ const ContentDetailPage: React.FC = () => {
   return (
     <DetailPage
       breadcrumbs={breadcrumbs}
+      backFallback={collectionPath}
+      contentLoading={loading}
       error={error}
-      actionsDisabled={toggleMutation.isPending || deleteMutation.isPending}
+      actionsDisabled={loading || toggleMutation.isPending || deleteMutation.isPending}
       actions={actions}
       titleLine={titleLine}
       meta={meta}
@@ -514,11 +519,7 @@ const ContentDetailPage: React.FC = () => {
             <h2>{t('words.meaning')}</h2>
             {content.kind === 'word' && senses.length > 0 ? (
               <div className={s.Senses}>
-                <div
-                  className={s.SenseTabs}
-                  role="tablist"
-                  aria-label={t('words.senses')}
-                >
+                <div className={s.SenseTabs} role="tablist" aria-label={t('words.senses')}>
                   {senses.map((sense, index) => (
                     <button
                       key={`${sense.upos}-${index}`}
@@ -598,10 +599,7 @@ const ContentDetailPage: React.FC = () => {
                   ) : (
                     <div className={s.Collocations}>
                       {collocations.map((collocation, collocationIndex) =>
-                        renderCollocation(
-                          collocation,
-                          `${collocation.phrase}-${collocationIndex}`
-                        )
+                        renderCollocation(collocation, `${collocation.phrase}-${collocationIndex}`)
                       )}
                     </div>
                   )}
@@ -613,9 +611,7 @@ const ContentDetailPage: React.FC = () => {
           {isPhrase && (
             <section className={s.Section}>
               <h2>{t('words.examples')}</h2>
-              {examples.length === 0 && (
-                <p className={s.Muted}>{t('words.notGenerated')}</p>
-              )}
+              {examples.length === 0 && <p className={s.Muted}>{t('words.notGenerated')}</p>}
               {examples.length > 0 && (
                 <div className={s.Collocations}>
                   {examples.map((example) => {
@@ -677,9 +673,7 @@ const ContentDetailPage: React.FC = () => {
 
           <section className={s.Section}>
             <h2>{t('sentences.chunks')}</h2>
-            {chunks.length === 0 && (
-              <p className={s.Muted}>{t('sentences.noChunks')}</p>
-            )}
+            {chunks.length === 0 && <p className={s.Muted}>{t('sentences.noChunks')}</p>}
             {chunks.length > 0 && (
               <div className={s.Chunks}>
                 {chunks.map((chunk) => {
@@ -687,8 +681,6 @@ const ContentDetailPage: React.FC = () => {
                   const hash = textHash(chunkText)
                   const entry = contentIndex.get(hash)
                   const added = entry !== undefined
-                  const viewPath =
-                    entry && entry.id !== content.id ? `/contents/${entry.id}` : null
                   let chunkContent: React.ReactNode = chunk.text
                   if (chunkText) {
                     chunkContent = (
@@ -696,7 +688,7 @@ const ContentDetailPage: React.FC = () => {
                         actionLabel={cardActionLabel(added)}
                         done={added}
                         onAction={() => openChunkDraft(chunk)}
-                        onView={pathViewHandler(viewPath)}
+                        onView={contentViewHandler(entry)}
                         onPlay={() => play(chunkText)}
                         playDisabled={!ttsReady}
                         playLoading={audioLoading}
@@ -717,9 +709,7 @@ const ContentDetailPage: React.FC = () => {
 
           <section className={s.Section}>
             <h2>{t('sentences.units')}</h2>
-            {units.length === 0 && (
-              <p className={s.Muted}>{t('sentences.noUnits')}</p>
-            )}
+            {units.length === 0 && <p className={s.Muted}>{t('sentences.noUnits')}</p>}
             {units.length > 0 && (
               <ol className={s.UnitList}>
                 {units.map((unit) => (

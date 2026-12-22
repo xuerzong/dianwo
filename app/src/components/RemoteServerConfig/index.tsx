@@ -1,21 +1,15 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Field,
-  Input,
-} from '@dianwo.co/ui'
+import { Button, Dialog, DialogContent, DialogTitle, Input } from '@dianwo.co/ui'
 import {
   DEFAULT_REMOTE_BASE_URL,
   getRemoteBaseUrl,
   isValidRemoteBaseUrl,
   setRemoteBaseUrl,
 } from '@/api/remote'
+import { BackButton } from '@/components/BackButton'
 import { useAuth } from '@/context/AuthContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useTranslate } from '@/services/i18n'
@@ -24,7 +18,7 @@ import s from './index.module.less'
 export const RemoteServerConfig: React.FC = () => {
   const t = useTranslate()
   const { isAuthenticated, logout } = useAuth()
-  const mobile = useIsMobileViewport()
+  const isMobileViewport = useIsMobileViewport()
   const [open, setOpen] = useState(false)
   const [savedUrl, setSavedUrl] = useState(() => getRemoteBaseUrl())
   const [draft, setDraft] = useState(savedUrl)
@@ -60,6 +54,9 @@ export const RemoteServerConfig: React.FC = () => {
     handleSaveServer()
   }
 
+  const serverHint = t('account.serverBaseUrlHint', { defaultUrl: DEFAULT_REMOTE_BASE_URL })
+  const hint = <p className={s.Hint}>{serverHint}</p>
+
   const urlInput = (
     <Input
       id="remote-server-base-url-input"
@@ -71,55 +68,38 @@ export const RemoteServerConfig: React.FC = () => {
       autoCorrect="off"
       spellCheck={false}
       autoFocus
+      aria-label={t('account.serverBaseUrl')}
       placeholder={DEFAULT_REMOTE_BASE_URL}
       onChange={(event) => setDraft(event.target.value)}
     />
   )
 
   return (
-    <div className={s.SubSection}>
-      <div className={s.SubHead}>
-        <h4>{t('account.serverTitle')}</h4>
-        <p>{t('account.serverDesc')}</p>
-      </div>
-      <Field
-        label={t('account.serverBaseUrl')}
-        htmlFor="remote-server-base-url"
-        hint={t('account.serverBaseUrlHint', { defaultUrl: DEFAULT_REMOTE_BASE_URL })}
+    <>
+      <button
+        type="button"
+        className={s.Row}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
       >
-        <button
-          type="button"
-          id="remote-server-base-url"
-          className={s.Trigger}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => setOpen(true)}
-        >
-          <span className={s.Value}>{savedUrl}</span>
-          <ChevronDown className={s.TriggerIcon} />
-        </button>
-      </Field>
+        <span className={s.RowLabel}>{t('account.serverRequestUrl')}</span>
+        <span className={s.RowValue}>{savedUrl}</span>
+        <ChevronRight className={s.RowIcon} />
+      </button>
 
       <Dialog open={open} onOpenChange={setOpen} mobilePresentation="page">
         <DialogContent size="lg" className={s.Dialog} aria-describedby={undefined}>
-          <DialogTitle className="sr-only">{t('account.serverBaseUrl')}</DialogTitle>
-          {mobile ? (
+          {isMobileViewport ? (
             <form className={s.MobilePage} onSubmit={handleSubmit}>
               <div className={s.MobileHeader}>
-                <button
-                  type="button"
-                  className={s.MobileBack}
-                  onClick={() => setOpen(false)}
-                  aria-label={t('common.back')}
-                >
-                  <ChevronLeft />
-                </button>
-                <div className={s.MobileInputBox}>{urlInput}</div>
+                <BackButton onClick={() => setOpen(false)} />
+                <DialogTitle>{t('account.serverTitle')}</DialogTitle>
               </div>
               <div className={s.MobileBody}>
-                <p className={s.Hint}>
-                  {t('account.serverBaseUrlHint', { defaultUrl: DEFAULT_REMOTE_BASE_URL })}
-                </p>
+                <p className={s.DialogDesc}>{t('account.serverDesc')}</p>
+                <div className={s.MobileInputBox}>{urlInput}</div>
+                {hint}
                 <Button type="submit" variant="primary" size="lg" block>
                   {t('common.save')}
                 </Button>
@@ -127,11 +107,13 @@ export const RemoteServerConfig: React.FC = () => {
             </form>
           ) : (
             <form className={s.DesktopForm} onSubmit={handleSubmit}>
-              <div className={s.DesktopHeader}>{urlInput}</div>
               <div className={s.DesktopBody}>
-                <p className={s.Hint}>
-                  {t('account.serverBaseUrlHint', { defaultUrl: DEFAULT_REMOTE_BASE_URL })}
-                </p>
+                <div className={s.DialogHead}>
+                  <DialogTitle>{t('account.serverTitle')}</DialogTitle>
+                  <p className={s.DialogDesc}>{t('account.serverDesc')}</p>
+                </div>
+                {urlInput}
+                {hint}
                 <div className={s.DesktopActions}>
                   <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                     {t('common.cancel')}
@@ -145,6 +127,6 @@ export const RemoteServerConfig: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

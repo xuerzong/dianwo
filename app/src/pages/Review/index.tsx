@@ -1,9 +1,10 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, RotateCcw, Sparkles } from 'lucide-react'
+import { BookOpen, Check, RotateCcw, Sparkles } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
 import { Button, Spinner } from '@dianwo.co/ui'
+import { BackButton } from '@/components/BackButton'
 import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
@@ -207,11 +208,7 @@ const ReviewPage: React.FC = () => {
                   {phonetic && <p className={s.Phonetic}>{phonetic}</p>}
                   {current.kind === 'word' && senses.length > 0 ? (
                     <div className={s.Senses}>
-                      <div
-                        className={s.SenseTabs}
-                        role="tablist"
-                        aria-label={t('words.senses')}
-                      >
+                      <div className={s.SenseTabs} role="tablist" aria-label={t('words.senses')}>
                         {senses.map((sense, index) => (
                           <button
                             key={`${sense.upos}-${index}`}
@@ -234,18 +231,14 @@ const ReviewPage: React.FC = () => {
                                 <BookOpen />
                                 <strong>{phrase.phrase}</strong>
                                 {phrase.translation && (
-                                  <span className={s.CollocationMeaning}>
-                                    {phrase.translation}
-                                  </span>
+                                  <span className={s.CollocationMeaning}>{phrase.translation}</span>
                                 )}
                               </div>
                               {phrase.examples.slice(0, 2).map((example, exampleIndex) => (
                                 <div key={`${example.sentence}-${exampleIndex}`}>
                                   <p className={s.Example}>{example.sentence}</p>
                                   {example.translation && (
-                                    <p className={s.ExampleTranslation}>
-                                      {example.translation}
-                                    </p>
+                                    <p className={s.ExampleTranslation}>{example.translation}</p>
                                   )}
                                 </div>
                               ))}
@@ -255,9 +248,7 @@ const ReviewPage: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className={s.Meaning}>
-                      {current.translation || t('words.noMeaning')}
-                    </div>
+                    <div className={s.Meaning}>{current.translation || t('words.noMeaning')}</div>
                   )}
 
                   {current.kind === 'word' ? (
@@ -292,9 +283,7 @@ const ReviewPage: React.FC = () => {
                                   <div key={`${example.sentence}-${exampleIndex}`}>
                                     <p className={s.Example}>{example.sentence}</p>
                                     {example.translation && (
-                                      <p className={s.ExampleTranslation}>
-                                        {example.translation}
-                                      </p>
+                                      <p className={s.ExampleTranslation}>{example.translation}</p>
                                     )}
                                   </div>
                                 ))}
@@ -368,10 +357,7 @@ const ReviewPage: React.FC = () => {
     <div className={s.Page}>
       {items.length > 0 && (
         <header className={s.Header}>
-          <Button variant="ghost" size="sm" onClick={exit}>
-            <ArrowLeft />
-            {t('common.back')}
-          </Button>
+          <BackButton onClick={exit} />
           <div className={s.Progress}>
             <ProgressBar total={items.length} current={done ? items.length : index} color="green" />
           </div>

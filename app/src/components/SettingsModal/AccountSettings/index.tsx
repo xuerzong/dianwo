@@ -2,45 +2,66 @@ import type React from 'react'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import copy from 'copy-to-clipboard'
-import { Copy, KeyRound, LogOut } from 'lucide-react'
-import { FaCloud, FaHardDrive } from 'react-icons/fa6'
+import { Copy, LogOut, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@dianwo.co/ui'
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from '@dianwo.co/ui'
 import { remoteAuth } from '@/api/remote'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslate } from '@/services/i18n'
-import { cx } from '@/utils'
+import { formatDate } from '@/utils'
 import s from './index.module.less'
 
-interface AccountSettingsProps {
-  standalone?: boolean
-}
-
-export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = false }) => {
+export const AccountSettings: React.FC = () => {
   const t = useTranslate()
   const queryClient = useQueryClient()
   const { session, user, isAuthenticated, startLogin, logout } = useAuth()
   const [opening, setOpening] = useState(false)
-  const accessTokenQueryKey = ['auth', 'access-token', session?.token ?? null]
+  const [tokenDialogOpen, setTokenDialogOpen] = useState(false)
+  const [tokenName, setTokenName] = useState('')
+  const tokensQueryKey = ['auth', 'tokens', session?.token ?? null]
 
-  const accessTokenQuery = useQuery({
-    queryKey: accessTokenQueryKey,
-    queryFn: () => remoteAuth.getAccessToken(),
+  const tokensQuery = useQuery({
+    queryKey: tokensQueryKey,
+    queryFn: () => remoteAuth.listAccessTokens(),
     enabled: isAuthenticated,
     retry: false,
   })
 
   const createAccessTokenMutation = useMutation({
-    mutationFn: () => remoteAuth.createAccessToken(),
-    onSuccess: (data) => {
-      queryClient.setQueryData(accessTokenQueryKey, data)
+    mutationFn: (name: string) => remoteAuth.createAccessToken(name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: tokensQueryKey })
+      setTokenDialogOpen(false)
+      setTokenName('')
       toast.success(t('account.accessTokenCreated'))
     },
     onError: (error) => {
       const message = error instanceof Error ? error.message : t('common.unknown')
       toast.error(t('account.accessTokenCreateFailed', { message }))
+    },
+  })
+
+  const deleteAccessTokenMutation = useMutation({
+    mutationFn: (tokenId: string) => remoteAuth.deleteAccessToken(tokenId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: tokensQueryKey })
+      toast.success(t('account.accessTokenDeleted'))
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : t('common.unknown')
+      toast.error(t('account.accessTokenDeleteFailed', { message }))
     },
   })
 
@@ -66,14 +87,37 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
 
   const displayName = user?.name || t('account.userName')
   const contact = user?.phoneNumber || user?.email || t('account.contactUnset')
-  const accessTokenUserId = accessTokenQuery.data?.userId || user?.id || ''
-  const accessToken = accessTokenQuery.data?.accessToken ?? null
+  const accessTokenUserId = user?.id || ''
+  const accessTokens = tokensQuery.data ?? []
 
-  const handleCreateAccessToken = () => {
+  const handleOpenCreateToken = () => {
+    setTokenName('')
+    setTokenDialogOpen(true)
+  }
+
+  const handleTokenDialogOpenChange = (nextOpen: boolean) => {
     if (createAccessTokenMutation.isPending) {
       return
     }
-    createAccessTokenMutation.mutate()
+    setTokenDialogOpen(nextOpen)
+    if (!nextOpen) {
+      setTokenName('')
+    }
+  }
+
+  const handleCreateAccessToken = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (createAccessTokenMutation.isPending) {
+      return
+    }
+    createAccessTokenMutation.mutate(tokenName)
+  }
+
+  const handleDeleteAccessToken = (tokenId: string) => {
+    if (deleteAccessTokenMutation.isPending) {
+      return
+    }
+    deleteAccessTokenMutation.mutate(tokenId)
   }
 
   const handleCopy = async (value: string) => {
@@ -89,28 +133,77 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
     }
   }
 
+  let tokensContent: React.ReactNode
+  if (tokensQuery.isPending) {
+    tokensContent = <div className={s.TokenEmpty}>{t('common.loading')}</div>
+  } else if (tokensQuery.isError) {
+    tokensContent = (
+      <div className={s.TokenEmpty}>
+        {t('account.accessTokenLoadFailed', {
+          message:
+            tokensQuery.error instanceof Error ? tokensQuery.error.message : t('common.unknown'),
+        })}
+      </div>
+    )
+  } else if (accessTokens.length === 0) {
+    tokensContent = <div className={s.TokenEmpty}>{t('account.accessTokenEmpty')}</div>
+  } else {
+    tokensContent = (
+      <div className={s.TokenList}>
+        {accessTokens.map((tokenItem) => {
+          const deleting =
+            deleteAccessTokenMutation.isPending &&
+            deleteAccessTokenMutation.variables === tokenItem.id
+          return (
+            <div key={tokenItem.id} className={s.TokenItem}>
+              <div className={s.TokenItemHead}>
+                <strong>{tokenItem.name}</strong>
+                <small>
+                  {t('account.accessTokenCreatedAt', {
+                    date: formatDate(tokenItem.createdAt),
+                  })}
+                </small>
+              </div>
+              <div className={s.TokenRow}>
+                <div className={s.TokenValue}>
+                  <code title={tokenItem.token}>{tokenItem.token}</code>
+                  <button
+                    type="button"
+                    className={s.CopyButton}
+                    title={t('account.accessTokenCopy')}
+                    aria-label={t('account.accessTokenCopy')}
+                    onClick={() => handleCopy(tokenItem.token)}
+                  >
+                    <Copy />
+                  </button>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  icon
+                  title={t('account.accessTokenDelete')}
+                  aria-label={t('account.accessTokenDelete')}
+                  loading={deleting}
+                  disabled={deleteAccessTokenMutation.isPending}
+                  onClick={() => handleDeleteAccessToken(tokenItem.id)}
+                >
+                  {!deleting && <Trash2 />}
+                </Button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
   return (
     <section className={s.Section}>
-      {!standalone && (
-        <div className={s.SectionHead}>
-          <h3>{t('settings.tabAccount')}</h3>
-          <p>{t('settings.accountDesc')}</p>
-        </div>
-      )}
-
-      <RemoteServerConfig />
-
-      {!standalone && (
-        <div className={cx(s.ModeCard, isAuthenticated && s.ModeCardRemote)}>
-          <span className={s.ModeIcon}>{isAuthenticated ? <FaCloud /> : <FaHardDrive />}</span>
-          <div className={s.ModeText}>
-            <strong>{isAuthenticated ? t('account.modeRemote') : t('account.modeLocal')}</strong>
-            <small>
-              {isAuthenticated ? t('account.modeRemoteDesc') : t('account.modeLocalDesc')}
-            </small>
-          </div>
-        </div>
-      )}
+      <div className={s.SectionHead}>
+        <h3>{t('settings.tabAccount')}</h3>
+        <p>{t('settings.accountDesc')}</p>
+      </div>
 
       {isAuthenticated ? (
         <div className={s.Authenticated}>
@@ -124,6 +217,10 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
                 <small>{contact}</small>
               </div>
             </div>
+            <Button variant="primary" size="sm" className={s.Logout} onClick={() => handleLogout()}>
+              <LogOut />
+              {t('account.logout')}
+            </Button>
           </div>
           <div className={s.TokenCard}>
             <div className={s.TokenTitle}>
@@ -146,47 +243,16 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
                   </button>
                 </div>
               </div>
-              <div className={s.TokenField}>
-                <span>{t('account.accessTokenValue')}</span>
-                <div className={s.TokenRow}>
-                  <div className={s.TokenValue}>
-                    <code
-                      className={cx(!accessToken && s.TokenPlaceholder)}
-                      title={accessToken || undefined}
-                    >
-                      {accessToken || t('account.accessTokenEmpty')}
-                    </code>
-                    {accessToken && (
-                      <button
-                        type="button"
-                        className={s.CopyButton}
-                        title={t('account.accessTokenCopy')}
-                        aria-label={t('account.accessTokenCopy')}
-                        onClick={() => handleCopy(accessToken)}
-                      >
-                        <Copy />
-                      </button>
-                    )}
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    loading={createAccessTokenMutation.isPending}
-                    onClick={() => handleCreateAccessToken()}
-                  >
-                    <KeyRound />
-                    {accessToken
-                      ? t('account.accessTokenRegenerate')
-                      : t('account.accessTokenCreate')}
-                  </Button>
-                </div>
+              <div className={s.TokenListHead}>
+                <span>{t('account.accessTokenList')}</span>
+                <Button variant="secondary" size="sm" onClick={() => handleOpenCreateToken()}>
+                  <Plus />
+                  {t('account.accessTokenCreate')}
+                </Button>
               </div>
+              {tokensContent}
             </div>
           </div>
-          <Button variant="danger" size="lg" block onClick={() => handleLogout()}>
-            <LogOut />
-            {t('account.logout')}
-          </Button>
         </div>
       ) : (
         <div className={s.LoginBox}>
@@ -195,6 +261,46 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ standalone = f
           </Button>
         </div>
       )}
+
+      <RemoteServerConfig />
+
+      <Dialog open={tokenDialogOpen} onOpenChange={handleTokenDialogOpenChange}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <div>
+              <DialogTitle>{t('account.accessTokenCreateTitle')}</DialogTitle>
+              <DialogDescription>{t('account.accessTokenCreateDesc')}</DialogDescription>
+            </div>
+            <DialogClose
+              aria-label={t('common.close')}
+              disabled={createAccessTokenMutation.isPending}
+            />
+          </DialogHeader>
+          <form className={s.TokenCreateForm} onSubmit={handleCreateAccessToken}>
+            <Input
+              autoFocus
+              value={tokenName}
+              maxLength={100}
+              placeholder={t('account.accessTokenNamePlaceholder')}
+              aria-label={t('account.accessTokenNamePlaceholder')}
+              onChange={(event) => setTokenName(event.target.value)}
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={createAccessTokenMutation.isPending}
+                onClick={() => handleTokenDialogOpenChange(false)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" variant="primary" loading={createAccessTokenMutation.isPending}>
+                {t('common.create')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

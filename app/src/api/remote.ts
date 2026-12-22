@@ -362,11 +362,19 @@ const readAuthToken = (data: unknown): string => {
   return token.trim()
 }
 
-const normalizeAccessToken = (raw: unknown): AuthAccessToken => {
+const normalizeAccessToken = (raw: unknown): AuthAccessToken | null => {
   const data = raw && typeof raw === 'object' ? (raw as Partial<AuthAccessToken>) : {}
+  const id = readString(data.id)
+  const token = readString(data.token)
+  if (!id || !token) {
+    return null
+  }
   return {
-    userId: typeof data.userId === 'string' ? data.userId : '',
-    accessToken: readString(data.accessToken),
+    id,
+    name: readString(data.name) ?? 'Access Token',
+    token,
+    createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
+    lastUsedAt: typeof data.lastUsedAt === 'string' ? data.lastUsedAt : null,
   }
 }
 
@@ -377,15 +385,30 @@ export const remoteAuth = {
     })
     return normalizeUser(user)
   },
-  getAccessToken: async (): Promise<AuthAccessToken> => {
-    const data = await remoteRequest<Partial<AuthAccessToken>>('/auth/access-token')
-    return normalizeAccessToken(data)
-  },
-  createAccessToken: async (): Promise<AuthAccessToken> => {
-    const data = await remoteRequest<Partial<AuthAccessToken>>('/auth/access-token', {
-      method: 'POST',
+  listAccessTokens: async (): Promise<AuthAccessToken[]> => {
+    const data = await remoteRequest<{ tokens?: unknown }>('/auth/tokens')
+    const tokens = Array.isArray(data?.tokens) ? data.tokens : []
+    return tokens.flatMap((item) => {
+      const token = normalizeAccessToken(item)
+      return token ? [token] : []
     })
-    return normalizeAccessToken(data)
+  },
+  createAccessToken: async (name?: string): Promise<AuthAccessToken> => {
+    const trimmed = name?.trim()
+    const data = await remoteRequest<{ token?: unknown }>('/auth/tokens', {
+      method: 'POST',
+      body: trimmed ? { name: trimmed } : {},
+    })
+    const token = normalizeAccessToken(data?.token)
+    if (!token) {
+      throw new ApiError(translate('account.accessTokenInvalid'), 0, 'invalid_access_token')
+    }
+    return token
+  },
+  deleteAccessToken: async (id: string): Promise<void> => {
+    await remoteRequest<{ ok?: boolean }>(`/auth/tokens/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
   },
   sendPhoneOtp: async (phoneNumber: string): Promise<void> => {
     await requestBetterAuth('/phone-number/send-otp', {

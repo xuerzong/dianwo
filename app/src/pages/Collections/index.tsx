@@ -7,6 +7,7 @@ import { api, ApiError } from '@/api/client'
 import { Button, Select, Spinner } from '@dianwo.co/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { CollectionFolder } from '@/components/CollectionFolder'
+import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'
@@ -50,13 +51,9 @@ const CollectionsPage: React.FC = () => {
     if (sortBy === 'name') {
       items.sort(compareName)
     } else if (sortBy === 'created_at') {
-      items.sort(
-        (a, b) => b.created_at.localeCompare(a.created_at) || compareName(a, b)
-      )
+      items.sort((a, b) => b.created_at.localeCompare(a.created_at) || compareName(a, b))
     } else {
-      items.sort(
-        (a, b) => b.updated_at.localeCompare(a.updated_at) || compareName(a, b)
-      )
+      items.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || compareName(a, b))
     }
     return items
   }, [collections, sortBy])
@@ -93,14 +90,19 @@ const CollectionsPage: React.FC = () => {
       {loading && (
         <div className={s.Loading}>
           <Spinner className={s.Spin} />
-          {t('common.loading')}
         </div>
       )}
 
       {!loading && collections.length === 0 && (
         <div className={s.Empty}>
           <div className={s.EmptyIcon}>
-            <svg width="320" height="240" viewBox="0 0 320 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg
+              width="320"
+              height="240"
+              viewBox="0 0 320 240"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
               <path
                 d="M160 188C211.362 188 253 184.866 253 181C253 177.134 211.362 174 160 174C108.638 174 67 177.134 67 181C67 184.866 108.638 188 160 188Z"
                 fill="#DBEAFE"
@@ -148,7 +150,11 @@ const CollectionsPage: React.FC = () => {
             <CollectionFolder
               key={collection.id}
               collection={collection}
-              onOpen={() => navigate(`/collections/${collection.id}`)}
+              onOpen={() =>
+                navigate(`/collections/${collection.id}`, {
+                  state: { collection } satisfies CollectionDetailState,
+                })
+              }
             />
           ))}
         </div>

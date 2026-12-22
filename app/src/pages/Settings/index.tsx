@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import { BackButton } from '@/components/BackButton'
 import { AccountSettings } from '@/components/SettingsModal/AccountSettings'
 import { AppearanceSettings } from '@/components/SettingsModal/AppearanceSettings'
 import { KeyboardSettings } from '@/components/SettingsModal/KeyboardSettings'
@@ -64,15 +65,7 @@ const SettingsPage: React.FC = () => {
   return (
     <div className={s.Page}>
       <header className={s.Header}>
-        <button
-          type="button"
-          className={s.Back}
-          onClick={() => handleBack()}
-          title={t('common.back')}
-          aria-label={t('common.back')}
-        >
-          <ArrowLeft />
-        </button>
+        <BackButton onClick={() => handleBack()} />
         <h1 className={s.Title}>{t('settings.title')}</h1>
       </header>
 

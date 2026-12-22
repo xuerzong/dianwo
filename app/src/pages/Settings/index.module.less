@@ -6,8 +6,10 @@
   gap: 1rem;
   width: 100%;
   max-width: 48rem;
+  min-height: 100%;
   margin: 0 auto;
   padding: 0 1rem 2rem;
+  background-color: var(--background-color);
 }
 
 .Header {
@@ -15,25 +17,6 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 2.5rem;
-}
-
-.Back {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--border-radius-sm);
-  color: var(--muted);
-
-  svg {
-    width: 1.125rem;
-    height: 1.125rem;
-  }
-
-  &:hover {
-    background-color: rgb(var(--color-neutral-100));
-    color: var(--text);
-  }
 }
 
 .Title {
@@ -50,8 +33,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius);
-  background-color: var(--surface-2);
+  background-color: var(--background-color);
 }
 
 .MenuItem {
@@ -100,10 +84,6 @@
 }
 
 :global(html.dark) {
-  .Back:hover {
-    background-color: rgb(var(--color-neutral-800));
-  }
-
   .MenuItem:hover {
     background-color: rgb(var(--color-neutral-800));
   }

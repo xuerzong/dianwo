@@ -1,50 +1,42 @@
 @import '../../styles/variables.less';
 
-.SubSection {
+.Row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 0.5rem;
-}
-
-.SubHead {
-  h4 {
-    font-size: 0.875rem;
-    margin-bottom: 0.125rem;
-  }
-
-  p {
-    color: rgb(var(--color-neutral-500));
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-}
-
-.Trigger {
-  display: inline-flex;
   width: 100%;
   height: 3rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0 0.75rem 0 1rem;
+  padding: 0 0.5rem 0 0.75rem;
   border: var(--border-width) solid var(--border-color);
   border-radius: var(--border-radius);
   background-color: var(--background-color);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:hover {
+    background-color: var(--surface-2);
+  }
 }
 
-.Value {
+.RowLabel {
+  flex-shrink: 0;
+  color: var(--text);
+  font-weight: bold;
+}
+
+.RowValue {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  color: rgb(var(--color-neutral-500));
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.TriggerIcon {
+.RowIcon {
   flex-shrink: 0;
   width: 1rem;
   height: 1rem;
@@ -56,6 +48,18 @@
   flex-direction: column;
   padding: 0;
   overflow: hidden;
+}
+
+.DialogHead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.DialogDesc {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
 .MobilePage {
@@ -71,36 +75,17 @@
   align-items: center;
   gap: 0.5rem;
   padding: calc(0.75rem + env(safe-area-inset-top, 0px))
-    calc(1rem + env(safe-area-inset-right, 0px)) 0.75rem
-    calc(1rem + env(safe-area-inset-left, 0px));
+    calc(1rem + env(safe-area-inset-right, 0px)) 0.75rem calc(1rem + env(safe-area-inset-left, 0px));
   border-bottom: var(--border-width) solid var(--border-color);
 }
 
-.MobileBack {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 62.5rem;
-  color: var(--text);
-
-  svg {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  &:hover {
-    background-color: var(--surface-2);
-  }
-}
-
 .MobileInputBox {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  height: 3rem;
+  font-size: 0;
 
   input {
-    height: 2.5rem;
+    height: 3rem;
     background-color: var(--surface-2);
   }
 }
@@ -111,18 +96,12 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1rem calc(1rem + env(safe-area-inset-right, 0px))
-    calc(1rem + env(safe-area-inset-bottom, 0px))
-    calc(1rem + env(safe-area-inset-left, 0px));
+    calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
 }
 
 .DesktopForm {
   display: flex;
   flex-direction: column;
-}
-
-.DesktopHeader {
-  padding: 0.75rem 1rem;
-  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .DesktopBody {
@@ -145,7 +124,9 @@
 }
 
 :global(html.dark) {
-  .SubHead p,
+  .RowValue,
+  .RowIcon,
+  .DialogDesc,
   .Hint {
     color: rgb(var(--color-neutral-400));
   }

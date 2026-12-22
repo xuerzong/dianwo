@@ -24,6 +24,10 @@
   -webkit-backdrop-filter: blur(0.75rem);
 }
 
+.Header .Back {
+  display: none;
+}
+
 .HeaderMain {
   display: flex;
   flex: 1;
@@ -60,6 +64,7 @@
 
   .Header {
     gap: 0.5rem;
+    min-height: 4rem;
     padding-top: 0;
     padding-bottom: 0;
     background-color: var(--background-color);
@@ -77,6 +82,9 @@
     }
   }
 
+  .Header .Back {
+    display: grid;
+  }
 }
 
 .Filters {

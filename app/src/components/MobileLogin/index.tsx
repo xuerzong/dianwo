@@ -23,9 +23,7 @@ const PHONE_PATTERN = /^1[3-9]\d{9}$/
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const normalizeAsciiInput = (value: string): string => {
-  return value
-    .normalize('NFKC')
-    .replace(/[^\x21-\x7e]/g, '')
+  return value.normalize('NFKC').replace(/[^\x21-\x7e]/g, '')
 }
 
 export const MobileLogin: React.FC = () => {
@@ -134,9 +132,6 @@ export const MobileLogin: React.FC = () => {
 
   return (
     <div className={s.Wrap}>
-      <p className={s.Description}>
-        {mode === 'otp' ? t('account.loginOtpDesc') : t('account.loginPasswordDesc')}
-      </p>
       <form className={s.Form} onSubmit={handleSubmit}>
         {mode === 'otp' ? (
           <>
