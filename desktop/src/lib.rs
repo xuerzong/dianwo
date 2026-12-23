@@ -2,6 +2,7 @@ mod chunker;
 mod commands;
 mod config;
 mod error;
+mod http;
 mod json_fields;
 mod models;
 mod services;
@@ -79,10 +80,12 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
-    let app = builder
+    let builder = builder
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             commands::auth::open_login_window,

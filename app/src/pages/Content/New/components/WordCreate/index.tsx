@@ -6,9 +6,9 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
 import { Button, Field, Input, Textarea } from '@dianwo.co/ui'
-import { BackButton } from '@/components/BackButton'
-import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
+import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
+import { TitleBar } from '@/components/TitleBar'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
@@ -393,15 +393,7 @@ const WordCreatePage: React.FC = () => {
 
   return (
     <div className={s.Page}>
-      <header className={s.Header}>
-        <BackButton className={s.Back} onClick={() => goBack()} />
-        <div className={s.HeaderMain}>
-          <div className={s.DesktopBreadcrumbs}>
-            <Breadcrumbs items={breadcrumbs} />
-          </div>
-          <h1 className={s.MobileTitle}>{pageTitle}</h1>
-        </div>
-      </header>
+      <TitleBar breadcrumbs={breadcrumbs} title={pageTitle} onBack={() => goBack()} />
 
       <div className={s.Card}>
         <div className={s.Body}>
@@ -483,11 +475,7 @@ const WordCreatePage: React.FC = () => {
           {!llmAvailable && (
             <p className={s.Hint}>
               {t('words.llmRequired')}{' '}
-              <button
-                type="button"
-                className={s.LinkButton}
-                onClick={() => openSettings('models')}
-              >
+              <button type="button" className={s.LinkButton} onClick={() => openSettings('models')}>
                 {t('words.openSettings')}
               </button>
             </p>

@@ -17,11 +17,11 @@ import {
   Spinner,
   Textarea,
 } from '@dianwo.co/ui'
-import { BackButton } from '@/components/BackButton'
-import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
+import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EditorSectionTabs } from '@/components/EditorSectionTabs'
+import { TitleBar } from '@/components/TitleBar'
 import {
   WordCollocationDialog,
   WordExampleDialog,
@@ -1035,29 +1035,27 @@ const WordEditorPage: React.FC = () => {
 
   return (
     <div className={s.Page}>
-      <header className={s.Header}>
-        <BackButton className={s.Back} onClick={() => handleBack()} />
-        <div className={s.HeaderMain}>
-          <div className={s.DesktopBreadcrumbs}>
-            <Breadcrumbs items={breadcrumbs} />
-          </div>
-          <h1 className={s.MobileTitle}>{editorTitle}</h1>
-        </div>
-        {!loading && !loadError && (
-          <div className={s.HeaderActions}>
-            {isDirty && <span className={s.Unsaved}>{t('words.unsavedIndicator')}</span>}
-            <Button
-              variant="primary"
-              size="sm"
-              loading={saving}
-              disabled={!word.trim() || (isEditing && !isDirty)}
-              onClick={() => save()}
-            >
-              {saving ? t('words.saving') : t('common.save')}
-            </Button>
-          </div>
-        )}
-      </header>
+      <TitleBar
+        breadcrumbs={breadcrumbs}
+        title={editorTitle}
+        onBack={() => handleBack()}
+        actions={
+          !loading && !loadError ? (
+            <>
+              {isDirty && <span className={s.Unsaved}>{t('words.unsavedIndicator')}</span>}
+              <Button
+                variant="primary"
+                size="sm"
+                loading={saving}
+                disabled={!word.trim() || (isEditing && !isDirty)}
+                onClick={() => save()}
+              >
+                {saving ? t('words.saving') : t('common.save')}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       <div className={s.Card}>
         {loading && (

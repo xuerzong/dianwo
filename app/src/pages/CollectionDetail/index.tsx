@@ -25,12 +25,12 @@ import {
   Select,
   Spinner,
 } from '@dianwo.co/ui'
-import { BackButton } from '@/components/BackButton'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
+import { TitleBar } from '@/components/TitleBar'
 import { useGoBack } from '@/hooks/useGoBack'
+import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Content } from '@/types'
@@ -199,15 +199,11 @@ const CollectionDetailPage: React.FC = () => {
     }
     return (
       <div className={s.Page}>
-        <header className={s.Header}>
-          <BackButton className={s.Back} onClick={() => goBack()} />
-          <div className={s.HeaderMain}>
-            <div className={s.DesktopBreadcrumbs}>
-              <Breadcrumbs items={[{ label: t('collections.title'), to: '/collections' }]} />
-            </div>
-            <h1 className={s.MobileTitle}>{t('collections.title')}</h1>
-          </div>
-        </header>
+        <TitleBar
+          breadcrumbs={[{ label: t('collections.title'), to: '/collections' }]}
+          title={t('collections.title')}
+          onBack={() => goBack()}
+        />
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
       </div>
     )
@@ -248,14 +244,18 @@ const CollectionDetailPage: React.FC = () => {
             <div className={s.EmptyActions}>
               <Button
                 variant="secondary"
-                onClick={() => navigate(`/sentences/new?collection=${headerCollection.id}`)}
+                onClick={() =>
+                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' }))
+                }
               >
                 <FileText />
                 {t('collections.newSentence')}
               </Button>
               <Button
                 variant="secondary"
-                onClick={() => navigate(`/words/new?collection=${headerCollection.id}&kind=word`)}
+                onClick={() =>
+                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
+                }
               >
                 <BookOpen />
                 {t('collections.newWord')}
@@ -263,7 +263,7 @@ const CollectionDetailPage: React.FC = () => {
               <Button
                 variant="secondary"
                 onClick={() =>
-                  navigate(`/words/new?collection=${headerCollection.id}&kind=phrase`)
+                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
                 }
               >
                 <Quote />
@@ -357,87 +357,87 @@ const CollectionDetailPage: React.FC = () => {
 
   return (
     <div className={s.Page}>
-      <header className={s.Header}>
-        <BackButton className={s.Back} onClick={() => goBack()} />
-        <div className={s.HeaderMain}>
-          <div className={s.DesktopBreadcrumbs}>
-            <Breadcrumbs
-              items={[
-                { label: t('collections.title'), to: '/collections' },
-                {
-                  label: headerCollection.name,
-                  prefix: (
-                    <span className={s.Dot} style={{ backgroundColor: headerCollection.color }} />
-                  ),
-                },
-              ]}
-            />
-            <p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>
-          </div>
-          <h1 className={s.MobileTitle}>{headerCollection.name}</h1>
-        </div>
-        <div className={s.HeaderActions}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="primary" size="sm" disabled={loading}>
-                <Plus />
-                {t('collections.add')}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => navigate(`/sentences/new?collection=${headerCollection.id}`)}
-              >
-                <FileText />
-                {t('collections.newSentence')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => navigate(`/words/new?collection=${headerCollection.id}&kind=word`)}
-              >
-                <BookOpen />
-                {t('collections.newWord')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  navigate(`/words/new?collection=${headerCollection.id}&kind=phrase`)
-                }
-              >
-                <Quote />
-                {t('collections.newPhrase')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon
-                disabled={loading}
-                aria-label={t('common.more')}
-                title={t('common.more')}
-              >
-                <Ellipsis />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
-                <Play />
-                {t('collections.review')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                <Pencil />
-                {t('common.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
-                <Trash2 />
-                {t('common.delete')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
+      <TitleBar
+        breadcrumbs={[
+          { label: t('collections.title'), to: '/collections' },
+          {
+            label: headerCollection.name,
+            prefix: <span className={s.Dot} style={{ backgroundColor: headerCollection.color }} />,
+          },
+        ]}
+        title={headerCollection.name}
+        desktopExtra={<p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>}
+        onBack={() => goBack()}
+        actions={
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="primary" size="sm" disabled={loading}>
+                  <Plus />
+                  {t('collections.add')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() =>
+                    navigate(
+                      contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' })
+                    )
+                  }
+                >
+                  <FileText />
+                  {t('collections.newSentence')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
+                  }
+                >
+                  <BookOpen />
+                  {t('collections.newWord')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
+                  }
+                >
+                  <Quote />
+                  {t('collections.newPhrase')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon
+                  disabled={loading}
+                  aria-label={t('common.more')}
+                  title={t('common.more')}
+                >
+                  <Ellipsis />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
+                  <Play />
+                  {t('collections.review')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                  <Pencil />
+                  {t('common.edit')}
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
+                  <Trash2 />
+                  {t('common.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
 
       {error && <p className={s.Error}>{error}</p>}
 

@@ -52,11 +52,11 @@
   --btn-ring: var(--btn-brand);
   --btn-focus-ring: var(--btn-brand);
 
-  @supports (color: color-mix(in oklch, red, white)) {
-    --btn-top: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 15%);
-    --btn-highlight: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 30%);
-    --btn-ring: color-mix(in oklch, var(--btn-brand), rgb(var(--color-black)) 10%);
-    --btn-focus-ring: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 60%);
+  @supports (color: color-mix(in srgb, red, white)) {
+    --btn-top: color-mix(in srgb, var(--btn-brand), rgb(var(--color-white)) 15%);
+    --btn-highlight: color-mix(in srgb, var(--btn-brand), rgb(var(--color-white)) 30%);
+    --btn-ring: color-mix(in srgb, var(--btn-brand), rgb(var(--color-black)) 10%);
+    --btn-focus-ring: color-mix(in srgb, var(--btn-brand), rgb(var(--color-white)) 60%);
   }
 
   background-color: var(--btn-bg);
@@ -196,4 +196,3 @@
     --btn-color: rgb(var(--color-neutral-300));
   }
 }
-

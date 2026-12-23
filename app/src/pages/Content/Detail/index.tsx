@@ -12,6 +12,7 @@ import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
 import { usePlayText } from '@/hooks/usePlayText'
+import { contentEditPath, contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
@@ -88,7 +89,7 @@ const phraseToCollocation = (phrase: WordPhrase): WordCollocation => {
 }
 
 const editPathFor = (content: Content): string => {
-  return content.kind === 'sentence' ? `/sentences/${content.id}/edit` : `/words/${content.id}/edit`
+  return contentEditPath(content.id)
 }
 
 const ContentDetailPage: React.FC = () => {
@@ -193,7 +194,7 @@ const ContentDetailPage: React.FC = () => {
     if (contentIndex.has(textHash(chunkText))) {
       return
     }
-    navigate('/words/new', {
+    navigate(contentNewPath({ kind: 'phrase' }), {
       state: {
         word: chunk.text,
         kind: 'phrase',
@@ -210,7 +211,7 @@ const ContentDetailPage: React.FC = () => {
     if (contentIndex.has(textHash(inflection.form))) {
       return
     }
-    navigate('/words/new', {
+    navigate(contentNewPath({ kind: 'word' }), {
       state: {
         word: inflection.form,
         kind: 'word',
@@ -229,7 +230,7 @@ const ContentDetailPage: React.FC = () => {
     if (contentIndex.has(textHash(collocation.phrase))) {
       return
     }
-    navigate('/words/new', {
+    navigate(contentNewPath({ kind: 'phrase' }), {
       state: {
         word: collocation.phrase,
         kind: 'phrase',
@@ -246,7 +247,7 @@ const ContentDetailPage: React.FC = () => {
     if (contentIndex.has(textHash(example.sentence))) {
       return
     }
-    navigate('/sentences/new', {
+    navigate(contentNewPath({ kind: 'sentence' }), {
       state: {
         text: example.sentence,
         translation: example.translation ?? '',

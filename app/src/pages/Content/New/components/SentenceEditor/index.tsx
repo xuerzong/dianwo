@@ -7,17 +7,18 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
 import { Button, Field, Input, Spinner, Textarea } from '@dianwo.co/ui'
-import { BackButton } from '@/components/BackButton'
-import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
+import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { EditorSectionTabs } from '@/components/EditorSectionTabs'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
+import { TitleBar } from '@/components/TitleBar'
 import { useGoBack } from '@/hooks/useGoBack'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState } from '@/lib/navigation'
 import { textHash } from '@/lib/textHash'
 import { useTranslate } from '@/services/i18n'
@@ -222,7 +223,7 @@ const SentenceEditorPage: React.FC = () => {
     if (contentIndex.has(textHash(chunk.text))) {
       return
     }
-    navigate('/words/new', {
+    navigate(contentNewPath({ kind: 'phrase' }), {
       state: {
         word: chunk.text,
         kind: 'phrase',
@@ -513,16 +514,12 @@ const SentenceEditorPage: React.FC = () => {
 
   return (
     <div className={s.Page}>
-      <header className={s.Header}>
-        <BackButton className={s.Back} onClick={goBack} />
-        <div className={s.HeaderMain}>
-          <div className={s.DesktopBreadcrumbs}>
-            <Breadcrumbs items={breadcrumbs} />
-          </div>
-          <h1 className={s.MobileTitle}>{editorTitle}</h1>
-        </div>
-        {!loading && !loadError && (
-          <div className={s.HeaderActions}>
+      <TitleBar
+        breadcrumbs={breadcrumbs}
+        title={editorTitle}
+        onBack={() => goBack()}
+        actions={
+          !loading && !loadError ? (
             <Button
               variant="primary"
               size="sm"
@@ -532,9 +529,9 @@ const SentenceEditorPage: React.FC = () => {
             >
               {saving ? t('library.saving') : t('common.save')}
             </Button>
-          </div>
-        )}
-      </header>
+          ) : undefined
+        }
+      />
 
       <div className={s.Card}>
         {loading && (

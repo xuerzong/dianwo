@@ -67,7 +67,7 @@ pub struct DownloadManager {
 
 impl DownloadManager {
     pub fn new(config: Arc<AppConfig>, chunker: ChunkerService, tts: TtsService) -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::http::client_builder()
             .timeout(Duration::from_secs(60))
             .connect_timeout(Duration::from_secs(15))
             .build()

@@ -10,8 +10,8 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from '@dianwo.co/ui'
-import { BackButton } from '@/components/BackButton'
-import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
+import type { BreadcrumbItem } from '@/components/Breadcrumbs'
+import { TitleBar } from '@/components/TitleBar'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
@@ -62,10 +62,6 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   const t = useTranslate()
   const goBack = useGoBack(backFallback)
   const [actionsOpen, setActionsOpen] = useState(false)
-  const lastBreadcrumbLabel = breadcrumbs[breadcrumbs.length - 1]?.label
-  const resolvedMobileTitle =
-    mobileTitle ?? (typeof lastBreadcrumbLabel === 'string' ? lastBreadcrumbLabel : null)
-
   if (loading) {
     return (
       <div className={s.Loading}>
@@ -75,16 +71,12 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   }
 
   const header = (
-    <header className={s.Header}>
-      <BackButton className={s.Back} onClick={goBack} />
-      <div className={s.HeaderMain}>
-        <div className={s.DesktopBreadcrumbs}>
-          <Breadcrumbs items={breadcrumbs} />
-        </div>
-        <h1 className={s.MobileTitle}>{resolvedMobileTitle}</h1>
-      </div>
-      {actions && actions.length > 0 && (
-        <div className={s.HeaderActions}>
+    <TitleBar
+      breadcrumbs={breadcrumbs}
+      title={mobileTitle}
+      onBack={() => goBack()}
+      actions={
+        actions && actions.length > 0 ? (
           <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
             <DropdownMenuTrigger asChild>
               <Button
@@ -118,9 +110,9 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      )}
-    </header>
+        ) : undefined
+      }
+    />
   )
 
   if (!found) {

@@ -43,10 +43,10 @@
     --toast-highlight: rgb(var(--color-white) / 0.3);
     --toast-ring: var(--toast-brand);
 
-    @supports (color: color-mix(in oklch, red, white)) {
-      --toast-top: color-mix(in oklch, var(--toast-brand), rgb(var(--color-white)) 15%);
-      --toast-highlight: color-mix(in oklch, var(--toast-brand), rgb(var(--color-white)) 30%);
-      --toast-ring: color-mix(in oklch, var(--toast-brand), rgb(var(--color-black)) 10%);
+    @supports (color: color-mix(in srgb, red, white)) {
+      --toast-top: color-mix(in srgb, var(--toast-brand), rgb(var(--color-white)) 15%);
+      --toast-highlight: color-mix(in srgb, var(--toast-brand), rgb(var(--color-white)) 30%);
+      --toast-ring: color-mix(in srgb, var(--toast-brand), rgb(var(--color-black)) 10%);
     }
 
     &[data-type='success'] {
