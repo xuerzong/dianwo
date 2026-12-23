@@ -30,7 +30,7 @@ export const previewAppChunks = async (
   const baseUrl = getChunkerBaseUrl()
   let response: Response
   try {
-    response = await fetch(`${baseUrl}/preview_chunks`, {
+    response = await fetch(`${baseUrl}/preview-chunks`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

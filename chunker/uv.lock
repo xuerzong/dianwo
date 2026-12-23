@@ -226,7 +226,6 @@ dependencies = [
     { name = "fastapi" },
     { name = "spacy" },
     { name = "uvicorn", extra = ["standard"] },
-    { name = "zh-core-web-sm" },
 ]
 
 [package.metadata]
@@ -235,7 +234,6 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.162.5" },
     { name = "spacy", specifier = ">=3.8.18" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
-    { name = "zh-core-web-sm", url = "https://github.com/explosion/spacy-models/releases/download/zh_core_web_sm-3.8.0/zh_core_web_sm-3.8.0-py3-none-any.whl" },
 ]
 
 [[package]]
@@ -1104,42 +1102,6 @@ wheels = [
 ]
 
 [[package]]
-name = "spacy-pkuseg"
-version = "1.0.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-    { name = "srsly" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/da/55/9e9cd1063425bb9237196093b0586e221d307247a8dc25d2121882d65d73/spacy_pkuseg-1.0.2.tar.gz", hash = "sha256:20aea9aaece9fcba8e8f295b55b463bf80cd930039a8b600a51346fa73a58697", size = 2206160, upload-time = "2026-10-26T19:37:07.143Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/d5/0b79321a1af26e2c77fe2f72bca9a91c1557a9593a775608e2354f24e865/spacy_pkuseg-1.0.2-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:50445e9dd779d3b24d7e580085667e726e3f47bc7142047fe269e2647f44af2a", size = 2518597, upload-time = "2026-10-26T19:36:18.651Z" },
-    { url = "https://files.pythonhosted.org/packages/7a/d2/404158014db818b1a4594476860ebb5fed7ffe9b21b26247c598e5b2f16d/spacy_pkuseg-1.0.2-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:437d34e1c667d374b18ed6932895198f28485409fe219dc565173601d16b3159", size = 2506551, upload-time = "2026-10-26T19:36:20.445Z" },
-    { url = "https://files.pythonhosted.org/packages/f1/b1/618c0977ca5b409057f97adc796b9322a1ff5c7fc6bbfaa77bb05f38b797/spacy_pkuseg-1.0.2-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1d4864faa6354d4d7225ca69583f2bb25caeba3f9d08d18cbfd40552cba19bbe", size = 4233613, upload-time = "2026-10-26T19:36:22.214Z" },
-    { url = "https://files.pythonhosted.org/packages/2e/c4/a0dec5e6a56ed6f31bcbf321db83c99ac2918ff6c0b6574561e826f1ab72/spacy_pkuseg-1.0.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:354017e808b17df9f8f3c8b7c2f61c3e588a55f4e3c8ff28c2c2f0a5105f2642", size = 4300229, upload-time = "2026-10-26T19:36:24.12Z" },
-    { url = "https://files.pythonhosted.org/packages/8f/ea/4a7af7444b642107850c7e11fe22275fc557657da59edb3c5826f9f84514/spacy_pkuseg-1.0.2-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:c7e5ba1e3f9d41c5b02f69bed7f9d600abbf2b5044051367260d087b59b00872", size = 5181752, upload-time = "2026-10-26T19:36:26.041Z" },
-    { url = "https://files.pythonhosted.org/packages/fa/9e/f456c6bebc1539477140fefd4835da89a26bd025f132b9a3284138a544c6/spacy_pkuseg-1.0.2-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:45162ab1cc90e211d9823a5c7ef42ae4e27d2894b73ffb7dcb1fa2aa08c6ff56", size = 5321677, upload-time = "2026-10-26T19:36:28.513Z" },
-    { url = "https://files.pythonhosted.org/packages/34/b6/4b91c7f2b03d6d7fa3636b7333d8cafaa91f90fa52d15203f8f6d8524c39/spacy_pkuseg-1.0.2-cp313-cp313-win_amd64.whl", hash = "sha256:d2ef9b4ae208e5a69282d699711822e9211b0f2eee6c12224f68c3a5426a2e02", size = 2467242, upload-time = "2026-10-26T19:36:30.565Z" },
-    { url = "https://files.pythonhosted.org/packages/f9/ce/7d066528231091a338ea112b9c5e9ddc39a22ba7a007cbda7caf8f44c6a0/spacy_pkuseg-1.0.2-cp313-cp313-win_arm64.whl", hash = "sha256:272ca0932197cc2bd1849b060ff6b0912d3a86f153a384cc933e4b52dc0e3df5", size = 2441190, upload-time = "2026-10-26T19:36:32.303Z" },
-    { url = "https://files.pythonhosted.org/packages/89/d9/96ecfd29ae7340a1a20498153814484e5d8ee07ff431e0d3b9b4c49a690b/spacy_pkuseg-1.0.2-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:2517be8aae878e74bcebf60cd258ef40116dcabbb6970278a81c719a86a09840", size = 2519394, upload-time = "2026-10-26T19:36:34.223Z" },
-    { url = "https://files.pythonhosted.org/packages/ab/c2/cee6d8d7bb70b01ca5095bb6cc50c5672ced592f6c7278f61dbb250cd68a/spacy_pkuseg-1.0.2-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:895354620ad91aa938831ea3d8598ef111d5f166e9fa939d8b0726f4461f79cf", size = 2509723, upload-time = "2026-10-26T19:36:35.969Z" },
-    { url = "https://files.pythonhosted.org/packages/01/c2/96248fe0b670aec9dd30c29c19869485f7ee513b4dd5889e572426586112/spacy_pkuseg-1.0.2-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ea09506e7160d65af916c863b20a12acbdbb6d361d96374a64890bd462662ff2", size = 4232236, upload-time = "2026-10-26T19:36:38.196Z" },
-    { url = "https://files.pythonhosted.org/packages/b9/59/ceb93e4ec215290d275d641957ff1aa858ab2865cc95696cbd84a8c8655f/spacy_pkuseg-1.0.2-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9cf4722e20a0d44cc9e0d1db336bd4fcf67753c0a5e802b24fd61fb5c35e7ab5", size = 4277893, upload-time = "2026-10-26T19:36:40.735Z" },
-    { url = "https://files.pythonhosted.org/packages/61/10/68b86af000607ebf6545f5292fe34b99223a2d8e2771c7b07f9c54522713/spacy_pkuseg-1.0.2-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:2e502b5421c17de8d0b639f0cd9d73206b6159a1f6da70f50c56de5072ba63cf", size = 5180757, upload-time = "2026-10-26T19:36:42.745Z" },
-    { url = "https://files.pythonhosted.org/packages/13/d1/531c08aa655971cb808b4432b1fd4eecb6df3fe21ff306690300f8a3cfea/spacy_pkuseg-1.0.2-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:0965b2b3edd7534457a745c6e1bbdc54b3bdeda6c8e8df96df26cc173b608531", size = 5300141, upload-time = "2026-10-26T19:36:44.701Z" },
-    { url = "https://files.pythonhosted.org/packages/1a/70/76dc732c986bc17c391505f1baf0b351eecd76dca48ab7c2e71d1b6583dd/spacy_pkuseg-1.0.2-cp314-cp314-win_amd64.whl", hash = "sha256:b8b2ac54634209dd064461df053c74b0ea422b5f03c4a5bd4e10725560c131ce", size = 2581265, upload-time = "2026-10-26T19:36:46.708Z" },
-    { url = "https://files.pythonhosted.org/packages/b7/87/fd06f69d785112d40d6759da4085b358098e2cbc69b9d2b896fac0e886d4/spacy_pkuseg-1.0.2-cp314-cp314-win_arm64.whl", hash = "sha256:3bfa903953f13ef1970749a0076d81966db8a461dbc013a0ce6141c9a60c48eb", size = 2556992, upload-time = "2026-10-26T19:36:48.564Z" },
-    { url = "https://files.pythonhosted.org/packages/ed/96/fcf1c5622c50c4f6a6be6a6e069df501479445642d236cbe24c4cdcb36ea/spacy_pkuseg-1.0.2-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:05cf9f3cf3ecd4fa4900901667775702bf6b3941f8688aac5fd97e116be9e47c", size = 2518360, upload-time = "2026-10-26T19:36:50.413Z" },
-    { url = "https://files.pythonhosted.org/packages/81/11/43e01fde547c6c2c4f12db5002a6eda36e7ce972e6274726a1d5129dcc3d/spacy_pkuseg-1.0.2-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:41900de9fb5410b2d9519c71b30c31a31b439bab61043e6062e01b0cbd0c2247", size = 2507489, upload-time = "2026-10-26T19:36:52.195Z" },
-    { url = "https://files.pythonhosted.org/packages/78/58/83b4732a63e9bb35247ec880116b2cb5a6b399d0a26ee825a8a898d50863/spacy_pkuseg-1.0.2-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0294c2f5158f7b5b597beb3d345de0c7649853598e09776585b972f957745573", size = 4228590, upload-time = "2026-10-26T19:36:54.371Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/af/31ec797c39629ef7e00c00b9cc603f52837a0b80a374ca9227d042835fc2/spacy_pkuseg-1.0.2-cp315-cp315-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5180cf1e547a04540a0ddb57c67dcb379d9aaa923fd65b9351b51cebac64ad09", size = 4281735, upload-time = "2026-10-26T19:36:56.296Z" },
-    { url = "https://files.pythonhosted.org/packages/74/5d/a77696b98609fc6724eac56f404d954472d7ab76a688a9df059403ceb4b5/spacy_pkuseg-1.0.2-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:77f1deebe6a1c4ab92e094ad95c51d2f8b2d1afccf3dadeb42759d5394f34715", size = 5175801, upload-time = "2026-10-26T19:36:58.253Z" },
-    { url = "https://files.pythonhosted.org/packages/43/01/62a1d8a36269911a5dbb1c87cbfc373157c30203d2f06ac3f17db03e94fc/spacy_pkuseg-1.0.2-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:2752d73ae25e060a81218a2ecc8a8ca202428bcdf7709ca7cffd96224caa4b73", size = 5304547, upload-time = "2026-10-26T19:37:00.951Z" },
-    { url = "https://files.pythonhosted.org/packages/45/42/cac5d84ea93fa4953b572ae397a2e3043bb81809ab411dafe2bc94981ec5/spacy_pkuseg-1.0.2-cp315-cp315-win_amd64.whl", hash = "sha256:45dd4cfd0fb10bea2c29f09d5f09602f4b48ca897ca45a31de1b1e54c5a99711", size = 2581409, upload-time = "2026-10-26T19:37:03.178Z" },
-    { url = "https://files.pythonhosted.org/packages/72/66/e37445bdaf87fc48c053d7f3b36437dba21bacd22d860a51dc638ceafaa3/spacy_pkuseg-1.0.2-cp315-cp315-win_arm64.whl", hash = "sha256:b85accef66831fac508c4a518e6a406c59eeec6a60d790ffce84986443ea9d8d", size = 2557268, upload-time = "2026-10-26T19:37:05.101Z" },
-]
-
-[[package]]
 name = "srsly"
 version = "2.5.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1620,17 +1582,3 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/5f/ea/56eddba6249fae5361b53eb62e2e25ad86cabec4632d943d356aba8dea1b/wrapt-2.5.2-cp315-cp315t-win_arm64.whl", hash = "sha256:fa642d3781c061579cb138773add4a55b16f99de9ebc41603e89a756cf9e62c6", size = 106397, upload-time = "2026-10-29T23:06:20.826Z" },
     { url = "https://files.pythonhosted.org/packages/77/8b/1ea57b936b70f98e8e7620a352578096d778dbee95b262f73c066d210ffb/wrapt-2.5.2-py3-none-any.whl", hash = "sha256:61eb54e9540ea522c2c4752a57549a83d3c67e6704ed708403d28e067aaf90f0", size = 82025, upload-time = "2026-10-29T23:06:38.56Z" },
 ]
-
-[[package]]
-name = "zh-core-web-sm"
-version = "3.8.0"
-source = { url = "https://github.com/explosion/spacy-models/releases/download/zh_core_web_sm-3.8.0/zh_core_web_sm-3.8.0-py3-none-any.whl" }
-dependencies = [
-    { name = "spacy-pkuseg" },
-]
-wheels = [
-    { url = "https://github.com/explosion/spacy-models/releases/download/zh_core_web_sm-3.8.0/zh_core_web_sm-3.8.0-py3-none-any.whl", hash = "sha256:7de3bd267176b9b2a8defb6997c1cd296da16c57b5e712f72ea44a51755421c8" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "spacy-pkuseg", specifier = ">=1.0.0,<2.0.0" }]
