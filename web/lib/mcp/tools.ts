@@ -5,6 +5,7 @@ import {
   createPublicAppContent,
 } from '@/lib/db/mutations/app'
 import {
+  queryAppCollection,
   queryAppCollections,
   queryAppContents,
   queryCommunityContents,
@@ -108,6 +109,13 @@ const ListCollectionsInputSchema = z
   })
   .strict()
 
+const ListPublicCollectionsInputSchema = z
+  .object({
+    query: z.string().trim().min(1).max(200).optional().describe('按集合名称模糊搜索'),
+    limit: z.number().int().min(1).max(100).default(20).describe('返回数量，默认 20，最大 100'),
+  })
+  .strict()
+
 const ListContentsInputSchema = z.object({
   kind: AppContentKindSchema.optional().describe('内容类型：word / phrase / sentence'),
   query: z.string().trim().min(1).max(200).optional().describe('按文本、lemma 或中文翻译模糊搜索'),
@@ -115,6 +123,15 @@ const ListContentsInputSchema = z.object({
   scope: AppScopeSchema.default('all').describe('查询范围：mine / public / all，默认 all'),
   limit: z.number().int().min(1).max(100).default(20).describe('返回数量，默认 20，最大 100'),
 })
+
+const GetPublicCollectionInputSchema = z
+  .object({
+    collection_id: z.string().trim().min(1).describe('公共集合 ID，可先调用 list_public_collections 获取'),
+    query: z.string().trim().min(1).max(200).optional().describe('按文本、lemma 或中文翻译模糊搜索集合内容'),
+    kind: AppContentKindSchema.optional().describe('内容类型：word / phrase / sentence'),
+    limit: z.number().int().min(1).max(100).default(20).describe('返回内容数量，默认 20，最大 100'),
+  })
+  .strict()
 
 const CreateCollectionInputSchema = z.object({
   name: z.string().trim().min(1).max(50).describe('集合名称'),
@@ -339,6 +356,7 @@ export interface McpToolDeps {
   createAppContent: typeof createAppContent
   createPublicAppContent: typeof createPublicAppContent
   createPublicAppCollection: typeof createPublicAppCollection
+  queryAppCollection: typeof queryAppCollection
   queryAppCollections: typeof queryAppCollections
   queryPublicAppCollections: typeof queryPublicAppCollections
   queryAppContents: typeof queryAppContents
@@ -353,6 +371,7 @@ const defaultDeps: McpToolDeps = {
   createAppContent,
   createPublicAppContent,
   createPublicAppCollection,
+  queryAppCollection,
   queryAppCollections,
   queryPublicAppCollections,
   queryAppContents,
@@ -416,6 +435,64 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
           sentence_count: collection.sentence_count,
           word_count: collection.word_count,
         })),
+      }
+    },
+  },
+  {
+    name: 'list_public_collections',
+    description:
+      '查询公共集合（单词本/句库），支持按名称搜索和 limit 限制数量。返回集合 id、名称、颜色、内容数量与更新时间。',
+    schema: ListPublicCollectionsInputSchema,
+    execute: async (_auth, input: z.infer<typeof ListPublicCollectionsInputSchema>, deps) => {
+      const collections = await deps.queryPublicAppCollections()
+      const keyword = input.query?.trim().toLowerCase()
+      const matched = keyword
+        ? collections.filter((collection) => collection.name.toLowerCase().includes(keyword))
+        : collections
+      const limited = matched.slice(0, input.limit)
+      return {
+        ok: true,
+        count: limited.length,
+        total: matched.length,
+        collections: limited.map((collection) => ({
+          id: collection.id,
+          name: collection.name,
+          color: collection.color,
+          owner_id: collection.owner_id,
+          role: collection.role,
+          visibility: collection.visibility,
+          add_count: collection.add_count,
+          sentence_count: collection.sentence_count,
+          word_count: collection.word_count,
+          created_at: collection.created_at,
+          updated_at: collection.updated_at,
+        })),
+      }
+    },
+  },
+  {
+    name: 'get_public_collection',
+    description:
+      '查询指定公共集合的详情，包括集合信息与其中的内容列表。可按 kind、query 过滤内容，并通过 limit 限制返回内容数量。',
+    schema: GetPublicCollectionInputSchema,
+    execute: async (_auth, input: z.infer<typeof GetPublicCollectionInputSchema>, deps) => {
+      const collection = await deps.queryAppCollection(null, input.collection_id)
+      if (!collection) {
+        throw new ResponseError(`集合「${input.collection_id}」不存在或不是公共集合。`, 404)
+      }
+      const result = await deps.queryCommunityContents(null, {
+        query: input.query,
+        kind: input.kind,
+        collection_id: collection.id,
+        limit: input.limit,
+        offset: 0,
+      })
+      return {
+        ok: true,
+        collection,
+        count: result.items.length,
+        total: result.total,
+        contents: result.items.map(summarizeContent),
       }
     },
   },

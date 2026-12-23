@@ -66,6 +66,7 @@ const createDeps = (): McpToolDeps => ({
     visibility: 'public' as const,
   })),
   createPublicAppCollection: vi.fn(async () => collection),
+  queryAppCollection: vi.fn(async () => collection),
   queryAppCollections: vi.fn(async () => [
     { ...collection, role: 'owner' as const, owner_id: 'user-1' },
   ]),
@@ -127,6 +128,57 @@ describe('MCP tools', () => {
     const superResult = await runToolSafely(runtime, { kind: 'super' }, 'list_collections', {})
     expect(superResult).toMatchObject({ isError: false })
     expect(deps.queryPublicAppCollections).toHaveBeenCalled()
+  })
+
+  it('queries public collections and public collection detail with limits', async () => {
+    const deps = createDeps()
+    const runtime = createToolRuntime(deps)
+    const listed = await runToolSafely(
+      runtime,
+      { kind: 'user', userId: 'user-1' },
+      'list_public_collections',
+      { query: '官方', limit: 100 }
+    )
+    expect(listed).toMatchObject({
+      isError: false,
+      result: { ok: true, count: 1, total: 1 },
+    })
+    const tooLarge = await runToolSafely(
+      runtime,
+      { kind: 'user', userId: 'user-1' },
+      'list_public_collections',
+      { limit: 101 }
+    )
+    expect(tooLarge).toMatchObject({ isError: true, error: { code: 'INVALID_ARGUMENTS' } })
+
+    const detail = await runToolSafely(
+      runtime,
+      { kind: 'user', userId: 'user-1' },
+      'get_public_collection',
+      { collection_id: 'col-1' }
+    )
+    expect(detail).toMatchObject({ isError: false, result: { ok: true, count: 1, total: 1 } })
+    expect(deps.queryAppCollection).toHaveBeenCalledWith(null, 'col-1')
+    expect(deps.queryCommunityContents).toHaveBeenCalledWith(null, {
+      query: undefined,
+      kind: undefined,
+      collection_id: 'col-1',
+      limit: 20,
+      offset: 0,
+    })
+
+    deps.queryAppCollection = vi.fn(async () => null)
+    const missingRuntime = createToolRuntime(deps)
+    const missing = await runToolSafely(
+      missingRuntime,
+      { kind: 'user', userId: 'user-1' },
+      'get_public_collection',
+      { collection_id: 'missing' }
+    )
+    expect(missing).toMatchObject({
+      isError: true,
+      error: { code: 'COLLECTION_NOT_FOUND' },
+    })
   })
 
   it('creates a public collection only with SUPER_TOKEN', async () => {

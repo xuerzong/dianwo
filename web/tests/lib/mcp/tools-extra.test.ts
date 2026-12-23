@@ -55,6 +55,7 @@ const createDeps = (): McpToolDeps => ({
   createAppContent: vi.fn(async () => content),
   createPublicAppContent: vi.fn(async () => ({ ...content, owner_id: null, visibility: 'public' as const })),
   createPublicAppCollection: vi.fn(async () => collection),
+  queryAppCollection: vi.fn(async () => collection),
   queryAppCollections: vi.fn(async () => [{ ...collection, role: 'owner' as const, owner_id: 'user-1' }]),
   queryPublicAppCollections: vi.fn(async () => [collection]),
   queryAppContents: vi.fn(async () => [content]),

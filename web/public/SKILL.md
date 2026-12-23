@@ -63,6 +63,8 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | 工具                | 作用                                                                                     |
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `list_collections`  | 列出内容集合；普通凭证返回当前账号可访问的集合，`SUPER_TOKEN` 返回公共集合               |
+| `list_public_collections` | 查询公共集合，支持按名称搜索和限制返回数量                                         |
+| `get_public_collection` | 查询指定公共集合的详情及其内容                                                         |
 | `list_contents`     | 查询内容；普通凭证查询当前账号内容，`SUPER_TOKEN` 查询公共内容                           |
 | `create_collection` | 创建公共集合（仅 `SUPER_TOKEN` 可用）                                                    |
 | `create_word`       | 创建单词：按词性拆分释义，每个词性下挂短语，每个短语下挂例句；`SUPER_TOKEN` 创建公共单词 |
