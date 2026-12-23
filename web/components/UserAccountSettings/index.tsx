@@ -3,7 +3,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogOut } from 'lucide-react'
 import {
   Button,
@@ -33,6 +33,7 @@ import {
   bindPhone,
   changeEmail,
   sendChangeEmailOtp,
+  fetchAuthMethods,
   sendPhoneOtp,
   signOut,
   updateProfile,
@@ -62,6 +63,13 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
   const [email, setEmail] = useState('')
   const [emailCode, setEmailCode] = useState('')
   const [emailOpen, setEmailOpen] = useState(false)
+
+  const methodsQuery = useQuery({
+    queryKey: ['auth', 'methods'],
+    queryFn: fetchAuthMethods,
+  })
+  const phoneOtpEnabled = methodsQuery.data?.phoneOtp === true
+  const emailOtpEnabled = methodsQuery.data?.emailOtp === true
 
   useEffect(() => {
     setName(user.name)
@@ -233,49 +241,53 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
         </form>
       </section>
 
-      <section className={styles.Card} aria-label="手机号">
-        <div className={styles.CardHeadRow}>
-          <div className={styles.CardHead}>
-            <h2 className={styles.CardTitle}>手机号</h2>
-            <p className={styles.CardDescription}>当前绑定：{user.phoneNumber || '未绑定'}</p>
+      {phoneOtpEnabled && (
+        <section className={styles.Card} aria-label="手机号">
+          <div className={styles.CardHeadRow}>
+            <div className={styles.CardHead}>
+              <h2 className={styles.CardTitle}>手机号</h2>
+              <p className={styles.CardDescription}>当前绑定：{user.phoneNumber || '未绑定'}</p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className={styles.CardAction}
+              onClick={() => {
+                setPhoneNumber('')
+                setPhoneCode('')
+                setPhoneOpen(true)
+              }}
+            >
+              {user.phoneNumber ? '更换手机号' : '绑定手机号'}
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className={styles.CardAction}
-            onClick={() => {
-              setPhoneNumber('')
-              setPhoneCode('')
-              setPhoneOpen(true)
-            }}
-          >
-            {user.phoneNumber ? '更换手机号' : '绑定手机号'}
-          </Button>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <section className={styles.Card} aria-label="邮箱">
-        <div className={styles.CardHeadRow}>
-          <div className={styles.CardHead}>
-            <h2 className={styles.CardTitle}>邮箱</h2>
-            <p className={styles.CardDescription}>当前绑定：{user.email || '未绑定'}</p>
+      {emailOtpEnabled && (
+        <section className={styles.Card} aria-label="邮箱">
+          <div className={styles.CardHeadRow}>
+            <div className={styles.CardHead}>
+              <h2 className={styles.CardTitle}>邮箱</h2>
+              <p className={styles.CardDescription}>当前绑定：{user.email || '未绑定'}</p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className={styles.CardAction}
+              onClick={() => {
+                setEmail('')
+                setEmailCode('')
+                setEmailOpen(true)
+              }}
+            >
+              {user.email ? '更换邮箱' : '绑定邮箱'}
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className={styles.CardAction}
-            onClick={() => {
-              setEmail('')
-              setEmailCode('')
-              setEmailOpen(true)
-            }}
-          >
-            {user.email ? '更换邮箱' : '绑定邮箱'}
-          </Button>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className={styles.Card} aria-label="退出登录">
         <div className={styles.CardHeadRow}>
@@ -297,107 +309,111 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
         </div>
       </section>
 
-      <Dialog open={phoneOpen} onOpenChange={handlePhoneOpenChange}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <div>
-              <DialogTitle>{user.phoneNumber ? '更换手机号' : '绑定手机号'}</DialogTitle>
-              <DialogDescription>验证新手机号后完成绑定。</DialogDescription>
+      {phoneOtpEnabled && (
+        <Dialog open={phoneOpen} onOpenChange={handlePhoneOpenChange}>
+          <DialogContent size="sm">
+            <DialogHeader>
+              <div>
+                <DialogTitle>{user.phoneNumber ? '更换手机号' : '绑定手机号'}</DialogTitle>
+                <DialogDescription>验证新手机号后完成绑定。</DialogDescription>
+              </div>
+              <DialogClose aria-label="关闭" disabled={bindPhoneMutation.isPending} />
+            </DialogHeader>
+            <div className={styles.DialogBody}>
+              <PhoneOtpForm
+                idPrefix="settings-phone"
+                labeled={false}
+                autoFocus
+                phoneNumber={phoneNumber}
+                code={phoneCode}
+                targetSchema={PhoneNumber}
+                codeMaxLength={PHONE_OTP_CODE_LENGTH}
+                disabled={bindPhoneMutation.isPending}
+                phoneLabel="新手机号"
+                codeLabel="手机验证码"
+                phonePlaceholder="新手机号"
+                codePlaceholder={`${PHONE_OTP_CODE_LENGTH}位验证码`}
+                sendButtonVariant="primary"
+                onPhoneNumberChange={setPhoneNumber}
+                onCodeChange={setPhoneCode}
+                sendCode={(nextPhoneNumber) => sendPhoneMutation.mutateAsync(nextPhoneNumber)}
+              />
             </div>
-            <DialogClose aria-label="关闭" disabled={bindPhoneMutation.isPending} />
-          </DialogHeader>
-          <div className={styles.DialogBody}>
-            <PhoneOtpForm
-              idPrefix="settings-phone"
-              labeled={false}
-              autoFocus
-              phoneNumber={phoneNumber}
-              code={phoneCode}
-              targetSchema={PhoneNumber}
-              codeMaxLength={PHONE_OTP_CODE_LENGTH}
-              disabled={bindPhoneMutation.isPending}
-              phoneLabel="新手机号"
-              codeLabel="手机验证码"
-              phonePlaceholder="新手机号"
-              codePlaceholder="4位验证码"
-              sendButtonVariant="primary"
-              onPhoneNumberChange={setPhoneNumber}
-              onCodeChange={setPhoneCode}
-              sendCode={(nextPhoneNumber) => sendPhoneMutation.mutateAsync(nextPhoneNumber)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={bindPhoneMutation.isPending}
-              onClick={() => handlePhoneOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              loading={bindPhoneMutation.isPending}
-              disabled={!phoneNumber.trim() || !phoneCode.trim()}
-              onClick={() => handleBindPhone()}
-            >
-              确定
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={bindPhoneMutation.isPending}
+                onClick={() => handlePhoneOpenChange(false)}
+              >
+                取消
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                loading={bindPhoneMutation.isPending}
+                disabled={!phoneNumber.trim() || !phoneCode.trim()}
+                onClick={() => handleBindPhone()}
+              >
+                确定
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
-      <Dialog open={emailOpen} onOpenChange={handleEmailOpenChange}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <div>
-              <DialogTitle>{user.email ? '更换邮箱' : '绑定邮箱'}</DialogTitle>
-              <DialogDescription>验证新邮箱后完成绑定。</DialogDescription>
+      {emailOtpEnabled && (
+        <Dialog open={emailOpen} onOpenChange={handleEmailOpenChange}>
+          <DialogContent size="sm">
+            <DialogHeader>
+              <div>
+                <DialogTitle>{user.email ? '更换邮箱' : '绑定邮箱'}</DialogTitle>
+                <DialogDescription>验证新邮箱后完成绑定。</DialogDescription>
+              </div>
+              <DialogClose aria-label="关闭" disabled={bindEmailMutation.isPending} />
+            </DialogHeader>
+            <div className={styles.DialogBody}>
+              <EmailOtpForm
+                idPrefix="settings-email"
+                labeled={false}
+                autoFocus
+                email={email}
+                code={emailCode}
+                targetSchema={Email}
+                codeMaxLength={EMAIL_OTP_CODE_LENGTH}
+                disabled={bindEmailMutation.isPending}
+                emailLabel="新邮箱"
+                codeLabel="邮箱验证码"
+                emailPlaceholder="新邮箱"
+                codePlaceholder="6位验证码"
+                sendButtonVariant="primary"
+                onEmailChange={setEmail}
+                onCodeChange={setEmailCode}
+                sendCode={(nextEmail) => sendEmailMutation.mutateAsync(nextEmail)}
+              />
             </div>
-            <DialogClose aria-label="关闭" disabled={bindEmailMutation.isPending} />
-          </DialogHeader>
-          <div className={styles.DialogBody}>
-            <EmailOtpForm
-              idPrefix="settings-email"
-              labeled={false}
-              autoFocus
-              email={email}
-              code={emailCode}
-              targetSchema={Email}
-              codeMaxLength={EMAIL_OTP_CODE_LENGTH}
-              disabled={bindEmailMutation.isPending}
-              emailLabel="新邮箱"
-              codeLabel="邮箱验证码"
-              emailPlaceholder="新邮箱"
-              codePlaceholder="6位验证码"
-              sendButtonVariant="primary"
-              onEmailChange={setEmail}
-              onCodeChange={setEmailCode}
-              sendCode={(nextEmail) => sendEmailMutation.mutateAsync(nextEmail)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={bindEmailMutation.isPending}
-              onClick={() => handleEmailOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              loading={bindEmailMutation.isPending}
-              disabled={!email.trim() || !emailCode.trim()}
-              onClick={() => handleBindEmail()}
-            >
-              确定
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={bindEmailMutation.isPending}
+                onClick={() => handleEmailOpenChange(false)}
+              >
+                取消
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                loading={bindEmailMutation.isPending}
+                disabled={!email.trim() || !emailCode.trim()}
+                onClick={() => handleBindEmail()}
+              >
+                确定
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

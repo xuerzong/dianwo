@@ -43,8 +43,9 @@ services:
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
 
-      # Third-party verification API
+      # SSO API
       THIRD_API_BASE_URL: ${THIRD_API_BASE_URL:-}
+      OSS_API_SECRET: ${OSS_API_SECRET:-}
 
       # SMTP
       SMTP_HOST: ${SMTP_HOST:-}

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { and, eq } from 'drizzle-orm'
 import { auth } from '@/lib/auth/server'
+import { getAuthMethods } from '@/lib/auth/methods'
 import {
   CreateAccessTokenRequestData,
   UpdateProfileRequestData,
@@ -263,11 +264,13 @@ const handleRequest = async (request: NextRequest, props: AuthRouteProps) => {
     return NextResponse.json(serializeUser(session.user as BetterAuthUser))
   }
 
+  if (first === 'methods' && request.method === 'GET') {
+    return NextResponse.json(getAuthMethods())
+  }
+
   if (first === 'providers' && request.method === 'GET') {
     return NextResponse.json({
-      github: Boolean(
-        process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim()
-      ),
+      github: getAuthMethods().github,
     })
   }
 

@@ -183,3 +183,12 @@ export const AuthProvidersResponseData = z.object({
 })
 
 export type AuthProvidersResponseData = z.infer<typeof AuthProvidersResponseData>
+
+export const AuthMethodsResponseData = z.object({
+  password: z.boolean(),
+  emailOtp: z.boolean(),
+  phoneOtp: z.boolean(),
+  github: z.boolean(),
+})
+
+export type AuthMethodsResponseData = z.infer<typeof AuthMethodsResponseData>

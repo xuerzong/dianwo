@@ -4,9 +4,17 @@ import { bearer, emailOTP, phoneNumber } from 'better-auth/plugins'
 import db from '@/lib/db'
 import * as dbSchema from '@/lib/db/schema'
 import { sendOtpEmail } from '@/lib/auth/email'
+import { getEmailOtpMode } from '@/lib/auth/methods'
+import { ssoEmailOTP } from '@/lib/auth/sso-email-otp'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { PhoneNumber } from '@/lib/schemas'
-import { sendThirdPhoneOtp, verifyThirdPhoneOtp } from '@/lib/third'
+import {
+  isThirdApiConfigured,
+  sendThirdEmailOtp,
+  sendThirdPhoneOtp,
+  verifyThirdEmailOtp,
+  verifyThirdPhoneOtp,
+} from '@/lib/third'
 
 const baseURL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, '') || 'http://localhost:9898'
 
@@ -24,6 +32,8 @@ const trustedOrigins = Array.from(new Set([...mobileTrustedOrigins, ...configure
 
 const githubClientId = process.env.GITHUB_CLIENT_ID?.trim() ?? ''
 const githubClientSecret = process.env.GITHUB_CLIENT_SECRET?.trim() ?? ''
+const emailOtpMode = getEmailOtpMode()
+const phoneOtpEnabled = isThirdApiConfigured()
 
 export const auth = betterAuth({
   baseURL,
@@ -58,23 +68,41 @@ export const auth = betterAuth({
   },
   plugins: [
     bearer(),
-    emailOTP({
-      sendVerificationOTP: async ({ email, otp, type }) => {
-        await sendOtpEmail(email, otp, type)
-      },
-      otpLength: 6,
-      expiresIn: 5 * 60,
-      changeEmail: {
-        enabled: true,
-        verifyCurrentEmail: false,
-      },
-    }),
+    ...(emailOtpMode === 'local'
+      ? [
+          emailOTP({
+            sendVerificationOTP: async ({ email, otp, type }) => {
+              await sendOtpEmail(email, otp, type)
+            },
+            otpLength: 6,
+            expiresIn: 5 * 60,
+            changeEmail: {
+              enabled: true,
+              verifyCurrentEmail: false,
+            },
+          }),
+        ]
+      : []),
+    ...(emailOtpMode === 'sso'
+      ? [
+          ssoEmailOTP({
+            sendEmailOtp: sendThirdEmailOtp,
+            verifyEmailOtp: verifyThirdEmailOtp,
+          }),
+        ]
+      : []),
     phoneNumber({
-      otpLength: 4,
+      otpLength: 6,
       sendOTP: async ({ phoneNumber: targetPhoneNumber }) => {
+        if (!phoneOtpEnabled) {
+          throw new Error('PHONE_OTP_NOT_CONFIGURED')
+        }
         await sendThirdPhoneOtp(targetPhoneNumber)
       },
       verifyOTP: async ({ phoneNumber: targetPhoneNumber, code }) => {
+        if (!phoneOtpEnabled) {
+          return false
+        }
         return verifyThirdPhoneOtp(targetPhoneNumber, code)
       },
       phoneNumberValidator: (phoneNumber) => PhoneNumber.safeParse(phoneNumber).success,

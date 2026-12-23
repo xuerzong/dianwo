@@ -55,7 +55,8 @@ npm run web:test:e2e
 - `BETTER_AUTH_SECRET`：Better Auth 加密密钥
 - `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
-- `THIRD_API_BASE_URL`：第三方服务地址，仅用于发送和校验手机验证码
+- `THIRD_API_BASE_URL`：SSO API 地址，用于发送和校验手机验证码；未配置 SMTP 时也用于发送和校验邮箱验证码（例如 `https://oss.dianwo.co`）
+- `OSS_API_SECRET`：SSO 应用密钥（`app_secret_keys` 中的密钥），携带有效密钥时 OTP 发送接口可跳过验证码校验
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置
 - `DEEPSEEK_API_KEY`：大模型接口密钥
 - `CHUNKER_BASE_URL`：分词服务地址

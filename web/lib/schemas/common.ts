@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const PHONE_OTP_CODE_LENGTH = 4
+export const PHONE_OTP_CODE_LENGTH = 6
 export const EMAIL_OTP_CODE_LENGTH = 6
 
 export const readSchemaMessage = (error: z.ZodError): string => {

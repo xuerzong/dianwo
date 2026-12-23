@@ -41,6 +41,10 @@ const getSubject = (type: OtpEmailType): string => {
   return 'Dianwo 英语登录验证码'
 }
 
+export const isEmailOtpConfigured = (): boolean => {
+  return getSmtpConfig() !== null
+}
+
 export const sendOtpEmail = async (
   email: string,
   code: string,

@@ -1,5 +1,6 @@
 import type {
   AccessTokenResponseData,
+  AuthMethodsResponseData,
   AuthProvidersResponseData,
   AuthUserResponseData,
   PasswordSignInResponseData,
@@ -7,6 +8,7 @@ import type {
 } from '@/lib/schemas'
 import {
   AccessTokenListResponseData,
+  AuthMethodsResponseData as AuthMethodsResponseDataSchema,
   AuthProvidersResponseData as AuthProvidersResponseDataSchema,
   AuthUserResponseData as AuthUserResponseDataSchema,
   ChangeEmailFormData,
@@ -256,6 +258,12 @@ export type AuthProviders = AuthProvidersResponseData
 export const fetchAuthProviders = async (): Promise<AuthProviders> => {
   const data = parseSchema(AuthProvidersResponseDataSchema, await requestLocalAuth('/providers'))
   return { github: data.github === true }
+}
+
+export type AuthMethods = AuthMethodsResponseData
+
+export const fetchAuthMethods = async (): Promise<AuthMethods> => {
+  return parseSchema(AuthMethodsResponseDataSchema, await requestLocalAuth('/methods'))
 }
 
 export const signInWithGithub = async (callbackURL: string): Promise<void> => {

@@ -108,7 +108,7 @@ export const MobileLogin: React.FC = () => {
         toast.error(t('account.validationPhone'))
         return
       }
-      if (!/^\d{4}$/.test(nextCode)) {
+      if (!/^\d{6}$/.test(nextCode)) {
         toast.error(t('account.validationPhoneCode'))
         return
       }
@@ -163,7 +163,7 @@ export const MobileLogin: React.FC = () => {
                 phoneNumber={phoneNumber}
                 code={code}
                 targetSchema={phoneSchema}
-                codeMaxLength={4}
+                codeMaxLength={6}
                 phoneLabel={t('account.phone')}
                 codeLabel={t('account.code')}
                 phonePlaceholder={t('account.phonePlaceholder')}

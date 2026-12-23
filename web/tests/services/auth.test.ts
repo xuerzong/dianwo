@@ -156,14 +156,14 @@ describe('auth client service', () => {
     await expect(signInWithEmailOtp('ada@example.com', '123456')).resolves.toMatchObject({
       user: { id: 'u1' },
     })
-    await expect(signInWithPhoneOtp('13800138000', '1234')).resolves.toMatchObject({
+    await expect(signInWithPhoneOtp('13800138000', '123456')).resolves.toMatchObject({
       user: { id: 'u1' },
     })
     await expect(fetchCurrentUser()).resolves.toMatchObject({ id: 'u1' })
     await expect(updateProfile({ name: 'Ada' })).resolves.toMatchObject({ name: 'Ada' })
     await expect(sendChangeEmailOtp('new@example.com')).resolves.toBeUndefined()
     await expect(changeEmail('new@example.com', '123456')).resolves.toMatchObject({ id: 'u1' })
-    await expect(bindPhone('13800138000', '1234')).resolves.toMatchObject({
+    await expect(bindPhone('13800138000', '123456')).resolves.toMatchObject({
       phoneNumber: '13800138000',
     })
     await expect(fetchAccessTokens()).resolves.toHaveLength(1)

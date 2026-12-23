@@ -183,11 +183,11 @@ Content-Type: application/json
 ```json
 {
   "phoneNumber": "13800138000",
-  "code": "1234"
+  "code": "123456"
 }
 ```
 
-`code` 为 4 位数字。
+`code` 为 6 位数字。
 
 ### 返回格式
 
@@ -215,9 +215,37 @@ Content-Type: application/json
 
 成功时返回跳转信息，由客户端继续完成 OAuth 流程。
 
+## GET /v1/auth/methods
+
+查询当前启用的登录方式。无需登录。
+
+### 请求格式
+
+```http
+GET /v1/auth/methods
+```
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "password": true,
+  "emailOtp": true,
+  "phoneOtp": true,
+  "github": false
+}
+```
+
+- `password`：账号密码登录
+- `emailOtp`：配置了 SMTP 邮箱环境变量，或配置了 `THIRD_API_BASE_URL` 时启用
+- `phoneOtp`：配置了 `THIRD_API_BASE_URL` 时启用
+- `github`：配置了 `GITHUB_CLIENT_ID` 和 `GITHUB_CLIENT_SECRET` 时启用
+
 ## GET /v1/auth/providers
 
-查询可用登录方式。无需登录。
+查询可用的第三方登录方式。无需登录。
 
 ### 请求格式
 

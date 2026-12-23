@@ -27,7 +27,7 @@ import {
   readSchemaMessage,
 } from '@/lib/schemas'
 import {
-  fetchAuthProviders,
+  fetchAuthMethods,
   fetchSessionToken,
   sendEmailOtp,
   sendPhoneOtp,
@@ -66,11 +66,37 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [code, setCode] = useState('')
   const [desktopToken, setDesktopToken] = useState<string | null>(null)
 
-  const providersQuery = useQuery({
-    queryKey: ['auth', 'providers'],
-    queryFn: fetchAuthProviders,
+  const methodsQuery = useQuery({
+    queryKey: ['auth', 'methods'],
+    queryFn: fetchAuthMethods,
   })
-  const githubEnabled = providersQuery.data?.github === true
+  const methods = methodsQuery.data ?? {
+    password: true,
+    emailOtp: false,
+    phoneOtp: false,
+    github: false,
+  }
+  const passwordEnabled = methods.password
+  const emailOtpEnabled = methods.emailOtp
+  const phoneOtpEnabled = methods.phoneOtp
+  const otpEnabled = emailOtpEnabled || phoneOtpEnabled
+  const githubEnabled = methods.github
+  const activeMode: LoginMode =
+    mode === 'otp' && !otpEnabled
+      ? passwordEnabled
+        ? 'password'
+        : mode
+      : mode === 'password' && !passwordEnabled && otpEnabled
+        ? 'otp'
+        : mode
+  const activeOtpType: OtpType =
+    otpType === 'phone' && phoneOtpEnabled
+      ? 'phone'
+      : otpType === 'email' && emailOtpEnabled
+        ? 'email'
+        : phoneOtpEnabled
+          ? 'phone'
+          : 'email'
 
   const sessionTokenQuery = useQuery({
     queryKey: ['auth', 'session-token'],
@@ -184,7 +210,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     if (otpLoginMutation.isPending) {
       return
     }
-    if (otpType === 'phone') {
+    if (activeOtpType === 'phone') {
       const parsed = PhoneOtpFormData.safeParse({ phoneNumber, code })
       if (!parsed.success) {
         toast.error(readSchemaMessage(parsed.error))
@@ -218,7 +244,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   }
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    if (mode === 'otp') {
+    if (activeMode === 'otp') {
       handleOtpSubmit(event)
       return
     }
@@ -237,6 +263,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         <div className={styles.Card}>{children}</div>
       </div>
     )
+  }
+
+  if (methodsQuery.isPending) {
+    return renderCard(<div className={styles.Description}>正在加载登录方式…</div>)
   }
 
   if (desktopToken) {
@@ -284,8 +314,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         <>
           <h1 className={styles.Title}>登录 Dianwo 英语</h1>
           <p className={styles.Description}>
-            {mode === 'otp'
-              ? '使用邮箱或手机号验证码登录，学习数据将同步到云端。'
+            {activeMode === 'otp'
+              ? emailOtpEnabled && phoneOtpEnabled
+                ? '使用邮箱或手机号验证码登录，学习数据将同步到云端。'
+                : emailOtpEnabled
+                  ? '使用邮箱验证码登录，学习数据将同步到云端。'
+                  : '使用手机号验证码登录，学习数据将同步到云端。'
               : '使用邮箱或手机号和密码登录，学习数据将同步到云端。'}
           </p>
         </>
@@ -293,31 +327,33 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       {desktop && <p className={styles.DesktopHint}>登录完成后会自动返回桌面客户端。</p>}
 
       <form className={styles.Form} onSubmit={(event) => handleSubmit(event)}>
-        {mode === 'otp' ? (
+        {activeMode === 'otp' ? (
           <>
-            <div className={styles.TypeTabs} role="tablist" aria-label="验证码方式">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={otpType === 'phone'}
-                className={styles.TypeTab}
-                data-active={otpType === 'phone' ? 'true' : undefined}
-                onClick={() => switchOtpType('phone')}
-              >
-                手机号
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={otpType === 'email'}
-                className={styles.TypeTab}
-                data-active={otpType === 'email' ? 'true' : undefined}
-                onClick={() => switchOtpType('email')}
-              >
-                邮箱
-              </button>
-            </div>
-            {otpType === 'phone' ? (
+            {emailOtpEnabled && phoneOtpEnabled && (
+              <div className={styles.TypeTabs} role="tablist" aria-label="验证码方式">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeOtpType === 'phone'}
+                  className={styles.TypeTab}
+                  data-active={activeOtpType === 'phone' ? 'true' : undefined}
+                  onClick={() => switchOtpType('phone')}
+                >
+                  手机号
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeOtpType === 'email'}
+                  className={styles.TypeTab}
+                  data-active={activeOtpType === 'email' ? 'true' : undefined}
+                  onClick={() => switchOtpType('email')}
+                >
+                  邮箱
+                </button>
+              </div>
+            )}
+            {activeOtpType === 'phone' ? (
               <PhoneOtpForm
                 idPrefix="login-phone"
                 phoneNumber={phoneNumber}
@@ -393,16 +429,18 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         <GithubIcon className={styles.GithubIcon} />
         使用 GitHub 登录
       </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        block
-        className={styles.ModeSwitch}
-        onClick={() => switchMode(mode === 'otp' ? 'password' : 'otp')}
-      >
-        {mode === 'otp' ? '使用密码登录' : '使用验证码登录'}
-      </Button>
+      {passwordEnabled && otpEnabled && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          block
+          className={styles.ModeSwitch}
+          onClick={() => switchMode(activeMode === 'otp' ? 'password' : 'otp')}
+        >
+          {activeMode === 'otp' ? '使用密码登录' : '使用验证码登录'}
+        </Button>
+      )}
     </>
   )
 }
