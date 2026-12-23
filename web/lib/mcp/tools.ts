@@ -102,6 +102,12 @@ const unitInputSchema = z.object({
   chunk_indexes: z.array(z.number().int().min(0)).max(100).optional().describe('包含的分块索引'),
 })
 
+const ListCollectionsInputSchema = z
+  .object({
+    limit: z.number().int().min(1).max(100).default(100).describe('返回数量，默认 100，最大 100'),
+  })
+  .strict()
+
 const ListContentsInputSchema = z.object({
   kind: AppContentKindSchema.optional().describe('内容类型：word / phrase / sentence'),
   query: z.string().trim().min(1).max(200).optional().describe('按文本、lemma 或中文翻译模糊搜索'),
@@ -394,15 +400,15 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
     name: 'list_collections',
     description:
       '列出内容集合（单词本/句库），返回集合 id、名称、角色与内容数量。普通凭证返回当前账号可访问的集合；SUPER_TOKEN 返回全部公共集合。创建内容前可先调用本工具获取 collection_ids 或确认 collection_names。',
-    schema: z.object({}).strict(),
-    execute: async (auth, _input, deps) => {
+    schema: ListCollectionsInputSchema,
+    execute: async (auth, input: z.infer<typeof ListCollectionsInputSchema>, deps) => {
       const collections =
         auth.kind === 'super'
           ? await deps.queryPublicAppCollections()
           : await deps.queryAppCollections(auth.userId)
       return {
         ok: true,
-        collections: collections.map((collection) => ({
+        collections: collections.slice(0, input.limit).map((collection) => ({
           id: collection.id,
           name: collection.name,
           color: collection.color,
