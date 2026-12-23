@@ -9,7 +9,7 @@ description: MCP 可用工具、调用流程与参数说明
 | --- | --- |
 | `list_collections` | 列出内容集合。普通凭证返回当前账号可访问的集合，`SUPER_TOKEN` 返回公共集合 |
 | `list_public_collections` | 查询公共集合，支持按名称 `query` 搜索和 `limit` 限制数量（默认 20，最大 100） |
-| `get_public_collection` | 查询指定公共集合的详情及其内容，支持按 `kind`、`query` 过滤内容和 `limit` 限制数量（默认 20，最大 100） |
+| `list_public_contents` | 查询公共集合中的内容，传入 `collection_id`，支持按 `kind`、`query` 过滤和 `limit` 限制数量（默认 20，最大 100） |
 | `list_contents` | 查询内容。普通凭证查询当前账号内容，`SUPER_TOKEN` 查询公共内容 |
 | `create_collection` | 创建公共集合，仅 `SUPER_TOKEN` 可用 |
 | `create_word` | 创建单词。按词性拆分释义，每个词性下可挂短语和例句 |
@@ -49,14 +49,14 @@ description: MCP 可用工具、调用流程与参数说明
 | `query` | 可选，按集合名称模糊搜索 |
 | `limit` | 返回数量，默认 20，最大 100 |
 
-### `get_public_collection`
+### `list_public_contents`
 
 | 字段 | 说明 |
 | --- | --- |
-| `collection_id` | 必填，公共集合 ID |
-| `query` | 可选，按文本、lemma 或中文翻译模糊搜索集合内内容 |
+| `collection_id` | 必填，公共集合 ID，可先调用 `list_public_collections` 获取 |
+| `query` | 可选，按文本、lemma 或中文翻译模糊搜索 |
 | `kind` | 可选，内容类型：`word` / `phrase` / `sentence` |
-| `limit` | 返回内容数量，默认 20，最大 100 |
+| `limit` | 返回数量，默认 20，最大 100 |
 
 ### `list_contents`
 

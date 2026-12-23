@@ -130,7 +130,7 @@ describe('MCP tools', () => {
     expect(deps.queryPublicAppCollections).toHaveBeenCalled()
   })
 
-  it('queries public collections and public collection detail with limits', async () => {
+  it('queries public collections and public collection contents with limits', async () => {
     const deps = createDeps()
     const runtime = createToolRuntime(deps)
     const listed = await runToolSafely(
@@ -154,7 +154,7 @@ describe('MCP tools', () => {
     const detail = await runToolSafely(
       runtime,
       { kind: 'user', userId: 'user-1' },
-      'get_public_collection',
+      'list_public_contents',
       { collection_id: 'col-1' }
     )
     expect(detail).toMatchObject({ isError: false, result: { ok: true, count: 1, total: 1 } })
@@ -172,7 +172,7 @@ describe('MCP tools', () => {
     const missing = await runToolSafely(
       missingRuntime,
       { kind: 'user', userId: 'user-1' },
-      'get_public_collection',
+      'list_public_contents',
       { collection_id: 'missing' }
     )
     expect(missing).toMatchObject({

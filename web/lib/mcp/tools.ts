@@ -124,12 +124,16 @@ const ListContentsInputSchema = z.object({
   limit: z.number().int().min(1).max(100).default(20).describe('返回数量，默认 20，最大 100'),
 })
 
-const GetPublicCollectionInputSchema = z
+const ListPublicContentsInputSchema = z
   .object({
-    collection_id: z.string().trim().min(1).describe('公共集合 ID，可先调用 list_public_collections 获取'),
-    query: z.string().trim().min(1).max(200).optional().describe('按文本、lemma 或中文翻译模糊搜索集合内容'),
+    collection_id: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('集合 ID，可先调用 list_public_collections 获取'),
+    query: z.string().trim().min(1).max(200).optional().describe('按文本、lemma 或中文翻译模糊搜索'),
     kind: AppContentKindSchema.optional().describe('内容类型：word / phrase / sentence'),
-    limit: z.number().int().min(1).max(100).default(20).describe('返回内容数量，默认 20，最大 100'),
+    limit: z.number().int().min(1).max(100).default(20).describe('返回数量，默认 20，最大 100'),
   })
   .strict()
 
@@ -471,11 +475,11 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
     },
   },
   {
-    name: 'get_public_collection',
+    name: 'list_public_contents',
     description:
-      '查询指定公共集合的详情，包括集合信息与其中的内容列表。可按 kind、query 过滤内容，并通过 limit 限制返回内容数量。',
-    schema: GetPublicCollectionInputSchema,
-    execute: async (_auth, input: z.infer<typeof GetPublicCollectionInputSchema>, deps) => {
+      '查询指定公共集合中的内容列表（单词/短语/句子）。可按 kind、query 过滤，并通过 limit 限制返回数量。',
+    schema: ListPublicContentsInputSchema,
+    execute: async (_auth, input: z.infer<typeof ListPublicContentsInputSchema>, deps) => {
       const collection = await deps.queryAppCollection(null, input.collection_id)
       if (!collection) {
         throw new ResponseError(`集合「${input.collection_id}」不存在或不是公共集合。`, 404)
@@ -489,7 +493,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
       })
       return {
         ok: true,
-        collection,
+        collection_id: collection.id,
         count: result.items.length,
         total: result.total,
         contents: result.items.map(summarizeContent),

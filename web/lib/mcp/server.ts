@@ -41,7 +41,7 @@ export const createMcpServer = ({
         tools: {},
       },
       instructions:
-        '本服务用于在英语学习应用中创建和查询单词、短语和句子内容。建议先调用 list_collections 获取集合，再使用 create_collection / create_word / create_phrase / create_sentence 创建内容；可调用 list_public_collections 与 get_public_collection 浏览公共集合及其详情。使用 SUPER_TOKEN 时创建公共集合和公共内容，无需提供用户 ID 和 Access Token。',
+        '本服务用于在英语学习应用中创建和查询单词、短语和句子内容。建议先调用 list_collections 获取集合，再使用 create_collection / create_word / create_phrase / create_sentence 创建内容；可调用 list_public_collections 与 list_public_contents 浏览公共集合及其内容。使用 SUPER_TOKEN 时创建公共集合和公共内容，无需提供用户 ID 和 Access Token。',
     }
   )
 
