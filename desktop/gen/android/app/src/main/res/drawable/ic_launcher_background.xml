@@ -17,8 +17,14 @@
                     android:color="#FF3B82F6"
                     android:offset="0.0" />
                 <item
+                    android:color="#FF3B82F6"
+                    android:offset="0.1667" />
+                <item
                     android:color="#FF1D4ED8"
                     android:offset="0.5" />
+                <item
+                    android:color="#FF1E3A8A"
+                    android:offset="0.8333" />
                 <item
                     android:color="#FF1E3A8A"
                     android:offset="1.0" />
