@@ -5,7 +5,7 @@ const clearAuthEnv = () => {
   vi.stubEnv('SMTP_HOST', '')
   vi.stubEnv('SMTP_USER', '')
   vi.stubEnv('SMTP_PASS', '')
-  vi.stubEnv('THIRD_API_BASE_URL', '')
+  vi.stubEnv('SSO_API_BASE_URL', '')
   vi.stubEnv('GITHUB_CLIENT_ID', '')
   vi.stubEnv('GITHUB_CLIENT_SECRET', '')
 }
@@ -26,9 +26,9 @@ describe('auth methods', () => {
     })
   })
 
-  it('enables email and phone OTP when THIRD_API_BASE_URL is configured', () => {
+  it('enables email and phone OTP when SSO_API_BASE_URL is configured', () => {
     clearAuthEnv()
-    vi.stubEnv('THIRD_API_BASE_URL', 'https://sso.example.com')
+    vi.stubEnv('SSO_API_BASE_URL', 'https://sso.example.com')
     expect(getEmailOtpMode()).toBe('sso')
     expect(getAuthMethods()).toEqual({
       password: true,
@@ -38,7 +38,7 @@ describe('auth methods', () => {
     })
   })
 
-  it('enables local email OTP when SMTP is configured, independent of THIRD_API_BASE_URL', () => {
+  it('enables local email OTP when SMTP is configured and SSO_API_BASE_URL is not configured', () => {
     clearAuthEnv()
     vi.stubEnv('SMTP_HOST', 'smtp.example.com')
     vi.stubEnv('SMTP_USER', 'user@example.com')
@@ -52,15 +52,15 @@ describe('auth methods', () => {
     })
   })
 
-  it('prefers local SMTP when both local SMTP and THIRD_API_BASE_URL are configured', () => {
+  it('prefers SSO email OTP when both SMTP and SSO_API_BASE_URL are configured', () => {
     clearAuthEnv()
     vi.stubEnv('SMTP_HOST', 'smtp.example.com')
     vi.stubEnv('SMTP_USER', 'user@example.com')
     vi.stubEnv('SMTP_PASS', 'secret')
-    vi.stubEnv('THIRD_API_BASE_URL', 'https://sso.example.com')
+    vi.stubEnv('SSO_API_BASE_URL', 'https://sso.example.com')
     vi.stubEnv('GITHUB_CLIENT_ID', 'github-client')
     vi.stubEnv('GITHUB_CLIENT_SECRET', 'github-secret')
-    expect(getEmailOtpMode()).toBe('local')
+    expect(getEmailOtpMode()).toBe('sso')
     expect(getAuthMethods()).toEqual({
       password: true,
       emailOtp: true,

@@ -2,24 +2,24 @@ import { readResponseErrorMessage } from '@/lib/client-http'
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3080'
 
-export const getThirdApiBaseUrl = (): string => {
-  const configured = process.env.THIRD_API_BASE_URL?.trim()
+export const getSsoApiBaseUrl = (): string => {
+  const configured = process.env.SSO_API_BASE_URL?.trim()
   if (configured) {
     return configured.replace(/\/+$/, '')
   }
   return DEFAULT_API_BASE_URL
 }
 
-export const isThirdApiConfigured = (): boolean => {
-  return Boolean(process.env.THIRD_API_BASE_URL?.trim())
+export const isSsoApiConfigured = (): boolean => {
+  return Boolean(process.env.SSO_API_BASE_URL?.trim())
 }
 
-const getThirdApiSecret = (): string => {
-  return (process.env.OSS_API_SECRET || '').trim()
+const getSsoApiSecret = (): string => {
+  return (process.env.SSO_ACCESS_SECRET || '').trim()
 }
 
-const getThirdApiHeaders = (): Record<string, string> => {
-  const secret = getThirdApiSecret()
+const getSsoApiHeaders = (): Record<string, string> => {
+  const secret = getSsoApiSecret()
   return {
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -39,12 +39,12 @@ const readSsoSuccess = async (response: Response): Promise<boolean> => {
   }
 }
 
-export const sendThirdPhoneOtp = async (phoneNumber: string): Promise<void> => {
+export const sendSsoPhoneOtp = async (phoneNumber: string): Promise<void> => {
   let response: Response
   try {
-    response = await fetch(`${getThirdApiBaseUrl()}/api/v0/auth/phone-otp/send`, {
+    response = await fetch(`${getSsoApiBaseUrl()}/api/v0/auth/phone-otp/send`, {
       method: 'POST',
-      headers: getThirdApiHeaders(),
+      headers: getSsoApiHeaders(),
       body: JSON.stringify({ phone_number: phoneNumber }),
       cache: 'no-store',
     })
@@ -56,12 +56,12 @@ export const sendThirdPhoneOtp = async (phoneNumber: string): Promise<void> => {
   }
 }
 
-export const verifyThirdPhoneOtp = async (phoneNumber: string, code: string): Promise<boolean> => {
+export const verifySsoPhoneOtp = async (phoneNumber: string, code: string): Promise<boolean> => {
   let response: Response
   try {
-    response = await fetch(`${getThirdApiBaseUrl()}/api/v0/auth/phone-otp/check`, {
+    response = await fetch(`${getSsoApiBaseUrl()}/api/v0/auth/phone-otp/check`, {
       method: 'POST',
-      headers: getThirdApiHeaders(),
+      headers: getSsoApiHeaders(),
       body: JSON.stringify({ phone_number: phoneNumber, otp: code }),
       cache: 'no-store',
     })
@@ -71,12 +71,12 @@ export const verifyThirdPhoneOtp = async (phoneNumber: string, code: string): Pr
   return readSsoSuccess(response)
 }
 
-export const sendThirdEmailOtp = async (email: string): Promise<void> => {
+export const sendSsoEmailOtp = async (email: string): Promise<void> => {
   let response: Response
   try {
-    response = await fetch(`${getThirdApiBaseUrl()}/api/v0/auth/email-otp/send`, {
+    response = await fetch(`${getSsoApiBaseUrl()}/api/v0/auth/email-otp/send`, {
       method: 'POST',
-      headers: getThirdApiHeaders(),
+      headers: getSsoApiHeaders(),
       body: JSON.stringify({ email }),
       cache: 'no-store',
     })
@@ -88,12 +88,12 @@ export const sendThirdEmailOtp = async (email: string): Promise<void> => {
   }
 }
 
-export const verifyThirdEmailOtp = async (email: string, code: string): Promise<boolean> => {
+export const verifySsoEmailOtp = async (email: string, code: string): Promise<boolean> => {
   let response: Response
   try {
-    response = await fetch(`${getThirdApiBaseUrl()}/api/v0/auth/email-otp/check`, {
+    response = await fetch(`${getSsoApiBaseUrl()}/api/v0/auth/email-otp/check`, {
       method: 'POST',
-      headers: getThirdApiHeaders(),
+      headers: getSsoApiHeaders(),
       body: JSON.stringify({ email, otp: code }),
       cache: 'no-store',
     })

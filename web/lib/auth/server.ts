@@ -9,12 +9,12 @@ import { ssoEmailOTP } from '@/lib/auth/sso-email-otp'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { PhoneNumber } from '@/lib/schemas'
 import {
-  isThirdApiConfigured,
-  sendThirdEmailOtp,
-  sendThirdPhoneOtp,
-  verifyThirdEmailOtp,
-  verifyThirdPhoneOtp,
-} from '@/lib/third'
+  isSsoApiConfigured,
+  sendSsoEmailOtp,
+  sendSsoPhoneOtp,
+  verifySsoEmailOtp,
+  verifySsoPhoneOtp,
+} from '@/lib/sso'
 
 const baseURL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, '') || 'http://localhost:9898'
 
@@ -33,7 +33,7 @@ const trustedOrigins = Array.from(new Set([...mobileTrustedOrigins, ...configure
 const githubClientId = process.env.GITHUB_CLIENT_ID?.trim() ?? ''
 const githubClientSecret = process.env.GITHUB_CLIENT_SECRET?.trim() ?? ''
 const emailOtpMode = getEmailOtpMode()
-const phoneOtpEnabled = isThirdApiConfigured()
+const phoneOtpEnabled = isSsoApiConfigured()
 
 export const auth = betterAuth({
   baseURL,
@@ -86,8 +86,8 @@ export const auth = betterAuth({
     ...(emailOtpMode === 'sso'
       ? [
           ssoEmailOTP({
-            sendEmailOtp: sendThirdEmailOtp,
-            verifyEmailOtp: verifyThirdEmailOtp,
+            sendEmailOtp: sendSsoEmailOtp,
+            verifyEmailOtp: verifySsoEmailOtp,
           }),
         ]
       : []),
@@ -97,13 +97,13 @@ export const auth = betterAuth({
         if (!phoneOtpEnabled) {
           throw new Error('PHONE_OTP_NOT_CONFIGURED')
         }
-        await sendThirdPhoneOtp(targetPhoneNumber)
+        await sendSsoPhoneOtp(targetPhoneNumber)
       },
       verifyOTP: async ({ phoneNumber: targetPhoneNumber, code }) => {
         if (!phoneOtpEnabled) {
           return false
         }
-        return verifyThirdPhoneOtp(targetPhoneNumber, code)
+        return verifySsoPhoneOtp(targetPhoneNumber, code)
       },
       phoneNumberValidator: (phoneNumber) => PhoneNumber.safeParse(phoneNumber).success,
       signUpOnVerification: {
