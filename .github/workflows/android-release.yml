@@ -88,8 +88,8 @@ jobs:
             echo "::error::sdkmanager not found in $ANDROID_SDK_ROOT"
             exit 1
           fi
-          yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$sdkmanager" --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.0.12077973"
+          yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.0.12077973"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
           echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
 
