@@ -23,8 +23,6 @@ const originalEnv = { ...process.env }
 
 afterEach(() => {
   process.env.SUPER_TOKEN = originalEnv.SUPER_TOKEN
-  process.env.MCP_API_KEY = originalEnv.MCP_API_KEY
-  process.env.MCP_USER_ID = originalEnv.MCP_USER_ID
 })
 
 describe('MCP authentication', () => {
@@ -74,26 +72,29 @@ describe('MCP authentication', () => {
     })
   })
 
-  it('covers MCP auth failures', async () => {
-    process.env.MCP_API_KEY = 'mcp-key'
-    delete process.env.MCP_USER_ID
-    await expect(
-      authenticateMcpRequest(
-        new Request('http://localhost/mcp', { headers: { authorization: 'Bearer mcp-key' } })
-      )
-    ).rejects.toMatchObject({ statusCode: 500 })
+  it('accepts SUPER_TOKEN via x-api-key header', async () => {
+    process.env.SUPER_TOKEN = 'super-secret'
+    const request = new Request('http://localhost/mcp', {
+      headers: { 'x-api-key': 'super-secret' },
+    })
+    await expect(authenticateMcpRequest(request)).resolves.toEqual({ kind: 'super' })
+  })
 
-    process.env.MCP_USER_ID = 'missing-user'
+  it('rejects incomplete access token credentials', async () => {
+    const incomplete = await authenticateMcpRequest(new Request('http://localhost/mcp?userId=user-1'))
+    expect(incomplete).toBeNull()
+
     vi.mocked(queryUserByIdOrUnionId).mockResolvedValueOnce(
       null as unknown as Awaited<ReturnType<typeof queryUserByIdOrUnionId>>
     )
-    await expect(
-      authenticateMcpRequest(
-        new Request('http://localhost/mcp', { headers: { 'x-api-key': 'mcp-key' } })
-      )
-    ).rejects.toMatchObject({ statusCode: 401 })
-
-    const incomplete = await authenticateMcpRequest(new Request('http://localhost/mcp?userId=user-1'))
-    expect(incomplete).toBeNull()
+    const missingUser = await authenticateMcpRequest(
+      new Request('http://localhost/mcp', {
+        headers: {
+          'x-user-id': 'missing-user',
+          'x-access-token': 'dwa_token',
+        },
+      })
+    )
+    expect(missingUser).toBeNull()
   })
 })

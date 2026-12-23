@@ -61,8 +61,6 @@ services:
       CHUNKER_BASE_URL: http://chunker:8000
 
       # MCP
-      MCP_API_KEY: ${MCP_API_KEY:-}
-      MCP_USER_ID: ${MCP_USER_ID:-}
       SUPER_TOKEN: ${SUPER_TOKEN:-}
 
       # Site and API origins

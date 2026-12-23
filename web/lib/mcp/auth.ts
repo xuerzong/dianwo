@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { auth } from '@/lib/auth/server'
 import { queryUserAccessToken, queryUserByIdOrUnionId } from '@/lib/db/queries/user'
-import { ResponseError, UnauthorizedResponseError } from '@/lib/error/response'
 
 export type McpAuthContext =
   | {
@@ -79,25 +78,6 @@ const resolveAccessTokenUser = async (
   return { kind: 'user', userId: user.id }
 }
 
-const resolveApiKeyUser = async (token: string): Promise<McpAuthContext | null> => {
-  const configuredKey = process.env.MCP_API_KEY?.trim()
-  if (!configuredKey || !safeEqual(token, configuredKey)) {
-    return null
-  }
-  const userId = process.env.MCP_USER_ID?.trim()
-  if (!userId) {
-    throw new ResponseError(
-      '服务端已配置 MCP_API_KEY，但缺少 MCP_USER_ID，无法确定 API Key 对应的用户。',
-      500
-    )
-  }
-  const user = await queryUserByIdOrUnionId(userId)
-  if (!user) {
-    throw new UnauthorizedResponseError('MCP_USER_ID 对应的用户不存在。')
-  }
-  return { kind: 'user', userId: user.id }
-}
-
 const resolveSessionUser = async (token: string): Promise<McpAuthContext | null> => {
   const headers = new Headers({
     authorization: `Bearer ${token}`,
@@ -121,10 +101,6 @@ export const authenticateMcpRequest = async (request: Request): Promise<McpAuthC
   const superContext = resolveSuperToken(token)
   if (superContext) {
     return superContext
-  }
-  const apiKeyContext = await resolveApiKeyUser(token)
-  if (apiKeyContext) {
-    return apiKeyContext
   }
   return resolveSessionUser(token)
 }
