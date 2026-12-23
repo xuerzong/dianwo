@@ -26,6 +26,7 @@
     "sync:cf": "node scripts/sync2cf.mjs",
     "sync:models": "node scripts/sync-models2cf.mjs",
     "release": "node scripts/updater-config.mjs && tauri build --config desktop/tauri.bundle.conf.json --config desktop/tauri.updater.conf.json",
+    "release:android": "node scripts/release-android.mjs",
     "format": "prettier --write .",
     "lint": "npm run lint:js && npm run lint:style",
     "lint:js": "eslint app/src packages/ui/components web/app web/components web/context web/hooks web/lib web/services web/layouts",

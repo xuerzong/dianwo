@@ -41,7 +41,11 @@ npm run tauri dev
 ## 打包
 
 ```bash
+# macOS / Windows 桌面端
 npm run release
+
+# Android（APK + AAB）
+npm run release:android
 ```
 
 分词（spaCy）和语音（Kokoro fp16）模型不会打进安装包，应用首次启动时会自动下载到本地模型目录，之后启动直接复用。下载完成后即可离线使用。
