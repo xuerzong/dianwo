@@ -138,7 +138,12 @@ impl DownloadManager {
         if self.snapshot().status == "running" {
             return;
         }
-        if self.inner.config.spacy_models_present() && self.inner.config.kokoro_available() {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        let ready = self.inner.config.kokoro_available();
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        let ready =
+            self.inner.config.spacy_models_present() && self.inner.config.kokoro_available();
+        if ready {
             return;
         }
         let _ = self.start("all", precision);

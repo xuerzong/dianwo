@@ -1,9 +1,10 @@
 use std::fs;
 
 use crate::config::{
-    AppConfig, KOKORO_DEFAULT_PRECISION, KOKORO_RELEASE_URL, KOKORO_VOICES_FILE, SPACY_MODEL_NAME,
-    SPACY_RELEASE_URL, SPACY_WHEEL_FILE, model_filename,
+    AppConfig, KOKORO_DEFAULT_PRECISION, KOKORO_RELEASE_URL, KOKORO_VOICES_FILE, model_filename,
 };
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use crate::config::{SPACY_MODEL_NAME, SPACY_RELEASE_URL, SPACY_WHEEL_FILE};
 
 use super::{DownloadManager, Task};
 
@@ -23,6 +24,7 @@ impl DownloadManager {
     pub(super) fn plan(&self, kind: &str, precision: Option<&str>) -> Vec<Task> {
         let config = &self.inner.config;
         let mut tasks = Vec::new();
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         if matches!(kind, "all" | "spacy") && !config.spacy_models_present() {
             let destination = config.spacy_dir.join(SPACY_WHEEL_FILE);
             tasks.push(Task {

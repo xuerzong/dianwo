@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub const SPACY_MODEL_NAME: &str = "en_core_web_sm";
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub const SPACY_WHEEL_FILE: &str = "en_core_web_sm-3.8.0-py3-none-any.whl";
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub const SPACY_RELEASE_URL: &str =
     "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0";
 
