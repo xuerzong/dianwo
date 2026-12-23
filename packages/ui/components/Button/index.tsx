@@ -1,8 +1,8 @@
 import type React from 'react'
 import { forwardRef } from 'react'
-import { LoaderCircle } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import { cx } from '../lib/cx'
+import { Spinner } from '../Spinner'
 import s from './index.module.less'
 
 type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger'
@@ -62,7 +62,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           children
         ) : (
           <>
-            {loading && <LoaderCircle className={s.Spinner} />}
+            {loading && <Spinner />}
             {children}
           </>
         )}

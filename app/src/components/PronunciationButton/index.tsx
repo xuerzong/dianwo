@@ -1,9 +1,8 @@
 import type React from 'react'
-import { LoaderCircle, Volume2 } from 'lucide-react'
-import { Button } from '@dianwo/ui'
+import { Volume2 } from 'lucide-react'
+import { Button, Spinner } from '@dianwo.co/ui'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useTranslate } from '@/services/i18n'
-import { cx } from '@/utils'
 import s from './index.module.less'
 
 interface PronunciationButtonProps {
@@ -25,7 +24,7 @@ export const PronunciationButton: React.FC<PronunciationButtonProps> = ({ text }
       disabled={!ttsReady || loading}
       onClick={() => play(text)}
     >
-      {loading ? <LoaderCircle className={cx(s.Icon, s.Spin)} /> : <Volume2 className={s.Icon} />}
+      {loading ? <Spinner className={s.Icon} /> : <Volume2 className={s.Icon} />}
     </Button>
   )
 }

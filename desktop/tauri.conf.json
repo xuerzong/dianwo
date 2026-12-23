@@ -36,6 +36,11 @@
     ]
   },
   "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["dianwo"]
+      }
+    },
     "updater": {
       "pubkey": "__TAURI_SIGNING_PUBLIC_KEY__",
       "endpoints": [

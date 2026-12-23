@@ -1,0 +1,28 @@
+.Pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 2rem;
+
+  button {
+    gap: 0.375rem;
+  }
+}
+
+.PageIcon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.PageInfo {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .Pagination {
+    gap: 0.5rem;
+  }
+}

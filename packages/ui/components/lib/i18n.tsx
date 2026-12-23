@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext } from 'react'
 
 export interface UiMessages {
+  'common.back': string
   'common.select': string
   'common.close': string
   'common.search': string
@@ -13,6 +14,7 @@ export interface UiMessages {
 }
 
 const defaultMessages: UiMessages = {
+  'common.back': '返回',
   'common.select': '选择',
   'common.close': '关闭',
   'common.search': '搜索…',

@@ -67,7 +67,7 @@ pub struct DownloadManager {
 
 impl DownloadManager {
     pub fn new(config: Arc<AppConfig>, chunker: ChunkerService, tts: TtsService) -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::http::client_builder()
             .timeout(Duration::from_secs(60))
             .connect_timeout(Duration::from_secs(15))
             .build()
@@ -138,7 +138,12 @@ impl DownloadManager {
         if self.snapshot().status == "running" {
             return;
         }
-        if self.inner.config.spacy_models_present() && self.inner.config.kokoro_available() {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        let ready = self.inner.config.kokoro_available();
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        let ready =
+            self.inner.config.spacy_models_present() && self.inner.config.kokoro_available();
+        if ready {
             return;
         }
         let _ = self.start("all", precision);

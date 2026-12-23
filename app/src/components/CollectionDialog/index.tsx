@@ -1,18 +1,18 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
-import { Check, FolderPlus, LoaderCircle, Palette, Pencil } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { Check, Palette } from 'lucide-react'
 import { api, ApiError } from '@/api/client'
+import { BackButton } from '@/components/BackButton'
 import {
   Button,
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   Input,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import { cx } from '@/utils'
@@ -44,6 +44,7 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
 }) => {
   const t = useTranslate()
   const editing = Boolean(collection)
+  const formId = useId()
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
   const [busy, setBusy] = useState(false)
@@ -102,22 +103,32 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
   const isCustom = !COLORS.some((value) => value.toLowerCase() === color.toLowerCase())
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange} mobilePresentation="page">
       <DialogContent size="md" className={s.Dialog}>
         <DialogHeader className={s.Header}>
-          <div>
-            <DialogTitle>
-              {editing ? <Pencil /> : <FolderPlus />}
-              {editing ? t('library.collectionEdit') : t('library.collectionNew')}
-            </DialogTitle>
-            <DialogDescription>
-              {editing ? t('library.collectionEditDesc') : t('library.collectionNewDesc')}
-            </DialogDescription>
-          </div>
-          <DialogClose aria-label={t('common.close')} disabled={busy} />
+          <BackButton
+            className={s.MobileBack}
+            onClick={() => handleOpenChange(false)}
+            disabled={busy}
+          />
+          <DialogTitle className={s.Title}>
+            {editing ? t('library.collectionEdit') : t('library.collectionNew')}
+          </DialogTitle>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            size="sm"
+            className={s.MobileSubmit}
+            loading={busy}
+            disabled={busy || !name.trim()}
+          >
+            {editing ? t('common.save') : t('common.create')}
+          </Button>
+          <DialogClose className={s.CloseButton} aria-label={t('common.close')} disabled={busy} />
         </DialogHeader>
 
-        <form className={s.Body} onSubmit={handleSubmit}>
+        <form id={formId} className={s.Body} onSubmit={handleSubmit}>
           <Input
             autoFocus
             value={name}
@@ -166,13 +177,19 @@ export const CollectionDialog: React.FC<CollectionDialogProps> = ({
             <Button
               variant="ghost"
               type="button"
+              className={s.CancelButton}
               disabled={busy}
               onClick={() => handleOpenChange(false)}
             >
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-              {busy && <LoaderCircle className={s.Spin} />}
+            <Button
+              type="submit"
+              variant="primary"
+              className={s.SubmitButton}
+              loading={busy}
+              disabled={busy || !name.trim()}
+            >
               {editing ? t('common.save') : t('common.create')}
             </Button>
           </DialogFooter>

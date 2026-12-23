@@ -1,6 +1,7 @@
 @import '../../styles/variables.less';
 
 .Dialog {
+  width: min(20rem, calc(100vw - 2rem));
   padding: 1.5rem 1.375rem 1.25rem;
   text-align: center;
 }
@@ -51,6 +52,6 @@
   }
 }
 
-.Spin {
-  animation: spin 1.1s linear infinite;
+.DangerButton {
+  --btn-brand: rgb(var(--color-red-600));
 }

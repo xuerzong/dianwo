@@ -8,6 +8,7 @@ import s from './index.module.less'
 export interface BreadcrumbItem {
   label: React.ReactNode
   to?: string
+  state?: unknown
   prefix?: React.ReactNode
 }
 
@@ -35,7 +36,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items }) => {
             <li key={`${index}-${item.to ?? ''}`} className={s.Item}>
               {index > 0 && <ChevronRight className={s.Separator} aria-hidden="true" />}
               {item.to !== undefined && !isLast ? (
-                <Link className={s.Link} to={item.to} title={title}>
+                <Link className={s.Link} to={item.to} state={item.state} title={title}>
                   {content}
                 </Link>
               ) : (

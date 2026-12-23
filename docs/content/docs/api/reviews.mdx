@@ -1,0 +1,140 @@
+---
+title: 复习与统计
+description: 待复习队列与学习统计接口
+---
+
+下列接口都需要登录会话：
+
+```http
+Authorization: Bearer <session-token>
+```
+
+成功时返回业务包装：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {}
+}
+```
+
+内容对象字段见 [内容](/api/contents)。
+
+## GET /v1/reviews/queue
+
+获取待复习队列。先返回已到期内容，不足时再补尚未加入复习的新内容。
+
+### 请求格式
+
+```http
+GET /v1/reviews/queue?collection_id=col_xxx&limit=20
+Authorization: Bearer <session-token>
+```
+
+| 参数 | 位置 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `collection_id` | Query | 否 | 限定集合 |
+| `limit` | Query | 否 | 默认 20，最大 100 |
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "id": "cnt_xxx",
+      "kind": "word",
+      "text": "patient",
+      "translation": "病人；有耐心的",
+      "card": {
+        "state": "review",
+        "due": "2026-01-01T00:00:00.000Z",
+        "reps": 3,
+        "lapses": 0,
+        "last_review": "2025-12-28T00:00:00.000Z"
+      }
+    }
+  ]
+}
+```
+
+`data` 为内容对象数组。集合不存在时返回 `404`。
+
+## GET /v1/stats/dashboard
+
+获取学习统计。
+
+### 请求格式
+
+```http
+GET /v1/stats/dashboard?days=365
+Authorization: Bearer <session-token>
+```
+
+| 参数 | 位置 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `days` | Query | 否 | 活跃统计天数，默认 365，最大 3660 |
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "words": 30,
+    "sentences": 12,
+    "collections": 3,
+    "due_words": 5,
+    "due_sentences": 2,
+    "new_words": 8,
+    "new_sentences": 1,
+    "reviews_today": 6,
+    "activity": [
+      {
+        "date": "2026-01-01",
+        "count": 6
+      }
+    ]
+  }
+}
+```
+
+## GET /v1/stats/activity
+
+按年统计活跃天数。
+
+### 请求格式
+
+```http
+GET /v1/stats/activity?year=2026
+Authorization: Bearer <session-token>
+```
+
+| 参数 | 位置 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `year` | Query | 否 | 年份，默认当前年。按 `Asia/Shanghai` 统计 |
+
+无请求体。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "date": "2026-01-01",
+      "count": 6
+    }
+  ]
+}
+```

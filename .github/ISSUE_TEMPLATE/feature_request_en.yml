@@ -1,0 +1,52 @@
+name: Feature Request (English)
+description: Suggest a new feature or improvement in English
+title: '[Feature] '
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for your suggestion! Please describe the problem you want to solve and your use case.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What problem does this suggestion solve? What is inconvenient in your current workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: How would you like this feature to work? Feel free to describe interaction or UI ideas.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Optional. Are there other ways to implement this or temporary workarounds?
+    validations:
+      required: false
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Which platform(s) does this feature mainly involve? Select all that apply.
+      multiple: true
+      options:
+        - macOS
+        - Windows
+        - Android
+        - Website / Server
+        - Other
+    validations:
+      required: false
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Optional. Add screenshots, reference links, or any other details.
+    validations:
+      required: false

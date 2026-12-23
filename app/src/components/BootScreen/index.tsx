@@ -1,8 +1,9 @@
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
-import { Button } from '@dianwo/ui'
+import { Button } from '@dianwo.co/ui'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
+import dayjs from '@/lib/dayjs'
 import { useTranslate } from '@/services/i18n'
 import type { DownloadStatus } from '@/types'
 import s from './index.module.less'
@@ -28,12 +29,12 @@ export const BootScreen: React.FC<BootScreenProps> = ({
 }) => {
   const t = useTranslate()
   const failed = status === 'error'
-  const startedAtRef = useRef(Date.now())
+  const startedAtRef = useRef(dayjs().valueOf())
   const hideTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     return () => {
-      const remaining = Math.max(0, MIN_BOOT_LOADER_MS - (Date.now() - startedAtRef.current))
+      const remaining = Math.max(0, MIN_BOOT_LOADER_MS - (dayjs().valueOf() - startedAtRef.current))
       fullscreenLoader.progress(100, 100)
       if (remaining === 0) {
         fullscreenLoader.hidden()
@@ -59,9 +60,9 @@ export const BootScreen: React.FC<BootScreenProps> = ({
 
     if (status === 'connecting') {
       fullscreenLoader.show({ progress: true, label: t('boot.connectingDesc') })
-      const progressStartedAt = Date.now()
+      const progressStartedAt = dayjs().valueOf()
       const tick = () => {
-        const elapsed = Date.now() - progressStartedAt
+        const elapsed = dayjs().valueOf() - progressStartedAt
         const percent = Math.min(90, Math.round(90 * (1 - Math.exp(-elapsed / 9000))))
         fullscreenLoader.progress(percent, 100)
       }

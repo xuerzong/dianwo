@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { LoaderCircle, Monitor, Moon, Sun } from 'lucide-react'
-import { Field, Select } from '@dianwo/ui'
+import { Monitor, Moon, Sun } from 'lucide-react'
+import { Field, Select, Spinner } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { buildFontStack, getSystemFonts } from '@/services/fonts'
 import { useTranslate } from '@/services/i18n'
@@ -93,7 +93,7 @@ export const AppearanceSettings: React.FC = () => {
 
         {fontsLoading && (
           <p className={s.LoadingHint}>
-            <LoaderCircle className={s.Spin} />
+            <Spinner className={s.Spin} />
             {t('settings.fontLoading')}
           </p>
         )}

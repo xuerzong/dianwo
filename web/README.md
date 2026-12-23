@@ -1,6 +1,6 @@
 # Dianwo 官网
 
-使用 [Next.js](https://nextjs.org/) 构建的静态官网，包含应用下载入口。
+使用 [Next.js](https://nextjs.org/) 构建的官网与服务端 API，包含应用下载入口和桌面端同步接口。
 
 ## 开发
 
@@ -8,27 +8,75 @@
 npm run web:dev
 ```
 
-## 构建
+默认监听 `http://localhost:9898`。
+
+## 构建与启动
 
 ```bash
 npm run web:build
+npm run web:start
 ```
 
-构建产物输出到 `web/out`。
+也可以使用 `npm run web:preview` 启动构建后的服务。
 
-## 预览
+使用 `web/Dockerfile` 以 Next.js standalone 模式构建并启动官网镜像。构建上下文需要是仓库根目录，因为官网依赖 workspace 包：
 
 ```bash
-npm run web:preview
+docker build -f web/Dockerfile -t dianwo-web .
+docker run --rm -p 9898:9898 --env-file web/.env dianwo-web
 ```
+
+使用 `web/Dockerfile.cdn` 构建静态资源走 CDN 的镜像（默认 `https://cdn.dianwo.co/web-next`）。构建时会将 `.next/static` 和 `public` 上传到 OSS，镜像内不再包含静态资源：
+
+```bash
+docker build -f web/Dockerfile.cdn -t dianwo-web .
+docker run --rm -p 9898:9898 --env-file web/.env dianwo-web
+```
+
+上传 OSS 需要传入构建参数 `ALI_OSS_ACCESS_KEY_ID`、`ALI_OSS_ACCESS_SECRET`、`ALI_OSS_BUCKET`、`ALI_OSS_REGION`；未提供时会跳过上传。可通过 `NEXT_PUBLIC_CDN_BASE_URL` 覆盖 CDN 地址（本地预览可设为 `/`）。
+
+## E2E 测试
+
+先确保本地 PostgreSQL 可用，并已配置 `web/.env`。首次运行需要安装浏览器：
+
+```bash
+npx playwright install chromium
+npm run web:test:e2e
+```
+
+测试会复用已经启动的 `http://localhost:9898`；如果服务未启动，会自动拉起开发服务器。用例覆盖登录、创建集合、生成分享链接，以及另一名用户通过分享页加入集合。
+
+## 桌面端 API
+
+桌面端同步接口位于 `app/api/v1`，由 Next.js 服务端路由提供，需要配置以下环境变量：
+
+- `DATABASE_URL`：PostgreSQL 连接地址（桌面端业务与用户认证数据）
+- `BETTER_AUTH_URL`：Better Auth 服务地址（本地为 `http://localhost:9898`）
+- `BETTER_AUTH_SECRET`：Better Auth 加密密钥
+- `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
+- `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
+- `THIRD_API_BASE_URL`：SSO API 地址，用于发送和校验手机验证码；未配置 SMTP 时也用于发送和校验邮箱验证码（例如 `https://oss.dianwo.co`）
+- `OSS_API_SECRET`：SSO 应用密钥（`app_secret_keys` 中的密钥），携带有效密钥时 OTP 发送接口可跳过验证码校验
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置
+- `DEEPSEEK_API_KEY`：大模型接口密钥
+- `CHUNKER_BASE_URL`：分词服务地址
+
+用户认证由本服务使用 Better Auth 提供，支持 GitHub 登录、邮箱/手机号验证码登录、账号密码登录；仅手机验证码发送与校验调用第三方服务接口。
 
 ## 内容
 
-- `app/page.tsx`：首页布局，使用共享 UI 的下载按钮
-- `app/page.module.less`：首页样式（无渐变背景）
+- `app/(dianwo)/(site)/page.tsx`：首页布局，使用共享 UI 的下载按钮
+- `app/(dianwo)/(site)/page.module.less`：首页样式（无渐变背景）
+- `app/(dianwo)/(site)/download`：下载页
+- `app/(dianwo)/login`：登录页
+- `app/(dianwo.dash)/dash`：资源、用户和分享等应用页面
 - `app/layout.tsx`：站点标题、描述与图标
 - `app/globals.css`：全局样式与共享颜色变量
-- `next.config.ts`：静态导出与共享 UI 编译配置
+- `app/api/v1`：桌面端同步、统计、大模型与分词接口
+- `proxy.ts`、`lib/middleware/proxy.ts`：将 `BASE_URL/dash/*` 重定向到 `DASH_BASE_URL/*`，并在应用站点把公开路径改写到 `/dash`；`API_BASE_URL/*` 指向 `/api/*`，`BASE_URL/api/*` 仍可直接访问
+- `app/api/v1/mcp`、`app/mcp`：MCP 服务接口
+- `lib`：数据库表结构、查询、变更与服务端逻辑
+- `next.config.ts`：SSR 与共享 UI 编译配置
 
 ## 共享 UI
 
@@ -37,7 +85,7 @@ npm run web:preview
 - `packages/ui/components`：Base UI 组件（Button、Input、Dialog 等）
 - `packages/ui/components/colors.css`：颜色令牌
 
-官网通过 `@dianwo/ui` 引用组件和颜色。
+官网通过 `@dianwo.co/ui` 引用组件和颜色。
 
 「下载应用」按钮指向
 [GitHub Releases](https://github.com/xuerzong/dianwo-english/releases/latest)。

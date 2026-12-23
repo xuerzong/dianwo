@@ -1,0 +1,126 @@
+.Dialog.Dialog {
+  padding: 0;
+}
+
+.Header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1rem 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.TitleIcon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.Form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.ColorField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ColorLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: bold;
+}
+
+.ColorValue {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.ColorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ColorSwatch {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &[data-active='true'] {
+    border-color: var(--ink);
+  }
+}
+
+.ColorCheck {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.ColorCustom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+
+  &[data-active='true'] {
+    border-style: solid;
+    border-color: var(--ink);
+    color: #fff;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.ColorPalette {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.Error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Actions {
+  margin-top: 0.25rem;
+}

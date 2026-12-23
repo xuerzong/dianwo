@@ -34,7 +34,7 @@ export interface Unit {
 }
 
 export interface Collection {
-  id: number
+  id: string
   name: string
   color: string
   sentence_count: number
@@ -115,7 +115,7 @@ export interface BackendInfo {
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates'
+export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates' | 'account'
 
 export interface AppSettings {
   voice: string
@@ -147,11 +147,12 @@ export type ContentKind = 'word' | 'phrase' | 'sentence'
 export interface ContentPayload {
   text: string
   translation?: string | null
-  collection_ids?: number[] | null
+  collection_ids?: string[] | null
   chunks?: string[] | null
   chunk_translations?: Array<string | null> | null
   phonetic?: string | null
-  upos?: string | null
+  upos?: string | string[] | null
+  senses?: WordSense[] | null
   language?: string | null
   inflections?: WordInflection[] | null
   collocations?: WordCollocation[] | null
@@ -188,6 +189,18 @@ export interface WordCollocation {
   examples: WordExample[]
 }
 
+export interface WordPhrase {
+  phrase: string
+  translation: string
+  examples: WordExample[]
+}
+
+export interface WordSense {
+  upos: string
+  translation: string
+  phrases: WordPhrase[]
+}
+
 export interface WordExample {
   sentence: string
   translation: string | null
@@ -209,6 +222,7 @@ export interface WordGenerateOptions {
 export interface WordDetails {
   phonetic: string | null
   meaning: string | null
+  senses: WordSense[]
   inflections: WordInflection[]
   collocations: WordCollocation[]
   examples: WordExample[]
@@ -217,7 +231,8 @@ export interface WordDetails {
 export interface ContentMeta {
   language?: string | null
   phonetic?: string | null
-  upos?: string | null
+  upos?: string | string[] | null
+  senses?: WordSense[]
   generated_at?: string | null
   inflections?: WordInflection[]
   collocations?: WordCollocation[]
@@ -232,7 +247,7 @@ export interface ContentReview {
 }
 
 export interface ContentCollection {
-  id: number
+  id: string
   name: string
   color: string
 }
@@ -246,7 +261,7 @@ export interface ContentCard {
 }
 
 export interface Content {
-  id: number
+  id: string
   kind: ContentKind
   collections: ContentCollection[]
   text: string
@@ -286,4 +301,25 @@ export interface DashboardStats {
   new_sentences: number
   reviews_today: number
   activity: ActivityDay[]
+}
+
+export interface AuthUser {
+  id: string
+  name: string
+  phoneNumber: string | null
+  email: string | null
+  avatar: string | null
+}
+
+export interface AuthSession {
+  token: string
+  user: AuthUser
+}
+
+export interface AuthAccessToken {
+  id: string
+  name: string
+  token: string
+  createdAt: string
+  lastUsedAt: string | null
 }

@@ -25,6 +25,7 @@ export const DropdownMenuContent: React.FC<DropdownMenuContentProps> = ({
   className,
   align = 'end',
   sideOffset = 6,
+  collisionPadding = 12,
   children,
   ...props
 }) => (
@@ -33,6 +34,7 @@ export const DropdownMenuContent: React.FC<DropdownMenuContentProps> = ({
       className={cx(s.Content, className)}
       align={align}
       sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
       {...props}
     >
       {children}

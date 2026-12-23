@@ -6,7 +6,8 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { ApiError, getBackendInfo, setBackendUnreachableHandler } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
-import { sleep } from '@/utils'
+import dayjs from '@/lib/dayjs'
+import { isMobile, isTauri, sleep } from '@/utils'
 
 export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
 
@@ -22,11 +23,15 @@ const INITIAL_STATE: BackendRuntimeState = {
   error: null,
 }
 
+const OUTSIDE_TAURI_STATE: BackendRuntimeState = {
+  status: 'ready',
+  info: null,
+  error: null,
+}
+
 const HEALTH_POLL_INTERVAL = 5000
 const HEALTH_RESTART_COOLDOWN = 10_000
 const HEALTH_FAILURES_BEFORE_RESTART = 2
-
-const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
 const probeHealth = async (): Promise<boolean> => {
   try {
@@ -37,8 +42,14 @@ const probeHealth = async (): Promise<boolean> => {
   }
 }
 
+const usesNativeBackend = (): boolean => {
+  return isTauri() && !isMobile()
+}
+
 export const useBackend = () => {
-  const [state, setState] = useState<BackendRuntimeState>(INITIAL_STATE)
+  const [state, setState] = useState<BackendRuntimeState>(
+    usesNativeBackend() ? INITIAL_STATE : OUTSIDE_TAURI_STATE
+  )
   const stateRef = useRef(state)
   const connectId = useRef(0)
   const restarting = useRef(false)
@@ -53,8 +64,8 @@ export const useBackend = () => {
     if (!silent) {
       setState((previous) => ({ ...previous, status: 'connecting', error: null }))
     }
-    if (!isTauri()) {
-      setState({ status: 'error', info: null, error: translate('error.backendStart') })
+    if (!usesNativeBackend()) {
+      setState(OUTSIDE_TAURI_STATE)
       return
     }
 
@@ -101,10 +112,10 @@ export const useBackend = () => {
 
   const requestRestart = useCallback(
     async (force = false) => {
-      if (!isTauri() || restarting.current) {
+      if (!usesNativeBackend() || restarting.current) {
         return
       }
-      if (Date.now() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) {
+      if (dayjs().valueOf() - lastRestartAt.current < HEALTH_RESTART_COOLDOWN) {
         return
       }
       if (!force && (await probeHealth())) {
@@ -112,7 +123,7 @@ export const useBackend = () => {
       }
 
       restarting.current = true
-      lastRestartAt.current = Date.now()
+      lastRestartAt.current = dayjs().valueOf()
       try {
         await invoke('restart_backend')
       } catch {
@@ -137,7 +148,7 @@ export const useBackend = () => {
         throw error
       }
     },
-    enabled: state.status === 'ready',
+    enabled: usesNativeBackend() && state.status === 'ready',
     refetchInterval: HEALTH_POLL_INTERVAL,
     refetchIntervalInBackground: true,
     retry: false,
@@ -158,7 +169,7 @@ export const useBackend = () => {
   }, [requestRestart])
 
   const retry = useCallback(async () => {
-    if (isTauri()) {
+    if (usesNativeBackend()) {
       try {
         await invoke('restart_backend')
       } catch {
@@ -169,10 +180,16 @@ export const useBackend = () => {
   }, [connect])
 
   useEffect(() => {
+    if (!usesNativeBackend()) {
+      return
+    }
     connect()
   }, [connect])
 
   useEffect(() => {
+    if (!usesNativeBackend()) {
+      return
+    }
     let disposed = false
     let unlisten: UnlistenFn | undefined
 

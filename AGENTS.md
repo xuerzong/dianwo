@@ -6,6 +6,7 @@
 
 - `app/`：React + TypeScript 前端
 - `desktop/`：Tauri 桌面壳 + Rust 本地后端（存储、模型下载、spaCy 分块、Kokoro TTS）
+- `docs/`：基于 Fumadocs 的文档站点
 - `packages/ui/`：应用与官网共享的 Base UI 组件和颜色令牌
 - `web/`：基于 Next.js 的官网
 

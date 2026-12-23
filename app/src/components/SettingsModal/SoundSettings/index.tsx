@@ -5,12 +5,11 @@ import {
   CheckCircle2,
   Gauge,
   Keyboard,
-  LoaderCircle,
   Trophy,
   Volume2,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button, Checkbox, Field } from '@dianwo/ui'
+import { Button, Checkbox, Field, Spinner } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
@@ -159,7 +158,7 @@ export const SoundSettings: React.FC = () => {
             onClick={() => play(t('models.testText'))}
             disabled={!kokoroReady || testing}
           >
-            {testing ? <LoaderCircle className={s.Spin} /> : <Volume2 />}
+            {testing ? <Spinner /> : <Volume2 />}
             {testing ? t('models.testing') : t('models.testVoice')}
           </Button>
         </div>

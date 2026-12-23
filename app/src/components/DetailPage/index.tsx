@@ -1,6 +1,6 @@
 import type React from 'react'
-import { Fragment } from 'react'
-import { Ellipsis, LoaderCircle } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { Ellipsis } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -8,8 +8,11 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@dianwo/ui'
-import { Breadcrumbs, type BreadcrumbItem } from '@/components/Breadcrumbs'
+  Spinner,
+} from '@dianwo.co/ui'
+import type { BreadcrumbItem } from '@/components/Breadcrumbs'
+import { TitleBar } from '@/components/TitleBar'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
 
@@ -17,15 +20,20 @@ export interface DetailPageAction {
   key: string
   label: React.ReactNode
   icon: React.ReactNode
-  onSelect: () => void
+  onSelect: (close: () => void) => void
   variant?: 'default' | 'danger'
   separatorBefore?: boolean
+  keepOpen?: boolean
+  loading?: boolean
 }
 
 interface DetailPageProps {
   loading?: boolean
+  contentLoading?: boolean
   found?: boolean
   breadcrumbs: BreadcrumbItem[]
+  mobileTitle?: React.ReactNode
+  backFallback?: string
   error?: string | null
   actionsDisabled?: boolean
   actions?: DetailPageAction[]
@@ -37,8 +45,11 @@ interface DetailPageProps {
 
 export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   loading = false,
+  contentLoading = false,
   found = true,
   breadcrumbs,
+  mobileTitle,
+  backFallback = '/',
   error,
   actionsDisabled = false,
   actions,
@@ -49,59 +60,84 @@ export const DetailPage: React.FC<React.PropsWithChildren<DetailPageProps>> = ({
   children,
 }) => {
   const t = useTranslate()
-
+  const goBack = useGoBack(backFallback)
+  const [actionsOpen, setActionsOpen] = useState(false)
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle className={s.Spin} />
+        <Spinner className={s.Spin} />
       </div>
     )
   }
 
+  const header = (
+    <TitleBar
+      breadcrumbs={breadcrumbs}
+      title={mobileTitle}
+      onBack={() => goBack()}
+      actions={
+        actions && actions.length > 0 ? (
+          <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                icon
+                size="sm"
+                aria-label={t('common.more')}
+                disabled={actionsDisabled}
+              >
+                <Ellipsis />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {actions.map((action) => (
+                <Fragment key={action.key}>
+                  {action.separatorBefore && <DropdownMenuSeparator />}
+                  <DropdownMenuItem
+                    variant={action.variant}
+                    disabled={action.loading}
+                    onSelect={(event) => {
+                      if (action.keepOpen) {
+                        event.preventDefault()
+                      }
+                      action.onSelect(() => setActionsOpen(false))
+                    }}
+                  >
+                    {action.loading ? <Spinner /> : action.icon}
+                    {action.label}
+                  </DropdownMenuItem>
+                </Fragment>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : undefined
+      }
+    />
+  )
+
   if (!found) {
     return (
       <div className={s.Page}>
-        <header className={s.Header}>
-          <Breadcrumbs items={breadcrumbs} />
-        </header>
+        {header}
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
+      </div>
+    )
+  }
+
+  if (contentLoading) {
+    return (
+      <div className={s.Page}>
+        {header}
+        <div className={s.Loading}>
+          <Spinner className={s.Spin} />
+        </div>
       </div>
     )
   }
 
   return (
     <div className={s.Page}>
-      <header className={s.Header}>
-        <Breadcrumbs items={breadcrumbs} />
-        {actions && actions.length > 0 && (
-          <div className={s.HeaderActions}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  icon
-                  size="sm"
-                  aria-label={t('common.more')}
-                  disabled={actionsDisabled}
-                >
-                  <Ellipsis />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {actions.map((action) => (
-                  <Fragment key={action.key}>
-                    {action.separatorBefore && <DropdownMenuSeparator />}
-                    <DropdownMenuItem variant={action.variant} onSelect={action.onSelect}>
-                      {action.icon}
-                      {action.label}
-                    </DropdownMenuItem>
-                  </Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )}
-      </header>
+      {header}
 
       <section className={s.Hero}>
         <div className={s.TitleLine}>{titleLine}</div>

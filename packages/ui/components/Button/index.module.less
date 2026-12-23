@@ -52,11 +52,11 @@
   --btn-ring: var(--btn-brand);
   --btn-focus-ring: var(--btn-brand);
 
-  @supports (color: color-mix(in oklch, red, white)) {
-    --btn-top: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 15%);
-    --btn-highlight: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 30%);
-    --btn-ring: color-mix(in oklch, var(--btn-brand), rgb(var(--color-black)) 10%);
-    --btn-focus-ring: color-mix(in oklch, var(--btn-brand), rgb(var(--color-white)) 60%);
+  @supports (color: color-mix(in srgb, red, white)) {
+    --btn-top: color-mix(in srgb, var(--btn-brand), rgb(var(--color-white)) 15%);
+    --btn-highlight: color-mix(in srgb, var(--btn-brand), rgb(var(--color-white)) 30%);
+    --btn-ring: color-mix(in srgb, var(--btn-brand), rgb(var(--color-black)) 10%);
+    --btn-focus-ring: color-mix(in srgb, var(--btn-brand), rgb(var(--color-white)) 60%);
   }
 
   background-color: var(--btn-bg);
@@ -150,12 +150,14 @@
   height: 2rem;
 }
 
-.Block {
-  width: 100%;
+.Danger.Icon {
+  --btn-bg: transparent;
+  --btn-hover-bg: rgb(var(--color-red-100));
+  --btn-color: rgb(var(--color-red-600));
 }
 
-.Spinner {
-  animation: buttonSpin 0.8s linear infinite;
+.Block {
+  width: 100%;
 }
 
 :global(html.dark) {
@@ -182,15 +184,15 @@
     --btn-color: rgb(var(--color-neutral-300));
   }
 
+  .Danger.Icon {
+    --btn-bg: transparent;
+    --btn-hover-bg: rgb(var(--color-red-900));
+    --btn-color: rgb(var(--color-red-300));
+  }
+
   .Secondary {
     --btn-bg: rgb(var(--color-neutral-700));
     --btn-hover-bg: rgb(var(--color-neutral-600));
     --btn-color: rgb(var(--color-neutral-300));
-  }
-}
-
-@keyframes buttonSpin {
-  to {
-    transform: rotate(360deg);
   }
 }

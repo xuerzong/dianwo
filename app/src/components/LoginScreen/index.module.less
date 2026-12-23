@@ -1,0 +1,40 @@
+@import '../../styles/variables.less';
+
+.Screen {
+  min-height: var(--app-height);
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background-color: var(--page-background);
+}
+
+.ScreenFlat {
+  padding: 1.5rem;
+}
+
+.Card {
+  width: min(30rem, 100%);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-2xl);
+  background-color: var(--background-color);
+  box-shadow: var(--shadow-lg);
+}
+
+.Flat {
+  width: min(28rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.Header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}

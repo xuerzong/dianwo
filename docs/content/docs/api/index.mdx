@@ -1,0 +1,76 @@
+---
+title: 接口介绍
+description: Dianwo 英语 REST API 的地址、鉴权、响应格式与接口一览
+---
+
+Dianwo 英语的服务端接口由 Next.js 提供。生产环境通过独立 API 域名访问，路径为 `/v1`。桌面端登录后会通过这些接口同步集合、内容和复习数据。
+
+## 基础地址
+
+| 环境 | 地址 |
+| --- | --- |
+| 生产环境 | `https://api.dianwo.cc/v1` |
+| 本地开发 | `http://localhost:9898/api/v1` |
+
+生产环境请求 `https://api.dianwo.cc/v1/*` 时，服务会转发到内部 `/api/v1/*`。下文路径以生产环境 `/v1` 为准；本地开发请把 `/v1` 换成 `/api/v1`。
+
+MCP 服务见 [MCP](/mcp)。
+
+## 鉴权
+
+除登录相关接口外，业务接口都需要登录会话。桌面端会在请求头中携带：
+
+```http
+Authorization: Bearer <session-token>
+```
+
+浏览器站点使用 Cookie 会话。未登录时返回 `401`，消息为「未登录」。
+
+登录成功后，可通过 `GET /v1/auth/session-token` 获取当前会话令牌。
+
+Access Token 主要用于 MCP，生成方式见 [MCP 鉴权](/mcp/auth)。
+
+## 响应格式
+
+业务接口成功时返回：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {}
+}
+```
+
+失败时返回：
+
+```json
+{
+  "code": -1,
+  "message": "错误说明"
+}
+```
+
+HTTP 状态码与错误对应，例如 `400` 参数错误、`401` 未登录、`404` 资源不存在。
+
+认证接口使用各自的 JSON 结构，不走上述 `code` / `data` 包装。
+
+## 接口分组
+
+<Cards>
+  <Card title="认证" href="/api/auth">
+    登录会话、用户资料与 Access Token。
+  </Card>
+  <Card title="集合" href="/api/collections">
+    集合的创建、分享、加入与成员管理。
+  </Card>
+  <Card title="内容" href="/api/contents">
+    单词、短语、句子及其复习卡片。
+  </Card>
+  <Card title="复习与统计" href="/api/reviews">
+    待复习队列与学习统计。
+  </Card>
+  <Card title="分词与大模型" href="/api/llm">
+    句子分块、翻译与单词详情生成。
+  </Card>
+</Cards>

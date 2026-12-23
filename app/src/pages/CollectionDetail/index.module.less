@@ -4,30 +4,10 @@
   width: 100%;
   max-width: 60rem;
   margin: 0 auto;
-  padding: 0.5rem 1rem 1rem;
+  padding: 0 1rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-}
-
-.Header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  background-color: var(--background-color);
-}
-
-.HeaderMain {
-  display: flex;
-  flex: 1;
-  align-items: center;
   gap: 0.75rem;
-  min-width: 0;
 }
 
 .Dot {
@@ -45,14 +25,29 @@
   font-size: 0.75rem;
 }
 
-.HeaderActions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 0.5rem;
+@media (max-width: 640px) {
+  .Page {
+    gap: 0.5rem;
+  }
+
+  .Empty {
+    padding: 3rem 0;
+  }
+
+  .EmptyActions {
+    flex-direction: column;
+    width: 100%;
+    max-width: 20rem;
+
+    > button {
+      width: 100%;
+    }
+  }
 }
 
 .Filters {
   width: 12rem;
+  margin-top: -0.25rem;
 
   > button {
     height: 2.5rem;
@@ -177,7 +172,7 @@
   color: rgb(var(--color-neutral-500));
   text-align: center;
 
-  svg {
+  > svg {
     width: 1.75rem;
     height: 1.75rem;
   }
@@ -194,6 +189,14 @@
   }
 }
 
+.EmptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 .Loading {
   display: grid;
   place-items: center;
@@ -204,7 +207,6 @@
 .Spin {
   width: 1.125rem;
   height: 1.125rem;
-  animation: spin 0.9s linear infinite;
 }
 
 .Error {
@@ -216,10 +218,6 @@
 }
 
 :global(html.dark) {
-  .Header {
-    background-color: var(--page-background);
-  }
-
   .Subtitle,
   .RowSub,
   .Empty {

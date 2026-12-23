@@ -1,6 +1,5 @@
 import type React from 'react'
 import { useEffect } from 'react'
-import { BoxIcon, Keyboard as KeyboardIcon, Palette, RefreshCw, Volume2 } from 'lucide-react'
 import {
   Dialog,
   DialogClose,
@@ -8,10 +7,12 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
+import { getSettingsTabs } from '@/lib/settings-tabs'
 import { useTranslate } from '@/services/i18n'
 import type { SettingsTab } from '@/types'
 import { cx } from '@/utils'
+import { AccountSettings } from './AccountSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { KeyboardSettings } from './KeyboardSettings'
 import { ModelsSettings } from './ModelsSettings'
@@ -33,17 +34,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
 }) => {
   const t = useTranslate()
-  const tabs: Array<{
-    key: SettingsTab
-    label: string
-    icon: React.ComponentType<{ size?: number }>
-  }> = [
-    { key: 'appearance', label: t('settings.tabAppearance'), icon: Palette },
-    { key: 'sound', label: t('settings.tabSound'), icon: Volume2 },
-    { key: 'models', label: t('settings.tabModels'), icon: BoxIcon },
-    { key: 'keyboard', label: t('settings.tabKeyboard'), icon: KeyboardIcon },
-    { key: 'updates', label: t('settings.tabUpdates'), icon: RefreshCw },
-  ]
+  const tabs = getSettingsTabs()
 
   useEffect(() => {
     if (!open) {
@@ -85,6 +76,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {tab === 'models' && <ModelsSettings />}
             {tab === 'keyboard' && <KeyboardSettings />}
             {tab === 'updates' && <UpdateSettings />}
+            {tab === 'account' && <AccountSettings />}
           </div>
         </div>
       </DialogContent>

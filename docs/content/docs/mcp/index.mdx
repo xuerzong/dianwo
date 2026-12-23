@@ -1,0 +1,34 @@
+---
+title: MCP
+description: 通过 Dianwo 英语 MCP 查询集合，并创建单词、短语和句子
+---
+
+Dianwo 英语提供无状态 Streamable HTTP MCP 服务，只支持 `POST` 请求。可以用 MCP 客户端查询集合与内容，并创建单词、短语和句子。
+
+REST API 见 [接口介绍](/api)。
+
+## 服务地址
+
+| 环境 | 地址 |
+| --- | --- |
+| 生产环境 | `https://api.dianwo.cc/v1/mcp` |
+| 本地开发 | `http://localhost:9898/mcp` 或 `http://localhost:9898/api/v1/mcp` |
+
+`GET` 与 `DELETE` 会返回 `405`。
+
+## 接入说明
+
+<Cards>
+  <Card title="鉴权" href="/mcp/auth">
+    使用用户 ID、Access Token 或超级令牌调用 MCP。
+  </Card>
+  <Card title="工具" href="/mcp/tools">
+    查询集合与内容，并创建单词、短语和句子。
+  </Card>
+  <Card title="调用示例" href="/mcp/examples">
+    通过 JSON-RPC 列出工具并创建内容。
+  </Card>
+  <Card title="返回结果" href="/mcp/errors">
+    成功响应、失败结构与常见错误码。
+  </Card>
+</Cards>
