@@ -14,13 +14,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@ai-sdk/deepseek": "^3.0.73",
+    "@ai-sdk/openai-compatible": "^3.0.111",
     "@dianwo.co/constants": "*",
     "@dianwo.co/email": "*",
     "@dianwo.co/ui": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tanstack/react-query": "^5.108.7",
-    "ai": "^7.0.153",
+    "ai": "^7.1.18",
     "better-auth": "^1.7.31",
     "boring-avatars": "^2.0.4",
     "dayjs": "^1.11.23",

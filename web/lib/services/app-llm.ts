@@ -1,5 +1,5 @@
 import { APICallError, generateText } from 'ai'
-import { deepSeekFlash } from '@/lib/ai/models/deepseek'
+import { getAiApiKey, getAiModel } from '@/lib/ai'
 import type {
   GenerateWordDetailsOptions,
   TranslateSentenceResponseData,
@@ -37,7 +37,7 @@ const DEFAULT_OPTIONS: ResolvedWordOptions = {
 const llmBadGateway = (message: string) => new ResponseError(message, 502)
 
 const ensureModelConfigured = () => {
-  if (!process.env.DEEPSEEK_API_KEY) {
+  if (!getAiApiKey()) {
     throw new ResponseError('服务端未配置大模型接口。', 503)
   }
 }
@@ -81,12 +81,12 @@ const chatCompletion = async (
   ensureModelConfigured()
   try {
     const { text } = await generateText({
-      model: deepSeekFlash,
+      model: getAiModel(),
       system: systemPrompt,
       prompt: userContent,
       temperature,
       providerOptions: {
-        deepseek: {
+        ai: {
           thinking: { type: 'disabled' },
         },
       },

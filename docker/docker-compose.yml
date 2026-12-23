@@ -55,8 +55,10 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
 
-      # DeepSeek
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      # OpenAI compatible LLM
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL_ID: ${AI_MODEL_ID:-}
+      AI_API_KEY: ${AI_API_KEY:-}
 
       # Internal chunker service
       CHUNKER_BASE_URL: http://chunker:8000

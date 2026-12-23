@@ -58,7 +58,9 @@ npm run web:test:e2e
 - `SSO_API_BASE_URL`：SSO API 地址，用于发送和校验手机验证码，并优先用于发送和校验邮箱验证码；未配置时使用 SMTP 邮箱配置（例如 `https://oss.dianwo.co`）
 - `SSO_ACCESS_SECRET`：SSO 应用密钥（SSO 控制台的 Secret Key，对应 `app_secret_keys` 中的密钥），作为 `x-api-secret` 请求头携带，有效密钥可跳过验证码校验
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置
-- `DEEPSEEK_API_KEY`：大模型接口密钥
+- `AI_BASE_URL`：OpenAI 兼容大模型接口地址，默认 `https://api.deepseek.com`
+- `AI_MODEL_ID`：大模型模型 ID，默认 `deepseek-flash`
+- `AI_API_KEY`：大模型接口密钥
 - `CHUNKER_BASE_URL`：分词服务地址
 
 用户认证由本服务使用 Better Auth 提供，支持 GitHub 登录、邮箱/手机号验证码登录、账号密码登录；仅手机验证码发送与校验调用第三方服务接口。
