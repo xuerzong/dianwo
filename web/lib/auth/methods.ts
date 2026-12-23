@@ -1,5 +1,5 @@
 import { isEmailOtpConfigured } from '@/lib/auth/email'
-import { isThirdApiConfigured } from '@/lib/third'
+import { isSsoApiConfigured } from '@/lib/sso'
 
 export interface AuthMethods {
   password: boolean
@@ -11,11 +11,11 @@ export interface AuthMethods {
 export type EmailOtpMode = 'local' | 'sso' | 'disabled'
 
 export const getEmailOtpMode = (): EmailOtpMode => {
+  if (isSsoApiConfigured()) {
+    return 'sso'
+  }
   if (isEmailOtpConfigured()) {
     return 'local'
-  }
-  if (isThirdApiConfigured()) {
-    return 'sso'
   }
   return 'disabled'
 }
@@ -25,7 +25,7 @@ export const getAuthMethods = (): AuthMethods => {
   return {
     password: true,
     emailOtp: emailOtpMode !== 'disabled',
-    phoneOtp: isThirdApiConfigured(),
+    phoneOtp: isSsoApiConfigured(),
     github: Boolean(
       process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim()
     ),
