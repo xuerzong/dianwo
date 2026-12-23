@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo/ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo.co/ui'
 import { getCdnUrl } from '@/lib/cdn'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'

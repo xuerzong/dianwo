@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
+import { isMobile } from '@/utils'
 
 export const UpdateChecker: React.FC = () => {
   const { settings } = useApp()
@@ -12,7 +13,7 @@ export const UpdateChecker: React.FC = () => {
   const t = useTranslate()
 
   useEffect(() => {
-    if (!settings.autoCheckUpdates) {
+    if (!settings.autoCheckUpdates || isMobile()) {
       return
     }
 

@@ -9,7 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@dianwo/ui'
+} from '@dianwo.co/ui'
 import { useTheme } from '@/context/ThemeContext'
 import type { ThemeMode } from '@/lib/theme'
 import s from './index.module.less'
@@ -37,6 +37,7 @@ const ThemeToggle: React.FC = () => {
         <Button
           type="button"
           variant="ghost"
+          size="sm"
           icon
           aria-label="切换主题"
           title={`切换主题（当前${currentOption.label}）`}

@@ -1,12 +1,13 @@
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FolderPlus, LoaderCircle } from 'lucide-react'
+import { FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/api/client'
-import { Button, Select } from '@dianwo/ui'
+import { Button, Select, Spinner } from '@dianwo.co/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { CollectionFolder } from '@/components/CollectionFolder'
+import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'
@@ -50,13 +51,9 @@ const CollectionsPage: React.FC = () => {
     if (sortBy === 'name') {
       items.sort(compareName)
     } else if (sortBy === 'created_at') {
-      items.sort(
-        (a, b) => b.created_at.localeCompare(a.created_at) || compareName(a, b)
-      )
+      items.sort((a, b) => b.created_at.localeCompare(a.created_at) || compareName(a, b))
     } else {
-      items.sort(
-        (a, b) => b.updated_at.localeCompare(a.updated_at) || compareName(a, b)
-      )
+      items.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || compareName(a, b))
     }
     return items
   }, [collections, sortBy])
@@ -92,15 +89,51 @@ const CollectionsPage: React.FC = () => {
 
       {loading && (
         <div className={s.Loading}>
-          <LoaderCircle className={s.Spin} />
-          {t('common.loading')}
+          <Spinner className={s.Spin} />
         </div>
       )}
 
       {!loading && collections.length === 0 && (
         <div className={s.Empty}>
           <div className={s.EmptyIcon}>
-            <FolderPlus />
+            <svg
+              width="320"
+              height="240"
+              viewBox="0 0 320 240"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M160 188C211.362 188 253 184.866 253 181C253 177.134 211.362 174 160 174C108.638 174 67 177.134 67 181C67 184.866 108.638 188 160 188Z"
+                fill="#DBEAFE"
+              />
+              <path
+                d="M77 76C77 70 80 66.6667 86 66L125 62C129.667 61.6 133.333 63.2667 136 67L142 74C143.333 76 145.667 76.8333 149 76.5L218 70C223.333 69.5333 226 72.2 226 78L228 153C228.2 158.333 225.533 161.333 220 162L94 177C86.6667 177.933 82.6667 174.933 82 168L77 76Z"
+                fill="#60A5FA"
+              />
+              <path
+                d="M83 102C83 98.6667 85 96.8333 89 96.5L218 83.5C220.667 83.1667 222.067 84.6667 222.2 88L224 148L236 96L231 160C230.333 164 228 166.333 224 167L97 181C91 181.667 87.6667 179 87 173L83 102Z"
+                fill="#1D4ED8"
+              />
+              <path
+                d="M91 118C91.8667 113.2 94.8667 110.533 100 110L242 94C247.333 93.4 249.5 95.7333 248.5 101L236 162C235.133 166.667 232.133 169.267 227 169.8L96 184C90.3333 184.667 87.6667 182.167 88 176.5C88.1333 174.833 88.3 173 88.5 171L91 118Z"
+                fill="#2563EB"
+              />
+              <path
+                d="M100.5 111.5L241.6 95.7"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                stroke="#60A5FA"
+              />
+              <path
+                d="M231 44C232 50 233 51 238 52C233 53 232 54 231 60C230 54 229 53 224 52C229 51 230 50 231 44Z"
+                fill="#60A5FA"
+              />
+              <path
+                d="M245 59C245.6 62.4 246.5 63.3 250 64C246.5 64.7 245.6 65.6 245 69C244.3 65.6 243.5 64.7 240 64C243.5 63.3 244.3 62.4 245 59Z"
+                fill="#60A5FA"
+              />
+            </svg>
           </div>
           <h3>{t('collections.emptyTitle')}</h3>
           <p>{t('collections.emptyDesc')}</p>
@@ -117,7 +150,11 @@ const CollectionsPage: React.FC = () => {
             <CollectionFolder
               key={collection.id}
               collection={collection}
-              onOpen={() => navigate(`/collections/${collection.id}`)}
+              onOpen={() =>
+                navigate(`/collections/${collection.id}`, {
+                  state: { collection } satisfies CollectionDetailState,
+                })
+              }
             />
           ))}
         </div>

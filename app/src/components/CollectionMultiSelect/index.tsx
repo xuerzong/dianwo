@@ -1,13 +1,13 @@
 import type React from 'react'
-import { CommandSelect } from '@dianwo/ui'
+import { CommandSelect } from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
 import s from './index.module.less'
 
 interface CollectionMultiSelectProps {
   collections: Collection[]
-  value: number[]
-  onChange: (value: number[]) => void
+  value: string[]
+  onChange: (value: string[]) => void
   id?: string
   ariaLabel?: string
 }
@@ -25,12 +25,13 @@ export const CollectionMultiSelect: React.FC<CollectionMultiSelectProps> = ({
     <CommandSelect
       multiple
       id={id}
-      value={value.map(String)}
-      onValueChange={(next) => onChange(next.map(Number))}
+      value={value}
+      onValueChange={onChange}
       placeholder={t('library.collectionNone')}
       ariaLabel={ariaLabel}
       options={collections.map((collection) => ({
-        value: String(collection.id),
+        value: collection.id,
+        keywords: [collection.name],
         label: (
           <span className={s.Option}>
             <span className={s.Dot} style={{ backgroundColor: collection.color }} />

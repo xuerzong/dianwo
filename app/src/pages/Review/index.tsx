@@ -1,14 +1,15 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, LoaderCircle, RotateCcw, Sparkles } from 'lucide-react'
+import { BookOpen, Check, RotateCcw, Sparkles } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
-import { Button } from '@dianwo/ui'
+import { Button, Spinner } from '@dianwo.co/ui'
+import { BackButton } from '@/components/BackButton'
 import { ProgressBar } from '@/components/ProgressBar'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
-import { parseContent } from '@/utils/content'
+import { formatUpos, parseContent } from '@/utils/content'
 import s from './index.module.less'
 
 type RatingValue = 1 | 2 | 3 | 4
@@ -32,9 +33,8 @@ const ReviewPage: React.FC = () => {
   const t = useTranslate()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const collectionParam = Number(searchParams.get('collection'))
-  const collectionId =
-    Number.isFinite(collectionParam) && collectionParam > 0 ? collectionParam : null
+  const collectionParam = searchParams.get('collection')
+  const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
   const limitParam = Number(searchParams.get('limit'))
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
 
@@ -46,6 +46,7 @@ const ReviewPage: React.FC = () => {
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reviewed, setReviewed] = useState(0)
+  const [senseIndex, setSenseIndex] = useState(0)
 
   const loadQueue = useCallback(async () => {
     setLoading(true)
@@ -77,6 +78,10 @@ const ReviewPage: React.FC = () => {
 
   const current = items[index] ?? null
   const currentId = current?.id ?? null
+
+  useEffect(() => {
+    setSenseIndex(0)
+  }, [currentId])
 
   const rate = useCallback(
     async (rating: RatingValue) => {
@@ -140,7 +145,7 @@ const ReviewPage: React.FC = () => {
   if (loading) {
     return (
       <div className={s.Loading}>
-        <LoaderCircle className={s.Spin} />
+        <Spinner className={s.Spin} />
       </div>
     )
   }
@@ -180,6 +185,9 @@ const ReviewPage: React.FC = () => {
     const phonetic = parsed.meta.phonetic
     const chunks = parsed.meta.chunks
     const inflections = parsed.meta.inflections
+    const senses = parsed.meta.senses
+    const activeSenseIndex = Math.min(senseIndex, Math.max(senses.length - 1, 0))
+    const activeSense = senses[activeSenseIndex] ?? null
     const collocations = parsed.meta.collocations
     const examples = parsed.meta.examples
     content = (
@@ -198,7 +206,50 @@ const ReviewPage: React.FC = () => {
               {!isSentence ? (
                 <>
                   {phonetic && <p className={s.Phonetic}>{phonetic}</p>}
-                  <div className={s.Meaning}>{current.translation || t('words.noMeaning')}</div>
+                  {current.kind === 'word' && senses.length > 0 ? (
+                    <div className={s.Senses}>
+                      <div className={s.SenseTabs} role="tablist" aria-label={t('words.senses')}>
+                        {senses.map((sense, index) => (
+                          <button
+                            key={`${sense.upos}-${index}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={index === activeSenseIndex}
+                            className={s.SenseTab}
+                            onClick={() => setSenseIndex(index)}
+                          >
+                            {formatUpos(sense.upos)}
+                          </button>
+                        ))}
+                      </div>
+                      {activeSense && (
+                        <div className={s.Sense} role="tabpanel">
+                          <span className={s.SenseTranslation}>{activeSense.translation}</span>
+                          {activeSense.phrases.slice(0, 1).map((phrase) => (
+                            <div key={phrase.phrase} className={s.Collocation}>
+                              <div className={s.CollocationHead}>
+                                <BookOpen />
+                                <strong>{phrase.phrase}</strong>
+                                {phrase.translation && (
+                                  <span className={s.CollocationMeaning}>{phrase.translation}</span>
+                                )}
+                              </div>
+                              {phrase.examples.slice(0, 2).map((example, exampleIndex) => (
+                                <div key={`${example.sentence}-${exampleIndex}`}>
+                                  <p className={s.Example}>{example.sentence}</p>
+                                  {example.translation && (
+                                    <p className={s.ExampleTranslation}>{example.translation}</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className={s.Meaning}>{current.translation || t('words.noMeaning')}</div>
+                  )}
 
                   {current.kind === 'word' ? (
                     <>
@@ -213,7 +264,7 @@ const ReviewPage: React.FC = () => {
                         </div>
                       )}
 
-                      {collocations.length > 0 && (
+                      {senses.length === 0 && collocations.length > 0 && (
                         <div className={s.Collocations}>
                           {collocations.slice(0, 2).map((collocation) => (
                             <div key={collocation.phrase} className={s.Collocation}>
@@ -232,9 +283,7 @@ const ReviewPage: React.FC = () => {
                                   <div key={`${example.sentence}-${exampleIndex}`}>
                                     <p className={s.Example}>{example.sentence}</p>
                                     {example.translation && (
-                                      <p className={s.ExampleTranslation}>
-                                        {example.translation}
-                                      </p>
+                                      <p className={s.ExampleTranslation}>{example.translation}</p>
                                     )}
                                   </div>
                                 ))}
@@ -308,10 +357,7 @@ const ReviewPage: React.FC = () => {
     <div className={s.Page}>
       {items.length > 0 && (
         <header className={s.Header}>
-          <Button variant="ghost" size="sm" onClick={exit}>
-            <ArrowLeft />
-            {t('common.back')}
-          </Button>
+          <BackButton onClick={exit} />
           <div className={s.Progress}>
             <ProgressBar total={items.length} current={done ? items.length : index} color="green" />
           </div>

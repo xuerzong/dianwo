@@ -1,0 +1,63 @@
+import {
+  index,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  timestamp,
+  uniqueIndex,
+  varchar,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { createId } from '@/lib/id'
+import { nowDate } from '@/lib/utils/date'
+import { users } from './users'
+
+export const appVisibilityEnum = pgEnum('app_visibility', ['private', 'public'])
+
+export const appCollections = pgTable(
+  'app_collections',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .$defaultFn(() => createId('dcol')),
+    name: varchar('name', { length: 100 }).notNull(),
+    color: varchar('color', { length: 32 }).notNull().default('#3d8bff'),
+    visibility: appVisibilityEnum('visibility').notNull().default('public'),
+    shareId: varchar('share_id', { length: 8 }),
+    forkedFromCollectionId: varchar('forked_from_collection_id').references(
+      (): AnyPgColumn => appCollections.id,
+      { onDelete: 'set null' }
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdateFn(() => nowDate()),
+  },
+  (t) => [
+    index('app_collections_name_idx').on(sql`lower(${t.name})`),
+    index('app_collections_visibility_updated_at_idx').on(t.visibility, t.updatedAt),
+    uniqueIndex('app_collections_share_id_uidx').on(t.shareId),
+    index('app_collections_forked_from_idx').on(t.forkedFromCollectionId),
+  ]
+)
+
+export const appCollectionsToUsers = pgTable(
+  'app_collections_to_users',
+  {
+    collectionId: varchar('collection_id')
+      .notNull()
+      .references(() => appCollections.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: varchar('role', { length: 16 }).notNull().default('member'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.collectionId, t.userId] }),
+    index('app_collections_to_users_user_idx').on(t.userId),
+    index('app_collections_to_users_collection_idx').on(t.collectionId),
+  ]
+)

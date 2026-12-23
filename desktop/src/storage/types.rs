@@ -1,4 +1,36 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum UposValue {
+    Single(String),
+    Multiple(Vec<String>),
+}
+
+fn deserialize_upos<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = Option::<UposValue>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| {
+        let values = match value {
+            UposValue::Single(single) => vec![single],
+            UposValue::Multiple(multiple) => multiple,
+        };
+        let mut result: Vec<String> = Vec::new();
+        for item in values {
+            let trimmed = item.trim();
+            if !trimmed.is_empty() && !result.iter().any(|existing| existing == trimmed) {
+                result.push(trimmed.to_string());
+            }
+        }
+        if result.is_empty() {
+            None
+        } else {
+            Some(result.join(", "))
+        }
+    }))
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Chunk {
@@ -89,6 +121,22 @@ pub struct WordCollocation {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WordPhrase {
+    pub phrase: String,
+    pub translation: String,
+    #[serde(default)]
+    pub examples: Vec<WordExample>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WordSense {
+    pub upos: String,
+    pub translation: String,
+    #[serde(default)]
+    pub phrases: Vec<WordPhrase>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ContentReview {
     pub rating: i64,
     pub reviewed_at: String,
@@ -100,8 +148,10 @@ pub struct ContentMeta {
     pub language: Option<String>,
     #[serde(default)]
     pub phonetic: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_upos")]
     pub upos: Option<String>,
+    #[serde(default)]
+    pub senses: Vec<WordSense>,
     #[serde(default)]
     pub generated_at: Option<String>,
     #[serde(default)]

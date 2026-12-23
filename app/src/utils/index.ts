@@ -1,7 +1,60 @@
+import dayjs from '@/lib/dayjs'
 import { hasMessage, translate, type MessageKey } from '@/services/i18n'
 
 export const cx = (...values: Array<string | false | null | undefined>): string =>
   values.filter(Boolean).join(' ')
+
+export const isTauri = (): boolean =>
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+export const isMobile = (): boolean => {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  if (/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)) {
+    return true
+  }
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+}
+
+export type PlatformClassName = 'iphone' | 'ipad' | 'android' | 'pad'
+
+const PLATFORM_CLASS_NAMES: PlatformClassName[] = ['iphone', 'ipad', 'android', 'pad']
+
+export const getPlatformClassName = (): PlatformClassName | null => {
+  if (typeof navigator === 'undefined') {
+    return null
+  }
+  const userAgent = navigator.userAgent
+  if (/iPad/i.test(userAgent)) {
+    return 'ipad'
+  }
+  if (/iPhone|iPod/i.test(userAgent)) {
+    return 'iphone'
+  }
+  if (/Android/i.test(userAgent)) {
+    if (/Tablet|Pad/i.test(userAgent) || !/Mobile/i.test(userAgent)) {
+      return 'pad'
+    }
+    return 'android'
+  }
+  if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+    return 'ipad'
+  }
+  return null
+}
+
+export const applyPlatformClassName = (): void => {
+  const platform = getPlatformClassName()
+  if (!platform || typeof document === 'undefined') {
+    return
+  }
+  const root = document.documentElement
+  PLATFORM_CLASS_NAMES.forEach((className) => {
+    root.classList.remove(className)
+  })
+  root.classList.add(platform)
+}
 
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -79,16 +132,11 @@ export const formatDate = (value: string | null | undefined): string => {
   if (!value) {
     return translate('library.neverPracticed')
   }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
+  const date = dayjs(value)
+  if (!date.isValid()) {
     return value
   }
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
+  return date.format('M/D HH:mm')
 }
 
 export const unitKindLabel = (kind: string): string => {

@@ -1,16 +1,20 @@
 {
-  "name": "@dianwo/ui",
+  "name": "@dianwo.co/ui",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "exports": {
     ".": "./components/index.ts",
-    "./colors.css": "./components/colors.css"
+    "./colors.css": "./components/colors.css",
+    "./loader": "./components/Loader/index.tsx"
   },
   "dependencies": {
     "cmdk": "^1.1.1",
     "lucide-react": "^1.61.0",
-    "radix-ui": "^1.8.4"
+    "radix-ui": "^1.8.4",
+    "sonner": "^2.0.8",
+    "vaul": "^1.1.2",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "react": "^19.1.0"

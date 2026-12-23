@@ -26,7 +26,7 @@ pub async fn llm_chat_completion(request: LlmChatRequest) -> Result<LlmHttpRespo
     }
 
     let timeout = Duration::from_secs(request.timeout_secs.unwrap_or(60).clamp(5, 180));
-    let client = reqwest::Client::builder()
+    let client = crate::http::client_builder()
         .timeout(timeout)
         .connect_timeout(Duration::from_secs(10))
         .build()

@@ -1,0 +1,119 @@
+.Content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
+.Hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-top: 5rem;
+  margin-bottom: 2rem;
+}
+
+.Title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.Subtitle {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.Toolbar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-top: 2.5rem;
+}
+
+.Search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background-color: var(--surface-2);
+  transition: border-color 0.15s;
+
+  &:focus-within {
+    border-color: var(--accent);
+  }
+}
+
+.SearchIcon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+
+.SearchInput {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background-color: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+
+  &::placeholder {
+    color: var(--muted);
+  }
+}
+
+.Results {
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.CollectionList {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background-color: var(--background-color);
+}
+
+.StateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 4rem 1.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.StateIcon {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--faint);
+}
+

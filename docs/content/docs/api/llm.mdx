@@ -1,0 +1,224 @@
+---
+title: 分词与大模型
+description: 句子分块、翻译与单词详情生成接口
+---
+
+下列接口都需要登录会话：
+
+```http
+Authorization: Bearer <session-token>
+```
+
+成功时返回业务包装：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {}
+}
+```
+
+`/v1/preview_chunks` 与 `/v1/preview-chunks` 等价。
+
+## POST /v1/preview-chunks
+
+预览句子分块。
+
+### 请求格式
+
+```http
+POST /v1/preview-chunks
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "I have been waiting for you.",
+  "chunks": null
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `text` | 是 | 需要分块的文本 |
+| `chunks` | 否 | 自定义分块文本数组；省略或 `null` 时由服务自动分块 |
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "text": "I have been waiting for you.",
+    "chunks": [
+      {
+        "index": 0,
+        "text": "I have been waiting",
+        "translation": null,
+        "role": "predicate",
+        "role_label": "谓语",
+        "start_char": 0,
+        "end_char": 19
+      }
+    ],
+    "units": [
+      {
+        "index": 0,
+        "text": "I have been waiting",
+        "kind": "chunk",
+        "sentence_index": 0,
+        "chunk_indexes": [0]
+      }
+    ],
+    "sentence_count": 1
+  }
+}
+```
+
+`units.kind` 为 `chunk`、`cumulative` 或 `full`。
+
+## POST /v1/llm/generate-word-details
+
+生成单词或短语详情。
+
+### 请求格式
+
+```http
+POST /v1/llm/generate-word-details
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "word": "patient",
+  "kind": "word",
+  "options": {
+    "phonetic": true,
+    "meaning": true,
+    "inflections": true,
+    "collocations": true,
+    "examples": true
+  }
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `word` | 是 | 单词或短语，最长 200 个字符 |
+| `kind` | 否 | `word` 或 `phrase`，默认 `word` |
+| `options` | 否 | 控制生成哪些字段 |
+
+`options` 可选字段：`phonetic`、`meaning`、`inflections`、`collocations`、`collocation_examples`、`collocation_limit`、`examples_per_collocation`、`examples`、`example_limit`、`overwrite_examples`。
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "phonetic": "/ˈpeɪ.ʃənt/",
+    "meaning": "病人；有耐心的",
+    "senses": [
+      {
+        "upos": "noun",
+        "translation": "病人；患者"
+      }
+    ],
+    "inflections": [
+      {
+        "label": "复数",
+        "form": "patients"
+      }
+    ],
+    "collocations": [],
+    "examples": [
+      {
+        "sentence": "The patient is waiting.",
+        "translation": "病人正在等候。"
+      }
+    ]
+  }
+}
+```
+
+## POST /v1/llm/translate-sentence
+
+翻译句子及分块。
+
+### 请求格式
+
+```http
+POST /v1/llm/translate-sentence
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "I have been waiting for you.",
+  "chunks": ["I have been waiting", "for you"]
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `text` | 是 | 原句，最长 2000 个字符 |
+| `chunks` | 是 | 分块文本数组，最多 100 项 |
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "translation": "我一直在等你。",
+    "chunk_translations": ["我一直在等", "你"]
+  }
+}
+```
+
+## POST /v1/llm/translate-chinese-to-english
+
+将中文翻译为英文。
+
+### 请求格式
+
+```http
+POST /v1/llm/translate-chinese-to-english
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "我一直在等你。"
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `text` | 是 | 中文文本，最长 2000 个字符 |
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "translation": "I have been waiting for you."
+  }
+}
+```
+
+MCP 入口：
+
+- `POST /v1/mcp`
+
+详细说明见 [MCP](/mcp)。

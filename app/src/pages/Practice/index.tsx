@@ -2,11 +2,11 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
-import { AlertCircle, LoaderCircle, Settings2Icon, XIcon } from 'lucide-react'
+import { AlertCircle, Settings2Icon, XIcon } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
-import { Button } from '@dianwo/ui'
+import { Button, Spinner } from '@dianwo.co/ui'
 import { Combo } from '@/components/Combo'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
@@ -18,6 +18,7 @@ import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import { AUDIO_PREFETCH_BATCH_SIZE, usePronunciation } from '@/hooks/usePronunciation'
+import dayjs from '@/lib/dayjs'
 import { getCdnUrl } from '@/lib/cdn'
 import { useTranslate } from '@/services/i18n'
 import { parseContent } from '@/utils/content'
@@ -44,12 +45,10 @@ const PracticePage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const sentenceId = Number(id)
-  const goBack = useGoBack(Number.isFinite(sentenceId) ? `/contents/${sentenceId}` : '/')
+  const sentenceId = id ?? ''
+  const goBack = useGoBack(sentenceId ? `/contents/${sentenceId}` : '/')
   const collectionParam = searchParams.get('collection')
-  const parsedCollectionId = collectionParam ? Number(collectionParam) : null
-  const collectionId =
-    parsedCollectionId !== null && Number.isFinite(parsedCollectionId) ? parsedCollectionId : null
+  const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
   const { models, modelsLoading, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
   const ttsReady = models?.kokoro.available ?? false
@@ -66,7 +65,7 @@ const PracticePage: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [audioPrepared, setAudioPrepared] = useState(false)
-  const [collectionSentenceIds, setCollectionSentenceIds] = useState<number[] | null>(null)
+  const [collectionSentenceIds, setCollectionSentenceIds] = useState<string[] | null>(null)
 
   const [index, setIndex] = useState(0)
   const [sessionKey, setSessionKey] = useState(0)
@@ -142,7 +141,7 @@ const PracticePage: React.FC = () => {
     setResultOpen(false)
     setLeaveOpen(false)
     setSessionKey((previous) => previous + 1)
-    startedAtRef.current = Date.now()
+    startedAtRef.current = dayjs().valueOf()
   }, [])
 
   useEffect(() => {
@@ -273,7 +272,7 @@ const PracticePage: React.FC = () => {
     setLoadError(null)
     setNotFound(false)
 
-    if (!Number.isFinite(sentenceId)) {
+    if (!sentenceId) {
       setSentence(null)
       setLoading(false)
       setNotFound(true)
@@ -389,7 +388,7 @@ const PracticePage: React.FC = () => {
 
   const handleSubmit = (finalResults: UnitResult[], finalMaxCombo: number) => {
     setResultOpen(true)
-    const seconds = Math.max(0.1, (Date.now() - startedAtRef.current) / 1000)
+    const seconds = Math.max(0.1, (dayjs().valueOf() - startedAtRef.current) / 1000)
     setMaxCombo(finalMaxCombo)
     playSuccessAudio()
     confetti({
@@ -534,7 +533,7 @@ const PracticePage: React.FC = () => {
     return (
       <div className={s.Page}>
         <div className={s.EmptyWrapper}>
-          <LoaderCircle className={s.SpinFallback} />
+          <Spinner className={s.SpinFallback} />
           <div className={s.EmptyDesc}>{t('practice.loading')}</div>
         </div>
       </div>

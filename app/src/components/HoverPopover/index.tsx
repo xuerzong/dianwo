@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react'
-import { CheckIcon, LoaderCircle, MenuIcon, PlusIcon, Volume2 } from 'lucide-react'
+import { CheckIcon, MenuIcon, PlusIcon, Volume2 } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@dianwo/ui'
+  Spinner,
+} from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'
@@ -57,10 +58,22 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
     timer.current = window.setTimeout(() => setOpen(false), 120)
   }
 
+  const showFromMouse = (event: React.PointerEvent) => {
+    if (event.pointerType === 'mouse') {
+      show()
+    }
+  }
+
+  const hideFromMouse = (event: React.PointerEvent) => {
+    if (event.pointerType === 'mouse') {
+      hide()
+    }
+  }
+
   const wrapperProps = {
     className: block ? s.Block : s.Wrapper,
-    onPointerEnter: show,
-    onPointerLeave: hide,
+    onPointerEnter: showFromMouse,
+    onPointerLeave: hideFromMouse,
     onFocus: show,
     onBlur: hide,
   }
@@ -82,8 +95,8 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
         side="top"
         align="center"
         sideOffset={8}
-        onPointerEnter={show}
-        onPointerLeave={hide}
+        onPointerEnter={showFromMouse}
+        onPointerLeave={hideFromMouse}
         onFocus={show}
         onBlur={hide}
         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -100,7 +113,7 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
               onPlay()
             }}
           >
-            {playLoading ? <LoaderCircle className={s.Spin} /> : <Volume2 />}
+            {playLoading ? <Spinner className={s.Spin} /> : <Volume2 />}
             {t('common.playAudio')}
           </DropdownMenuItem>
         )}
@@ -113,7 +126,7 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
             onAction()
           }}
         >
-          {done ? <CheckIcon /> : <PlusIcon />}
+          {loading ? <Spinner className={s.Spin} /> : done ? <CheckIcon /> : <PlusIcon />}
           {actionLabel}
         </DropdownMenuItem>
         {done && onView && (

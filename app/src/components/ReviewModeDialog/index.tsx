@@ -1,5 +1,6 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Keyboard, Layers } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
@@ -11,15 +12,15 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@dianwo/ui'
+  Spinner,
+} from '@dianwo.co/ui'
 import { useTranslate } from '@/services/i18n'
-import type { Collection } from '@/types'
 import s from './index.module.less'
 
 interface ReviewModeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  collectionId?: number | null
+  collectionId?: string | null
 }
 
 export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
@@ -30,34 +31,18 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
   const t = useTranslate()
   const navigate = useNavigate()
   const [count, setCount] = useState(20)
-  const [collections, setCollections] = useState<Collection[]>([])
   const [selectedCollection, setSelectedCollection] = useState('all')
-
-  useEffect(() => {
-    if (!open || collectionId !== null) {
-      return
-    }
-    let cancelled = false
-    api
-      .listCollections()
-      .then((items) => {
-        if (!cancelled) {
-          setCollections(items)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCollections([])
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [collectionId, open])
+  const collectionsQuery = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => api.listCollections(),
+    enabled: open && collectionId === null,
+  })
+  const collections = collectionsQuery.data ?? []
+  const collectionsLoading = open && collectionId === null && collectionsQuery.isPending
 
   const go = (mode: 'review' | 'spell') => {
     const targetCollection =
-      collectionId ?? (selectedCollection === 'all' ? null : Number(selectedCollection))
+      collectionId ?? (selectedCollection === 'all' ? null : selectedCollection)
     const params = new URLSearchParams()
     if (targetCollection) {
       params.set('collection', String(targetCollection))
@@ -81,27 +66,31 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
         {collectionId === null && (
           <div className={s.CollectionRow}>
             <span className={s.CountLabel}>{t('reviewMode.collection')}</span>
-            <CommandSelect
-              className={s.CollectionSelect}
-              value={selectedCollection}
-              options={[
-                { value: 'all', label: t('reviewMode.allCollections') },
-                ...collections.map((collection) => ({
-                  value: String(collection.id),
-                  label: (
-                    <span className={s.CollectionOption}>
-                      <span
-                        className={s.CollectionDot}
-                        style={{ backgroundColor: collection.color }}
-                      />
-                      {collection.name}
-                    </span>
-                  ),
-                })),
-              ]}
-              onValueChange={setSelectedCollection}
-              ariaLabel={t('reviewMode.collection')}
-            />
+            {collectionsLoading ? (
+              <Spinner className={s.Spin} />
+            ) : (
+              <CommandSelect
+                className={s.CollectionSelect}
+                value={selectedCollection}
+                options={[
+                  { value: 'all', label: t('reviewMode.allCollections') },
+                  ...collections.map((collection) => ({
+                    value: collection.id,
+                    label: (
+                      <span className={s.CollectionOption}>
+                        <span
+                          className={s.CollectionDot}
+                          style={{ backgroundColor: collection.color }}
+                        />
+                        {collection.name}
+                      </span>
+                    ),
+                  })),
+                ]}
+                onValueChange={setSelectedCollection}
+                ariaLabel={t('reviewMode.collection')}
+              />
+            )}
           </div>
         )}
 

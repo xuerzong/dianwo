@@ -13,6 +13,7 @@ dist-ssr
 .next
 out
 next-env.d.ts
+.source
 *.local
 .env
 .env.*
@@ -42,3 +43,9 @@ desktop/tauri.updater.conf.json
 
 # Generated during web build
 web/public/latest.json
+
+# Playwright
+web/test-results
+web/playwright-report
+web/blob-report
+web/playwright/.cache

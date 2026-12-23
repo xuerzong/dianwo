@@ -1,0 +1,112 @@
+---
+title: 工具
+description: MCP 可用工具、调用流程与参数说明
+---
+
+## 可用工具
+
+| 工具 | 作用 |
+| --- | --- |
+| `list_collections` | 列出内容集合。普通凭证返回当前账号可访问的集合，`SUPER_TOKEN` 返回公共集合 |
+| `list_public_collections` | 查询公共集合，支持按名称 `query` 搜索和 `limit` 限制数量（默认 20，最大 100） |
+| `list_public_contents` | 查询公共集合中的内容，传入 `collection_id`，支持按 `kind`、`query` 过滤和 `limit` 限制数量（默认 20，最大 100） |
+| `list_contents` | 查询内容。普通凭证查询当前账号内容，`SUPER_TOKEN` 查询公共内容 |
+| `create_collection` | 创建公共集合，仅 `SUPER_TOKEN` 可用 |
+| `create_word` | 创建单词。按词性拆分释义，每个词性下可挂短语和例句 |
+| `create_phrase` | 创建短语，支持释义和例句 |
+| `create_sentence` | 创建句子，支持翻译、分块 `chunks` 与练习单元 `units` |
+
+普通用户如果还没有合集，先在应用中创建合集，再调用 `list_collections` 获取集合 ID 或名称。使用 `SUPER_TOKEN` 时可直接调用 `create_collection`。
+
+## 调用流程
+
+创建内容前建议按这个顺序执行：
+
+1. 调用 `list_collections`，确认目标合集，获取 `id` 与 `name`。
+2. 调用 `list_contents`，按 `kind`、`query`、`collection_id` 检查是否已有相同内容。
+3. 按内容类型选择工具：公共集合用 `create_collection`，单词用 `create_word`，短语用 `create_phrase`，句子用 `create_sentence`。
+4. 一次性提交完整字段。
+5. 检查返回结果，必要时再用 `list_contents` 确认归属合集。
+
+合集参数：
+
+- 优先使用 `collection_ids`。
+- 普通用户使用 `collection_names` 时，必须是当前用户拥有（`role=owner`）的合集名称。
+- `SUPER_TOKEN` 创建公共内容时，只能关联公共集合。
+
+## 工具参数
+
+### `list_collections`
+
+| 字段 | 说明 |
+| --- | --- |
+| `limit` | 返回数量，默认 100，最大 100 |
+
+### `list_public_collections`
+
+| 字段 | 说明 |
+| --- | --- |
+| `query` | 可选，按集合名称模糊搜索 |
+| `limit` | 返回数量，默认 20，最大 100 |
+
+### `list_public_contents`
+
+| 字段 | 说明 |
+| --- | --- |
+| `collection_id` | 必填，公共集合 ID，可先调用 `list_public_collections` 获取 |
+| `query` | 可选，按文本、lemma 或中文翻译模糊搜索 |
+| `kind` | 可选，内容类型：`word` / `phrase` / `sentence` |
+| `limit` | 返回数量，默认 20，最大 100 |
+
+### `list_contents`
+
+| 字段 | 说明 |
+| --- | --- |
+| `kind` | `word` / `phrase` / `sentence` |
+| `query` | 按文本、lemma 或中文翻译模糊搜索 |
+| `collection_id` | 只查询指定集合 |
+| `scope` | `mine` / `public` / `all`，默认 `all` |
+| `limit` | 返回数量，默认 20，最大 100 |
+
+### `create_collection`
+
+| 字段 | 说明 |
+| --- | --- |
+| `name` | 集合名称，最长 50 个字符 |
+| `color` | 可选，格式为 `#RRGGBB` |
+
+### `create_word`
+
+| 字段 | 说明 |
+| --- | --- |
+| `text` | 英文单词，最长 100 个字符 |
+| `phonetic` | IPA 音标，使用斜杠包裹，例如 `/ˈpeɪ.ʃənt/` |
+| `senses` | 必填。按词性拆分的释义数组 |
+| `senses[].upos` | 词性，例如 `noun`、`verb`、`adjective`、`adverb` |
+| `senses[].translation` | 该词性对应的中文释义 |
+| `senses[].phrases` | 该词性下的短语，每项包含 `phrase`、`translation`、`examples` |
+| `language` | 默认 `en` |
+| `inflections` | 词形变化，每项包含 `label` 与 `form` |
+| `collection_ids` / `collection_names` | 归属合集 |
+| `auto_fill` | 默认 `false`。为 `true` 时补全缺失的音标与词形变化，不会自动补全 `senses` |
+
+### `create_phrase`
+
+| 字段 | 说明 |
+| --- | --- |
+| `text` | 英文短语，最长 100 个字符 |
+| `translation` | 中文释义 |
+| `examples` | 例句列表，每项包含 `sentence` 与 `translation` |
+| `collection_ids` / `collection_names` | 归属合集 |
+| `auto_fill` | 默认 `false`。为 `true` 时补全缺失释义和最多 5 条例句 |
+
+### `create_sentence`
+
+| 字段 | 说明 |
+| --- | --- |
+| `text` | 英文句子，最长 500 个字符 |
+| `translation` | 整句中文翻译 |
+| `chunks` | 分块数组。可以是文本数组，也可以是包含 `text`、`translation`、`role` 等字段的对象数组 |
+| `units` | 练习单元。通常可不传，`auto_fill=true` 时自动生成 |
+| `collection_ids` / `collection_names` | 归属合集 |
+| `auto_fill` | 默认 `false`。为 `true` 时自动生成分块，并补全整句翻译和分块翻译 |

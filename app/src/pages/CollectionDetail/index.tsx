@@ -3,17 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   ChevronRight,
-  EllipsisVertical,
+  Ellipsis,
   FileText,
   Languages,
-  LoaderCircle,
   Pencil,
   Play,
   Plus,
   Quote,
   Trash2,
 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, contentsApi } from '@/api/client'
 import {
@@ -24,11 +23,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Select,
-} from '@dianwo/ui'
-import { Breadcrumbs } from '@/components/Breadcrumbs'
+  Spinner,
+} from '@dianwo.co/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
+import { TitleBar } from '@/components/TitleBar'
+import { useGoBack } from '@/hooks/useGoBack'
+import { contentNewPath } from '@/lib/navigation'
+import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection, Content } from '@/types'
 import { cx, formatDate } from '@/utils'
@@ -54,9 +57,17 @@ const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string =
 
 const CollectionDetailPage: React.FC = () => {
   const t = useTranslate()
+  const location = useLocation()
   const navigate = useNavigate()
+  const goBack = useGoBack('/collections')
   const { id } = useParams<{ id: string }>()
-  const collectionId = Number(id)
+  const collectionId = id ?? ''
+
+  const routeCollection = useMemo(() => {
+    const state = location.state as CollectionDetailState | null
+    const next = state?.collection
+    return next && next.id === collectionId ? next : null
+  }, [collectionId, location.state])
 
   const [collection, setCollection] = useState<Collection | null>(null)
   const [contents, setContents] = useState<Content[]>([])
@@ -70,7 +81,7 @@ const CollectionDetailPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false)
 
   const load = useCallback(async () => {
-    if (!Number.isFinite(collectionId)) {
+    if (!collectionId) {
       setLoading(false)
       setError(t('collections.loadFailed', { message: t('common.unknown') }))
       return
@@ -127,6 +138,23 @@ const CollectionDetailPage: React.FC = () => {
   }, [contents, filter])
   const visibleItems = items.slice(0, visibleCount)
   const hasMore = visibleCount < items.length
+  const headerCollection =
+    collection && collection.id === collectionId ? collection : routeCollection
+  const headerCounts = loading
+    ? {
+        sentences: headerCollection?.sentence_count ?? 0,
+        words: headerCollection?.word_count ?? 0,
+      }
+    : { sentences: sentenceCount, words: contents.length - sentenceCount }
+
+  const openContent = (content: Content) => {
+    if (!headerCollection) {
+      return
+    }
+    navigate(`/contents/${content.id}`, {
+      state: { content, collection: headerCollection } satisfies ContentDetailState,
+    })
+  }
 
   const handleDelete = async () => {
     if (!collection) {
@@ -161,220 +189,264 @@ const CollectionDetailPage: React.FC = () => {
     { key: 'phrase', label: t('collections.phrases') },
   ]
 
-  if (loading) {
-    return (
-      <div className={s.Loading}>
-        <LoaderCircle className={s.Spin} />
-      </div>
-    )
-  }
-
-  if (!collection) {
+  if (!headerCollection) {
+    if (loading) {
+      return (
+        <div className={s.Loading}>
+          <Spinner className={s.Spin} />
+        </div>
+      )
+    }
     return (
       <div className={s.Page}>
-        <header className={s.Header}>
-          <div className={s.HeaderMain}>
-            <Breadcrumbs items={[{ label: t('collections.title'), to: '/collections' }]} />
-          </div>
-        </header>
+        <TitleBar
+          breadcrumbs={[{ label: t('collections.title'), to: '/collections' }]}
+          title={t('collections.title')}
+          onBack={() => goBack()}
+        />
         <p className={s.Error}>{error ?? t('common.unknown')}</p>
       </div>
     )
   }
 
-  return (
-    <div className={s.Page}>
-      <header className={s.Header}>
-        <div className={s.HeaderMain}>
-          <Breadcrumbs
-            items={[
-              { label: t('collections.title'), to: '/collections' },
-              {
-                label: collection.name,
-                prefix: <span className={s.Dot} style={{ backgroundColor: collection.color }} />,
-              },
-            ]}
-          />
-          <p className={s.Subtitle}>
-            {t('collections.counts', {
-              sentences: sentenceCount,
-              words: contents.length - sentenceCount,
-            })}
-          </p>
+  let contentBody: React.ReactNode
+  if (loading) {
+    contentBody = (
+      <div className={s.Loading}>
+        <Spinner className={s.Spin} />
+      </div>
+    )
+  } else {
+    contentBody = (
+      <>
+        <div className={s.Filters}>
+          <Select
+            value={filter}
+            aria-label={t('common.select')}
+            onChange={(event) => {
+              setFilter(event.target.value as CardFilter)
+              setVisibleCount(PAGE_SIZE)
+            }}
+          >
+            {filters.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label} ({counts[item.key]})
+              </option>
+            ))}
+          </Select>
         </div>
-        <div className={s.HeaderActions}>
-          <Button variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
-            <Play />
-            {t('collections.review')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="primary" size="sm">
-                <Plus />
-                {t('collections.newCard')}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => navigate(`/sentences/new?collection=${collection.id}`)}
+
+        {items.length === 0 ? (
+          <div className={s.Empty}>
+            <Languages />
+            <h2>{t('collections.noCards')}</h2>
+            <p>{t('collections.noCardsDesc')}</p>
+            <div className={s.EmptyActions}>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' }))
+                }
               >
                 <FileText />
                 {t('collections.newSentence')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=word`)}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
+                }
               >
                 <BookOpen />
                 {t('collections.newWord')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => navigate(`/words/new?collection=${collection.id}&kind=phrase`)}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
+                }
               >
                 <Quote />
                 {t('collections.newPhrase')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label={t('common.more')}
-                title={t('common.more')}
-              >
-                <EllipsisVertical />
-                {t('common.more')}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                <Pencil />
-                {t('common.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
-                <Trash2 />
-                {t('common.delete')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-
-      {error && <p className={s.Error}>{error}</p>}
-
-      <div className={s.Filters}>
-        <Select
-          value={filter}
-          aria-label={t('common.select')}
-          onChange={(event) => {
-            setFilter(event.target.value as CardFilter)
-            setVisibleCount(PAGE_SIZE)
-          }}
-        >
-          {filters.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.label} ({counts[item.key]})
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      {items.length === 0 ? (
-        <div className={s.Empty}>
-          <Languages />
-          <h2>{t('collections.noCards')}</h2>
-          <p>{t('collections.noCardsDesc')}</p>
-        </div>
-      ) : (
-        <div className={s.List}>
-          {visibleItems.map((content) => {
-            if (content.kind === 'sentence') {
+            </div>
+          </div>
+        ) : (
+          <div className={s.List}>
+            {visibleItems.map((content) => {
+              if (content.kind === 'sentence') {
+                return (
+                  <article
+                    key={`sentence-${content.id}`}
+                    className={s.Row}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openContent(content)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        openContent(content)
+                      }
+                    }}
+                  >
+                    <span className={cx(s.Kind, s.KindSentence)}>
+                      {t('collections.sentenceBadge')}
+                    </span>
+                    <div className={s.RowMain}>
+                      <strong className={s.RowTitle}>{content.text}</strong>
+                      <span className={s.RowSub}>
+                        {content.translation || t('review.noTranslation')}
+                      </span>
+                    </div>
+                    <ChevronRight className={s.Chevron} />
+                  </article>
+                )
+              }
+              const parsed = parseContent(content)
               return (
                 <article
-                  key={`sentence-${content.id}`}
+                  key={`content-${content.id}`}
                   className={s.Row}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/contents/${content.id}`)}
+                  onClick={() => openContent(content)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
-                      navigate(`/contents/${content.id}`)
+                      openContent(content)
                     }
                   }}
                 >
-                  <span className={cx(s.Kind, s.KindSentence)}>
-                    {t('collections.sentenceBadge')}
+                  <span
+                    className={cx(s.Kind, content.kind === 'phrase' ? s.KindPhrase : s.KindWord)}
+                  >
+                    {content.kind === 'phrase'
+                      ? t('collections.phraseBadge')
+                      : t('collections.wordBadge')}
                   </span>
                   <div className={s.RowMain}>
                     <strong className={s.RowTitle}>{content.text}</strong>
                     <span className={s.RowSub}>
-                      {content.translation || t('review.noTranslation')}
+                      {content.translation || t('words.noMeaning')}
+                      {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
                     </span>
                   </div>
+                  <span className={cx(s.State, s[`State_${parsed.card.state}`])}>
+                    {stateLabel(parsed.card.state, t)}
+                  </span>
                   <ChevronRight className={s.Chevron} />
                 </article>
               )
-            }
-            const parsed = parseContent(content)
-            return (
-              <article
-                key={`content-${content.id}`}
-                className={s.Row}
-                role="button"
-                tabIndex={0}
-                onClick={() => navigate(`/contents/${content.id}`)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    navigate(`/contents/${content.id}`)
-                  }
-                }}
-              >
-                <span
-                  className={cx(
-                    s.Kind,
-                    content.kind === 'phrase' ? s.KindPhrase : s.KindWord
-                  )}
-                >
-                  {content.kind === 'phrase'
-                    ? t('collections.phraseBadge')
-                    : t('collections.wordBadge')}
-                </span>
-                <div className={s.RowMain}>
-                  <strong className={s.RowTitle}>{content.text}</strong>
-                  <span className={s.RowSub}>
-                    {content.translation || t('words.noMeaning')}
-                    {parsed.card.due ? ` · ${formatDate(parsed.card.due)}` : ''}
-                  </span>
-                </div>
-                <span className={cx(s.State, s[`State_${parsed.card.state}`])}>
-                  {stateLabel(parsed.card.state, t)}
-                </span>
-                <ChevronRight className={s.Chevron} />
-              </article>
-            )
-          })}
-        </div>
-      )}
+            })}
+          </div>
+        )}
 
-      {hasMore && (
-        <div className={s.LoadMore}>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setVisibleCount((count) => count + PAGE_SIZE)
-            }}
-          >
-            {t('collections.loadMore')}
-          </Button>
-        </div>
-      )}
+        {hasMore && (
+          <div className={s.LoadMore}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setVisibleCount((count) => count + PAGE_SIZE)
+              }}
+            >
+              {t('collections.loadMore')}
+            </Button>
+          </div>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <div className={s.Page}>
+      <TitleBar
+        breadcrumbs={[
+          { label: t('collections.title'), to: '/collections' },
+          {
+            label: headerCollection.name,
+            prefix: <span className={s.Dot} style={{ backgroundColor: headerCollection.color }} />,
+          },
+        ]}
+        title={headerCollection.name}
+        desktopExtra={<p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>}
+        onBack={() => goBack()}
+        actions={
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="primary" size="sm" disabled={loading}>
+                  <Plus />
+                  {t('collections.add')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() =>
+                    navigate(
+                      contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' })
+                    )
+                  }
+                >
+                  <FileText />
+                  {t('collections.newSentence')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
+                  }
+                >
+                  <BookOpen />
+                  {t('collections.newWord')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
+                  }
+                >
+                  <Quote />
+                  {t('collections.newPhrase')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon
+                  disabled={loading}
+                  aria-label={t('common.more')}
+                  title={t('common.more')}
+                >
+                  <Ellipsis />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
+                  <Play />
+                  {t('collections.review')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                  <Pencil />
+                  {t('common.edit')}
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
+                  <Trash2 />
+                  {t('common.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
+
+      {error && <p className={s.Error}>{error}</p>}
+
+      {contentBody}
 
       <ReviewModeDialog
         open={reviewOpen}
         onOpenChange={setReviewOpen}
-        collectionId={collection.id}
+        collectionId={headerCollection.id}
       />
 
       <CollectionDialog
@@ -390,7 +462,9 @@ const CollectionDetailPage: React.FC = () => {
       <ConfirmDialog
         open={deleteOpen}
         title={t('library.collectionDeleteTitle')}
-        description={t('library.collectionDeleteConfirm', { name: collection.name })}
+        description={t('library.collectionDeleteConfirm', {
+          name: collection?.name ?? headerCollection.name,
+        })}
         confirmLabel={t('common.delete')}
         danger
         busy={deleting}

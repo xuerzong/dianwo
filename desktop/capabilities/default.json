@@ -9,6 +9,7 @@
     "updater:default",
     "process:default",
     "core:app:default",
-    "core:event:default"
+    "core:event:default",
+    "deep-link:default"
   ]
 }

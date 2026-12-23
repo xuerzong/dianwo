@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::storage::types::{WordCollocation, WordExample, WordInflection};
+use crate::storage::types::{WordCollocation, WordExample, WordInflection, WordSense};
 
 #[derive(Debug, Deserialize)]
 pub struct CollectionCreate {
@@ -14,6 +14,22 @@ pub struct CollectionUpdate {
     pub name: String,
     #[serde(default)]
     pub color: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum UposInput {
+    Single(String),
+    Multiple(Vec<String>),
+}
+
+impl UposInput {
+    pub fn values(self) -> Vec<String> {
+        match self {
+            Self::Single(value) => vec![value],
+            Self::Multiple(values) => values,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -31,7 +47,9 @@ pub struct CreateContent {
     #[serde(default)]
     pub phonetic: Option<String>,
     #[serde(default)]
-    pub upos: Option<String>,
+    pub upos: Option<UposInput>,
+    #[serde(default)]
+    pub senses: Option<Vec<WordSense>>,
     #[serde(default)]
     pub language: Option<String>,
     #[serde(default)]

@@ -1,0 +1,43 @@
+---
+title: 鉴权
+description: 使用用户 ID、Access Token 或超级令牌调用 MCP
+---
+
+在桌面端「设置 → 账号 → Access Token」，或站点账号设置中创建令牌，获取：
+
+- `userId`：用户 ID
+- `accessToken`：以 `dwa_` 开头的 Access Token
+
+删除某个令牌后，该令牌会立即失效。
+
+推荐通过请求头传递凭证：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "type": "http",
+      "url": "https://api.dianwo.cc/v1/mcp",
+      "headers": {
+        "x-user-id": "<你的 userId>",
+        "x-access-token": "<你的 accessToken>"
+      }
+    }
+  }
+}
+```
+
+也支持：
+
+- `x-user-id` + `Authorization: Bearer <accessToken>`
+- 查询参数 `?userId=<userId>&accessToken=<accessToken>`
+- 登录会话：`Authorization: Bearer <session-token>`
+
+服务端配置 `SUPER_TOKEN` 后，可以用超级令牌创建公共集合和公共内容，无需提供 `userId` 和 `accessToken`：
+
+- `Authorization: Bearer <SUPER_TOKEN>`
+- 或 `x-api-key: <SUPER_TOKEN>`
+
+<Callout title="保管凭证" type="warn">
+  不要把 `accessToken` 或 `SUPER_TOKEN` 写入公开仓库，也不要分享给他人。
+</Callout>

@@ -2,7 +2,7 @@
 
 .Page {
   position: relative;
-  height: 100vh;
+  height: var(--app-height);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -127,10 +127,8 @@
 }
 
 .SpinFallback {
-  width: 4rem;
-  height: 4rem;
+  font-size: 4rem;
   opacity: 0.55;
-  animation: spin 0.9s linear infinite;
 }
 
 .Notice {

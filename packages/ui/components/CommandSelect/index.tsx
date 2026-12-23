@@ -1,15 +1,41 @@
 import type React from 'react'
-import { useState } from 'react'
+import { Children, isValidElement, useState } from 'react'
 import { Command } from 'cmdk'
-import { Check, ChevronDown, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
+import { Dialog as RadixDialog } from 'radix-ui'
 import { Dialog, DialogContent, DialogTitle } from '../Dialog'
 import { useUiTranslate } from '../lib/i18n'
+import { useDialogZIndex } from '../lib/z-index'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 export interface CommandSelectOption {
   value: string
   label: React.ReactNode
+  keywords?: string[]
+}
+
+const nodeText = (node: React.ReactNode): string => {
+  return Children.toArray(node)
+    .map((child) => {
+      if (typeof child === 'string' || typeof child === 'number') {
+        return String(child)
+      }
+      if (isValidElement(child)) {
+        return nodeText((child.props as { children?: React.ReactNode }).children)
+      }
+      return ''
+    })
+    .join('')
+}
+
+const optionKeywords = (option: CommandSelectOption): string[] => {
+  if (option.keywords && option.keywords.length > 0) {
+    return option.keywords
+  }
+  const text = nodeText(option.label).trim()
+  return text ? [text] : []
 }
 
 interface CommandSelectBaseProps {
@@ -39,6 +65,8 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
   const { options, placeholder, className, id, ariaLabel, disabled = false } = props
   const t = useUiTranslate()
   const [open, setOpen] = useState(false)
+  const isMobile = useMediaQuery('(max-width: 640px)')
+  const zIndex = useDialogZIndex(open)
   const selectedValues = props.multiple ? props.value : props.value ? [props.value] : []
   const selectedOptions = options.filter((option) => selectedValues.includes(option.value))
 
@@ -150,6 +178,74 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
       </button>
     )
 
+  const command = (
+    <Command className={s.Command} label={ariaLabel ?? placeholder ?? t('common.select')}>
+      {isMobile ? (
+        <div className={s.MobileHeader}>
+          <button
+            type="button"
+            className={s.MobileBack}
+            onClick={() => setOpen(false)}
+            aria-label={t('common.back')}
+          >
+            <ChevronLeft />
+          </button>
+          <div className={s.MobileSearchBox}>
+            <Search className={s.MobileSearchIcon} />
+            <Command.Input
+              className={s.MobileInput}
+              placeholder={t('common.search')}
+              autoFocus
+            />
+          </div>
+        </div>
+      ) : (
+        <div className={s.SearchRow}>
+          <Search className={s.SearchIcon} />
+          <Command.Input className={s.Input} placeholder={t('common.search')} autoFocus />
+        </div>
+      )}
+      <Command.List className={cx(s.List, isMobile && s.MobileList)}>
+        <Command.Empty className={s.Empty}>{t('common.noResults')}</Command.Empty>
+        {options.map((option) => (
+          <Command.Item
+            key={option.value}
+            value={option.value}
+            keywords={optionKeywords(option)}
+            className={s.Item}
+            onSelect={() => handleSelect(option.value)}
+          >
+            <span className={s.ItemMain}>{option.label}</span>
+            {selectedValues.includes(option.value) && <Check className={s.Check} />}
+          </Command.Item>
+        ))}
+      </Command.List>
+    </Command>
+  )
+
+  if (isMobile) {
+    return (
+      <>
+        {trigger}
+        <RadixDialog.Root open={open} onOpenChange={setOpen}>
+          <RadixDialog.Portal>
+            <RadixDialog.Overlay className={s.MobileOverlay} style={{ zIndex }} />
+            <RadixDialog.Content
+              className={s.MobilePage}
+              style={{ zIndex: zIndex + 1 }}
+              aria-describedby={undefined}
+            >
+              <RadixDialog.Title className="sr-only">
+                {ariaLabel ?? placeholder ?? t('common.select')}
+              </RadixDialog.Title>
+              {command}
+            </RadixDialog.Content>
+          </RadixDialog.Portal>
+        </RadixDialog.Root>
+      </>
+    )
+  }
+
   return (
     <>
       {trigger}
@@ -159,25 +255,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
           <DialogTitle className="sr-only">
             {ariaLabel ?? placeholder ?? t('common.select')}
           </DialogTitle>
-          <Command className={s.Command} label={ariaLabel ?? placeholder ?? t('common.select')}>
-            <div className={s.SearchRow}>
-              <Search className={s.SearchIcon} />
-              <Command.Input className={s.Input} placeholder={t('common.search')} autoFocus />
-            </div>
-            <Command.List className={s.List}>
-              <Command.Empty className={s.Empty}>{t('common.noResults')}</Command.Empty>
-              {options.map((option) => (
-                <Command.Item
-                  key={option.value}
-                  className={s.Item}
-                  onSelect={() => handleSelect(option.value)}
-                >
-                  <span className={s.ItemMain}>{option.label}</span>
-                  {selectedValues.includes(option.value) && <Check className={s.Check} />}
-                </Command.Item>
-              ))}
-            </Command.List>
-          </Command>
+          {command}
         </DialogContent>
       </Dialog>
     </>

@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useMemo } from 'react'
 import { Check, Palette, Volume2 } from 'lucide-react'
-import { Button, Select } from '@dianwo/ui'
+import { Button, Select } from '@dianwo.co/ui'
 import {
   DEFAULT_KEYBOARD_COLORS,
   PRESET_KEYBOARD_COLORS,

@@ -1,0 +1,61 @@
+@import '../../styles/variables.less';
+
+.Form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.DeleteButton {
+  margin-right: auto;
+}
+
+.LeadingActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+
+  .DeleteButton {
+    margin-right: 0;
+  }
+}
+
+.Error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Hint {
+  margin: 0;
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+:global(html.dark) {
+  .Hint {
+    color: rgb(var(--color-neutral-400));
+  }
+}
+
+.Header {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.Title {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .Dialog {
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
+      calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+  }
+}

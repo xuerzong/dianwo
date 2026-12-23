@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::config::normalise_whitespace;
 use crate::error::ApiError;
 use crate::json_fields::{
-    field_optional_string_list, field_string, field_string_list, json_object,
+    field_optional_string_list, field_string, field_string_list, field_upos, json_object,
 };
 use crate::state::AppState;
 use crate::storage::types::*;
@@ -32,6 +32,51 @@ fn normalize_optional_string(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
+}
+
+fn normalize_upos(values: Vec<String>) -> Result<Option<String>, ApiError> {
+    if values.len() > 8 {
+        return Err(ApiError::validation("词性数量不能超过 8 个。"));
+    }
+    for value in &values {
+        validate_str_len(value, 0, 32, "词性")?;
+    }
+    let mut result: Vec<String> = Vec::new();
+    for value in values {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() && !result.iter().any(|existing| existing == trimmed) {
+            result.push(trimmed.to_string());
+        }
+    }
+    if result.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(result.join(", ")))
+    }
+}
+
+fn validate_senses(senses: &[WordSense]) -> Result<(), ApiError> {
+    if senses.len() > 20 {
+        return Err(ApiError::validation("词性释义数量不能超过 20 个。"));
+    }
+    for sense in senses {
+        validate_str_len(&sense.upos, 1, 32, "词性")?;
+        validate_str_len(&sense.translation, 1, 1000, "释义")?;
+        if sense.phrases.len() > 50 {
+            return Err(ApiError::validation("短语数量不能超过 50 个。"));
+        }
+        for phrase in &sense.phrases {
+            validate_str_len(&phrase.phrase, 1, 200, "短语")?;
+            validate_str_len(&phrase.translation, 1, 1000, "短语释义")?;
+            if phrase.examples.len() > 20 {
+                return Err(ApiError::validation("例句数量不能超过 20 个。"));
+            }
+            for example in &phrase.examples {
+                validate_str_len(&example.sentence, 1, 500, "例句")?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn apply_chunk_translations(chunks: &mut [Chunk], values: &[Option<String>]) {
@@ -116,19 +161,34 @@ fn create_lexical(
     if let Some(translation) = payload.translation.as_deref() {
         validate_str_len(translation, 0, 1000, "释义")?;
     }
-    if let Some(upos) = payload.upos.as_deref() {
-        validate_str_len(upos, 0, 32, "词性")?;
-    }
+    let upos_provided = payload.upos.is_some();
+    let upos = match payload.upos {
+        Some(value) => normalize_upos(value.values())?,
+        None => None,
+    };
+    let senses_provided = payload.senses.is_some();
+    let senses = payload.senses.unwrap_or_default();
+    validate_senses(&senses)?;
     let word = payload.text.trim().to_string();
     if word.is_empty() {
         return Err(ApiError::bad_request("单词不能为空。"));
     }
     let collection_ids = normalize_collection_ids(payload.collection_ids.unwrap_or_default());
     ensure_collections(state, &collection_ids)?;
-    let translation = normalize_optional(payload.translation.as_deref());
+    let mut translation = normalize_optional(payload.translation.as_deref());
+    if translation.is_none() && !senses.is_empty() {
+        let joined = senses
+            .iter()
+            .map(|sense| sense.translation.trim())
+            .filter(|value| !value.is_empty())
+            .collect::<Vec<_>>()
+            .join("；");
+        translation = normalize_optional(Some(joined.as_str()));
+    }
     let has_details = payload.phonetic.is_some()
         || payload.translation.is_some()
-        || payload.upos.is_some()
+        || upos_provided
+        || senses_provided
         || payload.language.is_some()
         || payload.inflections.is_some()
         || payload.collocations.is_some()
@@ -152,7 +212,8 @@ fn create_lexical(
             normalize_optional(payload.language.as_deref()).unwrap_or_else(|| "en".to_string()),
         ),
         phonetic: normalize_optional(payload.phonetic.as_deref()),
-        upos: normalize_optional(payload.upos.as_deref()),
+        upos,
+        senses,
         generated_at: has_details.then(now_iso),
         inflections: payload.inflections.unwrap_or_default(),
         collocations: payload.collocations.unwrap_or_default(),
@@ -297,11 +358,13 @@ pub async fn update(
         meta_changed = true;
     }
     if fields.contains_key("upos") {
-        let upos = field_string(&fields, "upos")?;
-        if let Some(value) = upos.as_deref() {
-            validate_str_len(value, 0, 32, "词性")?;
-        }
-        meta.upos = normalize_optional_string(upos);
+        let upos = field_upos(&fields, "upos")?;
+        meta.upos = normalize_upos(upos.unwrap_or_default())?;
+        meta_changed = true;
+    }
+    if let Some(senses) = parse_typed_list::<WordSense>(&fields, "senses")? {
+        validate_senses(&senses)?;
+        meta.senses = senses;
         meta_changed = true;
     }
     if fields.contains_key("language") {
@@ -510,6 +573,7 @@ mod tests {
             chunk_translations: None,
             phonetic: None,
             upos: None,
+            senses: None,
             language: None,
             inflections: None,
             collocations: None,
@@ -527,6 +591,7 @@ mod tests {
             chunk_translations: None,
             phonetic: None,
             upos: None,
+            senses: None,
             language: None,
             inflections: None,
             collocations: None,

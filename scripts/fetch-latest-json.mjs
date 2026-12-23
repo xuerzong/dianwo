@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -9,6 +9,17 @@ const source =
   'https://cdn.xuerzong.com/dianwo-english/latest.json'
 
 const main = async () => {
+  const isDev = process.argv.includes('--dev') || process.env.NODE_ENV === 'development'
+  if (isDev) {
+    try {
+      await access(output)
+      console.log('[latest-json] 开发环境已存在 web/public/latest.json，跳过下载')
+      return
+    } catch {
+      // 文件不存在时继续下载
+    }
+  }
+
   await rm(output, { force: true })
   try {
     const response = await fetch(source, {

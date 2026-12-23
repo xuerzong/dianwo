@@ -1,13 +1,14 @@
 import { invoke } from '@tauri-apps/api/core'
+import { isRemoteMode, remoteRequest } from '@/api/remote'
 import type {
   SentenceLLMConfig,
   SentenceTranslation,
-  WordCollocation,
   WordDetails,
   WordExample,
   WordGenerateOptions,
   WordInflection,
   WordKind,
+  WordSense,
 } from '@/types'
 
 interface LlmHttpResponse {
@@ -163,8 +164,21 @@ const parseChineseToEnglish = (content: string): string => {
 
 export const translateChineseToEnglish = async (
   text: string,
-  config: SentenceLLMConfig
+  config: SentenceLLMConfig | null
 ): Promise<string> => {
+  if (isRemoteMode()) {
+    const result = await remoteRequest<{ translation: string }>(
+      '/llm/translate-chinese-to-english',
+      {
+        method: 'POST',
+        body: { text },
+      }
+    )
+    return result.translation
+  }
+  if (!config) {
+    throw new Error('尚未配置大模型。')
+  }
   const body = {
     model: config.model,
     messages: [
@@ -181,8 +195,17 @@ export const translateChineseToEnglish = async (
 export const translateSentence = async (
   text: string,
   chunks: string[],
-  config: SentenceLLMConfig
+  config: SentenceLLMConfig | null
 ): Promise<SentenceTranslation> => {
+  if (isRemoteMode()) {
+    return remoteRequest<SentenceTranslation>('/llm/translate-sentence', {
+      method: 'POST',
+      body: { text, chunks },
+    })
+  }
+  if (!config) {
+    throw new Error('尚未配置大模型。')
+  }
   const body = {
     model: config.model,
     messages: [
@@ -217,36 +240,42 @@ const phraseSystemPrompt = (options: WordGenerateOptions): string => {
 
 const wordSystemPrompt = (options: WordGenerateOptions): string => {
   const phoneticInstruction = options.phonetic
-    ? 'phonetic 使用 IPA 音标。'
+    ? 'phonetic 使用 IPA 音标，并且必须用斜杠包裹，例如 /ˈæpəl/。'
     : 'phonetic 返回空字符串。'
   const inflectionInstruction = options.inflections
     ? 'inflections 只包含该词适用的形式：复数、第三人称单数、过去式、过去分词、现在分词、' +
       '比较级、最高级；没有就返回空数组。'
     : 'inflections 返回空数组。'
 
-  let collocationInstruction: string
+  const meaningInstruction = options.meaning
+    ? '每个词性都要有独立的中文 translation，不要把不同词性合并在一起。'
+    : '每个词性的 translation 仍需填写，但客户端可以选择不使用。'
+  let senseInstruction: string
   if (options.collocations) {
     const exampleInstruction = options.collocation_examples
-      ? `每个搭配给出最多 ${options.examples_per_collocation} 个例句，` +
+      ? `每个短语给出最多 ${options.examples_per_collocation} 个例句，` +
         '放在 examples 数组里，每项包含 sentence 和 translation。'
-      : '每个搭配的 examples 返回空数组。'
-    collocationInstruction =
-      `collocations 给出最多 ${options.collocation_limit} 个最常用搭配，每个都带中文。` +
+      : '每个短语的 examples 返回空数组。'
+    senseInstruction =
+      `按词性拆分 senses；每个 sense 下给出最多 ${options.collocation_limit} 个最常用短语 phrases，` +
+      '每个短语必须包含 phrase 和中文 translation。' +
       exampleInstruction
   } else {
-    collocationInstruction = 'collocations 返回空数组。'
+    senseInstruction = '每个 sense 的 phrases 返回空数组。'
   }
 
   return (
     '你是英语学习应用里的词典助手。请为给定英文单词生成学习资料，只返回一个 JSON 对象，' +
     '不要输出 Markdown 代码块或额外说明。格式：' +
-    '{"phonetic": "IPA 音标", "meaning": "简体中文释义", ' +
-    '"inflections": [{"label": "过去式", "form": "..."}], ' +
-    '"collocations": [{"phrase": "常用搭配", "meaning": "中文", ' +
-    '"examples": [{"sentence": "英文例句", "translation": "例句中文"}]}]}。' +
+    '{"phonetic": "IPA 音标", ' +
+    '"senses": [{"upos": "noun", "translation": "该词性的中文释义", ' +
+    '"phrases": [{"phrase": "常用短语", "translation": "短语中文", ' +
+    '"examples": [{"sentence": "英文例句", "translation": "例句中文"}]}]}], ' +
+    '"inflections": [{"label": "过去式", "form": "..."}]}。' +
     phoneticInstruction +
+    meaningInstruction +
     inflectionInstruction +
-    collocationInstruction +
+    senseInstruction +
     '释义要简洁自然，适合中文学习者。'
   )
 }
@@ -257,6 +286,24 @@ const textValue = (value: unknown, limit = 500): string | null => {
   }
   const cleaned = value.trim()
   return cleaned ? cleaned.slice(0, limit) : null
+}
+
+const normalizePhonetic = (value: string | null): string | null => {
+  if (!value) {
+    return null
+  }
+  let inner = value.trim()
+  if (
+    (inner.startsWith('/') && inner.endsWith('/')) ||
+    (inner.startsWith('[') && inner.endsWith(']'))
+  ) {
+    inner = inner.slice(1, -1)
+  }
+  inner = inner.replace(/^\/+|\/+$/g, '').trim()
+  if (!inner) {
+    return null
+  }
+  return `/${inner.slice(0, 98)}/`
 }
 
 const parseWordDetails = (content: string, options: WordGenerateOptions): WordDetails => {
@@ -280,70 +327,79 @@ const parseWordDetails = (content: string, options: WordGenerateOptions): WordDe
     }
   }
 
-  const collocations: WordCollocation[] = []
-  const seenPhrases = new Set<string>()
-  const rawCollocations =
-    options.collocations && Array.isArray(raw.collocations) ? raw.collocations : []
-  for (const item of rawCollocations) {
+  const senses: WordSense[] = []
+  const rawSenses = Array.isArray(raw.senses) ? raw.senses : []
+  for (const item of rawSenses) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       continue
     }
     const record = item as Record<string, unknown>
-    const phrase = textValue(record.phrase, 120)
-    if (!phrase || seenPhrases.has(phrase.toLowerCase())) {
+    const upos = textValue(record.upos, 32) ?? textValue(record.type, 32)
+    const translation = textValue(record.translation, 1000)
+    if (!upos || !translation) {
       continue
     }
-    seenPhrases.add(phrase.toLowerCase())
-
-    const examples: WordExample[] = []
-    if (options.collocation_examples) {
-      const rawExamples = Array.isArray(record.examples) ? record.examples : []
-      for (const example of rawExamples) {
-        if (!example || typeof example !== 'object' || Array.isArray(example)) {
+    const phrases: WordSense['phrases'] = []
+    if (options.collocations) {
+      const seenPhrases = new Set<string>()
+      const rawPhrases = Array.isArray(record.phrases) ? record.phrases : []
+      for (const phraseItem of rawPhrases) {
+        if (!phraseItem || typeof phraseItem !== 'object' || Array.isArray(phraseItem)) {
           continue
         }
-        const exampleRecord = example as Record<string, unknown>
-        const sentence = textValue(exampleRecord.sentence, 300)
-        if (!sentence) {
+        const phraseRecord = phraseItem as Record<string, unknown>
+        const phrase =
+          textValue(phraseRecord.phrase, 200) ?? textValue(phraseRecord.text, 200)
+        if (!phrase || seenPhrases.has(phrase.toLowerCase())) {
           continue
         }
-        examples.push({
-          sentence,
-          translation: textValue(exampleRecord.translation, 300),
+        seenPhrases.add(phrase.toLowerCase())
+        const examples: WordExample[] = []
+        if (options.collocation_examples && Array.isArray(phraseRecord.examples)) {
+          for (const example of phraseRecord.examples) {
+            if (!example || typeof example !== 'object' || Array.isArray(example)) {
+              continue
+            }
+            const exampleRecord = example as Record<string, unknown>
+            const sentence =
+              textValue(exampleRecord.sentence, 300) ?? textValue(exampleRecord.text, 300)
+            if (!sentence) {
+              continue
+            }
+            examples.push({
+              sentence,
+              translation: textValue(exampleRecord.translation, 300),
+            })
+            if (examples.length >= options.examples_per_collocation) {
+              break
+            }
+          }
+        }
+        phrases.push({
+          phrase,
+          translation: textValue(phraseRecord.translation, 1000) ?? '',
+          examples,
         })
-        if (examples.length >= options.examples_per_collocation) {
+        if (phrases.length >= options.collocation_limit) {
           break
         }
       }
-      if (examples.length === 0) {
-        const legacySentence = textValue(record.example, 300)
-        if (legacySentence) {
-          examples.push({
-            sentence: legacySentence,
-            translation: textValue(record.example_translation, 300),
-          })
-        }
-      }
     }
-
-    const first = examples[0]
-    collocations.push({
-      phrase,
-      meaning: textValue(record.meaning),
-      example: first?.sentence ?? null,
-      example_translation: first?.translation ?? null,
-      examples,
-    })
-    if (collocations.length >= options.collocation_limit) {
+    senses.push({ upos, translation, phrases })
+    if (senses.length >= 20) {
       break
     }
   }
+  const meaning =
+    textValue(raw.meaning, 1000) ??
+    (senses.length > 0 ? senses.map((sense) => sense.translation).join('；') : null)
 
   return {
-    phonetic: options.phonetic ? textValue(raw.phonetic, 100) : null,
-    meaning: options.meaning ? textValue(raw.meaning, 1000) : null,
+    phonetic: options.phonetic ? normalizePhonetic(textValue(raw.phonetic, 100)) : null,
+    meaning: options.meaning ? meaning : null,
+    senses,
     inflections,
-    collocations,
+    collocations: [],
     examples: [],
   }
 }
@@ -376,6 +432,7 @@ const parsePhraseDetails = (content: string, options: WordGenerateOptions): Word
   return {
     phonetic: null,
     meaning: options.meaning ? textValue(raw.meaning, 1000) : null,
+    senses: [],
     inflections: [],
     collocations: [],
     examples,
@@ -401,11 +458,20 @@ const requestWordContent = async (
 
 export const generateWordDetails = async (
   word: string,
-  config: SentenceLLMConfig,
+  config: SentenceLLMConfig | null,
   kind: WordKind = 'word',
   options?: WordGenerateOptions
 ): Promise<WordDetails> => {
   const resolved = { ...DEFAULT_OPTIONS, ...(options ?? {}) }
+  if (isRemoteMode()) {
+    return remoteRequest<WordDetails>('/llm/generate-word-details', {
+      method: 'POST',
+      body: { word, kind, options: resolved },
+    })
+  }
+  if (!config) {
+    throw new Error('尚未配置大模型。')
+  }
   const systemPrompt = kind === 'phrase' ? phraseSystemPrompt(resolved) : wordSystemPrompt(resolved)
   const content = await requestWordContent(word, systemPrompt, config)
   return kind === 'phrase'

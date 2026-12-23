@@ -11,6 +11,7 @@ import {
 } from '@/lib/keyboard-types'
 import { translate } from '@/services/i18n'
 import { resolveFontStack } from '@/services/fonts'
+import { isTauri } from '@/utils'
 import type { AppSettings, BackendInfo, ModelStatus, ThemeMode, VoicesResponse } from '@/types'
 
 const SETTINGS_KEY = 'dianwo.settings.v1'
@@ -188,6 +189,12 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   }, [settings.fontFamily])
 
   const refreshModels = useCallback(async () => {
+    if (!isTauri()) {
+      setModels(null)
+      setModelsError(null)
+      setModelsLoading(false)
+      return
+    }
     setModelsLoading(true)
     try {
       const next = await api.modelsStatus()
@@ -201,6 +208,10 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   }, [])
 
   const refreshVoices = useCallback(async () => {
+    if (!isTauri()) {
+      setVoices(null)
+      return
+    }
     try {
       const next = await api.voices()
       setVoices(next)

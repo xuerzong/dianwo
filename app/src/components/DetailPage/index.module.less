@@ -4,28 +4,10 @@
   width: 100%;
   max-width: 60rem;
   margin: 0 auto;
-  padding: 0.5rem 1rem 1rem;
+  padding: 0 1rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 1.125rem;
-}
-
-.Header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  background-color: var(--background-color);
-}
-
-.HeaderActions {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
 }
 
 .Hero {
@@ -43,9 +25,9 @@
 
 .Meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 1rem;
   color: rgb(var(--color-neutral-500));
   font-size: 0.75rem;
 }
@@ -67,7 +49,6 @@
 .Spin {
   width: 1.125rem;
   height: 1.125rem;
-  animation: spin 0.9s linear infinite;
 }
 
 .Error {
@@ -78,17 +59,7 @@
   font-size: 0.875rem;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 :global(html.dark) {
-  .Header {
-    background-color: var(--page-background);
-  }
-
   .Meta {
     color: rgb(var(--color-neutral-400));
   }
@@ -96,5 +67,11 @@
   .Error {
     background-color: rgb(var(--color-red-950));
     color: rgb(var(--color-red-300));
+  }
+}
+
+@media (max-width: 640px) {
+  .HeroActions > * {
+    flex: 1 1 auto;
   }
 }
