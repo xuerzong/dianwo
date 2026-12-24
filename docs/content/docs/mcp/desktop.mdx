@@ -1,0 +1,87 @@
+---
+title: 桌面端 MCP（stdio）
+description: 通过 stdio 在桌面端导入和查询本地词库
+---
+
+桌面端可执行文件内置基于 stdio 的 MCP 服务。它不需要启动本地 HTTP 服务器，也不占用端口；MCP 客户端会拉起一个子进程，通过 stdin/stdout 收发 JSON-RPC。
+
+与 Web 版 MCP 相比，工具名称、参数、返回结构与错误码保持一致，但桌面端 MCP 读写的是本机 SQLite 数据库，不需要账号或 Access Token，也不会把数据上传到云端。
+
+## 获取配置
+
+打开桌面应用 **设置 → 模型 → 本地 MCP**，页面会显示当前可执行文件对应的完整配置，点击复制即可粘贴到 MCP 客户端。
+
+macOS 示例（路径以应用实际安装位置为准）：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "command": "/Applications/Dianwo.app/Contents/MacOS/Dianwo",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Windows 示例：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "command": "C:\\Users\\<用户名>\\AppData\\Local\\Dianwo\\Dianwo.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+如果本机没有全局 `dianwo` 命令，`command` 请填写应用可执行文件的完整路径。支持 stdio MCP 的客户端（例如 Claude Desktop、Cursor、OpenCode）都可以使用上述 `command` 与 `args` 配置。
+
+## 数据位置
+
+桌面端 MCP 与桌面应用共享同一个数据目录：
+
+- macOS：`~/Library/Application Support/me.xuco.dianwo/data`
+- Windows：`%APPDATA%\me.xuco.dianwo\data`
+- Linux：`$XDG_DATA_HOME/me.xuco.dianwo/data` 或 `~/.local/share/me.xuco.dianwo/data`
+
+可通过环境变量覆盖：
+
+- `DIANWO_APP_DATA_DIR`：应用数据根目录
+- `DIANWO_DATA_DIR`：数据目录（包含 `dianwo.db`）
+- `DIANWO_DATABASE`：SQLite 数据库路径
+- `DIANWO_MODEL_DIR`：模型目录
+
+<Callout title="本地数据与云端数据" type="info">
+  桌面端 MCP 只读写本地数据库。登录后应用切换为云端数据时，本地 MCP 导入的数据仍保存在本地，不会自动出现在云端。
+</Callout>
+
+## 可用工具
+
+桌面端 MCP 提供与 Web 版相同的工具：
+
+| 工具 | 作用 |
+| --- | --- |
+| `list_collections` | 列出本地集合 |
+| `list_public_collections` | 查询本地集合，支持按名称搜索和 `limit` 限制数量 |
+| `list_public_contents` | 查询指定本地集合中的内容，支持按 `kind`、`query` 过滤 |
+| `list_contents` | 查询本地内容，支持按 `kind`、`query`、`collection_id` 过滤 |
+| `create_collection` | 创建本地集合 |
+| `create_word` | 创建单词，按词性提供 `senses`，可附带短语、例句、音标和词形变化 |
+| `create_phrase` | 创建短语，可附带释义和例句 |
+| `create_sentence` | 创建句子，可附带翻译、分块 `chunks` 与练习单元 `units` |
+
+工具参数的详细说明见 [工具](/mcp/tools)。桌面端本地模式没有公共集合概念，`list_public_collections` 与 `list_public_contents` 会直接读取本地集合和内容。`auto_fill` 字段保持兼容，但本地模式不会联网调用大模型补全缺失字段；未提供分块时仍会使用本地分词器自动分块。
+
+## 手动调试
+
+可以直接通过命令行启动 stdio MCP 并发送 JSON-RPC 请求：
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  | "/Applications/Dianwo.app/Contents/MacOS/Dianwo" mcp
+```
+
+查看返回结果中的 `result.tools` 即可确认服务正常。

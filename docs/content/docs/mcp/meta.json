@@ -1,5 +1,5 @@
 {
   "title": "MCP",
   "defaultOpen": true,
-  "pages": ["auth", "tools", "examples", "errors"]
+  "pages": ["desktop", "auth", "tools", "examples", "errors"]
 }

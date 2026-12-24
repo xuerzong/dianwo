@@ -15,6 +15,7 @@ import type {
   DashboardStats,
   DownloadStatus,
   HealthResponse,
+  McpStdioConfig,
   ModelStatus,
   PracticePayload,
   Unit,
@@ -352,6 +353,8 @@ const updateRemoteContent = async (
 
 export const api = {
   health: () => call<HealthResponse>('health'),
+
+  mcpConfig: () => call<McpStdioConfig>('mcp_config'),
 
   modelsStatus: () => call<ModelStatus>('models_status'),
 

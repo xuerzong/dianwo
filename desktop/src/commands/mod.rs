@@ -4,6 +4,7 @@ pub mod collections;
 pub mod contents;
 pub mod fonts;
 pub mod llm;
+pub mod mcp;
 pub mod media;
 pub mod meta;
 pub mod models;

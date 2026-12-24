@@ -16,9 +16,29 @@ REST API 见 [接口介绍](/api)。
 
 `GET` 与 `DELETE` 会返回 `405`。
 
+## 桌面端本地 MCP（stdio）
+
+桌面端可执行文件也内置了基于 stdio 的 MCP 服务，不需要启动本地服务器或占用端口，直接读写本机 SQLite 数据库，数据不会上传到云端。在桌面应用 **设置 → 模型 → 本地 MCP** 中可以直接复制当前可执行文件对应的配置：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "command": "/Applications/Dianwo.app/Contents/MacOS/Dianwo",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+详细说明、Windows 路径示例、数据位置与调试方式见 [桌面端 MCP（stdio）](/mcp/desktop)。
+
 ## 接入说明
 
 <Cards>
+  <Card title="桌面端 MCP（stdio）" href="/mcp/desktop">
+    通过 stdio 连接桌面端，导入并查询本地词库。
+  </Card>
   <Card title="鉴权" href="/mcp/auth">
     使用用户 ID、Access Token 或超级令牌调用 MCP。
   </Card>
