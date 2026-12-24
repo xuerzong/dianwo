@@ -46,7 +46,7 @@ services:
 
       # SSO API
       SSO_API_BASE_URL: ${SSO_API_BASE_URL:-}
-      SSO_ACCESS_SECRET: ${SSO_ACCESS_SECRET:-}
+      SSO_API_TOKEN: ${SSO_API_TOKEN:-}
 
       # SMTP
       SMTP_HOST: ${SMTP_HOST:-}
