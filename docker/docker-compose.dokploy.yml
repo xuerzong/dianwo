@@ -1,0 +1,121 @@
+name: dianwo
+
+services:
+  chunker:
+    image: ghcr.io/xuerzong/dianwo-chunker:latest
+    restart: unless-stopped
+    expose:
+      - '8000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - dianwo
+
+  sms-server:
+    image: ghcr.io/dianwo-co/sms-server:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '9899'
+      TOKEN: ${SSO_API_TOKEN:-}
+
+      ALIBABA_CLOUD_ACCESS_KEY_ID: ${ALIBABA_CLOUD_ACCESS_KEY_ID:-}
+      ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET:-}
+
+      SMS_SIGN_NAME: ${SMS_SIGN_NAME:-恒创联众}
+      SMS_TEMPLATE_CODE: ${SMS_TEMPLATE_CODE:-100001}
+      SMS_CODE_LENGTH: ${SMS_CODE_LENGTH:-6}
+    expose:
+      - '9899'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9899/healthz').then((r) => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - dianwo
+
+  web:
+    image: ghcr.io/xuerzong/dianwo-web:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: '1'
+      HOSTNAME: 0.0.0.0
+      PORT: '9898'
+
+      # PostgreSQL
+      DATABASE_URL: ${DATABASE_URL:-}
+      REDIS_URL: ${REDIS_URL:-}
+
+      # Better Auth
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+
+      # GitHub OAuth
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+
+      # SSO API
+      SSO_API_BASE_URL: ${SSO_API_BASE_URL:-http://sms-server:9899}
+      SSO_API_TOKEN: ${SSO_API_TOKEN:-}
+
+      # SMTP
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+
+      # OpenAI compatible LLM
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL_ID: ${AI_MODEL_ID:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+
+      # Internal services
+      CHUNKER_BASE_URL: http://chunker:8000
+
+      # MCP
+      SUPER_TOKEN: ${SUPER_TOKEN:-}
+
+      # Site and API origins
+      BASE_URL: ${BASE_URL:-}
+      DASH_BASE_URL: ${DASH_BASE_URL:-}
+      API_BASE_URL: ${API_BASE_URL:-}
+
+      # Optional: CDN base URL (build-time in Next.js)
+      NEXT_PUBLIC_CDN_BASE_URL: ${NEXT_PUBLIC_CDN_BASE_URL:-}
+
+    ports:
+      - '${WEB_PORT:-9898}:9898'
+    depends_on:
+      chunker:
+        condition: service_healthy
+      sms-server:
+        condition: service_healthy
+    networks:
+      - dianwo
+
+networks:
+  dianwo:
+    driver: bridge
