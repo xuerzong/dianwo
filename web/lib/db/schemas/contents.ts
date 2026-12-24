@@ -98,3 +98,26 @@ export const appCollectionContents = pgTable(
     index('app_collection_contents_text_hash_idx').on(t.textHash),
   ]
 )
+
+export const appCollectionContentOverrides = pgTable(
+  'app_collection_content_overrides',
+  {
+    collectionId: varchar('collection_id')
+      .notNull()
+      .references(() => appCollections.id, { onDelete: 'cascade' }),
+    sourceContentId: varchar('source_content_id')
+      .notNull()
+      .references(() => appContents.id, { onDelete: 'cascade' }),
+    contentId: varchar('content_id').references(() => appContents.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdateFn(() => nowDate()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.collectionId, t.sourceContentId] }),
+    index('app_collection_content_overrides_content_idx').on(t.contentId),
+    index('app_collection_content_overrides_source_idx').on(t.sourceContentId),
+  ]
+)

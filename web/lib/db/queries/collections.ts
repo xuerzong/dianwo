@@ -9,6 +9,7 @@ import type {
 } from '@/lib/schemas/app'
 import { isShareId } from '@/lib/id'
 import { toIso } from '@/lib/utils/app'
+import { effectiveCollectionContentIdsSql } from './effective'
 
 export const collectionSelect = {
   id: dbSchema.appCollections.id,
@@ -44,16 +45,14 @@ export const collectionSelect = {
   createdAt: dbSchema.appCollections.createdAt,
   updatedAt: dbSchema.appCollections.updatedAt,
   sentenceCount: sql<number>`(
-    select count(*) from app_collection_contents cc
-    join app_contents content on content.id = cc.content_id
-    where cc.collection_id = ${dbSchema.appCollections.id}
-      and content.kind = 'sentence'
+    select count(*) from app_contents content
+    where content.kind = 'sentence'
+      and content.id in (${effectiveCollectionContentIdsSql(sql`${dbSchema.appCollections.id}`)})
   )`.mapWith(Number),
   wordCount: sql<number>`(
-    select count(*) from app_collection_contents cc
-    join app_contents content on content.id = cc.content_id
-    where cc.collection_id = ${dbSchema.appCollections.id}
-      and content.kind in ('word', 'phrase')
+    select count(*) from app_contents content
+    where content.kind in ('word', 'phrase')
+      and content.id in (${effectiveCollectionContentIdsSql(sql`${dbSchema.appCollections.id}`)})
   )`.mapWith(Number),
   addCount: sql<number>`(
     select count(*) from app_collections fork

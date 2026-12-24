@@ -364,7 +364,7 @@ Authorization: Bearer <session-token>
 
 ## `POST /v1/collections/{collectionId}/fork`
 
-复制公开集合到当前账号。
+以轻量引用方式加入公开集合到当前账号，不复制集合内容。新集合会实时继承来源集合的增删改；修改其中某条继承内容时，只为当前账号克隆该条内容并记录覆盖。
 
 ### 请求格式
 

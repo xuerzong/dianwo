@@ -25,6 +25,7 @@ export const appCollections = pgTable(
     color: varchar('color', { length: 32 }).notNull().default('#3d8bff'),
     visibility: appVisibilityEnum('visibility').notNull().default('public'),
     shareId: varchar('share_id', { length: 16 }),
+    forkMode: varchar('fork_mode', { length: 16 }).notNull().default('copy'),
     forkedFromCollectionId: varchar('forked_from_collection_id').references(
       (): AnyPgColumn => appCollections.id,
       { onDelete: 'set null' }
@@ -40,6 +41,7 @@ export const appCollections = pgTable(
     index('app_collections_visibility_updated_at_idx').on(t.visibility, t.updatedAt),
     uniqueIndex('app_collections_share_id_uidx').on(t.shareId),
     index('app_collections_forked_from_idx').on(t.forkedFromCollectionId),
+    index('app_collections_fork_mode_idx').on(t.forkMode),
   ]
 )
 

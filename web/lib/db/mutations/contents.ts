@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, notExists, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import type {
@@ -24,7 +24,8 @@ import {
   normalizeOptionalText,
 } from '@/lib/utils/app'
 import { nowDate, toIsoString } from '@/lib/utils/date'
-import { queryAppContent } from '../queries/contents'
+import { createId } from '@/lib/id'
+import { contentIdsInCollection, queryAppContent } from '../queries/contents'
 import { findOwnedCollection } from './collections'
 
 type ContentRow = typeof dbSchema.appContents.$inferSelect
@@ -57,7 +58,6 @@ const ensureContentCollections = async (ownerId: string | null, collectionIds: s
 }
 
 const assertNoDuplicateInCollections = async (
-  ownerId: string | null,
   kind: AppContentKind,
   collectionIds: string[],
   textHash: string,
@@ -65,13 +65,7 @@ const assertNoDuplicateInCollections = async (
   excludeId?: string
 ) => {
   for (const collectionId of collectionIds) {
-    const duplicate = await findContentInCollection(
-      ownerId,
-      kind,
-      collectionId,
-      textHash,
-      excludeId
-    )
+    const duplicate = await findContentInCollection(kind, collectionId, textHash, excludeId)
     if (duplicate) {
       throw duplicateInCollectionError(kind, text)
     }
@@ -117,6 +111,85 @@ const findContentRow = async (userId: string, contentId: string): Promise<Conten
   return row ?? null
 }
 
+const findContentRowById = async (contentId: string): Promise<ContentRow | null> => {
+  const [row] = await db
+    .select()
+    .from(dbSchema.appContents)
+    .where(eq(dbSchema.appContents.id, contentId))
+    .limit(1)
+  return row ?? null
+}
+
+const findOwnedReferenceCollectionIdsForSource = async (
+  userId: string,
+  sourceContentId: string,
+  restrictTo?: string[]
+): Promise<string[]> => {
+  if (restrictTo && restrictTo.length === 0) {
+    return []
+  }
+  const rows = await db
+    .select({ id: dbSchema.appCollections.id })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+    .innerJoin(
+      dbSchema.appCollectionContents,
+      and(
+        eq(
+          dbSchema.appCollectionContents.collectionId,
+          dbSchema.appCollections.forkedFromCollectionId
+        ),
+        eq(dbSchema.appCollectionContents.contentId, sourceContentId)
+      )
+    )
+    .where(
+      and(
+        eq(dbSchema.appCollections.forkMode, 'reference'),
+        restrictTo ? inArray(dbSchema.appCollections.id, restrictTo) : undefined,
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(dbSchema.appCollectionContentOverrides)
+            .where(
+              and(
+                eq(dbSchema.appCollectionContentOverrides.collectionId, dbSchema.appCollections.id),
+                eq(dbSchema.appCollectionContentOverrides.sourceContentId, sourceContentId)
+              )
+            )
+        )
+      )
+    )
+  return rows.map((row) => row.id)
+}
+
+const loadOwnedCollectionIds = async (
+  userId: string,
+  collectionIds: string[]
+): Promise<string[]> => {
+  if (collectionIds.length === 0) {
+    return []
+  }
+  const rows = await db
+    .select({ collectionId: dbSchema.appCollectionsToUsers.collectionId })
+    .from(dbSchema.appCollectionsToUsers)
+    .where(
+      and(
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner'),
+        inArray(dbSchema.appCollectionsToUsers.collectionId, collectionIds)
+      )
+    )
+  const owned = new Set(rows.map((row) => row.collectionId))
+  return collectionIds.filter((collectionId) => owned.has(collectionId))
+}
+
 const findUserContentRow = async (userId: string, contentId: string) => {
   const [row] = await db
     .select()
@@ -139,27 +212,19 @@ const normalizeKind = (kind: string): AppContentKind => {
 }
 
 const findContentInCollection = async (
-  userId: string | null,
   kind: AppContentKind,
   collectionId: string,
   textHash: string,
   excludeId?: string
 ): Promise<{ contentId: string } | null> => {
   const [row] = await db
-    .select({ contentId: dbSchema.appCollectionContents.contentId })
-    .from(dbSchema.appCollectionContents)
-    .innerJoin(
-      dbSchema.appContents,
-      eq(dbSchema.appContents.id, dbSchema.appCollectionContents.contentId)
-    )
+    .select({ contentId: dbSchema.appContents.id })
+    .from(dbSchema.appContents)
     .where(
       and(
-        userId
-          ? eq(dbSchema.appContents.ownerId, userId)
-          : eq(dbSchema.appContents.visibility, 'public'),
+        inArray(dbSchema.appContents.id, contentIdsInCollection(collectionId)),
         eq(dbSchema.appContents.kind, kind),
-        eq(dbSchema.appCollectionContents.collectionId, collectionId),
-        eq(dbSchema.appCollectionContents.textHash, textHash),
+        eq(dbSchema.appContents.textHash, textHash),
         excludeId ? ne(dbSchema.appContents.id, excludeId) : undefined
       )
     )
@@ -291,7 +356,10 @@ const persistUpdatedContent = async (input: {
         updatedAt: input.now,
       })
       .where(
-        and(eq(dbSchema.appContents.ownerId, input.userId), eq(dbSchema.appContents.id, input.contentId))
+        and(
+          eq(dbSchema.appContents.ownerId, input.userId),
+          eq(dbSchema.appContents.id, input.contentId)
+        )
       )
     if (input.textChanged) {
       await tx
@@ -312,6 +380,30 @@ const persistUpdatedContent = async (input: {
             createdAt: input.now,
           }))
         )
+      }
+      const keptCollectionIds = new Set(input.nextCollectionIds)
+      const overrideRows = await tx
+        .select({
+          collectionId: dbSchema.appCollectionContentOverrides.collectionId,
+        })
+        .from(dbSchema.appCollectionContentOverrides)
+        .where(eq(dbSchema.appCollectionContentOverrides.contentId, input.contentId))
+      const removedCollectionIds = overrideRows
+        .map((row) => row.collectionId)
+        .filter((collectionId) => !keptCollectionIds.has(collectionId))
+      if (removedCollectionIds.length > 0) {
+        await tx
+          .update(dbSchema.appCollectionContentOverrides)
+          .set({
+            contentId: null,
+            updatedAt: input.now,
+          })
+          .where(
+            and(
+              inArray(dbSchema.appCollectionContentOverrides.collectionId, removedCollectionIds),
+              eq(dbSchema.appCollectionContentOverrides.contentId, input.contentId)
+            )
+          )
       }
     }
   })
@@ -403,7 +495,7 @@ const createAppLexicalContent = async (
   const details = hasLexicalDetails(data.translation, patch)
   const textHash = appTextHash(text)
   const now = nowDate()
-  await assertNoDuplicateInCollections(ownerId, kind, collectionIds, textHash, text)
+  await assertNoDuplicateInCollections(kind, collectionIds, textHash, text)
 
   const meta = emptyAppMeta()
   meta.language =
@@ -459,7 +551,7 @@ const createAppSentenceContent = async (
   await ensureContentCollections(ownerId, collectionIds)
 
   const textHash = appTextHash(text)
-  await assertNoDuplicateInCollections(ownerId, 'sentence', collectionIds, textHash, text)
+  await assertNoDuplicateInCollections('sentence', collectionIds, textHash, text)
 
   const patch = getMetaPatch(data)
   const chunks = applyChunkTranslations(cloneChunks(patch.chunks ?? []), data.chunk_translations)
@@ -501,26 +593,33 @@ export const createAppContent = async (
   return createAppLexicalContent(userId, data.kind, data)
 }
 
-const updateAppSentenceContent = async (
-  userId: string,
+type PreparedContentUpdate = {
+  text: string
+  lemma: string | null
+  textHash: string
+  translation: string | null
+  meta: AppContentMeta
+  textChanged: boolean
+}
+
+const prepareSentenceUpdate = async (
   existing: ContentRow,
   data: UpdateAppContentRequestData,
   nextText: string,
-  nextCollectionIds: string[] | null
-): Promise<AppContentResponseData> => {
+  targetCollectionIds: string[],
+  collectionsChanged: boolean,
+  excludeId: string
+): Promise<PreparedContentUpdate> => {
   const textChanged = nextText !== existing.text
-  const collectionsChanged = nextCollectionIds !== null
   const nextTextHash = textChanged ? appTextHash(nextText) : existing.textHash
 
   if (textChanged || collectionsChanged) {
-    const targetCollectionIds = nextCollectionIds ?? (await loadContentCollectionIds(existing.id))
     await assertNoDuplicateInCollections(
-      userId,
       'sentence',
       targetCollectionIds,
       nextTextHash,
       nextText,
-      existing.id
+      excludeId
     )
   }
 
@@ -543,41 +642,34 @@ const updateAppSentenceContent = async (
     nextMeta.chunks = applyChunkTranslations(nextMeta.chunks, data.chunk_translations)
   }
 
-  const now = nowDate()
-  return persistUpdatedContent({
-    userId,
-    contentId: existing.id,
+  return {
     text: nextText,
     lemma: existing.lemma,
     textHash: nextTextHash,
     translation: nextTranslation,
     meta: nextMeta,
-    visibility: data.visibility ?? existing.visibility,
     textChanged,
-    nextCollectionIds,
-    now,
-  })
+  }
 }
 
-const updateAppLexicalContent = async (
-  userId: string,
+const prepareLexicalUpdate = async (
   existing: ContentRow,
   data: UpdateAppContentRequestData,
   nextText: string,
-  nextCollectionIds: string[] | null
-): Promise<AppContentResponseData> => {
+  targetCollectionIds: string[],
+  collectionsChanged: boolean,
+  excludeId: string
+): Promise<PreparedContentUpdate> => {
   const textChanged = nextText !== existing.text
   const nextTextHash = textChanged ? appTextHash(nextText) : existing.textHash
 
-  if (textChanged || nextCollectionIds !== null) {
-    const targetCollectionIds = nextCollectionIds ?? (await loadContentCollectionIds(existing.id))
+  if (textChanged || collectionsChanged) {
     await assertNoDuplicateInCollections(
-      userId,
       normalizeKind(existing.kind),
       targetCollectionIds,
       nextTextHash,
       nextText,
-      existing.id
+      excludeId
     )
   }
 
@@ -586,20 +678,181 @@ const updateAppLexicalContent = async (
   const nextTranslation =
     data.translation !== undefined ? normalizeOptionalText(data.translation) : existing.translation
   const nextLemma = textChanged ? nextText.toLowerCase() : existing.lemma
-  const now = nowDate()
-  return persistUpdatedContent({
-    userId,
-    contentId: existing.id,
+  return {
     text: nextText,
     lemma: nextLemma,
     textHash: nextTextHash,
     translation: nextTranslation,
     meta: nextMeta,
-    visibility: data.visibility ?? existing.visibility,
     textChanged,
+  }
+}
+
+const resolveUpdatedText = (existing: ContentRow, data: UpdateAppContentRequestData): string => {
+  let nextText = existing.text
+  if (data.text === undefined) {
+    return nextText
+  }
+  if (existing.kind === 'sentence') {
+    nextText = normalizeAppWhitespace(data.text)
+    if (!nextText || Array.from(nextText).length > 500) {
+      throw badRequestError('句子长度需在 1 到 500 个字符之间。')
+    }
+  } else {
+    nextText = data.text.trim()
+    if (!nextText || Array.from(nextText).length > 100) {
+      throw badRequestError('单词长度需在 1 到 100 个字符之间。')
+    }
+  }
+  return nextText
+}
+
+const updateOwnedAppContent = async (
+  userId: string,
+  existing: ContentRow,
+  data: UpdateAppContentRequestData,
+  nextText: string,
+  nextCollectionIds: string[] | null
+): Promise<AppContentResponseData> => {
+  const targetCollectionIds = nextCollectionIds ?? (await loadContentCollectionIds(existing.id))
+  const collectionsChanged = nextCollectionIds !== null
+  const prepared =
+    existing.kind === 'sentence'
+      ? await prepareSentenceUpdate(
+          existing,
+          data,
+          nextText,
+          targetCollectionIds,
+          collectionsChanged,
+          existing.id
+        )
+      : await prepareLexicalUpdate(
+          existing,
+          data,
+          nextText,
+          targetCollectionIds,
+          collectionsChanged,
+          existing.id
+        )
+  return persistUpdatedContent({
+    userId,
+    contentId: existing.id,
+    ...prepared,
+    visibility: (data.visibility ?? existing.visibility) as 'private' | 'public',
     nextCollectionIds,
-    now,
+    now: nowDate(),
   })
+}
+
+const cloneReferencedContentForUpdate = async (
+  userId: string,
+  source: ContentRow,
+  data: UpdateAppContentRequestData,
+  nextText: string,
+  targetCollectionIds: string[],
+  targetReferenceCollectionIds: string[]
+): Promise<AppContentResponseData> => {
+  const prepared =
+    source.kind === 'sentence'
+      ? await prepareSentenceUpdate(source, data, nextText, targetCollectionIds, true, source.id)
+      : await prepareLexicalUpdate(source, data, nextText, targetCollectionIds, true, source.id)
+  const cloneId = createId('dct')
+  const now = nowDate()
+  const visibility = data.visibility ?? 'private'
+
+  await db.transaction(async (tx) => {
+    await tx.insert(dbSchema.appContents).values({
+      id: cloneId,
+      ownerId: userId,
+      visibility,
+      kind: source.kind,
+      text: prepared.text,
+      lemma: prepared.lemma,
+      textHash: prepared.textHash,
+      translation: prepared.translation,
+      meta: prepared.meta,
+      createdAt: now,
+      updatedAt: now,
+    })
+    if (targetCollectionIds.length > 0) {
+      await tx.insert(dbSchema.appCollectionContents).values(
+        targetCollectionIds.map((collectionId) => ({
+          collectionId,
+          contentId: cloneId,
+          textHash: prepared.textHash,
+          createdAt: now,
+        }))
+      )
+    }
+    for (const collectionId of targetReferenceCollectionIds) {
+      await tx
+        .insert(dbSchema.appCollectionContentOverrides)
+        .values({
+          collectionId,
+          sourceContentId: source.id,
+          contentId: cloneId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [
+            dbSchema.appCollectionContentOverrides.collectionId,
+            dbSchema.appCollectionContentOverrides.sourceContentId,
+          ],
+          set: {
+            contentId: cloneId,
+            updatedAt: now,
+          },
+        })
+    }
+    const movedUserContents = await tx
+      .update(dbSchema.appUserContents)
+      .set({
+        contentId: cloneId,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(dbSchema.appUserContents.userId, userId),
+          eq(dbSchema.appUserContents.contentId, source.id)
+        )
+      )
+      .returning({ contentId: dbSchema.appUserContents.contentId })
+    if (movedUserContents.length === 0) {
+      await tx
+        .insert(dbSchema.appUserContents)
+        .values({
+          userId,
+          contentId: cloneId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+    }
+    await tx
+      .update(dbSchema.appContentCards)
+      .set({
+        contentId: cloneId,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(dbSchema.appContentCards.userId, userId),
+          eq(dbSchema.appContentCards.contentId, source.id)
+        )
+      )
+    await tx
+      .update(dbSchema.appContentReviews)
+      .set({ contentId: cloneId })
+      .where(
+        and(
+          eq(dbSchema.appContentReviews.userId, userId),
+          eq(dbSchema.appContentReviews.contentId, source.id)
+        )
+      )
+  })
+
+  return requireContent(userId, cloneId, '内容修改失败。')
 }
 
 export const updateAppContent = async (
@@ -608,35 +861,43 @@ export const updateAppContent = async (
   data: UpdateAppContentRequestData
 ): Promise<AppContentResponseData> => {
   const existing = await findContentRow(userId, contentId)
-  if (!existing) {
+  if (existing) {
+    let nextCollectionIds: string[] | null = null
+    if (data.collection_ids !== undefined) {
+      nextCollectionIds = normalizeCollectionIds(data.collection_ids)
+      await ensureCollectionsOwned(userId, nextCollectionIds)
+    }
+    const nextText = resolveUpdatedText(existing, data)
+    return updateOwnedAppContent(userId, existing, data, nextText, nextCollectionIds)
+  }
+
+  const source = await findContentRowById(contentId)
+  if (!source) {
     throw notFoundError('内容不存在。')
   }
-
-  let nextCollectionIds: string[] | null = null
-  if (data.collection_ids !== undefined) {
-    nextCollectionIds = normalizeCollectionIds(data.collection_ids)
-    await ensureCollectionsOwned(userId, nextCollectionIds)
+  const requestedCollectionIds =
+    data.collection_ids !== undefined ? normalizeCollectionIds(data.collection_ids) : null
+  const requestedOwnedIds = requestedCollectionIds
+    ? await loadOwnedCollectionIds(userId, requestedCollectionIds)
+    : null
+  const targetReferenceCollectionIds = await findOwnedReferenceCollectionIdsForSource(
+    userId,
+    contentId,
+    requestedOwnedIds ?? undefined
+  )
+  if (targetReferenceCollectionIds.length === 0) {
+    throw notFoundError('内容不存在。')
   }
-
-  let nextText = existing.text
-  if (data.text !== undefined) {
-    if (existing.kind === 'sentence') {
-      nextText = normalizeAppWhitespace(data.text)
-      if (!nextText || Array.from(nextText).length > 500) {
-        throw badRequestError('句子长度需在 1 到 500 个字符之间。')
-      }
-    } else {
-      nextText = data.text.trim()
-      if (!nextText || Array.from(nextText).length > 100) {
-        throw badRequestError('单词长度需在 1 到 100 个字符之间。')
-      }
-    }
-  }
-
-  if (existing.kind === 'sentence') {
-    return updateAppSentenceContent(userId, existing, data, nextText, nextCollectionIds)
-  }
-  return updateAppLexicalContent(userId, existing, data, nextText, nextCollectionIds)
+  const nextText = resolveUpdatedText(source, data)
+  const targetCollectionIds = requestedOwnedIds ?? targetReferenceCollectionIds
+  return cloneReferencedContentForUpdate(
+    userId,
+    source,
+    data,
+    nextText,
+    targetCollectionIds,
+    targetReferenceCollectionIds
+  )
 }
 
 export const deleteAppContent = async (userId: string, contentId: string) => {
@@ -644,9 +905,41 @@ export const deleteAppContent = async (userId: string, contentId: string) => {
     .delete(dbSchema.appContents)
     .where(and(eq(dbSchema.appContents.ownerId, userId), eq(dbSchema.appContents.id, contentId)))
     .returning({ id: dbSchema.appContents.id })
-  if (!deleted) {
+  if (deleted) {
+    return
+  }
+
+  const targetReferenceCollectionIds = await findOwnedReferenceCollectionIdsForSource(
+    userId,
+    contentId
+  )
+  if (targetReferenceCollectionIds.length === 0) {
     throw notFoundError('内容不存在。')
   }
+  const now = nowDate()
+  await db.transaction(async (tx) => {
+    for (const collectionId of targetReferenceCollectionIds) {
+      await tx
+        .insert(dbSchema.appCollectionContentOverrides)
+        .values({
+          collectionId,
+          sourceContentId: contentId,
+          contentId: null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [
+            dbSchema.appCollectionContentOverrides.collectionId,
+            dbSchema.appCollectionContentOverrides.sourceContentId,
+          ],
+          set: {
+            contentId: null,
+            updatedAt: now,
+          },
+        })
+    }
+  })
 }
 
 export const recordAppContentPractice = async (

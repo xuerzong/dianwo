@@ -441,7 +441,7 @@ const WordEditorPage: React.FC = () => {
       }
     }) => {
       if (isEditing) {
-        await contentsApi.update(wordId, {
+        const updated = await contentsApi.update(wordId, {
           translation: payload.meaning,
           phonetic: payload.phonetic,
           senses: payload.senses,
@@ -450,7 +450,7 @@ const WordEditorPage: React.FC = () => {
           examples: payload.examples,
           collection_ids: payload.collection_ids,
         })
-        return wordId
+        return updated.id
       }
       const created = await contentsApi.create({
         kind,
@@ -471,7 +471,11 @@ const WordEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
         toast.success(t('common.saveSuccess'))
-        goBack()
+        if (id !== wordId) {
+          navigate(`/contents/${id}`, { replace: true })
+        } else {
+          goBack()
+        }
       } else if (collectionIds[0]) {
         navigate(`/collections/${collectionIds[0]}`)
       } else {
