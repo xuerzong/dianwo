@@ -18,9 +18,14 @@ describe('resolveBetterAuthCookieDomain', () => {
     expect(
       resolveBetterAuthCookieDomain({
         BASE_URL: 'https://beta.dianwo.cc',
-        BETTER_AUTH_COOKIE_DOMAIN: '.custom.example.com',
+        BETTER_AUTH_COOKIE_DOMAIN: 'https://custom.example.com',
       })
     ).toBe('.custom.example.com')
+    expect(
+      resolveBetterAuthCookieDomain({
+        BETTER_AUTH_COOKIE_DOMAIN: 'beta.dianwo.cc',
+      })
+    ).toBe('.beta.dianwo.cc')
   })
 
   it('does not enable cross-subdomain cookies for local hosts', () => {
