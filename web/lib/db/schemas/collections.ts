@@ -1,4 +1,5 @@
 import {
+  bigint,
   index,
   pgEnum,
   pgTable,
@@ -21,6 +22,9 @@ export const appCollections = pgTable(
     id: varchar('id')
       .primaryKey()
       .$defaultFn(() => createId('dcol')),
+    uid: varchar('uid', { length: 64 })
+      .notNull()
+      .default(sql`gen_random_uuid()::text`),
     name: varchar('name', { length: 100 }).notNull(),
     color: varchar('color', { length: 32 }).notNull().default('#3d8bff'),
     visibility: appVisibilityEnum('visibility').notNull().default('public'),
@@ -35,9 +39,11 @@ export const appCollections = pgTable(
       .notNull()
       .defaultNow()
       .$onUpdateFn(() => nowDate()),
+    syncRevision: bigint('sync_revision', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
     index('app_collections_name_idx').on(sql`lower(${t.name})`),
+    uniqueIndex('app_collections_uid_uidx').on(t.uid),
     index('app_collections_visibility_updated_at_idx').on(t.visibility, t.updatedAt),
     uniqueIndex('app_collections_share_id_uidx').on(t.shareId),
     index('app_collections_forked_from_idx').on(t.forkedFromCollectionId),

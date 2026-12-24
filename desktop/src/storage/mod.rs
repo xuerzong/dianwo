@@ -8,6 +8,7 @@ mod reviews;
 mod scheduler;
 mod schema;
 mod stats;
+mod sync;
 
 #[cfg(test)]
 mod test_support;

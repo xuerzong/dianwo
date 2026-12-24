@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS collections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL DEFAULT '',
     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
     color TEXT NOT NULL DEFAULT '#3d8bff',
     created_at TEXT NOT NULL,
@@ -8,6 +9,7 @@ CREATE TABLE IF NOT EXISTS collections (
 
 CREATE TABLE IF NOT EXISTS contents (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL DEFAULT '',
     kind TEXT NOT NULL CHECK (kind IN ('word', 'phrase', 'sentence')),
     text TEXT NOT NULL,
     lemma TEXT,
@@ -49,6 +51,26 @@ CREATE TABLE IF NOT EXISTS reviews (
     reviewed_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_type TEXT NOT NULL,
+    entity_uid TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sync_tombstones (
+    entity_type TEXT NOT NULL,
+    entity_uid TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    deleted_at TEXT NOT NULL,
+    PRIMARY KEY (entity_type, entity_uid)
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_contents_kind ON contents(kind);
 CREATE INDEX IF NOT EXISTS idx_contents_lemma ON contents(lemma);
 CREATE INDEX IF NOT EXISTS idx_contents_text_hash ON contents(text_hash);
@@ -61,3 +83,4 @@ CREATE INDEX IF NOT EXISTS idx_content_cards_due
     ON content_cards(due);
 CREATE INDEX IF NOT EXISTS idx_reviews_content ON reviews(content_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_reviewed_at ON reviews(reviewed_at);
+CREATE INDEX IF NOT EXISTS idx_outbox_entity ON outbox(entity_type, entity_uid);

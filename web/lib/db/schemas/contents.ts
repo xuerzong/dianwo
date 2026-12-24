@@ -1,4 +1,5 @@
 import {
+  bigint,
   doublePrecision,
   index,
   integer,
@@ -7,8 +8,10 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 import { createId } from '@/lib/id'
 import { nowDate } from '@/lib/utils/date'
 import type { AppContentMeta } from '@/lib/schemas/app'
@@ -21,6 +24,9 @@ export const appContents = pgTable(
     id: varchar('id')
       .primaryKey()
       .$defaultFn(() => createId('dct')),
+    uid: varchar('uid', { length: 64 })
+      .notNull()
+      .default(sql`gen_random_uuid()::text`),
     ownerId: varchar('owner_id').references(() => users.id, { onDelete: 'set null' }),
     visibility: appVisibilityEnum('visibility').notNull().default('private'),
     kind: varchar('kind', { length: 16 }).notNull(),
@@ -45,8 +51,10 @@ export const appContents = pgTable(
       .notNull()
       .defaultNow()
       .$onUpdateFn(() => nowDate()),
+    syncRevision: bigint('sync_revision', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
+    uniqueIndex('app_contents_uid_uidx').on(t.uid),
     index('app_contents_owner_idx').on(t.ownerId),
     index('app_contents_owner_kind_idx').on(t.ownerId, t.kind),
     index('app_contents_text_hash_idx').on(t.textHash),

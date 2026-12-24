@@ -9,6 +9,7 @@ mod models;
 mod services;
 mod state;
 mod storage;
+mod sync;
 mod tts;
 mod util;
 mod validate;
@@ -116,6 +117,7 @@ pub fn run() {
             commands::reviews::review_queue,
             commands::stats::activity_for_year,
             commands::stats::dashboard_stats,
+            commands::sync::sync_now,
             commands::models::start_download,
             commands::models::download_status,
             commands::media::preview_chunks,

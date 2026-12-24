@@ -5,6 +5,8 @@ BEGIN
 	END IF;
 END $$;
 --> statement-breakpoint
+CREATE SEQUENCE IF NOT EXISTS "app_sync_revision_seq";
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "users" (
 	"id" varchar PRIMARY KEY NOT NULL,
 	"union_id" varchar,
@@ -97,19 +99,36 @@ CREATE UNIQUE INDEX IF NOT EXISTS "user_access_tokens_token_uidx" ON "user_acces
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "app_collections" (
 	"id" varchar PRIMARY KEY NOT NULL,
+	"uid" varchar(64) DEFAULT gen_random_uuid()::text NOT NULL,
 	"name" varchar(100) NOT NULL,
 	"color" varchar(32) DEFAULT '#3d8bff' NOT NULL,
 	"visibility" "app_visibility" DEFAULT 'public' NOT NULL,
 	"share_id" varchar(16),
+	"fork_mode" varchar(16) DEFAULT 'copy' NOT NULL,
 	"forked_from_collection_id" varchar,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"sync_revision" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "app_collections_forked_from_collection_id_fkey" FOREIGN KEY ("forked_from_collection_id") REFERENCES "app_collections"("id") ON DELETE set null
 );
 --> statement-breakpoint
 ALTER TABLE "app_collections" ADD COLUMN IF NOT EXISTS "share_id" varchar(16);
 --> statement-breakpoint
 ALTER TABLE "app_collections" ALTER COLUMN "share_id" TYPE varchar(16);
+--> statement-breakpoint
+ALTER TABLE "app_collections" ADD COLUMN IF NOT EXISTS "fork_mode" varchar(16) DEFAULT 'copy' NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "app_collections" ADD COLUMN IF NOT EXISTS "uid" varchar(64);
+--> statement-breakpoint
+UPDATE "app_collections" SET "uid" = gen_random_uuid()::text WHERE "uid" IS NULL OR "uid" = '';
+--> statement-breakpoint
+ALTER TABLE "app_collections" ALTER COLUMN "uid" SET NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "app_collections" ALTER COLUMN "uid" SET DEFAULT gen_random_uuid()::text;
+--> statement-breakpoint
+ALTER TABLE "app_collections" ADD COLUMN IF NOT EXISTS "sync_revision" bigint DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+UPDATE "app_collections" SET "sync_revision" = nextval('app_sync_revision_seq') WHERE "sync_revision" = 0;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_collections_name_idx" ON "app_collections" ((lower("name")));
 --> statement-breakpoint
@@ -118,6 +137,10 @@ CREATE INDEX IF NOT EXISTS "app_collections_visibility_updated_at_idx" ON "app_c
 CREATE UNIQUE INDEX IF NOT EXISTS "app_collections_share_id_uidx" ON "app_collections" ("share_id");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_collections_forked_from_idx" ON "app_collections" ("forked_from_collection_id");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "app_collections_fork_mode_idx" ON "app_collections" ("fork_mode");
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "app_collections_uid_uidx" ON "app_collections" ("uid");
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "app_collections_to_users" (
 	"collection_id" varchar NOT NULL,
@@ -135,6 +158,7 @@ CREATE INDEX IF NOT EXISTS "app_collections_to_users_collection_idx" ON "app_col
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "app_contents" (
 	"id" varchar PRIMARY KEY NOT NULL,
+	"uid" varchar(64) DEFAULT gen_random_uuid()::text NOT NULL,
 	"owner_id" varchar,
 	"visibility" "app_visibility" DEFAULT 'private' NOT NULL,
 	"kind" varchar(16) NOT NULL,
@@ -145,8 +169,23 @@ CREATE TABLE IF NOT EXISTS "app_contents" (
 	"meta" jsonb DEFAULT '{"language":null,"phonetic":null,"upos":null,"senses":[],"generated_at":null,"inflections":[],"collocations":[],"examples":[],"chunks":[],"units":[]}'::jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"sync_revision" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "app_contents_owner_id_users_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "users"("id") ON DELETE set null
 );
+--> statement-breakpoint
+ALTER TABLE "app_contents" ADD COLUMN IF NOT EXISTS "uid" varchar(64);
+--> statement-breakpoint
+UPDATE "app_contents" SET "uid" = gen_random_uuid()::text WHERE "uid" IS NULL OR "uid" = '';
+--> statement-breakpoint
+ALTER TABLE "app_contents" ALTER COLUMN "uid" SET NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "app_contents" ALTER COLUMN "uid" SET DEFAULT gen_random_uuid()::text;
+--> statement-breakpoint
+ALTER TABLE "app_contents" ADD COLUMN IF NOT EXISTS "sync_revision" bigint DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+UPDATE "app_contents" SET "sync_revision" = nextval('app_sync_revision_seq') WHERE "sync_revision" = 0;
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "app_contents_uid_uidx" ON "app_contents" ("uid");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_contents_owner_idx" ON "app_contents" ("owner_id");
 --> statement-breakpoint
@@ -189,6 +228,22 @@ CREATE INDEX IF NOT EXISTS "app_collection_contents_content_idx" ON "app_collect
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_collection_contents_text_hash_idx" ON "app_collection_contents" ("text_hash");
 --> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "app_collection_content_overrides" (
+	"collection_id" varchar NOT NULL,
+	"source_content_id" varchar NOT NULL,
+	"content_id" varchar,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "app_collection_content_overrides_collection_id_source_content_id_pk" PRIMARY KEY("collection_id", "source_content_id"),
+	CONSTRAINT "app_collection_content_overrides_collection_id_app_collections_id_fkey" FOREIGN KEY ("collection_id") REFERENCES "app_collections"("id") ON DELETE cascade,
+	CONSTRAINT "app_collection_content_overrides_source_content_id_app_contents_id_fkey" FOREIGN KEY ("source_content_id") REFERENCES "app_contents"("id") ON DELETE cascade,
+	CONSTRAINT "app_collection_content_overrides_content_id_app_contents_id_fkey" FOREIGN KEY ("content_id") REFERENCES "app_contents"("id") ON DELETE set null
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "app_collection_content_overrides_content_idx" ON "app_collection_content_overrides" ("content_id");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "app_collection_content_overrides_source_idx" ON "app_collection_content_overrides" ("source_content_id");
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "app_content_cards" (
 	"user_id" varchar NOT NULL,
 	"content_id" varchar NOT NULL,
@@ -227,22 +282,32 @@ CREATE INDEX IF NOT EXISTS "app_content_reviews_content_reviewed_idx" ON "app_co
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_content_reviews_user_reviewed_idx" ON "app_content_reviews" ("user_id", "reviewed_at");
 --> statement-breakpoint
-ALTER TABLE "app_collections" ADD COLUMN IF NOT EXISTS "fork_mode" varchar(16) DEFAULT 'copy' NOT NULL;
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "app_collections_fork_mode_idx" ON "app_collections" ("fork_mode");
---> statement-breakpoint
-CREATE TABLE IF NOT EXISTS "app_collection_content_overrides" (
-	"collection_id" varchar NOT NULL,
-	"source_content_id" varchar NOT NULL,
-	"content_id" varchar,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "app_collection_content_overrides_collection_id_source_content_id_pk" PRIMARY KEY("collection_id", "source_content_id"),
-	CONSTRAINT "app_collection_content_overrides_collection_id_app_collections_id_fkey" FOREIGN KEY ("collection_id") REFERENCES "app_collections"("id") ON DELETE cascade,
-	CONSTRAINT "app_collection_content_overrides_source_content_id_app_contents_id_fkey" FOREIGN KEY ("source_content_id") REFERENCES "app_contents"("id") ON DELETE cascade,
-	CONSTRAINT "app_collection_content_overrides_content_id_app_contents_id_fkey" FOREIGN KEY ("content_id") REFERENCES "app_contents"("id") ON DELETE set null
+CREATE TABLE IF NOT EXISTS "app_sync_tombstones" (
+	"user_id" varchar NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+	"entity_type" varchar(16) NOT NULL,
+	"entity_id" varchar(64) NOT NULL,
+	"deleted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"sync_revision" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "app_sync_tombstones_user_id_entity_type_entity_id_pk" PRIMARY KEY("user_id","entity_type","entity_id")
 );
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "app_collection_content_overrides_content_idx" ON "app_collection_content_overrides" ("content_id");
+CREATE INDEX IF NOT EXISTS "app_sync_tombstones_user_revision_idx" ON "app_sync_tombstones" ("user_id", "sync_revision");
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "app_collection_content_overrides_source_idx" ON "app_collection_content_overrides" ("source_content_id");
+CREATE OR REPLACE FUNCTION "app_bump_sync_revision"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	NEW."sync_revision" := nextval('app_sync_revision_seq');
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "app_collections_bump_sync_revision" ON "app_collections";
+--> statement-breakpoint
+CREATE TRIGGER "app_collections_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_collections" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "app_contents_bump_sync_revision" ON "app_contents";
+--> statement-breakpoint
+CREATE TRIGGER "app_contents_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_contents" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "app_sync_tombstones_bump_sync_revision" ON "app_sync_tombstones";
+--> statement-breakpoint
+CREATE TRIGGER "app_sync_tombstones_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_sync_tombstones" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();

@@ -1,11 +1,15 @@
 use rusqlite::Row;
+use uuid::Uuid;
 
+use super::sync::{
+    build_collection_record, build_content_record_by_id, enqueue_outbox, save_tombstone,
+};
 use super::types::*;
 use super::{Storage, StorageError};
 use crate::util::now_iso;
 
 pub(super) const COLLECTION_SELECT: &str = r#"
-    SELECT c.id, c.name, c.color, c.created_at, c.updated_at,
+    SELECT c.id, c.uid, c.name, c.color, c.created_at, c.updated_at,
            (SELECT COUNT(*) FROM collection_contents cc
             JOIN contents ct ON ct.id = cc.content_id
             WHERE cc.collection_id = c.id AND ct.kind = 'sentence') AS sentence_count,
@@ -18,6 +22,7 @@ pub(super) const COLLECTION_SELECT: &str = r#"
 fn collection_from_row(row: &Row<'_>) -> rusqlite::Result<Collection> {
     Ok(Collection {
         id: row.get("id")?,
+        uid: row.get("uid")?,
         name: row.get("name")?,
         color: row.get("color")?,
         sentence_count: row.get("sentence_count")?,
@@ -49,13 +54,28 @@ impl Storage {
         }
     }
 
+    pub fn get_collection_by_uid(&self, uid: &str) -> Result<Option<Collection>, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let sql = format!("{COLLECTION_SELECT} WHERE c.uid = ?");
+        let mut statement = connection.prepare(&sql)?;
+        let mut rows = statement.query_map([uid], collection_from_row)?;
+        match rows.next() {
+            Some(row) => Ok(Some(row?)),
+            None => Ok(None),
+        }
+    }
+
     pub fn create_collection(&self, name: &str, color: &str) -> Result<Collection, StorageError> {
         self.initialize()?;
         let now = now_iso();
-        let connection = self.connect()?;
-        let result = connection.execute(
-            "INSERT INTO collections (name, color, created_at, updated_at) VALUES (?, ?, ?, ?)",
-            (name, color, &now, &now),
+        let uid = Uuid::new_v4().to_string();
+        let mut connection = self.connect()?;
+        let transaction = connection.transaction()?;
+        let result = transaction.execute(
+            "INSERT INTO collections (uid, name, color, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?)",
+            (uid.as_str(), name, color, &now, &now),
         );
         match result {
             Ok(_) => {}
@@ -66,7 +86,9 @@ impl Storage {
             }
             Err(error) => return Err(error.into()),
         }
-        let id = connection.last_insert_rowid();
+        let id = transaction.last_insert_rowid();
+        enqueue_outbox(&transaction, "collection", &uid, &now)?;
+        transaction.commit()?;
         self.get_collection(id)?
             .ok_or_else(|| StorageError::Invalid("集合创建后无法读取。".to_string()))
     }
@@ -99,6 +121,7 @@ impl Storage {
             }
             Err(error) => return Err(error.into()),
         }
+        enqueue_outbox(&connection, "collection", &current.uid, &now)?;
         self.get_collection(collection_id)
     }
 
@@ -106,15 +129,48 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
+        let uid: Option<String> = transaction
             .query_row(
-                "SELECT id FROM collections WHERE id = ?",
+                "SELECT uid FROM collections WHERE id = ?",
                 [collection_id],
                 |row| row.get(0),
             )
             .ok();
-        if exists.is_none() {
+        let Some(uid) = uid else {
             return Ok(false);
+        };
+        let now = now_iso();
+        if let Some(mut record) = build_collection_record(&transaction, &uid)? {
+            record.deleted = true;
+            record.updated_at = now.clone();
+            let payload = serde_json::to_string(&record)
+                .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
+            save_tombstone(&transaction, "collection", &uid, &payload, &now)?;
+            enqueue_outbox(&transaction, "collection", &uid, &now)?;
+        }
+        let exclusive_ids: Vec<i64> = {
+            let mut statement = transaction.prepare(
+                "SELECT cc.content_id FROM collection_contents cc \
+                 WHERE cc.collection_id = ? \
+                   AND NOT EXISTS (SELECT 1 FROM collection_contents other \
+                                   WHERE other.content_id = cc.content_id \
+                                     AND other.collection_id != ?)",
+            )?;
+            statement
+                .query_map([collection_id, collection_id], |row| row.get(0))?
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        for content_id in exclusive_ids {
+            if let Some(mut record) =
+                build_content_record_by_id(&transaction, content_id, Some(collection_id))?
+            {
+                record.deleted = true;
+                record.updated_at = now.clone();
+                let payload = serde_json::to_string(&record)
+                    .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
+                save_tombstone(&transaction, "content", &record.uid, &payload, &now)?;
+                enqueue_outbox(&transaction, "content", &record.uid, &now)?;
+            }
         }
         transaction.execute(
             "DELETE FROM contents WHERE id IN (

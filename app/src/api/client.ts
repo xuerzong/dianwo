@@ -18,12 +18,13 @@ import type {
   McpStdioConfig,
   ModelStatus,
   PracticePayload,
+  SyncReport,
   Unit,
   VoicesResponse,
 } from '@/types'
 import { isTauri } from '@/utils'
 import { ApiError } from './error'
-import { isRemoteMode, remoteRequest } from './remote'
+import { getAuthSession, getRemoteRequestBaseUrl } from './remote'
 
 export { ApiError }
 
@@ -114,21 +115,6 @@ const normalizeLocalContent = (content: Content): Content => {
       }
     }),
   }
-}
-
-const mergeChunkTranslations = (
-  chunks: Chunk[],
-  translations: Array<string | null> | null | undefined
-): Chunk[] => {
-  if (!translations || translations.length !== chunks.length) {
-    return chunks
-  }
-  return chunks.map((chunk, index) => {
-    return {
-      ...chunk,
-      translation: translations[index] ?? null,
-    }
-  })
 }
 
 const normalizeWhitespace = (text: string): string => {
@@ -233,122 +219,37 @@ const previewChunksInternal = async (
   text: string,
   chunks?: string[] | null
 ): Promise<ChunkResponse> => {
-  if (isRemoteMode()) {
-    return remoteRequest<ChunkResponse>('/preview-chunks', {
-      method: 'POST',
-      body: { text, chunks: chunks ?? null },
-    })
-  }
   if (isTauri()) {
     return call<ChunkResponse>('preview_chunks', { text, chunks: chunks ?? null })
   }
   return buildFallbackChunkResponse(text, chunks)
 }
 
-const createRemoteContent = async (payload: CreateContentPayload): Promise<Content> => {
-  const body: Record<string, unknown> = {
-    kind: payload.kind,
-    text: payload.text,
-  }
-  if (payload.translation !== undefined) {
-    body.translation = payload.translation
-  }
-  if (payload.collection_ids !== undefined) {
-    body.collection_ids = payload.collection_ids ?? []
-  }
+let syncTimer: number | null = null
 
-  if (payload.kind === 'sentence') {
-    const preview = await previewChunksInternal(payload.text, payload.chunks ?? null)
-    const meta: Record<string, unknown> = {
-      chunks: mergeChunkTranslations(preview.chunks, payload.chunk_translations),
-      units: preview.units,
-    }
-    if (payload.language !== undefined) {
-      meta.language = payload.language
-    }
-    body.meta = meta
-  } else {
-    const flatKeys = [
-      'phonetic',
-      'upos',
-      'senses',
-      'language',
-      'inflections',
-      'collocations',
-      'examples',
-    ] as const
-    flatKeys.forEach((key) => {
-      if (payload[key] !== undefined) {
-        body[key] = payload[key]
-      }
-    })
+export const syncNow = async (options?: {
+  token?: string
+  baseUrl?: string
+}): Promise<SyncReport | null> => {
+  const token = options?.token ?? getAuthSession()?.token
+  if (!token || !isTauri()) {
+    return null
   }
-
-  return remoteRequest<Content>('/contents', { method: 'POST', body })
+  const baseUrl = options?.baseUrl ?? getRemoteRequestBaseUrl()
+  return call<SyncReport>('sync_now', { baseUrl, token })
 }
 
-const updateRemoteContent = async (
-  id: string,
-  payload: Partial<ContentPayload>
-): Promise<Content> => {
-  const body: Record<string, unknown> = {}
-  if (payload.text !== undefined) {
-    body.text = payload.text
+export const scheduleSyncPush = (): void => {
+  if (typeof window === 'undefined' || !getAuthSession()?.token) {
+    return
   }
-  if (payload.translation !== undefined) {
-    body.translation = payload.translation
+  if (syncTimer !== null) {
+    window.clearTimeout(syncTimer)
   }
-  if (payload.collection_ids !== undefined) {
-    body.collection_ids = payload.collection_ids ?? []
-  }
-
-  const isSentencePayload = 'chunks' in payload || 'chunk_translations' in payload
-  if (isSentencePayload) {
-    if (payload.text !== undefined) {
-      const manualChunks = payload.chunks && payload.chunks.length > 0 ? payload.chunks : null
-      let rebuildChunks = Boolean(manualChunks)
-      if (!manualChunks) {
-        const existing = await remoteRequest<Content>(`/contents/${encodeURIComponent(id)}`)
-        rebuildChunks =
-          existing.kind !== 'sentence' ||
-          normalizeWhitespace(existing.text) !== normalizeWhitespace(payload.text)
-      }
-      if (rebuildChunks) {
-        const preview = await previewChunksInternal(payload.text, manualChunks)
-        body.meta = {
-          chunks: mergeChunkTranslations(preview.chunks, payload.chunk_translations),
-          units: preview.units,
-        }
-        if (payload.language !== undefined) {
-          body.language = payload.language
-        }
-      } else if (payload.chunk_translations !== undefined) {
-        body.chunk_translations = payload.chunk_translations
-      }
-    } else if (payload.chunk_translations !== undefined) {
-      body.chunk_translations = payload.chunk_translations
-    }
-  } else {
-    const flatKeys = [
-      'phonetic',
-      'upos',
-      'senses',
-      'language',
-      'inflections',
-      'collocations',
-      'examples',
-    ] as const
-    flatKeys.forEach((key) => {
-      if (payload[key] !== undefined) {
-        body[key] = payload[key]
-      }
-    })
-  }
-
-  return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body,
-  })
+  syncTimer = window.setTimeout(() => {
+    syncTimer = null
+    syncNow().catch(() => undefined)
+  }, 600)
 }
 
 export const api = {
@@ -371,79 +272,51 @@ export const api = {
 
   voices: () => call<VoicesResponse>('voices'),
 
-  statsOverview: async (): Promise<DashboardStats> => {
-    if (!isRemoteMode()) {
-      return call<DashboardStats>('dashboard_stats')
-    }
-    return remoteRequest<DashboardStats>('/stats/dashboard', { query: { days: 365 } })
-  },
+  syncNow: (): Promise<SyncReport | null> => syncNow(),
 
-  activity: async (year?: number): Promise<ActivityDay[]> => {
-    if (!isRemoteMode()) {
-      return call<ActivityDay[]>('activity_for_year', { year: year ?? null })
-    }
-    return remoteRequest<ActivityDay[]>('/stats/activity', { query: { year } })
-  },
+  statsOverview: (): Promise<DashboardStats> => call<DashboardStats>('dashboard_stats'),
+
+  activity: (year?: number): Promise<ActivityDay[]> =>
+    call<ActivityDay[]>('activity_for_year', { year: year ?? null }),
 
   previewChunks: (text: string, chunks?: string[] | null) =>
     previewChunksInternal(text, chunks),
 
   listCollections: async (): Promise<Collection[]> => {
-    if (!isRemoteMode()) {
-      const collections = await call<Collection[]>('list_collections')
-      return collections.map(normalizeLocalCollection)
-    }
-    return remoteRequest<Collection[]>('/collections')
+    const collections = await call<Collection[]>('list_collections')
+    return collections.map(normalizeLocalCollection)
   },
 
   getCollection: async (id: string): Promise<Collection> => {
-    if (!isRemoteMode()) {
-      const collection = await call<Collection>('get_collection', {
-        collectionId: toLocalId(id),
-      })
-      return normalizeLocalCollection(collection)
-    }
-    return remoteRequest<Collection>(`/collections/${encodeURIComponent(id)}`)
+    const collection = await call<Collection>('get_collection', {
+      collectionId: toLocalId(id),
+    })
+    return normalizeLocalCollection(collection)
   },
 
   createCollection: async (name: string, color?: string): Promise<Collection> => {
-    if (!isRemoteMode()) {
-      const collection = await call<Collection>('create_collection', {
-        payload: { name, color },
-      })
-      return normalizeLocalCollection(collection)
-    }
-    return remoteRequest<Collection>('/collections', {
-      method: 'POST',
-      body: { name, ...(color ? { color } : {}) },
+    const collection = await call<Collection>('create_collection', {
+      payload: { name, color },
     })
+    scheduleSyncPush()
+    return normalizeLocalCollection(collection)
   },
 
   updateCollection: async (
     id: string,
     payload: { name: string; color?: string }
   ): Promise<Collection> => {
-    if (!isRemoteMode()) {
-      const collection = await call<Collection>('update_collection', {
-        collectionId: toLocalId(id),
-        payload,
-      })
-      return normalizeLocalCollection(collection)
-    }
-    return remoteRequest<Collection>(`/collections/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: payload,
+    const collection = await call<Collection>('update_collection', {
+      collectionId: toLocalId(id),
+      payload,
     })
+    scheduleSyncPush()
+    return normalizeLocalCollection(collection)
   },
 
   deleteCollection: async (id: string): Promise<void> => {
-    if (!isRemoteMode()) {
-      await call<void>('delete_collection', { collectionId: toLocalId(id) })
-      return
-    }
-    await remoteRequest<void>(`/collections/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    })
+    await call<void>('delete_collection', { collectionId: toLocalId(id) })
+    scheduleSyncPush()
   },
 
   synthesize: async (payload: {
@@ -466,137 +339,79 @@ export const contentsApi = {
     collection_id?: string | null
     kind?: ContentKind
   }): Promise<Content[]> => {
-    if (!isRemoteMode()) {
-      const contents = await call<Content[]>('list_contents', {
-        query: params?.query ?? null,
-        collectionId: params?.collection_id ? toLocalId(params.collection_id) : null,
-        kind: params?.kind ?? null,
-      })
-      return contents.map(normalizeLocalContent)
-    }
-    return remoteRequest<Content[]>('/contents', {
-      query: {
-        query: params?.query,
-        collection_id: params?.collection_id,
-        kind: params?.kind,
-      },
+    const contents = await call<Content[]>('list_contents', {
+      query: params?.query ?? null,
+      collectionId: params?.collection_id ? toLocalId(params.collection_id) : null,
+      kind: params?.kind ?? null,
     })
+    return contents.map(normalizeLocalContent)
   },
 
-  stats: async (kind?: ContentKind): Promise<ContentStats> => {
-    if (!isRemoteMode()) {
-      return call<ContentStats>('content_stats', {
-        kind: kind ?? null,
-      })
-    }
-    return remoteRequest<ContentStats>('/contents/stats', {
-      query: { kind },
-    })
-  },
+  stats: (kind?: ContentKind): Promise<ContentStats> =>
+    call<ContentStats>('content_stats', {
+      kind: kind ?? null,
+    }),
 
   queue: async (params?: {
     collection_id?: string | null
     limit?: number
   }): Promise<Content[]> => {
-    if (!isRemoteMode()) {
-      const contents = await call<Content[]>('review_queue', {
-        collectionId: params?.collection_id ? toLocalId(params.collection_id) : null,
-        limit: params?.limit ?? 20,
-      })
-      return contents.map(normalizeLocalContent)
-    }
-    return remoteRequest<Content[]>('/reviews/queue', {
-      query: {
-        collection_id: params?.collection_id,
-        limit: params?.limit ?? 20,
-      },
+    const contents = await call<Content[]>('review_queue', {
+      collectionId: params?.collection_id ? toLocalId(params.collection_id) : null,
+      limit: params?.limit ?? 20,
     })
+    return contents.map(normalizeLocalContent)
   },
 
   get: async (id: string): Promise<Content> => {
-    if (!isRemoteMode()) {
-      const content = await call<Content>('get_content', { contentId: toLocalId(id) })
-      return normalizeLocalContent(content)
-    }
-    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}`)
+    const content = await call<Content>('get_content', { contentId: toLocalId(id) })
+    return normalizeLocalContent(content)
   },
 
   create: async (payload: CreateContentPayload): Promise<Content> => {
-    if (!isRemoteMode()) {
-      const content = await call<Content>('create_content', {
-        payload: toLocalPayload(payload),
-      })
-      return normalizeLocalContent(content)
-    }
-    return createRemoteContent(payload)
+    const content = await call<Content>('create_content', {
+      payload: toLocalPayload(payload),
+    })
+    scheduleSyncPush()
+    return normalizeLocalContent(content)
   },
 
   update: async (id: string, payload: Partial<ContentPayload>): Promise<Content> => {
-    if (!isRemoteMode()) {
-      const content = await call<Content>('update_content', {
-        contentId: toLocalId(id),
-        payload: toLocalPayload(payload),
-      })
-      return normalizeLocalContent(content)
-    }
-    return updateRemoteContent(id, payload)
+    const content = await call<Content>('update_content', {
+      contentId: toLocalId(id),
+      payload: toLocalPayload(payload),
+    })
+    scheduleSyncPush()
+    return normalizeLocalContent(content)
   },
 
   remove: async (id: string): Promise<void> => {
-    if (!isRemoteMode()) {
-      await call<void>('delete_content', { contentId: toLocalId(id) })
-      return
-    }
-    await remoteRequest<void>(`/contents/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    })
+    await call<void>('delete_content', { contentId: toLocalId(id) })
+    scheduleSyncPush()
   },
 
   putCard: async (id: string): Promise<Content> => {
-    if (!isRemoteMode()) {
-      const content = await call<Content>('put_content_card', { contentId: toLocalId(id) })
-      return normalizeLocalContent(content)
-    }
-    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}/card`, {
-      method: 'POST',
-    })
+    const content = await call<Content>('put_content_card', { contentId: toLocalId(id) })
+    return normalizeLocalContent(content)
   },
 
   deleteCard: async (id: string): Promise<void> => {
-    if (!isRemoteMode()) {
-      await call<void>('delete_content_card', { contentId: toLocalId(id) })
-      return
-    }
-    await remoteRequest<void>(`/contents/${encodeURIComponent(id)}/card`, {
-      method: 'DELETE',
-    })
+    await call<void>('delete_content_card', { contentId: toLocalId(id) })
   },
 
   createReview: async (id: string, rating: 1 | 2 | 3 | 4): Promise<Content> => {
-    if (!isRemoteMode()) {
-      const content = await call<Content>('create_content_review', {
-        contentId: toLocalId(id),
-        rating,
-      })
-      return normalizeLocalContent(content)
-    }
-    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}/reviews`, {
-      method: 'POST',
-      body: { rating },
+    const content = await call<Content>('create_content_review', {
+      contentId: toLocalId(id),
+      rating,
     })
+    return normalizeLocalContent(content)
   },
 
   recordPractice: async (id: string, payload: PracticePayload): Promise<Content> => {
-    if (!isRemoteMode()) {
-      const content = await call<Content>('record_content_practice', {
-        contentId: toLocalId(id),
-        payload,
-      })
-      return normalizeLocalContent(content)
-    }
-    return remoteRequest<Content>(`/contents/${encodeURIComponent(id)}/practice`, {
-      method: 'POST',
-      body: payload,
+    const content = await call<Content>('record_content_practice', {
+      contentId: toLocalId(id),
+      payload,
     })
+    return normalizeLocalContent(content)
   },
 }
