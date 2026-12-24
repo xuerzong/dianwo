@@ -32,6 +32,7 @@ services:
 
       # PostgreSQL
       DATABASE_URL: ${DATABASE_URL:-}
+      REDIS_URL: ${REDIS_URL:-}
 
       # Better Auth
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}

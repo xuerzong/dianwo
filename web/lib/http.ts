@@ -23,6 +23,23 @@ export const readJsonBody = async (request: Request): Promise<unknown> => {
   }
 }
 
+export const readJsonRecord = async (request: Request): Promise<Record<string, unknown>> => {
+  try {
+    const parsed = await readJsonBody(request)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {}
+    }
+    return parsed as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
+
+export const readStringField = (body: Record<string, unknown>, key: string): string => {
+  const value = body[key]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 export const readQuery = (request: Request): Record<string, string> => {
   const url = new URL(request.url)
   const query: Record<string, string> = {}

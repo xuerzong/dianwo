@@ -51,6 +51,7 @@ npm run web:test:e2e
 桌面端同步接口位于 `app/api/v1`，由 Next.js 服务端路由提供，需要配置以下环境变量：
 
 - `DATABASE_URL`：PostgreSQL 连接地址（桌面端业务与用户认证数据）
+- `REDIS_URL`：Redis 连接地址（认证接口限流；未配置时跳过限流）
 - `BETTER_AUTH_URL`：Better Auth 服务地址（本地为 `http://localhost:9898`）
 - `BETTER_AUTH_SECRET`：Better Auth 加密密钥
 - `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源

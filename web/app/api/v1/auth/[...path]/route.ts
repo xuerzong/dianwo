@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { and, eq } from 'drizzle-orm'
 import { auth } from '@/lib/auth/server'
+import { enforceAuthRateLimit } from '@/lib/auth/rate-limit'
 import { getAuthMethods } from '@/lib/auth/methods'
+import { readJsonRecord } from '@/lib/http'
 import {
   CreateAccessTokenRequestData,
   UpdateProfileRequestData,
@@ -70,22 +72,6 @@ const getSessionForRequest = async (request: NextRequest) => {
   return auth.api.getSession({ headers: request.headers })
 }
 
-const readJson = async (request: NextRequest): Promise<Record<string, unknown>> => {
-  const text = await request.text()
-  if (!text) {
-    return {}
-  }
-  try {
-    const parsed = JSON.parse(text) as unknown
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
-  } catch {
-    // Handled by caller.
-  }
-  return {}
-}
-
 const handleTokens = async (request: NextRequest) => {
   const session = await getSessionForRequest(request)
   if (!session) {
@@ -119,7 +105,7 @@ const handleTokens = async (request: NextRequest) => {
     if (existingTokens.length >= MAX_USER_ACCESS_TOKENS) {
       return jsonError(`每个用户最多只能创建 ${MAX_USER_ACCESS_TOKENS} 个令牌。`, 400)
     }
-    const body = await readJson(request)
+    const body = await readJsonRecord(request)
     const parsed = CreateAccessTokenRequestData.safeParse(body)
     if (!parsed.success) {
       return jsonError(readSchemaMessage(parsed.error), 400)
@@ -182,7 +168,7 @@ const handleAccessToken = async (request: NextRequest) => {
 }
 
 const handleVerifyAccessToken = async (request: NextRequest) => {
-  const body = await readJson(request)
+  const body = await readJsonRecord(request)
   const parsed = VerifyAccessTokenRequestData.safeParse(body)
   if (!parsed.success) {
     return jsonError(readSchemaMessage(parsed.error), 400)
@@ -209,7 +195,7 @@ const handleProfile = async (request: NextRequest) => {
   if (request.method !== 'PATCH') {
     return methodNotAllowed()
   }
-  const body = await readJson(request)
+  const body = await readJsonRecord(request)
   const parsed = UpdateProfileRequestData.safeParse(body)
   if (!parsed.success) {
     return jsonError(readSchemaMessage(parsed.error), 400)
@@ -334,8 +320,16 @@ const handleRequest = async (request: NextRequest, props: AuthRouteProps) => {
   return jsonError('接口不存在', 404, 'NOT_FOUND')
 }
 
-export const GET = handleRequest
-export const POST = handleRequest
-export const PATCH = handleRequest
-export const PUT = handleRequest
-export const DELETE = handleRequest
+const handle = async (request: NextRequest, props: AuthRouteProps) => {
+  const limited = await enforceAuthRateLimit(request)
+  if (limited) {
+    return limited
+  }
+  return handleRequest(request, props)
+}
+
+export const GET = handle
+export const POST = handle
+export const PATCH = handle
+export const PUT = handle
+export const DELETE = handle
