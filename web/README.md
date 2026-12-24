@@ -60,9 +60,6 @@ npm run web:test:e2e
 - `SSO_API_BASE_URL`：SSO API 地址，仅用于发送和校验手机验证码（例如 `https://oss.dianwo.co`）
 - `SSO_API_TOKEN`：SSO 接口访问令牌，作为 `x-api-token` 请求头携带
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置，配置后启用邮箱验证码登录
-- `AI_BASE_URL`：OpenAI 兼容大模型接口地址，默认 `https://api.deepseek.com`
-- `AI_MODEL_ID`：大模型模型 ID，默认 `deepseek-flash`
-- `AI_API_KEY`：大模型接口密钥
 - `CHUNKER_BASE_URL`：分词服务地址
 
 用户认证由本服务使用 Better Auth 提供，支持 GitHub 登录、邮箱/手机号验证码登录、账号密码登录；仅手机验证码发送与校验调用第三方服务接口。
@@ -76,7 +73,7 @@ npm run web:test:e2e
 - `app/(dianwo.dash)/dash`：资源、用户和分享等应用页面
 - `app/layout.tsx`：站点标题、描述与图标
 - `app/globals.css`：全局样式与共享颜色变量
-- `app/api/v1`：桌面端同步、统计、大模型与分词接口
+- `app/api/v1`：桌面端同步、统计、分词与 MCP 接口
 - `proxy.ts`、`lib/middleware/proxy.ts`：将 `BASE_URL/dash/*` 重定向到 `DASH_BASE_URL/*`，并在应用站点把公开路径改写到 `/dash`；`API_BASE_URL/*` 指向 `/api/*`，`BASE_URL/api/*` 仍可直接访问
 - `app/api/v1/mcp`、`app/mcp`：MCP 服务接口
 - `lib`：数据库表结构、查询、变更与服务端逻辑

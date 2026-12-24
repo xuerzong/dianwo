@@ -1,5 +1,5 @@
 {
   "title": "接口介绍",
   "defaultOpen": true,
-  "pages": ["auth", "collections", "contents", "reviews", "llm"]
+  "pages": ["auth", "collections", "contents", "reviews", "chunker"]
 }

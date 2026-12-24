@@ -17,7 +17,6 @@ import {
 } from '@dianwo.co/ui'
 import { BackButton } from '@/components/BackButton'
 import { useApp } from '@/context/AppContext'
-import { useAuth } from '@/context/AuthContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useTranslate } from '@/services/i18n'
 import { translateChineseToEnglish, translateSentence } from '@/services/llm'
@@ -104,7 +103,6 @@ const useAiTranslate = (
 ) => {
   const t = useTranslate()
   const { settings } = useApp()
-  const { isAuthenticated } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const llm = useMemo<SentenceLLMConfig | null>(() => {
     const base_url = settings.llmBaseUrl.trim()
@@ -112,7 +110,7 @@ const useAiTranslate = (
     const model = settings.llmModel.trim()
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
-  const llmAvailable = isAuthenticated || llm !== null
+  const llmAvailable = llm !== null
   const mutation = useMutation({
     mutationFn: async () => {
       if (!llmAvailable) {

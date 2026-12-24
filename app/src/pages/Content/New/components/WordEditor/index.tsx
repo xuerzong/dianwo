@@ -34,7 +34,6 @@ import {
 } from '@/components/WordEntryDialogs'
 import { WordGenerateDialog, type WordGenerateScope } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
-import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import type { CollectionDetailState } from '@/lib/navigation'
@@ -212,7 +211,6 @@ const WordEditorPage: React.FC = () => {
   const kindParam: WordKind =
     createDraft?.kind === 'phrase' || searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
   const { settings } = useApp()
-  const { isAuthenticated } = useAuth()
   const { openSettings } = useSettingsModal()
 
   const [word, setWord] = useState(createDraft?.word ?? '')
@@ -284,7 +282,7 @@ const WordEditorPage: React.FC = () => {
     const model = settings.llmModel.trim()
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
-  const llmAvailable = isAuthenticated || llm !== null
+  const llmAvailable = llm !== null
 
   useEffect(() => {
     const next = wordQuery.data

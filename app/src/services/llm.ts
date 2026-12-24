@@ -1,5 +1,4 @@
 import { invoke } from '@tauri-apps/api/core'
-import { isRemoteMode, remoteRequest } from '@/api/remote'
 import type {
   SentenceLLMConfig,
   SentenceTranslation,
@@ -166,16 +165,6 @@ export const translateChineseToEnglish = async (
   text: string,
   config: SentenceLLMConfig | null
 ): Promise<string> => {
-  if (isRemoteMode()) {
-    const result = await remoteRequest<{ translation: string }>(
-      '/llm/translate-chinese-to-english',
-      {
-        method: 'POST',
-        body: { text },
-      }
-    )
-    return result.translation
-  }
   if (!config) {
     throw new Error('尚未配置大模型。')
   }
@@ -197,12 +186,6 @@ export const translateSentence = async (
   chunks: string[],
   config: SentenceLLMConfig | null
 ): Promise<SentenceTranslation> => {
-  if (isRemoteMode()) {
-    return remoteRequest<SentenceTranslation>('/llm/translate-sentence', {
-      method: 'POST',
-      body: { text, chunks },
-    })
-  }
   if (!config) {
     throw new Error('尚未配置大模型。')
   }
@@ -348,8 +331,7 @@ const parseWordDetails = (content: string, options: WordGenerateOptions): WordDe
           continue
         }
         const phraseRecord = phraseItem as Record<string, unknown>
-        const phrase =
-          textValue(phraseRecord.phrase, 200) ?? textValue(phraseRecord.text, 200)
+        const phrase = textValue(phraseRecord.phrase, 200) ?? textValue(phraseRecord.text, 200)
         if (!phrase || seenPhrases.has(phrase.toLowerCase())) {
           continue
         }
@@ -463,12 +445,6 @@ export const generateWordDetails = async (
   options?: WordGenerateOptions
 ): Promise<WordDetails> => {
   const resolved = { ...DEFAULT_OPTIONS, ...(options ?? {}) }
-  if (isRemoteMode()) {
-    return remoteRequest<WordDetails>('/llm/generate-word-details', {
-      method: 'POST',
-      body: { word, kind, options: resolved },
-    })
-  }
   if (!config) {
     throw new Error('尚未配置大模型。')
   }

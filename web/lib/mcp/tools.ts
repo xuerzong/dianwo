@@ -22,9 +22,7 @@ import {
   type AppUnit,
   type AppWordExample,
 } from '@/lib/schemas/app'
-import { previewAppChunks } from '@/lib/services/app-chunker'
-import { generateWordDetails, translateSentence } from '@/lib/services/app-llm'
-import { ResponseError, badRequestError } from '@/lib/error/response'
+import { ResponseError } from '@/lib/error/response'
 import { logger } from '@/lib/logger'
 import type { McpAuthContext } from './auth'
 
@@ -92,7 +90,7 @@ const sentenceChunksInputSchema = z
   ])
   .optional()
   .describe(
-    '句子分块。可以是分块文本数组（如 ["I", "have a dream"]），也可以是包含 text/translation/role 等字段的对象数组。不传且 auto_fill=true 时会自动分词。'
+    '句子分块。可以是分块文本数组（如 ["I", "have a dream"]），也可以是包含 text/translation/role 等字段的对象数组。'
   )
 
 const unitInputSchema = z.object({
@@ -131,7 +129,13 @@ const ListPublicContentsInputSchema = z
       .trim()
       .min(1)
       .describe('集合 ID，可先调用 list_public_collections 获取'),
-    query: z.string().trim().min(1).max(200).optional().describe('按文本、lemma 或中文翻译模糊搜索'),
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('按文本、lemma 或中文翻译模糊搜索'),
     kind: AppContentKindSchema.optional().describe('内容类型：word / phrase / sentence'),
     limit: z.number().int().min(1).max(100).default(20).describe('返回数量，默认 20，最大 100'),
   })
@@ -165,10 +169,6 @@ const CreateWordInputSchema = z.object({
     .describe('词形变化列表，例如复数、过去式、过去分词、现在分词等'),
   collection_ids: collectionIdsSchema,
   collection_names: collectionNamesSchema,
-  auto_fill: z
-    .boolean()
-    .default(false)
-    .describe('为 true 时调用内置大模型补全缺失的音标与词形变化'),
 })
 
 const CreatePhraseInputSchema = z.object({
@@ -177,29 +177,15 @@ const CreatePhraseInputSchema = z.object({
   examples: z.array(wordExampleInputSchema).max(20).optional().describe('短语例句列表'),
   collection_ids: collectionIdsSchema,
   collection_names: collectionNamesSchema,
-  auto_fill: z
-    .boolean()
-    .default(false)
-    .describe('为 true 时调用内置大模型自动补全缺失的中文释义与例句'),
 })
 
 const CreateSentenceInputSchema = z.object({
   text: z.string().trim().min(1).max(500).describe('英文句子'),
   translation: optionalText(1000, '整句中文翻译'),
   chunks: sentenceChunksInputSchema,
-  units: z
-    .array(unitInputSchema)
-    .max(100)
-    .optional()
-    .describe('练习单元列表。通常不传，auto_fill=true 时自动生成。'),
+  units: z.array(unitInputSchema).max(100).optional().describe('练习单元列表。'),
   collection_ids: collectionIdsSchema,
   collection_names: collectionNamesSchema,
-  auto_fill: z
-    .boolean()
-    .default(false)
-    .describe(
-      '为 true 时调用分词服务与内置大模型自动补全分块（chunks/units）、整句翻译与分块翻译。'
-    ),
 })
 
 type CreateWordInput = z.infer<typeof CreateWordInputSchema>
@@ -365,9 +351,6 @@ export interface McpToolDeps {
   queryPublicAppCollections: typeof queryPublicAppCollections
   queryAppContents: typeof queryAppContents
   queryCommunityContents: typeof queryCommunityContents
-  generateWordDetails: typeof generateWordDetails
-  previewAppChunks: typeof previewAppChunks
-  translateSentence: typeof translateSentence
   logger: Pick<typeof logger, 'error'>
 }
 
@@ -380,9 +363,6 @@ const defaultDeps: McpToolDeps = {
   queryPublicAppCollections,
   queryAppContents,
   queryCommunityContents,
-  generateWordDetails,
-  previewAppChunks,
-  translateSentence,
   logger,
 }
 
@@ -559,27 +539,8 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         input.collection_names
       )
       const text = input.text.trim()
-      let phonetic = normalizeOptional(input.phonetic)
-      let inflections = input.inflections
-
-      if (input.auto_fill) {
-        const needPhonetic = !phonetic
-        const needInflections = !inflections || inflections.length === 0
-        if (needPhonetic || needInflections) {
-          const details = await deps.generateWordDetails(text, 'word', {
-            phonetic: needPhonetic,
-            meaning: false,
-            inflections: needInflections,
-            collocations: false,
-          })
-          if (needPhonetic && details.phonetic) {
-            phonetic = details.phonetic
-          }
-          if (needInflections && details.inflections.length > 0) {
-            inflections = details.inflections
-          }
-        }
-      }
+      const phonetic = normalizeOptional(input.phonetic)
+      const inflections = input.inflections
 
       const senses = input.senses.map((sense) => ({
         upos: sense.upos,
@@ -610,7 +571,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
   {
     name: 'create_phrase',
     description:
-      '创建一个英文短语内容，可附带中文释义与例句，并可加入一个或多个集合。auto_fill=true 时调用内置大模型补全缺失的释义和例句；指定 collection_names 时会按集合名称解析集合。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容。',
+      '创建一个英文短语内容，可附带中文释义与例句，并可加入一个或多个集合。指定 collection_names 时会按集合名称解析集合。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容。',
     schema: CreatePhraseInputSchema,
     execute: async (auth, input: CreatePhraseInput, deps) => {
       const collectionIds = await resolveCollectionIds(
@@ -620,29 +581,8 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         input.collection_names
       )
       const text = input.text.trim()
-      let translation = normalizeOptional(input.translation)
-      let examples = input.examples
-
-      if (input.auto_fill) {
-        const needMeaning = !translation
-        const needExamples = !examples || examples.length === 0
-        if (needMeaning || needExamples) {
-          const details = await deps.generateWordDetails(text, 'phrase', {
-            meaning: needMeaning,
-            examples: needExamples,
-            example_limit: 5,
-          })
-          if (needMeaning && details.meaning) {
-            translation = details.meaning
-          }
-          if (needExamples && details.examples.length > 0) {
-            examples = details.examples.map((example) => ({
-              sentence: example.sentence,
-              translation: example.translation,
-            }))
-          }
-        }
-      }
+      const translation = normalizeOptional(input.translation)
+      const examples = input.examples
 
       const payload = CreateAppContentRequestData.parse({
         kind: 'phrase',
@@ -658,7 +598,7 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
   {
     name: 'create_sentence',
     description:
-      '创建一个英文句子内容，可附带中文翻译与分块（chunks/units），并可加入一个或多个集合。auto_fill=true 时会调用分词服务自动生成分块与练习单元，并调用内置大模型补全整句翻译和分块翻译。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容。',
+      '创建一个英文句子内容，可附带中文翻译与分块（chunks/units），并可加入一个或多个集合。分块、翻译和练习单元需由调用方完整生成并传入。普通凭证创建私有内容；SUPER_TOKEN 创建公共内容。',
     schema: CreateSentenceInputSchema,
     execute: async (auth, input: CreateSentenceInput, deps) => {
       const collectionIds = await resolveCollectionIds(
@@ -668,44 +608,9 @@ export const createToolDefinitions = (): McpToolDefinition[] => [
         input.collection_names
       )
       const text = input.text.trim()
-      let translation = normalizeOptional(input.translation)
-      let chunks = normalizeChunks(text, input.chunks)
-      let units = normalizeUnits(input.units)
-
-      if (input.auto_fill) {
-        const missingStructure = !chunks || chunks.length === 0 || !units || units.length === 0
-        if (missingStructure) {
-          const manualParts =
-            chunks && chunks.length > 0 ? chunks.map((chunk) => chunk.text) : undefined
-          const preview = await deps.previewAppChunks({ text, chunks: manualParts })
-          chunks = preview.chunks.map((chunk) => AppChunkSchema.parse(chunk))
-          units = preview.units.map((unit) => AppUnitSchema.parse(unit))
-        }
-
-        const needTranslation = !translation
-        const needChunkTranslation =
-          !!chunks &&
-          chunks.length > 0 &&
-          chunks.some((chunk) => !chunk.translation || !chunk.translation.trim())
-        if ((needTranslation || needChunkTranslation) && chunks && chunks.length > 0) {
-          const result = await deps.translateSentence(
-            text,
-            chunks.map((chunk) => chunk.text)
-          )
-          if (needTranslation) {
-            translation = result.translation
-          }
-          chunks = chunks.map((chunk, index) => {
-            const existing = chunk.translation?.trim()
-            return {
-              ...chunk,
-              translation: existing || result.chunk_translations[index] || null,
-            }
-          })
-        } else if (needTranslation) {
-          throw badRequestError('无法为空内容自动翻译：分词结果为空。')
-        }
-      }
+      const translation = normalizeOptional(input.translation)
+      const chunks = normalizeChunks(text, input.chunks)
+      const units = normalizeUnits(input.units)
 
       const payload = CreateAppContentRequestData.parse({
         kind: 'sentence',

@@ -16,6 +16,8 @@ description: MCP 可用工具、调用流程与参数说明
 | `create_phrase` | 创建短语，支持释义和例句 |
 | `create_sentence` | 创建句子，支持翻译、分块 `chunks` 与练习单元 `units` |
 
+MCP 工具只负责校验和保存数据，不调用大模型生成内容；音标、释义、例句、翻译、分块和练习单元均由调用的 Agent 生成后传入。
+
 普通用户如果还没有合集，先在应用中创建合集，再调用 `list_collections` 获取集合 ID 或名称。使用 `SUPER_TOKEN` 时可直接调用 `create_collection`。
 
 ## 调用流程
@@ -88,7 +90,6 @@ description: MCP 可用工具、调用流程与参数说明
 | `language` | 默认 `en` |
 | `inflections` | 词形变化，每项包含 `label` 与 `form` |
 | `collection_ids` / `collection_names` | 归属合集 |
-| `auto_fill` | 默认 `false`。为 `true` 时补全缺失的音标与词形变化，不会自动补全 `senses` |
 
 ### `create_phrase`
 
@@ -98,7 +99,6 @@ description: MCP 可用工具、调用流程与参数说明
 | `translation` | 中文释义 |
 | `examples` | 例句列表，每项包含 `sentence` 与 `translation` |
 | `collection_ids` / `collection_names` | 归属合集 |
-| `auto_fill` | 默认 `false`。为 `true` 时补全缺失释义和最多 5 条例句 |
 
 ### `create_sentence`
 
@@ -107,6 +107,5 @@ description: MCP 可用工具、调用流程与参数说明
 | `text` | 英文句子，最长 500 个字符 |
 | `translation` | 整句中文翻译 |
 | `chunks` | 分块数组。可以是文本数组，也可以是包含 `text`、`translation`、`role` 等字段的对象数组 |
-| `units` | 练习单元。通常可不传，`auto_fill=true` 时自动生成 |
+| `units` | 练习单元 |
 | `collection_ids` / `collection_names` | 归属合集 |
-| `auto_fill` | 默认 `false`。为 `true` 时自动生成分块，并补全整句翻译和分块翻译 |
