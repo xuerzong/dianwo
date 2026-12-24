@@ -98,6 +98,22 @@ export const shareCollection = async (collectionId: string): Promise<CreatedColl
   return parseCollectionResponse(response)
 }
 
+export const resetCollectionShare = async (collectionId: string): Promise<CreatedCollection> => {
+  const response = await requestCollection(
+    `/api/v1/collections/${encodeURIComponent(collectionId)}/share`,
+    { method: 'PUT' }
+  )
+  return parseCollectionResponse(response)
+}
+
+export const unshareCollection = async (collectionId: string): Promise<CreatedCollection> => {
+  const response = await requestCollection(
+    `/api/v1/collections/${encodeURIComponent(collectionId)}/share`,
+    { method: 'DELETE' }
+  )
+  return parseCollectionResponse(response)
+}
+
 export const updateCollection = async (
   collectionId: string,
   input: UpdateCollectionInput

@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Switch,
   toast,
 } from '@dianwo.co/ui'
 import { UpdateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
@@ -23,7 +24,9 @@ import type { AppCollectionResponseData } from '@/lib/schemas/app'
 import {
   CollectionRequestError,
   deleteCollection,
+  resetCollectionShare,
   shareCollection,
+  unshareCollection,
   updateCollection,
 } from '@/services/collections'
 import styles from './index.module.less'
@@ -50,14 +53,19 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
   const [name, setName] = useState(collection.name)
   const [color, setColor] = useState(collection.color)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [shareId, setShareId] = useState(collection.share_id)
+  const [sharingEnabled, setSharingEnabled] = useState(
+    Boolean(collection.share_id) && collection.visibility === 'public'
+  )
   const [shareUrl, setShareUrl] = useState('')
 
   useEffect(() => {
     setName(collection.name)
     setColor(collection.color)
     setShareId(collection.share_id)
+    setSharingEnabled(Boolean(collection.share_id) && collection.visibility === 'public')
   }, [collection])
 
   useEffect(() => {
@@ -89,7 +97,8 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
     mutationFn: () => shareCollection(collection.id),
     onSuccess: (nextCollection) => {
       setShareId(nextCollection.share_id)
-      toast.success('分享链接已生成')
+      setSharingEnabled(Boolean(nextCollection.share_id) && nextCollection.visibility === 'public')
+      toast.success('共享已开启')
       router.refresh()
     },
     onError: (nextError) => {
@@ -97,6 +106,41 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
         nextError instanceof CollectionRequestError || nextError instanceof Error
           ? nextError.message
           : '分享失败，请稍后重试。'
+      )
+    },
+  })
+
+  const resetMutation = useMutation({
+    mutationFn: () => resetCollectionShare(collection.id),
+    onSuccess: (nextCollection) => {
+      setShareId(nextCollection.share_id)
+      setSharingEnabled(Boolean(nextCollection.share_id) && nextCollection.visibility === 'public')
+      setResetOpen(false)
+      toast.success('分享链接已重置')
+      router.refresh()
+    },
+    onError: (nextError) => {
+      toast.error(
+        nextError instanceof CollectionRequestError || nextError instanceof Error
+          ? nextError.message
+          : '重置失败，请稍后重试。'
+      )
+    },
+  })
+
+  const unshareMutation = useMutation({
+    mutationFn: () => unshareCollection(collection.id),
+    onSuccess: (nextCollection) => {
+      setShareId(nextCollection.share_id)
+      setSharingEnabled(Boolean(nextCollection.share_id) && nextCollection.visibility === 'public')
+      toast.success('共享已关闭')
+      router.refresh()
+    },
+    onError: (nextError) => {
+      toast.error(
+        nextError instanceof CollectionRequestError || nextError instanceof Error
+          ? nextError.message
+          : '关闭共享失败，请稍后重试。'
       )
     },
   })
@@ -157,6 +201,27 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
       return
     }
     toast.success('分享链接已复制')
+  }
+
+  const sharePending =
+    shareMutation.isPending || unshareMutation.isPending || resetMutation.isPending
+
+  const handleResetOpenChange = (nextOpen: boolean) => {
+    if (resetMutation.isPending) {
+      return
+    }
+    setResetOpen(nextOpen)
+  }
+
+  const handleSharingChange = (checked: boolean) => {
+    if (sharePending || updateMutation.isPending || deleteMutation.isPending) {
+      return
+    }
+    if (checked) {
+      shareMutation.mutate()
+      return
+    }
+    unshareMutation.mutate()
   }
 
   return (
@@ -232,17 +297,17 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
         </div>
       </form>
 
-      <section className={styles.ModuleCard}>
+      <section className={`${styles.ModuleCard} ${styles.ShareCard}`}>
         <div className={styles.ModuleText}>
           <h2 className={styles.ModuleTitle}>分享链接</h2>
           <p className={styles.ModuleDescription}>
-            {shareId
+            {sharingEnabled
               ? '通过此链接邀请其他用户查看并加入你的集合。'
-              : '点击分享后生成链接，其他用户可通过该链接查看并加入。'}
+              : '开启共享后生成链接，其他用户可通过该链接查看并加入。'}
           </p>
         </div>
         <div className={styles.ShareActions}>
-          {shareId ? (
+          {sharingEnabled && shareId ? (
             <>
               <pre className={styles.ShareCode} aria-label="分享链接">
                 <code>{shareUrl}</code>
@@ -251,28 +316,34 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
                 type="button"
                 variant="secondary"
                 className={styles.ModuleButton}
-                disabled={updateMutation.isPending || deleteMutation.isPending}
+                disabled={updateMutation.isPending || deleteMutation.isPending || sharePending}
                 onClick={() => {
                   handleCopyShareLink()
                 }}
               >
                 复制链接
               </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className={styles.ModuleButton}
+                disabled={updateMutation.isPending || deleteMutation.isPending || sharePending}
+                onClick={() => {
+                  setResetOpen(true)
+                }}
+              >
+                重置链接
+              </Button>
             </>
-          ) : (
-            <Button
-              type="button"
-              variant="primary"
-              className={styles.ModuleButton}
-              loading={shareMutation.isPending}
-              disabled={updateMutation.isPending || deleteMutation.isPending}
-              onClick={() => {
-                shareMutation.mutate()
-              }}
-            >
-              分享
-            </Button>
-          )}
+          ) : null}
+          <Switch
+            checked={sharingEnabled}
+            disabled={sharePending || updateMutation.isPending || deleteMutation.isPending}
+            aria-label="共享"
+            onCheckedChange={handleSharingChange}
+          >
+            {sharingEnabled ? '已开启' : '已关闭'}
+          </Switch>
         </div>
       </section>
 
@@ -295,6 +366,40 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
           删除集合
         </Button>
       </section>
+
+      <Dialog open={resetOpen} onOpenChange={handleResetOpenChange}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <div>
+              <DialogTitle>重置分享链接</DialogTitle>
+              <DialogDescription>
+                重置后原链接立即失效，已经发出去的链接将无法继续访问。
+              </DialogDescription>
+            </div>
+            <DialogClose aria-label="关闭" disabled={resetMutation.isPending} />
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={resetMutation.isPending}
+              onClick={() => handleResetOpenChange(false)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              loading={resetMutation.isPending}
+              onClick={() => {
+                resetMutation.mutate()
+              }}
+            >
+              重置
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={handleDeleteOpenChange}>
         <DialogContent size="sm">
