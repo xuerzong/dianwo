@@ -26,13 +26,13 @@ describe('auth methods', () => {
     })
   })
 
-  it('enables email and phone OTP when SSO_API_BASE_URL is configured', () => {
+  it('enables only phone OTP when SSO_API_BASE_URL is configured', () => {
     clearAuthEnv()
     vi.stubEnv('SSO_API_BASE_URL', 'https://sso.example.com')
-    expect(getEmailOtpMode()).toBe('sso')
+    expect(getEmailOtpMode()).toBe('disabled')
     expect(getAuthMethods()).toEqual({
       password: true,
-      emailOtp: true,
+      emailOtp: false,
       phoneOtp: true,
       github: false,
     })
@@ -52,7 +52,7 @@ describe('auth methods', () => {
     })
   })
 
-  it('prefers SSO email OTP when both SMTP and SSO_API_BASE_URL are configured', () => {
+  it('enables SMTP email OTP and SSO phone OTP when both are configured', () => {
     clearAuthEnv()
     vi.stubEnv('SMTP_HOST', 'smtp.example.com')
     vi.stubEnv('SMTP_USER', 'user@example.com')
@@ -60,7 +60,7 @@ describe('auth methods', () => {
     vi.stubEnv('SSO_API_BASE_URL', 'https://sso.example.com')
     vi.stubEnv('GITHUB_CLIENT_ID', 'github-client')
     vi.stubEnv('GITHUB_CLIENT_SECRET', 'github-secret')
-    expect(getEmailOtpMode()).toBe('sso')
+    expect(getEmailOtpMode()).toBe('local')
     expect(getAuthMethods()).toEqual({
       password: true,
       emailOtp: true,

@@ -8,12 +8,9 @@ export interface AuthMethods {
   github: boolean
 }
 
-export type EmailOtpMode = 'local' | 'sso' | 'disabled'
+export type EmailOtpMode = 'local' | 'disabled'
 
 export const getEmailOtpMode = (): EmailOtpMode => {
-  if (isSsoApiConfigured()) {
-    return 'sso'
-  }
   if (isEmailOtpConfigured()) {
     return 'local'
   }

@@ -56,9 +56,9 @@ npm run web:test:e2e
 - `BETTER_AUTH_SECRET`：Better Auth 加密密钥
 - `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
-- `SSO_API_BASE_URL`：SSO API 地址，用于发送和校验手机验证码，并优先用于发送和校验邮箱验证码；未配置时使用 SMTP 邮箱配置（例如 `https://oss.dianwo.co`）
+- `SSO_API_BASE_URL`：SSO API 地址，仅用于发送和校验手机验证码（例如 `https://oss.dianwo.co`）
 - `SSO_API_TOKEN`：SSO 接口访问令牌，作为 `x-api-token` 请求头携带
-- `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置，配置后启用邮箱验证码登录
 - `AI_BASE_URL`：OpenAI 兼容大模型接口地址，默认 `https://api.deepseek.com`
 - `AI_MODEL_ID`：大模型模型 ID，默认 `deepseek-flash`
 - `AI_API_KEY`：大模型接口密钥

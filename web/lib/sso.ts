@@ -71,34 +71,3 @@ export const verifySsoPhoneOtp = async (phoneNumber: string, code: string): Prom
   return readSsoSuccess(response)
 }
 
-export const sendSsoEmailOtp = async (email: string): Promise<void> => {
-  let response: Response
-  try {
-    response = await fetch(`${getSsoApiBaseUrl()}/api/v0/auth/email-otp/send`, {
-      method: 'POST',
-      headers: getSsoApiHeaders(),
-      body: JSON.stringify({ email }),
-      cache: 'no-store',
-    })
-  } catch {
-    throw new Error('无法连接邮件服务，请稍后重试。')
-  }
-  if (!response.ok) {
-    throw new Error(await readResponseErrorMessage(response, '验证码发送失败，请稍后重试。'))
-  }
-}
-
-export const verifySsoEmailOtp = async (email: string, code: string): Promise<boolean> => {
-  let response: Response
-  try {
-    response = await fetch(`${getSsoApiBaseUrl()}/api/v0/auth/email-otp/check`, {
-      method: 'POST',
-      headers: getSsoApiHeaders(),
-      body: JSON.stringify({ email, otp: code }),
-      cache: 'no-store',
-    })
-  } catch {
-    return false
-  }
-  return readSsoSuccess(response)
-}
