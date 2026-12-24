@@ -13,6 +13,7 @@ import {
   Input,
   PasswordInput,
   PhoneOtpForm,
+  Spinner,
   toast,
 } from '@dianwo.co/ui'
 import { cdnUrl } from '@/lib/cdn'
@@ -266,7 +267,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   }
 
   if (methodsQuery.isPending) {
-    return renderCard(<div className={styles.Description}>正在加载登录方式…</div>)
+    return renderCard(
+      <div className={styles.Loading}>
+        <Spinner className={styles.LoadingSpinner} />
+      </div>
+    )
   }
 
   if (desktopToken) {
