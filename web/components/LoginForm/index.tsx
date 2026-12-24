@@ -417,23 +417,25 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         </Button>
       </form>
 
-      <div className={styles.Divider}>
-        <span>或</span>
-      </div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        block
-        className={styles.GithubButton}
-        loading={githubMutation.isPending}
-        disabled={!githubEnabled}
-        title={githubEnabled ? undefined : '请先配置 GITHUB_CLIENT_ID 和 GITHUB_CLIENT_SECRET'}
-        onClick={() => handleGithubLogin()}
-      >
-        <GithubIcon className={styles.GithubIcon} />
-        使用 GitHub 登录
-      </Button>
+      {githubEnabled && (
+        <>
+          <div className={styles.Divider}>
+            <span>或</span>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            block
+            className={styles.GithubButton}
+            loading={githubMutation.isPending}
+            onClick={() => handleGithubLogin()}
+          >
+            <GithubIcon className={styles.GithubIcon} />
+            使用 GitHub 登录
+          </Button>
+        </>
+      )}
       {passwordEnabled && otpEnabled && (
         <Button
           type="button"

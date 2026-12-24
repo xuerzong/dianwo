@@ -17,6 +17,7 @@ import {
   toast,
 } from '@dianwo.co/ui'
 import { CreateAccessTokenFormData, readSchemaMessage } from '@/lib/schemas'
+import { copyText } from '@/lib/clipboard'
 import { formatDisplayDateTime } from '@/lib/utils/display'
 import {
   createAccessToken,
@@ -85,16 +86,16 @@ export const UserTokenSettings: React.FC = () => {
   }
 
   const handleCopy = async (tokenItem: AccessToken) => {
-    try {
-      await navigator.clipboard.writeText(tokenItem.token)
-      setCopiedId(tokenItem.id)
-      toast.success('已复制令牌')
-      window.setTimeout(() => {
-        setCopiedId((current) => (current === tokenItem.id ? null : current))
-      }, 1500)
-    } catch {
+    const copied = await copyText(tokenItem.token)
+    if (!copied) {
       toast.error('复制失败，请手动复制令牌。')
+      return
     }
+    setCopiedId(tokenItem.id)
+    toast.success('已复制令牌')
+    window.setTimeout(() => {
+      setCopiedId((current) => (current === tokenItem.id ? null : current))
+    }, 1500)
   }
 
   const tokens = tokensQuery.data ?? []

@@ -18,6 +18,7 @@ import {
   toast,
 } from '@dianwo.co/ui'
 import { UpdateCollectionFormData, readSchemaMessage } from '@/lib/schemas'
+import { copyText } from '@/lib/clipboard'
 import type { AppCollectionResponseData } from '@/lib/schemas/app'
 import {
   CollectionRequestError,
@@ -150,12 +151,12 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
   }
 
   const handleCopyShareLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      toast.success('分享链接已复制')
-    } catch {
+    const copied = await copyText(shareUrl)
+    if (!copied) {
       toast.error('复制失败，请手动复制分享链接。')
+      return
     }
+    toast.success('分享链接已复制')
   }
 
   return (

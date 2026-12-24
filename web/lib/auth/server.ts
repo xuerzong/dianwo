@@ -5,16 +5,9 @@ import db from '@/lib/db'
 import * as dbSchema from '@/lib/db/schema'
 import { sendOtpEmail } from '@/lib/auth/email'
 import { getEmailOtpMode } from '@/lib/auth/methods'
-import { ssoEmailOTP } from '@/lib/auth/sso-email-otp'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { PhoneNumber } from '@/lib/schemas'
-import {
-  isSsoApiConfigured,
-  sendSsoEmailOtp,
-  sendSsoPhoneOtp,
-  verifySsoEmailOtp,
-  verifySsoPhoneOtp,
-} from '@/lib/sso'
+import { isSsoApiConfigured, sendSsoPhoneOtp, verifySsoPhoneOtp } from '@/lib/sso'
 
 const baseURL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, '') || 'http://localhost:9898'
 
@@ -80,14 +73,6 @@ export const auth = betterAuth({
               enabled: true,
               verifyCurrentEmail: false,
             },
-          }),
-        ]
-      : []),
-    ...(emailOtpMode === 'sso'
-      ? [
-          ssoEmailOTP({
-            sendEmailOtp: sendSsoEmailOtp,
-            verifyEmailOtp: verifySsoEmailOtp,
           }),
         ]
       : []),
