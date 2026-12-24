@@ -3,11 +3,9 @@ import { fileURLToPath } from 'node:url'
 import type { NextConfig } from 'next'
 
 const webRoot = path.dirname(fileURLToPath(import.meta.url))
-const defaultCdnBaseUrl = 'https://cdn.dianwo.co/web-next'
 const configuredCdnBaseUrl = process.env.NEXT_PUBLIC_CDN_BASE_URL?.trim()
 const cdnBaseUrl = (() => {
-  const candidate =
-    configuredCdnBaseUrl || (process.env.NODE_ENV === 'production' ? defaultCdnBaseUrl : '')
+  const candidate = configuredCdnBaseUrl
   if (!candidate || candidate === '/') {
     return ''
   }

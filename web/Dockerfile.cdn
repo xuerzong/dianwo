@@ -27,7 +27,7 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 
 FROM deps AS builder
 
-ARG NEXT_PUBLIC_CDN_BASE_URL=https://cdn.dianwo.co/web-next
+ARG NEXT_PUBLIC_CDN_BASE_URL=/
 ENV NEXT_PUBLIC_CDN_BASE_URL=$NEXT_PUBLIC_CDN_BASE_URL
 
 ARG ALI_OSS_ACCESS_KEY_ID
