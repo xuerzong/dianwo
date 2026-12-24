@@ -11,7 +11,8 @@
     "start": "next start -p 9898",
     "preview": "next start -p 9898",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "drizzle": "drizzle-kit"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.111",
@@ -53,6 +54,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "drizzle-kit": "^1.0.0-rc.5-ab785fc",
     "jsdom": "^29.1.1",
     "less": "^4.4.2",
     "less-loader": "^13.1.2",
