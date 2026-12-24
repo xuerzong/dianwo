@@ -74,6 +74,46 @@ fn env_float(name: &str, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
+/// Mirrors Tauri's `app_data_dir()` for the app identifier so CLI/stdio MCP
+/// runs against the same local database as the desktop app.
+pub fn default_app_data_root() -> PathBuf {
+    if let Some(raw) = env::var_os("DIANWO_APP_DATA_DIR") {
+        let text = raw.to_string_lossy();
+        if !text.trim().is_empty() {
+            return expand_tilde(text.trim());
+        }
+    }
+    let identifier = "me.xuco.dianwo";
+    #[cfg(target_os = "windows")]
+    {
+        let base = env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .or_else(|| {
+                env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("AppData/Roaming"))
+            })
+            .unwrap_or_else(|| PathBuf::from("."));
+        return base.join(identifier);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join("Library/Application Support")
+                .join(identifier);
+        }
+        return PathBuf::from(".").join(identifier);
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let base = env::var_os("XDG_DATA_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join(identifier)
+    }
+}
+
 pub struct AppConfig {
     pub data_dir: PathBuf,
     pub model_dir: PathBuf,

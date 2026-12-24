@@ -113,6 +113,11 @@ export interface BackendInfo {
   error: string | null
 }
 
+export interface McpStdioConfig {
+  command: string
+  args: string[]
+}
+
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates' | 'account'

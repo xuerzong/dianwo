@@ -4,6 +4,7 @@ mod config;
 mod error;
 mod http;
 mod json_fields;
+mod mcp;
 mod models;
 mod services;
 mod state;
@@ -93,6 +94,7 @@ pub fn run() {
             commands::backend::restart_backend,
             commands::fonts::list_system_fonts,
             commands::llm::llm_chat_completion,
+            commands::mcp::mcp_config,
             commands::meta::health,
             commands::meta::voices,
             commands::meta::models_status,
@@ -161,4 +163,101 @@ pub fn run() {
         .expect("error while building tauri application");
 
     app.run(|_, _| {});
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn try_run_mcp_stdio() -> bool {
+    use std::io::{self, BufRead, Write};
+
+    let mut args = std::env::args().skip(1);
+    let Some(first) = args.next() else {
+        return false;
+    };
+    if first != "mcp" {
+        return false;
+    }
+    if let Some(unknown) = args.next() {
+        eprintln!("未知参数：{unknown}");
+        std::process::exit(2);
+    }
+
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("无法初始化 MCP 运行时：{error}");
+            std::process::exit(1);
+        }
+    };
+    let data_root = config::default_app_data_root();
+    let config = Arc::new(config::AppConfig::from_env(
+        data_root.join("data"),
+        data_root.join("models"),
+    ));
+    let storage = Arc::new(storage::Storage::new(config.database_path.clone()));
+    if let Err(error) = storage.initialize() {
+        eprintln!("无法初始化本地数据库：{error}");
+        std::process::exit(1);
+    }
+    let chunker = chunker::ChunkerService::new(config.clone());
+    let tts = tts::TtsService::new(config.clone());
+    let downloads = models::DownloadManager::new(config.clone(), chunker.clone(), tts.clone());
+    let state = AppState {
+        config,
+        storage,
+        downloads,
+        chunker,
+        tts,
+    };
+
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    let mut input = stdin.lock();
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match input.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(error) => {
+                eprintln!("读取 MCP 请求失败：{error}");
+                std::process::exit(1);
+            }
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let payload: serde_json::Value = match serde_json::from_str(trimmed) {
+            Ok(value) => value,
+            Err(error) => {
+                let response = serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "error": {
+                        "code": -32700,
+                        "message": format!("Parse error: {error}"),
+                    },
+                });
+                if writeln!(stdout, "{response}").is_err() || stdout.flush().is_err() {
+                    std::process::exit(1);
+                }
+                continue;
+            }
+        };
+        let response = runtime.block_on(mcp::handle_payload(&state, payload));
+        if let Some(response) = response {
+            if let Err(error) = writeln!(stdout, "{response}") {
+                eprintln!("写入 MCP 响应失败：{error}");
+                std::process::exit(1);
+            }
+            if let Err(error) = stdout.flush() {
+                eprintln!("刷新 MCP 响应失败：{error}");
+                std::process::exit(1);
+            }
+        }
+    }
+    true
 }
