@@ -131,7 +131,7 @@ const SentenceEditorPage: React.FC = () => {
     const model = settings.llmModel.trim()
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmBaseUrl, settings.llmApiKey, settings.llmModel])
-  const llmAvailable = isAuthenticated || llmConfig !== null
+  const llmAvailable = llmConfig !== null
 
   const backTarget = sentence?.collections[0]?.id ?? defaultCollectionIds[0] ?? null
   const collectionPath = backTarget ? `/collections/${backTarget}` : '/collections'

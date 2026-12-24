@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ResponseError } from '@/lib/error/response'
-import {
-  createToolRuntime,
-  formatZodError,
-  runToolSafely,
-  type McpToolDeps,
-} from '@/lib/mcp/tools'
+import { createToolRuntime, formatZodError, runToolSafely, type McpToolDeps } from '@/lib/mcp/tools'
 import { z } from 'zod'
 
 const collection = {
@@ -78,42 +73,6 @@ const createDeps = (): McpToolDeps => ({
     limit: 20,
     offset: 0,
   })),
-  generateWordDetails: vi.fn(async () => ({
-    phonetic: '/ˈæpl/',
-    meaning: '苹果',
-    senses: [],
-    inflections: [{ label: '复数', form: 'apples' }],
-    collocations: [],
-    examples: [],
-  })),
-  previewAppChunks: vi.fn(async () => ({
-    text: 'I have a dream.',
-    chunks: [
-      {
-        index: 0,
-        text: 'I have a dream.',
-        translation: null,
-        role: 'other',
-        role_label: '其他',
-        start_char: 0,
-        end_char: 15,
-      },
-    ],
-    units: [
-      {
-        index: 0,
-        text: 'I have a dream.',
-        kind: 'full' as const,
-        sentence_index: 0,
-        chunk_indexes: [0],
-      },
-    ],
-    sentence_count: 1,
-  })),
-  translateSentence: vi.fn(async () => ({
-    translation: '我有一个梦想。',
-    chunk_translations: ['我有一个梦想。'],
-  })),
   logger: { error: vi.fn() },
 })
 
@@ -121,7 +80,12 @@ describe('MCP tools', () => {
   it('lists collections for users and super tokens', async () => {
     const deps = createDeps()
     const runtime = createToolRuntime(deps)
-    const userResult = await runToolSafely(runtime, { kind: 'user', userId: 'user-1' }, 'list_collections', {})
+    const userResult = await runToolSafely(
+      runtime,
+      { kind: 'user', userId: 'user-1' },
+      'list_collections',
+      {}
+    )
     expect(userResult).toMatchObject({ isError: false })
     expect(deps.queryAppCollections).toHaveBeenCalledWith('user-1')
 
@@ -202,36 +166,41 @@ describe('MCP tools', () => {
     expect(deps.createPublicAppCollection).toHaveBeenCalled()
   })
 
-  it('creates a word and fills missing details when auto_fill is on', async () => {
+  it('creates a word with agent-provided details', async () => {
     const deps = createDeps()
     const runtime = createToolRuntime(deps)
-    const result = await runToolSafely(
-      runtime,
-      { kind: 'user', userId: 'user-1' },
-      'create_word',
-      {
-        text: 'apple',
-        senses: [{ upos: 'noun', translation: '苹果' }],
-        auto_fill: true,
-      }
-    )
+    const result = await runToolSafely(runtime, { kind: 'user', userId: 'user-1' }, 'create_word', {
+      text: 'apple',
+      senses: [{ upos: 'noun', translation: '苹果' }],
+    })
     expect(result).toMatchObject({ isError: false })
-    expect(deps.generateWordDetails).toHaveBeenCalled()
     expect(deps.createAppContent).toHaveBeenCalled()
   })
 
-  it('creates a sentence and auto-fills chunks', async () => {
+  it('creates a sentence with agent-provided chunks and units', async () => {
     const deps = createDeps()
     const runtime = createToolRuntime(deps)
     const result = await runToolSafely(
       runtime,
       { kind: 'user', userId: 'user-1' },
       'create_sentence',
-      { text: 'I have a dream.', auto_fill: true }
+      {
+        text: 'I have a dream.',
+        translation: '我有一个梦想。',
+        chunks: ['I have a dream.'],
+        units: [
+          {
+            index: 0,
+            text: 'I have a dream.',
+            kind: 'full',
+            sentence_index: 0,
+            chunk_indexes: [0],
+          },
+        ],
+      }
     )
     expect(result).toMatchObject({ isError: false })
-    expect(deps.previewAppChunks).toHaveBeenCalled()
-    expect(deps.translateSentence).toHaveBeenCalled()
+    expect(deps.createAppContent).toHaveBeenCalled()
   })
 
   it('returns structured errors for unknown tools and invalid arguments', async () => {

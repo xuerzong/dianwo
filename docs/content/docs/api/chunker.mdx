@@ -1,0 +1,79 @@
+---
+title: 句子分块
+description: 句子分块与练习单元生成接口
+---
+
+下列接口都需要登录会话：
+
+```http
+Authorization: Bearer <session-token>
+```
+
+成功时返回业务包装：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {}
+}
+```
+
+## POST /v1/preview-chunks
+
+预览句子分块。
+
+### 请求格式
+
+```http
+POST /v1/preview-chunks
+Authorization: Bearer <session-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "text": "I have been waiting for you.",
+  "chunks": null
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `text` | 是 | 需要分块的文本 |
+| `chunks` | 否 | 自定义分块文本数组；省略或 `null` 时由服务自动分块 |
+
+### 返回格式
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "text": "I have been waiting for you.",
+    "chunks": [
+      {
+        "index": 0,
+        "text": "I have been waiting",
+        "translation": null,
+        "role": "predicate",
+        "role_label": "谓语",
+        "start_char": 0,
+        "end_char": 19
+      }
+    ],
+    "units": [
+      {
+        "index": 0,
+        "text": "I have been waiting",
+        "kind": "chunk",
+        "sentence_index": 0,
+        "chunk_indexes": [0]
+      }
+    ],
+    "sentence_count": 1
+  }
+}
+```
+
+`units.kind` 为 `chunk`、`cumulative` 或 `full`。

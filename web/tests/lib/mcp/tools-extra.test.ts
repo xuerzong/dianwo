@@ -53,10 +53,16 @@ const content = {
 
 const createDeps = (): McpToolDeps => ({
   createAppContent: vi.fn(async () => content),
-  createPublicAppContent: vi.fn(async () => ({ ...content, owner_id: null, visibility: 'public' as const })),
+  createPublicAppContent: vi.fn(async () => ({
+    ...content,
+    owner_id: null,
+    visibility: 'public' as const,
+  })),
   createPublicAppCollection: vi.fn(async () => collection),
   queryAppCollection: vi.fn(async () => collection),
-  queryAppCollections: vi.fn(async () => [{ ...collection, role: 'owner' as const, owner_id: 'user-1' }]),
+  queryAppCollections: vi.fn(async () => [
+    { ...collection, role: 'owner' as const, owner_id: 'user-1' },
+  ]),
   queryPublicAppCollections: vi.fn(async () => [collection]),
   queryAppContents: vi.fn(async () => [content]),
   queryCommunityContents: vi.fn(async () => ({
@@ -64,42 +70,6 @@ const createDeps = (): McpToolDeps => ({
     total: 1,
     limit: 20,
     offset: 0,
-  })),
-  generateWordDetails: vi.fn(async () => ({
-    phonetic: '/lʊk ʌp/',
-    meaning: '查阅',
-    senses: [],
-    inflections: [],
-    collocations: [],
-    examples: [{ sentence: 'Look up the word.', translation: '查阅这个词。' }],
-  })),
-  previewAppChunks: vi.fn(async () => ({
-    text: 'I have a dream.',
-    chunks: [
-      {
-        index: 0,
-        text: 'I have a dream.',
-        translation: null,
-        role: 'other',
-        role_label: '其他',
-        start_char: 0,
-        end_char: 15,
-      },
-    ],
-    units: [
-      {
-        index: 0,
-        text: 'I have a dream.',
-        kind: 'full' as const,
-        sentence_index: 0,
-        chunk_indexes: [0],
-      },
-    ],
-    sentence_count: 1,
-  })),
-  translateSentence: vi.fn(async () => ({
-    translation: '我有一个梦想。',
-    chunk_translations: ['我有一个梦想。'],
   })),
   logger: { error: vi.fn() },
 })
@@ -118,7 +88,6 @@ describe('MCP content tools', () => {
       runToolSafely(runtime, { kind: 'user', userId: 'user-1' }, 'create_phrase', {
         text: 'look up',
         collection_names: ['官方词本'],
-        auto_fill: true,
       })
     ).resolves.toMatchObject({ isError: false })
     await expect(

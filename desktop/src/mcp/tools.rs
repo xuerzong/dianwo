@@ -120,14 +120,6 @@ fn optional_bounded_string(
     }
 }
 
-fn optional_bool(map: &Map<String, Value>, key: &str, default: bool) -> Result<bool, ToolError> {
-    match map.get(key) {
-        None => Ok(default),
-        Some(Value::Bool(value)) => Ok(*value),
-        Some(_) => Err(ToolError::invalid(format!("{key}：必须是布尔值"))),
-    }
-}
-
 fn parse_int_value(value: &Value, path: &str) -> Result<i64, ToolError> {
     if let Some(number) = value.as_i64() {
         return Ok(number);
@@ -828,7 +820,6 @@ async fn create_word(state: &AppState, args: &Map<String, Value>) -> Result<Valu
     let inflections = parse_inflections(args)?;
     let collection_ids = parse_collection_refs(args, "collection_ids")?;
     let collection_names = parse_collection_refs(args, "collection_names")?;
-    let _auto_fill = optional_bool(args, "auto_fill", false)?;
     let resolved_collections = resolve_collection_ids(
         state,
         collection_ids.as_deref(),
@@ -871,7 +862,6 @@ async fn create_phrase(state: &AppState, args: &Map<String, Value>) -> Result<Va
     let examples = optional_examples(args, "examples", "", 20)?;
     let collection_ids = parse_collection_refs(args, "collection_ids")?;
     let collection_names = parse_collection_refs(args, "collection_names")?;
-    let _auto_fill = optional_bool(args, "auto_fill", false)?;
     let resolved_collections = resolve_collection_ids(
         state,
         collection_ids.as_deref(),
@@ -910,7 +900,6 @@ async fn create_sentence(state: &AppState, args: &Map<String, Value>) -> Result<
     let units = parse_units(args)?;
     let collection_ids = parse_collection_refs(args, "collection_ids")?;
     let collection_names = parse_collection_refs(args, "collection_names")?;
-    let _auto_fill = optional_bool(args, "auto_fill", false)?;
     let resolved_collections = resolve_collection_ids(
         state,
         collection_ids.as_deref(),
@@ -1333,12 +1322,7 @@ pub fn definitions() -> Vec<Value> {
                         }
                     },
                     "collection_ids": collection_ids_schema(),
-                    "collection_names": collection_names_schema(),
-                    "auto_fill": {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "桌面端本地模式兼容该字段；本地模式不会联网调用模型自动补全缺失字段"
-                    }
+                    "collection_names": collection_names_schema()
                 },
                 "required": ["text", "senses"]
             }
@@ -1358,12 +1342,7 @@ pub fn definitions() -> Vec<Value> {
                     "translation": nullable_string_schema(1000, "中文释义"),
                     "examples": examples_schema("短语例句列表"),
                     "collection_ids": collection_ids_schema(),
-                    "collection_names": collection_names_schema(),
-                    "auto_fill": {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "桌面端本地模式兼容该字段；本地模式不会联网调用模型自动补全缺失字段"
-                    }
+                    "collection_names": collection_names_schema()
                 },
                 "required": ["text"]
             }
@@ -1488,12 +1467,7 @@ pub fn definitions() -> Vec<Value> {
                         }
                     },
                     "collection_ids": collection_ids_schema(),
-                    "collection_names": collection_names_schema(),
-                    "auto_fill": {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "为 true 时使用本地分词器自动补全分块与练习单元；缺失的中文翻译不会联网补全"
-                    }
+                    "collection_names": collection_names_schema()
                 },
                 "required": ["text"]
             }

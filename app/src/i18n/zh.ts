@@ -287,7 +287,7 @@ const zh = {
   'practice.words': '词',
 
   'models.llmTitle': '大模型翻译',
-  'models.llmDesc': '通过 OpenAI 兼容接口，在新建句子时自动翻译整句和每个片段。',
+  'models.llmDesc': '通过本机配置的 OpenAI 兼容接口，在新建句子时自动翻译整句和每个片段。',
   'models.llmBaseUrl': 'Base URL',
   'models.llmBaseUrlHint': 'OpenAI 兼容接口地址，例如 https://api.openai.com/v1',
   'models.llmApiKey': 'API Key',

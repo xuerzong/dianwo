@@ -84,7 +84,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
    - 单个单词 → `create_word`
    - 固定搭配、习语、动词短语 → `create_phrase`
    - 完整句子 → `create_sentence`
-4. 一次性提交完整、结构化的字段，不要只传 `text` 和 `translation`。
+4. 一次性提交完整、结构化的字段，不要只传 `text` 和 `translation`；MCP 工具只校验和保存数据，不调用大模型生成内容。
 5. 检查返回结果，核对字段是否完整、翻译是否准确；必要时用 `list_contents` 再次确认归属合集。
 
 ### 合集参数
@@ -120,7 +120,6 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | `language`                            | 默认 `en`                                                                                                                                                      |
 | `inflections`                         | 完整常用词形变化，每项包含 `label`（如 复数、第三人称单数、过去式、过去分词、现在分词、比较级、最高级）和 `form`；不可数或无明显变化时可为空数组               |
 | `collection_ids` / `collection_names` | 指定归属合集                                                                                                                                                   |
-| `auto_fill`                           | 默认 `false`；设为 `true` 时服务端会用内置大模型补全缺失的音标与词形变化，不会自动补全 `senses`                                                                |
 
 ### `create_phrase` 字段要求
 
@@ -130,7 +129,6 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | `translation`                         | 实际含义，必要时补充语域或使用场景                                                |
 | `examples`                            | 建议 2～4 条例句，覆盖不同语境，每项包含 `sentence` 和 `translation`              |
 | `collection_ids` / `collection_names` | 指定归属合集                                                                      |
-| `auto_fill`                           | 默认 `false`；设为 `true` 可调用内置大模型补全缺失释义和最多 5 条例句，但仍需核对 |
 
 ### `create_sentence` 字段要求
 
@@ -141,14 +139,13 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
 | `chunks`                              | 有意义的分块数组；推荐传对象数组，每项包含 `index`、`text`、`translation`、`role`、`role_label`、`start_char`、`end_char` |
 | `units`                               | 练习单元数组；每项包含 `index`、`text`、`kind`（`chunk` / `cumulative` / `full`）、`sentence_index`、`chunk_indexes`      |
 | `collection_ids` / `collection_names` | 指定归属合集                                                                                                              |
-| `auto_fill`                           | 默认 `false`；设为 `true` 时，缺失的 `chunks`/`units` 会通过分词服务生成，并用内置大模型补全整句翻译和缺失的分块翻译      |
 
 句子分块注意事项：
 
 - 分块文本按原句顺序拼接后应与原句一致，不要遗漏标点或单词。
 - `start_char` 和 `end_char` 使用原句中的字符索引（左闭右开），不确定时可不传。
 - `role` 建议使用稳定英文标识，如 `subject`、`predicate`、`object`、`adverbial`、`clause`、`other`；`role_label` 使用中文，如 主语、谓语、宾语、状语、从句、其他。
-- `units` 中 `chunk_indexes` 必须是有效分块索引；通常包含每个分块的 `chunk` 单元、逐步累积的 `cumulative` 单元，以及完整句子的 `full` 单元。若无法手动可靠拆分，设置 `auto_fill: true` 让服务端生成后再核对。
+- `units` 中 `chunk_indexes` 必须是有效分块索引；通常包含每个分块的 `chunk` 单元、逐步累积的 `cumulative` 单元，以及完整句子的 `full` 单元。分块和练习单元需由调用方 Agent 生成后提交。
 
 ## 5. 完整调用示例
 
@@ -228,8 +225,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
       { "label": "比较级", "form": "more patient" },
       { "label": "最高级", "form": "most patient" }
     ],
-    "collection_names": ["英语基础词汇"],
-    "auto_fill": false
+    "collection_names": ["英语基础词汇"]
   }
 }
 ```
@@ -252,8 +248,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
         "translation": "一句简单的赞美有助于和新同事打破僵局。"
       }
     ],
-    "collection_names": ["英语基础词汇"],
-    "auto_fill": false
+    "collection_names": ["英语基础词汇"]
   }
 }
 ```
@@ -355,8 +350,7 @@ description: 使用 Dianwo 英语 MCP 创建详细、准确的单词、短语和
         "chunk_indexes": [0, 1, 2, 3]
       }
     ],
-    "collection_names": ["英语基础词汇"],
-    "auto_fill": false
+    "collection_names": ["英语基础词汇"]
   }
 }
 ```

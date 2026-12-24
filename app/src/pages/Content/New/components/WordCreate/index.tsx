@@ -10,7 +10,6 @@ import type { BreadcrumbItem } from '@/components/Breadcrumbs'
 import { CollectionMultiSelect } from '@/components/CollectionMultiSelect'
 import { TitleBar } from '@/components/TitleBar'
 import { useApp } from '@/context/AppContext'
-import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import type { CollectionDetailState } from '@/lib/navigation'
@@ -120,7 +119,6 @@ const WordCreatePage: React.FC = () => {
   const initialKind: WordKind =
     draft?.kind === 'phrase' || searchParams.get('kind') === 'phrase' ? 'phrase' : 'word'
   const { settings } = useApp()
-  const { isAuthenticated } = useAuth()
   const { openSettings } = useSettingsModal()
   const queryClient = useQueryClient()
   const wordInputRef = useRef<HTMLInputElement>(null)
@@ -152,7 +150,7 @@ const WordCreatePage: React.FC = () => {
     const model = settings.llmModel.trim()
     return base_url && api_key && model ? { base_url, api_key, model } : null
   }, [settings.llmApiKey, settings.llmBaseUrl, settings.llmModel])
-  const llmAvailable = isAuthenticated || llm !== null
+  const llmAvailable = llm !== null
 
   const selectedCollections = collectionIds
     .map((collectionId) => collections.find((collection) => collection.id === collectionId))

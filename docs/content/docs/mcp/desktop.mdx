@@ -73,7 +73,7 @@ Windows 示例：
 | `create_phrase` | 创建短语，可附带释义和例句 |
 | `create_sentence` | 创建句子，可附带翻译、分块 `chunks` 与练习单元 `units` |
 
-工具参数的详细说明见 [工具](/mcp/tools)。桌面端本地模式没有公共集合概念，`list_public_collections` 与 `list_public_contents` 会直接读取本地集合和内容。`auto_fill` 字段保持兼容，但本地模式不会联网调用大模型补全缺失字段；未提供分块时仍会使用本地分词器自动分块。
+工具参数的详细说明见 [工具](/mcp/tools)。桌面端本地模式没有公共集合概念，`list_public_collections` 与 `list_public_contents` 会直接读取本地集合和内容。MCP 工具只校验和保存数据，不调用大模型生成内容。
 
 ## 手动调试
 
