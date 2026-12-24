@@ -2,14 +2,16 @@ use std::collections::HashMap;
 
 use rusqlite::types::Value;
 use rusqlite::{Connection, Row, params, params_from_iter};
+use uuid::Uuid;
 
 use super::hash::text_hash;
+use super::sync::{build_content_record_by_id, enqueue_outbox, save_tombstone};
 use super::types::*;
 use super::{Storage, StorageError, json_text, state_from_card_state};
 use crate::util::now_iso;
 
 pub(super) const CONTENT_SELECT: &str = r#"
-    SELECT c.id, c.kind, c.text, c.lemma, c.text_hash, c.translation,
+    SELECT c.id, c.uid, c.kind, c.text, c.lemma, c.text_hash, c.translation,
            c.practice_count, c.last_practiced_at, c.best_accuracy,
            c.meta, c.created_at, c.updated_at,
            card.state AS card_state,
@@ -40,6 +42,7 @@ pub(super) fn content_from_row(row: &Row<'_>) -> rusqlite::Result<Content> {
     };
     Ok(Content {
         id: row.get("id")?,
+        uid: row.get("uid")?,
         kind,
         collections: Vec::new(),
         text: row.get("text")?,
@@ -67,7 +70,7 @@ fn load_content_collections(
     }
     let placeholders = vec!["?"; content_ids.len()].join(",");
     let sql = format!(
-        "SELECT cc.content_id, col.id, col.name, col.color
+        "SELECT cc.content_id, col.id, col.uid, col.name, col.color
          FROM collection_contents cc
          JOIN collections col ON col.id = cc.collection_id
          WHERE cc.content_id IN ({placeholders})
@@ -79,6 +82,7 @@ fn load_content_collections(
             row.get::<_, i64>("content_id")?,
             ContentCollection {
                 id: row.get("id")?,
+                uid: row.get("uid")?,
                 name: row.get("name")?,
                 color: row.get("color")?,
             },
@@ -256,6 +260,7 @@ impl Storage {
         let hash = text_hash(display);
         let lemma = new.kind.is_lexical().then(|| display.to_lowercase());
         let meta_json = json_text(new.meta)?;
+        let uid = Uuid::new_v4().to_string();
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
 
@@ -280,11 +285,12 @@ impl Storage {
         transaction.execute(
             r#"
             INSERT INTO contents (
-                kind, text, lemma, text_hash, translation,
+                uid, kind, text, lemma, text_hash, translation,
                 practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
             "#,
             params![
+                &uid,
                 new.kind.as_str(),
                 display,
                 lemma,
@@ -303,6 +309,7 @@ impl Storage {
                 params![collection_id, content_id, &hash, &now],
             )?;
         }
+        enqueue_outbox(&transaction, "content", &uid, &now)?;
         transaction.commit()?;
         self.get_content(content_id)?
             .ok_or_else(|| StorageError::Invalid("内容创建后无法读取。".to_string()))
@@ -409,14 +416,36 @@ impl Storage {
                 )?;
             }
         }
+        enqueue_outbox(&transaction, "content", &current.uid, &now)?;
         transaction.commit()?;
         self.get_content(content_id)
     }
 
     pub fn delete_content(&self, content_id: i64) -> Result<bool, StorageError> {
         self.initialize()?;
-        let connection = self.connect()?;
-        let changed = connection.execute("DELETE FROM contents WHERE id = ?", [content_id])?;
+        let mut connection = self.connect()?;
+        let transaction = connection.transaction()?;
+        let uid: Option<String> = transaction
+            .query_row(
+                "SELECT uid FROM contents WHERE id = ?",
+                [content_id],
+                |row| row.get(0),
+            )
+            .ok();
+        let Some(uid) = uid else {
+            return Ok(false);
+        };
+        let now = now_iso();
+        if let Some(mut record) = build_content_record_by_id(&transaction, content_id, None)? {
+            record.deleted = true;
+            record.updated_at = now.clone();
+            let payload = serde_json::to_string(&record)
+                .map_err(|error| StorageError::Invalid(format!("序列化失败：{error}")))?;
+            save_tombstone(&transaction, "content", &uid, &payload, &now)?;
+            enqueue_outbox(&transaction, "content", &uid, &now)?;
+        }
+        let changed = transaction.execute("DELETE FROM contents WHERE id = ?", [content_id])?;
+        transaction.commit()?;
         Ok(changed > 0)
     }
 

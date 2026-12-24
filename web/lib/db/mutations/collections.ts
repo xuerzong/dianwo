@@ -13,6 +13,7 @@ import { queryAppCollection } from '../queries/collections'
 import { queryUserByAccount, queryUserById } from '../queries/user'
 import { addDays, getDayStart, getDayString, nowDate, toIsoString } from '../../utils/date'
 import { createId, createShareId } from '@/lib/id'
+import { recordSyncTombstones } from './sync'
 
 const MAX_USER_COLLECTIONS = 10000
 const MAX_DAILY_USER_COLLECTIONS = 100
@@ -383,7 +384,25 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
   if (!existing) {
     throw notFoundError('集合不存在。')
   }
+  const tombstones: Array<{
+    userId: string
+    entityType: 'collection' | 'content'
+    entityId: string
+    deletedAt?: Date
+  }> = []
   await db.transaction(async (tx) => {
+    const [collectionRow] = await tx
+      .select({ uid: dbSchema.appCollections.uid })
+      .from(dbSchema.appCollections)
+      .where(eq(dbSchema.appCollections.id, collectionId))
+      .limit(1)
+    if (collectionRow?.uid) {
+      tombstones.push({
+        userId,
+        entityType: 'collection',
+        entityId: collectionRow.uid,
+      })
+    }
     const links = await tx
       .select({ contentId: dbSchema.appCollectionContents.contentId })
       .from(dbSchema.appCollectionContents)
@@ -402,7 +421,7 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
       const keptIds = new Set(otherLinks.map((link) => link.contentId))
       const orphanIds = contentIds.filter((contentId) => !keptIds.has(contentId))
       if (orphanIds.length > 0) {
-        await tx
+        const orphanRows = await tx
           .delete(dbSchema.appContents)
           .where(
             and(
@@ -411,6 +430,16 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
               eq(dbSchema.appContents.visibility, 'private')
             )
           )
+          .returning({ uid: dbSchema.appContents.uid })
+        for (const orphan of orphanRows) {
+          if (orphan.uid) {
+            tombstones.push({
+              userId,
+              entityType: 'content',
+              entityId: orphan.uid,
+            })
+          }
+        }
       }
     }
     const [deleted] = await tx
@@ -421,6 +450,7 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
       throw notFoundError('集合不存在。')
     }
   })
+  await recordSyncTombstones(tombstones)
 }
 
 const loadForkSourceCollection = async (collectionId: string) => {

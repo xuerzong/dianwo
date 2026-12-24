@@ -1,0 +1,161 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { Client } from 'pg'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+const testDatabaseUrl = process.env.TEST_DATABASE_URL
+const describeWithDatabase = testDatabaseUrl ? describe : describe.skip
+
+describeWithDatabase('desktop sync endpoint', () => {
+  const schema = `test_sync_${randomUUID().replace(/-/g, '').slice(0, 12)}`
+  const userId = `u_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+  const originalDatabaseUrl = process.env.DATABASE_URL
+  let admin: Client
+  let sync: typeof import('@/lib/db/mutations/sync')
+  let mutations: typeof import('@/lib/db/mutations/app')
+
+  beforeAll(async () => {
+    if (!testDatabaseUrl) {
+      return
+    }
+    admin = new Client({ connectionString: testDatabaseUrl })
+    await admin.connect()
+    await admin.query(`create schema "${schema}"`)
+    await admin.query(`set search_path to "${schema}"`)
+    const migrationSql = readFileSync(
+      resolve(process.cwd(), 'drizzle/20261224000000_init/migration.sql'),
+      'utf8'
+    )
+    await admin.query(migrationSql)
+    await admin.query(
+      'insert into users (id, name, email, invite_code) values ($1, $2, $3, $4)',
+      [userId, 'Sync User', 'sync@test.local', 'SYNC01']
+    )
+
+    const scopedUrl = new URL(testDatabaseUrl)
+    scopedUrl.searchParams.set('options', `-c search_path=${schema}`)
+    process.env.DATABASE_URL = scopedUrl.toString()
+    const globalForDb = globalThis as { __dianwoWebDb?: unknown }
+    delete globalForDb.__dianwoWebDb
+    sync = await import('@/lib/db/mutations/sync')
+    mutations = await import('@/lib/db/mutations/app')
+  }, 30000)
+
+  afterAll(async () => {
+    if (!testDatabaseUrl) {
+      return
+    }
+    const globalForDb = globalThis as {
+      __dianwoWebDb?: { $client?: { end?: () => Promise<void> } }
+    }
+    await globalForDb.__dianwoWebDb?.$client?.end?.()
+    delete globalForDb.__dianwoWebDb
+    await admin.query(`drop schema if exists "${schema}" cascade`)
+    await admin.end()
+    if (originalDatabaseUrl === undefined) {
+      delete process.env.DATABASE_URL
+    } else {
+      process.env.DATABASE_URL = originalDatabaseUrl
+    }
+  }, 30000)
+
+  it('pushes local changes, pulls web changes and propagates tombstones', async () => {
+    const collectionUid = randomUUID()
+    const contentUid = randomUUID()
+    const created = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: {
+        collections: [
+          {
+            uid: collectionUid,
+            name: 'Local Deck',
+            color: '#22c55e',
+            created_at: '2026-12-24T00:00:00.000Z',
+            updated_at: '2026-12-24T00:00:00.000Z',
+            deleted: false,
+          },
+        ],
+        contents: [
+          {
+            uid: contentUid,
+            kind: 'word',
+            text: 'patient',
+            translation: '病人',
+            meta: { senses: [{ upos: 'noun', translation: '病人', phrases: [] }] },
+            collection_uids: [collectionUid],
+            created_at: '2026-12-24T00:00:01.000Z',
+            updated_at: '2026-12-24T00:00:01.000Z',
+            deleted: false,
+          },
+        ],
+      },
+    })
+    expect(created.cursor).toBeGreaterThan(0)
+    expect(created.changes.collections.map((item) => item.uid)).toContain(collectionUid)
+    expect(created.changes.contents.map((item) => item.uid)).toContain(contentUid)
+    expect(created.changes.contents[0].collection_uids).toEqual([collectionUid])
+
+    const noop = await sync.syncAppData(userId, {
+      cursor: created.cursor,
+      changes: { collections: [], contents: [] },
+    })
+    expect(noop.cursor).toBe(created.cursor)
+    expect(noop.changes.collections).toHaveLength(0)
+    expect(noop.changes.contents).toHaveLength(0)
+
+    const cloudCollection = await mutations.createAppCollection(userId, { name: 'Cloud Deck' })
+    const cloudContent = await mutations.createAppContent(userId, {
+      kind: 'phrase',
+      text: 'look up',
+      translation: '查阅',
+      examples: [{ sentence: 'Look up the word.', translation: '查阅这个词。' }],
+      collection_ids: [cloudCollection.id],
+    })
+    const pulled = await sync.syncAppData(userId, {
+      cursor: created.cursor,
+      changes: { collections: [], contents: [] },
+    })
+    expect(pulled.cursor).toBeGreaterThan(created.cursor)
+    expect(pulled.changes.collections.some((item) => item.name === 'Cloud Deck')).toBe(true)
+    const pulledPhrase = pulled.changes.contents.find((item) => item.text === 'look up')
+    expect(pulledPhrase).toBeTruthy()
+    expect(pulledPhrase?.uid).not.toBe(cloudContent.id)
+    expect(pulledPhrase?.collection_uids).toHaveLength(1)
+
+    await mutations.deleteAppContent(userId, cloudContent.id)
+    const tombstoned = await sync.syncAppData(userId, {
+      cursor: pulled.cursor,
+      changes: { collections: [], contents: [] },
+    })
+    const deleted = tombstoned.changes.contents.find((item) => item.uid === pulledPhrase?.uid)
+    expect(deleted?.deleted).toBe(true)
+
+    const older = await sync.syncAppData(userId, {
+      cursor: tombstoned.cursor,
+      changes: {
+        collections: [],
+        contents: [
+          {
+            uid: contentUid,
+            kind: 'word',
+            text: 'patient-old',
+            translation: '旧',
+            meta: {},
+            collection_uids: [collectionUid],
+            created_at: '2026-12-24T00:00:00.000Z',
+            updated_at: '2026-12-24T00:00:00.000Z',
+            deleted: false,
+          },
+        ],
+      },
+    })
+    expect(older.cursor).toBe(tombstoned.cursor)
+    const snapshot = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: { collections: [], contents: [] },
+    })
+    const kept = snapshot.changes.contents.find((item) => item.uid === contentUid)
+    expect(kept?.text).toBe('patient')
+  })
+})

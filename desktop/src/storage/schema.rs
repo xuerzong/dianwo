@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration as StdDuration;
 
 use rusqlite::{Connection, TransactionBehavior, params};
+use uuid::Uuid;
 
 use super::hash::text_hash;
 use super::parse_json_list;
@@ -46,6 +47,7 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     ensure_collection_contents_columns(&transaction)?;
     transaction.execute_batch(SCHEMA_SQL)?;
+    ensure_sync_columns(&transaction)?;
 
     let collection_columns = table_columns(&transaction, "collections")?;
     if !collection_columns.iter().any(|column| column == "color") {
@@ -134,7 +136,9 @@ fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
     }
 
     let collection_columns = table_columns(connection, "collections")?;
-    if !collection_columns.iter().any(|column| column == "color") {
+    if !collection_columns.iter().any(|column| column == "color")
+        || !collection_columns.iter().any(|column| column == "uid")
+    {
         return Ok(true);
     }
 
@@ -144,6 +148,9 @@ fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
     }
 
     let content_columns = table_columns(connection, "contents")?;
+    if !content_columns.iter().any(|column| column == "uid") {
+        return Ok(true);
+    }
     for column in [
         "collection_id",
         "card_json",
@@ -206,6 +213,51 @@ fn ensure_collection_contents_columns(connection: &Connection) -> Result<(), Sto
         connection.execute_batch(
             "ALTER TABLE collection_contents ADD COLUMN text_hash TEXT NOT NULL DEFAULT ''",
         )?;
+    }
+    Ok(())
+}
+
+fn ensure_sync_columns(connection: &Connection) -> Result<(), StorageError> {
+    for table in ["collections", "contents"] {
+        let columns = table_columns(connection, table)?;
+        if !columns.iter().any(|column| column == "uid") {
+            connection.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN uid TEXT NOT NULL DEFAULT ''"
+            ))?;
+        }
+        let ids: Vec<i64> = {
+            let sql = format!("SELECT id FROM {table} WHERE uid IS NULL OR uid = ''");
+            let mut statement = connection.prepare(&sql)?;
+            let rows = statement.query_map([], |row| row.get::<_, i64>(0))?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        for id in ids {
+            let uid = Uuid::new_v4().to_string();
+            let updated_at: Option<String> = connection
+                .query_row(
+                    &format!("SELECT updated_at FROM {table} WHERE id = ?"),
+                    params![id],
+                    |row| row.get(0),
+                )
+                .ok();
+            connection.execute(
+                &format!("UPDATE {table} SET uid = ? WHERE id = ?"),
+                params![&uid, id],
+            )?;
+            let entity_type = if table == "collections" {
+                "collection"
+            } else {
+                "content"
+            };
+            let now = updated_at.unwrap_or_else(crate::util::now_iso);
+            connection.execute(
+                "INSERT INTO outbox (entity_type, entity_uid, created_at) VALUES (?, ?, ?)",
+                params![entity_type, &uid, now],
+            )?;
+        }
+        connection.execute_batch(&format!(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_{table}_uid ON {table}(uid) WHERE uid <> '';"
+        ))?;
     }
     Ok(())
 }

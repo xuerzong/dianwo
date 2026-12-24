@@ -515,6 +515,29 @@ fn map_storage_error(error: StorageError) -> ToolError {
     map_api_error(ApiError::from(error))
 }
 
+fn find_collection_by_ref(
+    state: &AppState,
+    raw: &str,
+) -> Result<Option<crate::storage::types::Collection>, ToolError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if let Some(collection) = state
+        .storage
+        .get_collection_by_uid(trimmed)
+        .map_err(map_storage_error)?
+    {
+        return Ok(Some(collection));
+    }
+    if let Ok(id) = trimmed.parse::<i64>() {
+        if id > 0 {
+            return state.storage.get_collection(id).map_err(map_storage_error);
+        }
+    }
+    Ok(None)
+}
+
 fn resolve_collection_ids(
     state: &AppState,
     collection_ids: Option<&[String]>,
@@ -522,27 +545,14 @@ fn resolve_collection_ids(
 ) -> Result<Vec<i64>, ToolError> {
     let mut resolved = Vec::new();
     for raw_id in collection_ids.unwrap_or(&[]) {
-        let parsed = raw_id
-            .trim()
-            .parse::<i64>()
-            .ok()
-            .filter(|id| *id > 0)
-            .ok_or_else(|| {
-                ToolError::new("COLLECTION_NOT_FOUND", format!("集合「{raw_id}」不存在。"))
-            })?;
-        let exists = state
-            .storage
-            .get_collection(parsed)
-            .map_err(map_storage_error)?
-            .is_some();
-        if !exists {
+        let Some(collection) = find_collection_by_ref(state, raw_id)? else {
             return Err(ToolError::new(
                 "COLLECTION_NOT_FOUND",
                 format!("集合「{raw_id}」不存在。"),
             ));
-        }
-        if !resolved.contains(&parsed) {
-            resolved.push(parsed);
+        };
+        if !resolved.contains(&collection.id) {
+            resolved.push(collection.id);
         }
     }
 
@@ -590,7 +600,7 @@ fn resolve_collection_ids(
 
 fn collection_summary(collection: &crate::storage::types::Collection) -> Value {
     json!({
-        "id": collection.id.to_string(),
+        "id": collection.uid,
         "name": collection.name,
         "color": collection.color,
         "role": "owner",
@@ -601,7 +611,7 @@ fn collection_summary(collection: &crate::storage::types::Collection) -> Value {
 
 fn collection_detail(collection: &crate::storage::types::Collection) -> Value {
     json!({
-        "id": collection.id.to_string(),
+        "id": collection.uid,
         "name": collection.name,
         "color": collection.color,
         "owner_id": "local",
@@ -627,7 +637,7 @@ fn content_collections(content: &Content) -> Value {
             .iter()
             .map(|collection| {
                 json!({
-                    "id": collection.id.to_string(),
+                    "id": collection.uid,
                     "name": collection.name,
                     "color": collection.color,
                 })
@@ -638,7 +648,7 @@ fn content_collections(content: &Content) -> Value {
 
 fn summarize_content(content: &Content) -> Value {
     json!({
-        "id": content.id.to_string(),
+        "id": content.uid,
         "owner_id": "local",
         "visibility": "private",
         "editable": true,
@@ -654,7 +664,7 @@ fn summarize_content(content: &Content) -> Value {
 
 fn full_content(content: &Content) -> Value {
     json!({
-        "id": content.id.to_string(),
+        "id": content.uid,
         "owner_id": "local",
         "visibility": "private",
         "editable": true,
@@ -724,27 +734,13 @@ fn list_public_collections(
 fn list_public_contents(state: &AppState, args: &Map<String, Value>) -> Result<Value, ToolError> {
     reject_unknown_keys(args, &["collection_id", "query", "kind", "limit"])?;
     let collection_id = required_string(args, "collection_id", "", 1, 200)?;
-    let parsed_collection_id = collection_id
-        .parse::<i64>()
-        .ok()
-        .filter(|id| *id > 0)
-        .ok_or_else(|| {
-            ToolError::new(
-                "COLLECTION_NOT_FOUND",
-                format!("集合「{collection_id}」不存在或不是公共集合。"),
-            )
-        })?;
-    let exists = state
-        .storage
-        .get_collection(parsed_collection_id)
-        .map_err(map_storage_error)?
-        .is_some();
-    if !exists {
-        return Err(ToolError::new(
+    let collection = find_collection_by_ref(state, &collection_id)?.ok_or_else(|| {
+        ToolError::new(
             "COLLECTION_NOT_FOUND",
             format!("集合「{collection_id}」不存在或不是公共集合。"),
-        ));
-    }
+        )
+    })?;
+    let parsed_collection_id = collection.id;
     let query = optional_bounded_string(args, "query", "", 1, 200)?;
     let kind = parse_kind(args, "kind")?;
     let limit = optional_limit(args, "limit", 20, 1, 100)? as usize;
@@ -756,7 +752,7 @@ fn list_public_contents(state: &AppState, args: &Map<String, Value>) -> Result<V
     let items: Vec<_> = all.iter().take(limit).map(summarize_content).collect();
     Ok(json!({
         "ok": true,
-        "collection_id": parsed_collection_id.to_string(),
+        "collection_id": collection.uid,
         "count": items.len(),
         "total": total,
         "contents": items,
@@ -776,8 +772,8 @@ fn list_contents(state: &AppState, args: &Map<String, Value>) -> Result<Value, T
     let limit = optional_limit(args, "limit", 20, 1, 100)? as i64;
     let collection_id_raw = optional_bounded_string(args, "collection_id", "", 1, 200)?;
     let collection_id = match collection_id_raw {
-        Some(raw) => match raw.parse::<i64>().ok().filter(|id| *id > 0) {
-            Some(id) => Some(id),
+        Some(raw) => match find_collection_by_ref(state, &raw)? {
+            Some(collection) => Some(collection.id),
             None => {
                 return Ok(json!({
                     "ok": true,

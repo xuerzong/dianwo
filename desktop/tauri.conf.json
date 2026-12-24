@@ -39,7 +39,12 @@
     "deep-link": {
       "desktop": {
         "schemes": ["dianwo"]
-      }
+      },
+      "mobile": [
+        {
+          "scheme": ["dianwo"]
+        }
+      ]
     },
     "updater": {
       "pubkey": "__TAURI_SIGNING_PUBLIC_KEY__",

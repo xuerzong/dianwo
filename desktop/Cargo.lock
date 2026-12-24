@@ -951,6 +951,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "tokio",
+ "uuid",
  "webpki-root-certs",
  "zip",
 ]

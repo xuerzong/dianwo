@@ -27,6 +27,7 @@ import { nowDate, toIsoString } from '@/lib/utils/date'
 import { createId } from '@/lib/id'
 import { contentIdsInCollection, queryAppContent } from '../queries/contents'
 import { findOwnedCollection } from './collections'
+import { recordSyncTombstone } from './sync'
 
 type ContentRow = typeof dbSchema.appContents.$inferSelect
 
@@ -904,8 +905,11 @@ export const deleteAppContent = async (userId: string, contentId: string) => {
   const [deleted] = await db
     .delete(dbSchema.appContents)
     .where(and(eq(dbSchema.appContents.ownerId, userId), eq(dbSchema.appContents.id, contentId)))
-    .returning({ id: dbSchema.appContents.id })
+    .returning({ id: dbSchema.appContents.id, uid: dbSchema.appContents.uid })
   if (deleted) {
+    if (deleted.uid) {
+      await recordSyncTombstone(userId, 'content', deleted.uid)
+    }
     return
   }
 

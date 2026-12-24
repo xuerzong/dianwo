@@ -169,6 +169,7 @@ pub struct ContentMeta {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ContentCollection {
     pub id: i64,
+    pub uid: String,
     pub name: String,
     pub color: String,
 }
@@ -185,6 +186,7 @@ pub struct ContentCard {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Content {
     pub id: i64,
+    pub uid: String,
     pub kind: ContentKind,
     pub collections: Vec<ContentCollection>,
     pub text: String,
@@ -205,6 +207,7 @@ pub struct Content {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Collection {
     pub id: i64,
+    pub uid: String,
     pub name: String,
     pub color: String,
     pub sentence_count: i64,

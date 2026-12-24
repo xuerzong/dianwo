@@ -118,6 +118,14 @@ export interface McpStdioConfig {
   args: string[]
 }
 
+export interface SyncReport {
+  cursor: number
+  pushedCollections: number
+  pushedContents: number
+  pulledCollections: number
+  pulledContents: number
+}
+
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates' | 'account'

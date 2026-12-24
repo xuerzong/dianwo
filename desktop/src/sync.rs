@@ -1,0 +1,422 @@
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::error::ApiError;
+use crate::state::AppState;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncCollection {
+    pub uid: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub color: String,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default)]
+    pub deleted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncContent {
+    pub uid: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub translation: Option<String>,
+    #[serde(default)]
+    pub meta: Value,
+    #[serde(default)]
+    pub collection_uids: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default)]
+    pub deleted: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SyncChanges {
+    #[serde(default)]
+    pub collections: Vec<SyncCollection>,
+    #[serde(default)]
+    pub contents: Vec<SyncContent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncResponse {
+    #[serde(default)]
+    pub cursor: i64,
+    #[serde(default)]
+    pub changes: SyncChanges,
+}
+
+#[derive(Debug, Serialize)]
+struct SyncRequest<'a> {
+    cursor: i64,
+    changes: &'a SyncChanges,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReport {
+    pub cursor: i64,
+    pub pushed_collections: usize,
+    pub pushed_contents: usize,
+    pub pulled_collections: usize,
+    pub pulled_contents: usize,
+}
+
+pub struct SyncExport {
+    pub cursor: i64,
+    pub max_outbox_id: i64,
+    pub changes: SyncChanges,
+}
+
+pub async fn sync_with_cloud(
+    state: &AppState,
+    base_url: &str,
+    token: &str,
+) -> Result<SyncReport, ApiError> {
+    let base_url = base_url.trim().trim_end_matches('/');
+    let url = reqwest::Url::parse(&format!("{base_url}/api/v1/sync"))
+        .map_err(|error| ApiError::new(400, format!("云端服务地址无效：{error}"), None))?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(ApiError::new(
+            400,
+            "云端服务地址必须以 http:// 或 https:// 开头。",
+            None,
+        ));
+    }
+
+    let export = state.storage.export_sync()?;
+    let request = SyncRequest {
+        cursor: export.cursor,
+        changes: &export.changes,
+    };
+    let pushed_collections = export.changes.collections.len();
+    let pushed_contents = export.changes.contents.len();
+
+    let client = crate::http::client_builder()
+        .timeout(Duration::from_secs(30))
+        .connect_timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|error| ApiError::new(500, format!("无法初始化云端同步请求：{error}"), None))?;
+    let response = client
+        .post(url)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header(reqwest::header::ACCEPT, "application/json")
+        .json(&request)
+        .send()
+        .await
+        .map_err(|error| {
+            ApiError::new(
+                0,
+                format!("无法连接云端同步服务：{error}"),
+                Some("network_error"),
+            )
+        })?;
+    let status = response.status();
+    let body = response
+        .text()
+        .await
+        .map_err(|error| ApiError::new(502, format!("读取同步响应失败：{error}"), None))?;
+    if !status.is_success() {
+        let detail = body.trim();
+        let message = if detail.is_empty() {
+            format!("云端同步失败：HTTP {}", status.as_u16())
+        } else {
+            detail.chars().take(300).collect::<String>()
+        };
+        return Err(ApiError::new(status.as_u16(), message, None));
+    }
+    let value: Value = serde_json::from_str(&body)
+        .map_err(|error| ApiError::new(502, format!("云端同步响应格式错误：{error}"), None))?;
+    let data = if let Some(code) = value.get("code").and_then(Value::as_i64) {
+        if code != 0 {
+            let message = value
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("云端同步失败。");
+            return Err(ApiError::new(400, message.to_string(), None));
+        }
+        value.get("data").cloned().unwrap_or(Value::Null)
+    } else {
+        value
+    };
+    let payload: SyncResponse = serde_json::from_value(data)
+        .map_err(|error| ApiError::new(502, format!("云端同步响应格式错误：{error}"), None))?;
+    let mut report = state
+        .storage
+        .apply_sync_response(payload, export.max_outbox_id)?;
+    report.pushed_collections = pushed_collections;
+    report.pushed_contents = pushed_contents;
+    Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use axum::Json;
+    use axum::Router;
+    use axum::extract::State;
+    use axum::routing::post;
+    use serde_json::{Value, json};
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::chunker::ChunkerService;
+    use crate::config::AppConfig;
+    use crate::models::DownloadManager;
+    use crate::services;
+    use crate::services::types::{CollectionCreate, CreateContent};
+    use crate::storage::Storage;
+    use crate::tts::TtsService;
+
+    fn setup_state() -> (TempDir, AppState) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let config = Arc::new(AppConfig::for_test(
+            dir.path().join("data"),
+            dir.path().join("models"),
+            String::new(),
+        ));
+        let storage = Arc::new(Storage::new(config.database_path.clone()));
+        storage.initialize().expect("initialize");
+        let chunker = ChunkerService::for_tests(config.clone());
+        let tts = TtsService::new(config.clone());
+        let downloads = DownloadManager::new(config.clone(), chunker.clone(), tts.clone());
+        let state = AppState {
+            config,
+            storage,
+            downloads,
+            chunker,
+            tts,
+        };
+        (dir, state)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "requires remote sync env vars"]
+    async fn syncs_with_remote_environment_end_to_end() {
+        let base = std::env::var("DIANWO_SYNC_TEST_BASE_URL").expect("base url");
+        let email = std::env::var("DIANWO_SYNC_TEST_EMAIL").expect("email");
+        let password = std::env::var("DIANWO_SYNC_TEST_PASSWORD").expect("password");
+        let origin =
+            std::env::var("DIANWO_SYNC_TEST_ORIGIN").unwrap_or_else(|_| base.clone());
+        let http = reqwest::Client::new();
+        let login = http
+            .post(format!("{}/api/auth/sign-in/email", base.trim_end_matches('/')))
+            .header(reqwest::header::ORIGIN, &origin)
+            .json(&json!({ "email": email, "password": password }))
+            .send()
+            .await
+            .expect("login request");
+        assert!(login.status().is_success(), "login failed: {}", login.status());
+        let login_json: Value = login.json().await.expect("login json");
+        let token = login_json["token"].as_str().expect("token").to_string();
+        let suffix = &uuid::Uuid::new_v4().simple().to_string()[..8];
+        let collection_name = format!("Sync E2E {suffix}");
+        let word_text = format!("betaword{suffix}");
+        let phrase_text = format!("beta phrase {suffix}");
+
+        let (_dir1, state1) = setup_state();
+        let collection = services::collections::create(
+            &state1,
+            CollectionCreate {
+                name: collection_name.clone(),
+                color: Some("#22c55e".to_string()),
+            },
+        )
+        .expect("collection");
+        services::contents::create(
+            &state1,
+            CreateContent {
+                kind: "word".to_string(),
+                text: word_text.clone(),
+                translation: Some("测试单词".to_string()),
+                collection_ids: Some(vec![collection.id]),
+                chunks: None,
+                chunk_translations: None,
+                phonetic: Some("/test/".to_string()),
+                upos: None,
+                senses: None,
+                language: Some("en".to_string()),
+                inflections: None,
+                collocations: None,
+                examples: None,
+            },
+        )
+        .await
+        .expect("word");
+
+        let pushed = sync_with_cloud(&state1, &base, &token)
+            .await
+            .expect("push sync");
+        assert_eq!(pushed.pushed_collections, 1);
+        assert_eq!(pushed.pushed_contents, 1);
+        assert!(pushed.cursor > 0);
+
+        let (_dir2, state2) = setup_state();
+        let pulled = sync_with_cloud(&state2, &base, &token)
+            .await
+            .expect("pull sync");
+        assert!(pulled.pulled_collections >= 1);
+        assert!(pulled.pulled_contents >= 1);
+        assert!(
+            state2
+                .storage
+                .get_collection_by_uid(&collection.uid)
+                .expect("lookup")
+                .is_some()
+        );
+
+        let collections_json: Value = http
+            .get(format!("{}/api/v1/collections", base.trim_end_matches('/')))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .expect("list collections")
+            .json()
+            .await
+            .expect("collections json");
+        let cloud_collection_id = collections_json["data"]
+            .as_array()
+            .expect("collections array")
+            .iter()
+            .find(|item| item["name"] == collection_name)
+            .and_then(|item| item["id"].as_str())
+            .expect("cloud collection id")
+            .to_string();
+        let cloud_content = http
+            .post(format!("{}/api/v1/contents", base.trim_end_matches('/')))
+            .bearer_auth(&token)
+            .json(&json!({
+                "kind": "phrase",
+                "text": phrase_text,
+                "translation": "云端短语",
+                "examples": [{ "sentence": "Look it up.", "translation": "查一下。" }],
+                "collection_ids": [cloud_collection_id]
+            }))
+            .send()
+            .await
+            .expect("create cloud content");
+        let cloud_content_status = cloud_content.status();
+        let cloud_content_json: Value = cloud_content.json().await.expect("cloud content json");
+        assert!(
+            cloud_content_status.is_success(),
+            "cloud create failed: {cloud_content_status} {cloud_content_json}"
+        );
+        let cloud_content_id = cloud_content_json["data"]["id"]
+            .as_str()
+            .expect("cloud content id")
+            .to_string();
+
+        let pulled_after_web = sync_with_cloud(&state2, &base, &token)
+            .await
+            .expect("pull web change");
+        assert!(pulled_after_web.pulled_contents >= 1);
+        let found = state2
+            .storage
+            .list_contents(Some(suffix), None, None, 50)
+            .expect("list")
+            .into_iter()
+            .any(|content| content.text == phrase_text);
+        assert!(found, "web-created phrase was not pulled locally");
+
+        // Clean up remote test data.
+        let _ = http
+            .delete(format!(
+                "{}/api/v1/contents/{cloud_content_id}",
+                base.trim_end_matches('/')
+            ))
+            .bearer_auth(&token)
+            .send()
+            .await;
+        let _ = http
+            .delete(format!(
+                "{}/api/v1/collections/{cloud_collection_id}",
+                base.trim_end_matches('/')
+            ))
+            .bearer_auth(&token)
+            .send()
+            .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sync_with_cloud_pushes_outbox_and_applies_enveloped_response() {
+        let (_dir, state) = setup_state();
+        let collection = services::collections::create(
+            &state,
+            CollectionCreate {
+                name: "Deck".to_string(),
+                color: None,
+            },
+        )
+        .expect("collection");
+
+        async fn handler(State(received): State<Arc<std::sync::Mutex<Value>>>) -> Json<Value> {
+            let _ = received;
+            Json(json!({
+                "code": 0,
+                "message": "ok",
+                "data": {
+                    "cursor": 42,
+                    "changes": {
+                        "collections": [{
+                            "uid": "remote-collection",
+                            "name": "Cloud Deck",
+                            "color": "#22c55e",
+                            "created_at": "2026-12-24T00:00:00.000Z",
+                            "updated_at": "2026-12-24T00:00:00.000Z",
+                            "deleted": false
+                        }],
+                        "contents": []
+                    }
+                }
+            }))
+        }
+
+        let received = Arc::new(std::sync::Mutex::new(json!({})));
+        let app = Router::new()
+            .route("/api/v1/sync", post(handler))
+            .with_state(received);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let report = sync_with_cloud(&state, &format!("http://{address}"), "test-token")
+            .await
+            .expect("sync");
+        assert_eq!(report.cursor, 42);
+        assert_eq!(report.pushed_collections, 1);
+        assert_eq!(report.pushed_contents, 0);
+        assert_eq!(report.pulled_collections, 1);
+        assert_eq!(report.pulled_contents, 0);
+        assert!(
+            state
+                .storage
+                .get_collection_by_uid(&collection.uid)
+                .expect("lookup")
+                .is_some()
+        );
+        assert!(
+            state
+                .storage
+                .get_collection_by_uid("remote-collection")
+                .expect("lookup remote")
+                .is_some()
+        );
+        let pending = state.storage.export_sync().expect("export");
+        assert_eq!(pending.cursor, 42);
+        assert!(pending.changes.collections.is_empty());
+    }
+}
