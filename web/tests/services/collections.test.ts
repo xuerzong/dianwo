@@ -5,7 +5,9 @@ import {
   deleteCollection,
   joinCollection,
   joinPublicCollection,
+  resetCollectionShare,
   shareCollection,
+  unshareCollection,
   updateCollection,
 } from '@/services/collections'
 
@@ -64,6 +66,35 @@ describe('collections client service', () => {
       vi.fn(async () => envelope({ ...collection, share_id: 'Ab12Cd34' }))
     )
     await expect(shareCollection('col-1')).resolves.toMatchObject({ share_id: 'Ab12Cd34' })
+  })
+
+  it('resets a share link', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ ...collection, share_id: 'Zy98Xw76Vu54Ts32' })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(resetCollectionShare('col-1')).resolves.toMatchObject({
+      share_id: 'Zy98Xw76Vu54Ts32',
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/collections/col-1/share',
+      expect.objectContaining({ method: 'PUT' })
+    )
+  })
+
+  it('closes collection sharing', async () => {
+    const fetchMock = vi.fn(async () =>
+      envelope({ ...collection, share_id: 'Ab12Cd34', visibility: 'private' })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(unshareCollection('col-1')).resolves.toMatchObject({
+      share_id: 'Ab12Cd34',
+      visibility: 'private',
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/collections/col-1/share',
+      expect.objectContaining({ method: 'DELETE' })
+    )
   })
 
   it('throws CollectionRequestError when the envelope fails', async () => {

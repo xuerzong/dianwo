@@ -24,7 +24,7 @@ export const appCollections = pgTable(
     name: varchar('name', { length: 100 }).notNull(),
     color: varchar('color', { length: 32 }).notNull().default('#3d8bff'),
     visibility: appVisibilityEnum('visibility').notNull().default('public'),
-    shareId: varchar('share_id', { length: 8 }),
+    shareId: varchar('share_id', { length: 16 }),
     forkedFromCollectionId: varchar('forked_from_collection_id').references(
       (): AnyPgColumn => appCollections.id,
       { onDelete: 'set null' }

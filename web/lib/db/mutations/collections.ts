@@ -233,7 +233,7 @@ export const updateAppCollection = async (
     .set({
       name: data.name ?? existing.name,
       color: data.color ?? existing.color,
-      visibility: 'public',
+      visibility: data.visibility ?? existing.visibility,
       updatedAt: nowDate(),
     })
     .where(eq(dbSchema.appCollections.id, collectionId))
@@ -245,19 +245,64 @@ export const updateAppCollection = async (
   return collection
 }
 
-const allocateShareId = async (): Promise<string> => {
+const isUniqueViolation = (error: unknown): boolean => {
+  let current: unknown = error
+  while (current && typeof current === 'object') {
+    if ('code' in current && current.code === '23505') {
+      return true
+    }
+    current = 'cause' in current ? current.cause : undefined
+  }
+  return false
+}
+
+const persistShareId = async (
+  collectionId: string,
+  visibility: 'public' | 'private',
+  onlyIfEmpty: boolean
+): Promise<string | null> => {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const shareId = createShareId()
-    const [existing] = await db
-      .select({ id: dbSchema.appCollections.id })
-      .from(dbSchema.appCollections)
-      .where(eq(dbSchema.appCollections.shareId, shareId))
-      .limit(1)
-    if (!existing) {
-      return shareId
+    try {
+      const [updated] = await db
+        .update(dbSchema.appCollections)
+        .set({
+          shareId,
+          visibility,
+          updatedAt: nowDate(),
+        })
+        .where(
+          and(
+            eq(dbSchema.appCollections.id, collectionId),
+            onlyIfEmpty ? isNull(dbSchema.appCollections.shareId) : undefined
+          )
+        )
+        .returning({ shareId: dbSchema.appCollections.shareId })
+      if (updated?.shareId) {
+        return updated.shareId
+      }
+      return null
+    } catch (error) {
+      if (error instanceof ResponseError) {
+        throw error
+      }
+      if (!isUniqueViolation(error)) {
+        throw error
+      }
+      if (attempt === 7) {
+        throw conflictError('分享链接生成失败，请稍后重试。')
+      }
     }
   }
   throw conflictError('分享链接生成失败，请稍后重试。')
+}
+
+const readOwnedCollection = async (userId: string, collectionId: string) => {
+  const collection = await queryAppCollection(userId, collectionId)
+  if (!collection) {
+    throw notFoundError('集合不存在。')
+  }
+  return collection
 }
 
 export const createAppCollectionShare = async (
@@ -269,48 +314,67 @@ export const createAppCollectionShare = async (
     throw notFoundError('集合不存在。')
   }
   if (existing.shareId) {
-    const collection = await queryAppCollection(userId, collectionId)
-    if (!collection) {
-      throw notFoundError('集合不存在。')
-    }
-    return collection
-  }
-
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const shareId = await allocateShareId()
-    try {
-      const [updated] = await db
+    if (existing.visibility !== 'public') {
+      await db
         .update(dbSchema.appCollections)
         .set({
-          shareId,
           visibility: 'public',
           updatedAt: nowDate(),
         })
-        .where(
-          and(eq(dbSchema.appCollections.id, collectionId), isNull(dbSchema.appCollections.shareId))
-        )
-        .returning({ shareId: dbSchema.appCollections.shareId })
-      if (updated?.shareId) {
-        break
-      }
-      const current = await queryAppCollection(userId, collectionId)
-      if (!current) {
-        throw notFoundError('集合不存在。')
-      }
-      return current
-    } catch (error) {
-      if (error instanceof ResponseError) {
-        throw error
-      }
-      if (attempt === 7) {
-        throw conflictError('分享链接生成失败，请稍后重试。')
-      }
+        .where(eq(dbSchema.appCollections.id, collectionId))
     }
+    return readOwnedCollection(userId, collectionId)
+  }
+
+  const shareId = await persistShareId(collectionId, 'public', true)
+  if (!shareId) {
+    return readOwnedCollection(userId, collectionId)
+  }
+  return readOwnedCollection(userId, collectionId)
+}
+
+export const resetAppCollectionShare = async (
+  userId: string,
+  collectionId: string
+): Promise<AppCollectionResponseData> => {
+  const existing = await findOwnedCollection(userId, collectionId)
+  if (!existing) {
+    throw notFoundError('集合不存在。')
+  }
+  if (!existing.shareId) {
+    throw badRequestError('还没有分享链接。')
+  }
+
+  const visibility = existing.visibility === 'public' ? 'public' : 'private'
+  const shareId = await persistShareId(collectionId, visibility, false)
+  if (!shareId) {
+    throw notFoundError('集合不存在。')
+  }
+  return readOwnedCollection(userId, collectionId)
+}
+
+export const closeAppCollectionShare = async (
+  userId: string,
+  collectionId: string
+): Promise<AppCollectionResponseData> => {
+  const existing = await findOwnedCollection(userId, collectionId)
+  if (!existing) {
+    throw notFoundError('集合不存在。')
+  }
+
+  if (existing.visibility !== 'private') {
+    await db
+      .update(dbSchema.appCollections)
+      .set({
+        visibility: 'private',
+        updatedAt: nowDate(),
+      })
+      .where(eq(dbSchema.appCollections.id, collectionId))
   }
 
   const collection = await queryAppCollection(userId, collectionId)
-  if (!collection?.share_id) {
-    throw conflictError('分享链接生成失败，请稍后重试。')
+  if (!collection) {
+    throw notFoundError('集合不存在。')
   }
   return collection
 }
@@ -387,7 +451,7 @@ export const forkPublicAppCollection = async (
     throw notFoundError('集合不存在。')
   }
   if (source.ownerId) {
-    if (!source.shareId) {
+    if (!source.shareId || source.visibility !== 'public') {
       throw new ResponseError('只有已分享的集合可以加入。', 403)
     }
   } else if (source.visibility !== 'public') {

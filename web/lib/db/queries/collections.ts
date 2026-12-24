@@ -185,7 +185,12 @@ export const queryAppCollectionByShareId = async (
     return null
   }
   const [row] = await collectionBaseQuery(userId)
-    .where(eq(dbSchema.appCollections.shareId, normalized))
+    .where(
+      and(
+        eq(dbSchema.appCollections.shareId, normalized),
+        eq(dbSchema.appCollections.visibility, 'public')
+      )
+    )
     .limit(1)
 
   return row ? mapCollection(row, userId) : null
