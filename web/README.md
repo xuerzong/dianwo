@@ -55,6 +55,7 @@ npm run web:test:e2e
 - `BETTER_AUTH_URL`：Better Auth 服务地址（本地为 `http://localhost:9898`）
 - `BETTER_AUTH_SECRET`：Better Auth 加密密钥
 - `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
+- `BETTER_AUTH_COOKIE_DOMAIN`：可选，跨子域 Cookie 的 Domain；未配置时根据 `BASE_URL` 自动推导（本地开发不启用）
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
 - `SSO_API_BASE_URL`：SSO API 地址，仅用于发送和校验手机验证码（例如 `https://oss.dianwo.co`）
 - `SSO_API_TOKEN`：SSO 接口访问令牌，作为 `x-api-token` 请求头携带

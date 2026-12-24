@@ -4,6 +4,7 @@ import { bearer, emailOTP, phoneNumber } from 'better-auth/plugins'
 import db from '@/lib/db'
 import * as dbSchema from '@/lib/db/schema'
 import { sendOtpEmail } from '@/lib/auth/email'
+import { resolveBetterAuthCookieDomain } from '@/lib/auth/cookie-domain'
 import { getEmailOtpMode } from '@/lib/auth/methods'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { PhoneNumber } from '@/lib/schemas'
@@ -27,6 +28,7 @@ const githubClientId = process.env.GITHUB_CLIENT_ID?.trim() ?? ''
 const githubClientSecret = process.env.GITHUB_CLIENT_SECRET?.trim() ?? ''
 const emailOtpMode = getEmailOtpMode()
 const phoneOtpEnabled = isSsoApiConfigured()
+const cookieDomain = resolveBetterAuthCookieDomain()
 
 export const auth = betterAuth({
   baseURL,
@@ -59,6 +61,16 @@ export const auth = betterAuth({
       clientSecret: githubClientSecret,
     },
   },
+  ...(cookieDomain
+    ? {
+        advanced: {
+          crossSubDomainCookies: {
+            enabled: true,
+            domain: cookieDomain,
+          },
+        },
+      }
+    : {}),
   plugins: [
     bearer(),
     ...(emailOtpMode === 'local'
