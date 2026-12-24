@@ -14,16 +14,16 @@ export const isSsoApiConfigured = (): boolean => {
   return Boolean(process.env.SSO_API_BASE_URL?.trim())
 }
 
-const getSsoApiSecret = (): string => {
-  return (process.env.SSO_ACCESS_SECRET || '').trim()
+const getSsoApiToken = (): string => {
+  return (process.env.SSO_API_TOKEN || '').trim()
 }
 
 const getSsoApiHeaders = (): Record<string, string> => {
-  const secret = getSsoApiSecret()
+  const token = getSsoApiToken()
   return {
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    ...(secret ? { 'x-api-secret': secret } : {}),
+    ...(token ? { 'x-api-token': token } : {}),
   }
 }
 
