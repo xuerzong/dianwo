@@ -33,7 +33,7 @@ docker build -f web/Dockerfile.cdn -t dianwo-web .
 docker run --rm -p 9898:9898 --env-file web/.env dianwo-web
 ```
 
-上传 OSS 需要传入构建参数 `ALI_OSS_ACCESS_KEY_ID`、`ALI_OSS_ACCESS_SECRET`、`ALI_OSS_BUCKET`、`ALI_OSS_REGION`；未提供时会跳过上传。`NEXT_PUBLIC_CDN_BASE_URL` 未配置时默认走 `/`（本地静态资源），需要 CDN 时再设为 CDN 地址。
+上传 OSS 需要传入构建参数 `ALI_OSS_ACCESS_KEY_ID`、`ALI_OSS_ACCESS_KEY_SECRET`、`ALI_OSS_BUCKET`、`ALI_OSS_REGION`；未提供时会跳过上传。`NEXT_PUBLIC_CDN_BASE_URL` 未配置时默认走 `/`（本地静态资源），需要 CDN 时再设为 CDN 地址。
 
 ## E2E 测试
 

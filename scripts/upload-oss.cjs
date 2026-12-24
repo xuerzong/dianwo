@@ -9,7 +9,7 @@ if (!sourceDir || !prefix) {
 }
 
 const accessKeyId = process.env.ALI_OSS_ACCESS_KEY_ID
-const accessKeySecret = process.env.ALI_OSS_ACCESS_SECRET
+const accessKeySecret = process.env.ALI_OSS_ACCESS_KEY_SECRET
 const bucket = process.env.ALI_OSS_BUCKET
 const region = process.env.ALI_OSS_REGION
 
