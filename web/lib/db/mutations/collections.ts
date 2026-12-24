@@ -1,5 +1,5 @@
 import { ResponseError, badRequestError, conflictError, notFoundError } from '@/lib/error/response'
-import { and, asc, count, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import type {
@@ -16,7 +16,6 @@ import { createId, createShareId } from '@/lib/id'
 
 const MAX_USER_COLLECTIONS = 10000
 const MAX_DAILY_USER_COLLECTIONS = 100
-const FORK_CONTENT_BATCH_SIZE = 500
 
 export const findCollectionWithOwner = async (collectionId: string) => {
   const [row] = await db
@@ -424,10 +423,7 @@ export const deleteAppCollection = async (userId: string, collectionId: string) 
   })
 }
 
-export const forkPublicAppCollection = async (
-  userId: string,
-  collectionId: string
-): Promise<AppCollectionResponseData> => {
+const loadForkSourceCollection = async (collectionId: string) => {
   const [source] = await db
     .select({
       id: dbSchema.appCollections.id,
@@ -435,6 +431,8 @@ export const forkPublicAppCollection = async (
       color: dbSchema.appCollections.color,
       visibility: dbSchema.appCollections.visibility,
       shareId: dbSchema.appCollections.shareId,
+      forkMode: dbSchema.appCollections.forkMode,
+      forkedFromCollectionId: dbSchema.appCollections.forkedFromCollectionId,
       ownerId: dbSchema.appCollectionsToUsers.userId,
     })
     .from(dbSchema.appCollections)
@@ -447,6 +445,36 @@ export const forkPublicAppCollection = async (
     )
     .where(eq(dbSchema.appCollections.id, collectionId))
     .limit(1)
+  return source ?? null
+}
+
+const resolveReferenceRootId = async (source: {
+  id: string
+  forkMode: string
+  forkedFromCollectionId: string | null
+}): Promise<string> => {
+  let current = source
+  const visited = new Set<string>([source.id])
+  while (
+    current.forkMode === 'reference' &&
+    current.forkedFromCollectionId &&
+    !visited.has(current.forkedFromCollectionId)
+  ) {
+    const next = await loadForkSourceCollection(current.forkedFromCollectionId)
+    if (!next) {
+      break
+    }
+    visited.add(next.id)
+    current = next
+  }
+  return current.id
+}
+
+export const forkPublicAppCollection = async (
+  userId: string,
+  collectionId: string
+): Promise<AppCollectionResponseData> => {
+  const source = await loadForkSourceCollection(collectionId)
   if (!source) {
     throw notFoundError('集合不存在。')
   }
@@ -461,6 +489,8 @@ export const forkPublicAppCollection = async (
     throw badRequestError('不能加入自己的集合。')
   }
 
+  const sourceCollectionId = await resolveReferenceRootId(source)
+
   const [existing] = await db
     .select({ id: dbSchema.appCollections.id })
     .from(dbSchema.appCollections)
@@ -472,7 +502,7 @@ export const forkPublicAppCollection = async (
         eq(dbSchema.appCollectionsToUsers.role, 'owner')
       )
     )
-    .where(eq(dbSchema.appCollections.forkedFromCollectionId, collectionId))
+    .where(eq(dbSchema.appCollections.forkedFromCollectionId, sourceCollectionId))
     .limit(1)
   if (existing) {
     const existingCollection = await queryAppCollection(userId, existing.id)
@@ -483,43 +513,10 @@ export const forkPublicAppCollection = async (
 
   await assertCanCreateCollection(userId)
 
-  const [ownedNames, sourceContents] = await Promise.all([
-    loadOwnedCollectionNames(userId),
-    db
-      .select({
-        kind: dbSchema.appContents.kind,
-        text: dbSchema.appContents.text,
-        lemma: dbSchema.appContents.lemma,
-        textHash: dbSchema.appContents.textHash,
-        translation: dbSchema.appContents.translation,
-        meta: dbSchema.appContents.meta,
-        linkTextHash: dbSchema.appCollectionContents.textHash,
-      })
-      .from(dbSchema.appCollectionContents)
-      .innerJoin(
-        dbSchema.appContents,
-        eq(dbSchema.appContents.id, dbSchema.appCollectionContents.contentId)
-      )
-      .where(eq(dbSchema.appCollectionContents.collectionId, collectionId))
-      .orderBy(asc(dbSchema.appCollectionContents.createdAt), asc(dbSchema.appContents.id)),
-  ])
-
+  const ownedNames = await loadOwnedCollectionNames(userId)
   const forkName = buildForkCollectionName(source.name, ownedNames)
   const forkCollectionId = createId('dcol')
   const now = nowDate()
-  const copiedContents = sourceContents.map((row) => ({
-    id: createId('dct'),
-    ownerId: userId,
-    visibility: 'private' as const,
-    kind: row.kind,
-    text: row.text,
-    lemma: row.lemma,
-    textHash: row.textHash,
-    translation: row.translation,
-    meta: row.meta,
-    createdAt: now,
-    updatedAt: now,
-  }))
 
   await db.transaction(async (tx) => {
     await tx.insert(dbSchema.appCollections).values({
@@ -527,7 +524,8 @@ export const forkPublicAppCollection = async (
       name: forkName,
       color: source.color,
       visibility: source.visibility,
-      forkedFromCollectionId: collectionId,
+      forkedFromCollectionId: sourceCollectionId,
+      forkMode: 'reference',
       createdAt: now,
       updatedAt: now,
     })
@@ -546,27 +544,6 @@ export const forkPublicAppCollection = async (
           ne(dbSchema.appCollectionsToUsers.role, 'owner')
         )
       )
-    for (let index = 0; index < copiedContents.length; index += FORK_CONTENT_BATCH_SIZE) {
-      const batch = copiedContents.slice(index, index + FORK_CONTENT_BATCH_SIZE)
-      const sourceBatch = sourceContents.slice(index, index + FORK_CONTENT_BATCH_SIZE)
-      await tx.insert(dbSchema.appContents).values(batch)
-      await tx.insert(dbSchema.appUserContents).values(
-        batch.map((content) => ({
-          userId,
-          contentId: content.id,
-          createdAt: now,
-          updatedAt: now,
-        }))
-      )
-      await tx.insert(dbSchema.appCollectionContents).values(
-        batch.map((content, batchIndex) => ({
-          collectionId: forkCollectionId,
-          contentId: content.id,
-          textHash: sourceBatch[batchIndex]?.linkTextHash || content.textHash,
-          createdAt: now,
-        }))
-      )
-    }
   })
 
   const collection = await queryAppCollection(userId, forkCollectionId)

@@ -345,8 +345,8 @@ const SentenceEditorPage: React.FC = () => {
       }
 
       if (isEditing && sentence) {
-        await contentsApi.update(sentence.id, nextPayload)
-        return sentence.id
+        const updated = await contentsApi.update(sentence.id, nextPayload)
+        return updated.id
       }
 
       const created = await contentsApi.create({
@@ -361,7 +361,11 @@ const SentenceEditorPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isEditing) {
         toast.success(t('common.saveSuccess'))
-        goBack()
+        if (sentence && id !== sentence.id) {
+          navigate(`/contents/${id}`, { replace: true })
+        } else {
+          goBack()
+        }
       } else {
         navigate(collectionPath)
       }

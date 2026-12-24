@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  notExists,
+  or,
+  sql,
+  type SQLWrapper,
+} from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import {
@@ -14,6 +26,7 @@ import {
 } from '@/lib/schemas/app'
 import { normalizeAppMeta, toIso } from '@/lib/utils/app'
 import { collectionAccessCondition, publiclyVisibleCollectionCondition } from './collections'
+import { effectiveCollectionContentIdsSql } from './effective'
 
 export const contentSelect = {
   id: dbSchema.appContents.id,
@@ -69,12 +82,16 @@ export const normalizeKind = (kind: string): AppContentKind => {
 export const mapContent = (
   row: ContentRow,
   collections: AppContentCollectionResponseData[],
-  userId: string | null
+  userId: string | null,
+  ownedCollectionIds: Set<string> = new Set()
 ): AppContentResponseData => ({
   id: row.id,
   owner_id: row.ownerId,
   visibility: (row.visibility === 'public' ? 'public' : 'private') as AppVisibility,
-  editable: userId !== null && row.ownerId === userId,
+  editable:
+    userId !== null &&
+    (row.ownerId === userId ||
+      collections.some((collection) => ownedCollectionIds.has(collection.id))),
   kind: normalizeKind(row.kind),
   collections,
   text: row.text,
@@ -126,7 +143,16 @@ export const loadContentCollections = async (
   if (contentIds.length === 0) {
     return grouped
   }
-  const rows = await db
+
+  const addCollection = (contentId: string, item: AppContentCollectionResponseData) => {
+    const items = grouped.get(contentId) ?? []
+    if (!items.some((collection) => collection.id === item.id)) {
+      items.push(item)
+    }
+    grouped.set(contentId, items)
+  }
+
+  const directRows = await db
     .select({
       contentId: dbSchema.appCollectionContents.contentId,
       id: dbSchema.appCollections.id,
@@ -151,13 +177,112 @@ export const loadContentCollections = async (
         collectionAccessCondition(userId)
       )
     )
-    .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`, asc(dbSchema.appCollections.id))
 
-  for (const row of rows) {
-    const items = grouped.get(row.contentId) ?? []
-    items.push({ id: row.id, name: row.name, color: row.color })
-    grouped.set(row.contentId, items)
+  const inheritedRows = await db
+    .select({
+      contentId: dbSchema.appCollectionContents.contentId,
+      id: dbSchema.appCollections.id,
+      name: dbSchema.appCollections.name,
+      color: dbSchema.appCollections.color,
+    })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionContents,
+      and(
+        eq(
+          dbSchema.appCollectionContents.collectionId,
+          dbSchema.appCollections.forkedFromCollectionId
+        ),
+        inArray(dbSchema.appCollectionContents.contentId, contentIds)
+      )
+    )
+    .leftJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        userId ? eq(dbSchema.appCollectionsToUsers.userId, userId) : sql`false`
+      )
+    )
+    .where(
+      and(
+        eq(dbSchema.appCollections.forkMode, 'reference'),
+        collectionAccessCondition(userId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(dbSchema.appCollectionContentOverrides)
+            .where(
+              and(
+                eq(dbSchema.appCollectionContentOverrides.collectionId, dbSchema.appCollections.id),
+                eq(
+                  dbSchema.appCollectionContentOverrides.sourceContentId,
+                  dbSchema.appCollectionContents.contentId
+                )
+              )
+            )
+        )
+      )
+    )
+
+  const overrideRows = await db
+    .select({
+      contentId: dbSchema.appCollectionContentOverrides.contentId,
+      id: dbSchema.appCollections.id,
+      name: dbSchema.appCollections.name,
+      color: dbSchema.appCollections.color,
+    })
+    .from(dbSchema.appCollectionContentOverrides)
+    .innerJoin(
+      dbSchema.appCollections,
+      eq(dbSchema.appCollections.id, dbSchema.appCollectionContentOverrides.collectionId)
+    )
+    .leftJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        userId ? eq(dbSchema.appCollectionsToUsers.userId, userId) : sql`false`
+      )
+    )
+    .where(
+      and(
+        inArray(dbSchema.appCollectionContentOverrides.contentId, contentIds),
+        eq(dbSchema.appCollections.forkMode, 'reference'),
+        collectionAccessCondition(userId),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(dbSchema.appCollectionContents)
+            .where(
+              and(
+                eq(
+                  dbSchema.appCollectionContents.collectionId,
+                  dbSchema.appCollections.forkedFromCollectionId
+                ),
+                eq(
+                  dbSchema.appCollectionContents.contentId,
+                  dbSchema.appCollectionContentOverrides.sourceContentId
+                )
+              )
+            )
+        )
+      )
+    )
+
+  for (const rows of [directRows, inheritedRows, overrideRows]) {
+    for (const row of rows) {
+      if (!row.contentId) {
+        continue
+      }
+      addCollection(row.contentId, { id: row.id, name: row.name, color: row.color })
+    }
   }
+
+  for (const items of grouped.values()) {
+    items.sort(
+      (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id)
+    )
+  }
+
   return grouped
 }
 
@@ -169,7 +294,34 @@ export const mapContents = async (
     userId,
     rows.map((row) => row.id)
   )
-  return rows.map((row) => mapContent(row, collections.get(row.id) ?? [], userId))
+  const ownedCollectionIds = new Set<string>()
+  if (userId) {
+    const collectionIds = Array.from(
+      new Set(
+        Array.from(collections.values()).flatMap((items) =>
+          items.map((collection) => collection.id)
+        )
+      )
+    )
+    if (collectionIds.length > 0) {
+      const ownedRows = await db
+        .select({ collectionId: dbSchema.appCollectionsToUsers.collectionId })
+        .from(dbSchema.appCollectionsToUsers)
+        .where(
+          and(
+            eq(dbSchema.appCollectionsToUsers.userId, userId),
+            eq(dbSchema.appCollectionsToUsers.role, 'owner'),
+            inArray(dbSchema.appCollectionsToUsers.collectionId, collectionIds)
+          )
+        )
+      for (const row of ownedRows) {
+        ownedCollectionIds.add(row.collectionId)
+      }
+    }
+  }
+  return rows.map((row) =>
+    mapContent(row, collections.get(row.id) ?? [], userId, ownedCollectionIds)
+  )
 }
 
 export const accessibleCollectionIdsQuery = (userId: string) =>
@@ -197,16 +349,9 @@ export const publicCollectionIdsQuery = () =>
     .from(dbSchema.appCollections)
     .where(publiclyVisibleCollectionCondition())
 
-export const contentIdsInCollectionsQuery = (
-  collectionIds:
-    | ReturnType<typeof accessibleCollectionIdsQuery>
-    | ReturnType<typeof userCollectionIdsQuery>
-    | ReturnType<typeof publicCollectionIdsQuery>
-) =>
-  db
-    .select({ contentId: dbSchema.appCollectionContents.contentId })
-    .from(dbSchema.appCollectionContents)
-    .where(inArray(dbSchema.appCollectionContents.collectionId, collectionIds))
+export const contentIdsInCollectionsQuery = (collectionIds: SQLWrapper) => {
+  return effectiveCollectionContentIdsSql(collectionIds)
+}
 
 export const accessibleContentCondition = (userId: string | null) => {
   if (!userId) {
@@ -238,11 +383,9 @@ export const scopeContentCondition = (userId: string, scope: AppScope) => {
   return accessibleContentCondition(userId)
 }
 
-export const contentIdsInCollection = (collectionId: string) =>
-  db
-    .select({ contentId: dbSchema.appCollectionContents.contentId })
-    .from(dbSchema.appCollectionContents)
-    .where(eq(dbSchema.appCollectionContents.collectionId, collectionId))
+export const contentIdsInCollection = (collectionId: string) => {
+  return effectiveCollectionContentIdsSql(sql`select ${collectionId}::varchar`)
+}
 
 export const queryAppContents = async (
   userId: string,
