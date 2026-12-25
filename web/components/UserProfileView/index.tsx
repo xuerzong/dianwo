@@ -2,9 +2,10 @@
 
 import type React from 'react'
 import { useState } from 'react'
+import Link from 'next/link'
 import { Button } from '@dianwo.co/ui'
 import { LuFolderOpen } from 'react-icons/lu'
-import { FolderPlus } from 'lucide-react'
+import { FolderPlus, Pencil } from 'lucide-react'
 import type { AppCollectionResponseData } from '@/lib/schemas/app'
 import { CollectionCreateDialog } from '@/components/CollectionCreateDialog'
 import { CollectionListItem } from '@/components/CollectionListItem'
@@ -14,6 +15,7 @@ import { usePagination } from '@/hooks/usePagination'
 import styles from './index.module.less'
 
 interface UserProfileViewProps {
+  userId: string
   userName: string
   avatarSeed: string
   userAvatar: string | null
@@ -25,6 +27,7 @@ interface UserProfileViewProps {
 }
 
 export const UserProfileView: React.FC<UserProfileViewProps> = ({
+  userId,
   userName,
   avatarSeed,
   userAvatar,
@@ -45,7 +48,19 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
             <UserAvatar seed={avatarSeed} src={userAvatar} alt={userName} />
           </div>
           <div className={styles.ProfileInfo}>
-            <h1 className={styles.UserName}>{userName}</h1>
+            <div className={styles.UserNameRow}>
+              <h1 className={styles.UserName}>{userName}</h1>
+              {isOwner && (
+                <Link
+                  href={`/users/${encodeURIComponent(userId)}/settings`}
+                  className={styles.EditButton}
+                  aria-label="编辑账号信息"
+                  title="编辑账号信息"
+                >
+                  <Pencil className={styles.EditIcon} />
+                </Link>
+              )}
+            </div>
             <p className={styles.ProfileMeta}>
               <span>
                 {total} 个{isOwner ? '集合' : '分享集合'}
