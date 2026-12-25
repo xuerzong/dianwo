@@ -42,11 +42,11 @@ const fontWeightKeywords = createPlugin('dianwo/font-weight-keywords', (primary)
     }
     root.walkDecls('font-weight', (decl) => {
       const value = decl.value.replace(/\s*!important\s*$/i, '').trim()
-      if (value !== 'normal' && value !== 'bold') {
+      if (!['normal', 'bold', '500'].includes(value)) {
         utils.report({
           result,
           ruleName,
-          message: 'font-weight 只允许使用 normal 或 bold，请在 .module.less 中使用这两个关键字。',
+          message: 'font-weight 只允许使用 normal、bold 或 500。',
           node: decl,
           word: decl.value,
         })

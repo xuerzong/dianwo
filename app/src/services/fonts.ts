@@ -2,7 +2,6 @@ import { invoke } from '@tauri-apps/api/core'
 import type { SystemFont, SystemFonts } from '@/types'
 
 const FALLBACK_FONTS = [
-  'Lato',
   'Inter',
   'SF Pro Display',
   'SF Pro Text',
@@ -40,7 +39,7 @@ const normalise = (fonts: SystemFonts): SystemFonts => {
   // Also accept the previous flat string[] payload while a dev backend restarts.
   const entries = fonts.all as Array<SystemFont | string>
 
-  for (const item of [fallbackFont('Lato'), ...entries]) {
+  for (const item of [fallbackFont('Inter'), ...entries]) {
     const font = typeof item === 'string' ? fallbackFont(item) : item
     if (!font?.name || font.name.startsWith('.')) {
       continue
