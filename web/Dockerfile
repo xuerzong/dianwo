@@ -10,6 +10,7 @@ COPY packages/constants/package.json packages/constants/package.json
 COPY packages/email/package.json packages/email/package.json
 COPY packages/eslint/package.json packages/eslint/package.json
 COPY packages/ui/package.json packages/ui/package.json
+COPY packages/upload/package.json packages/upload/package.json
 
 RUN npm ci
 

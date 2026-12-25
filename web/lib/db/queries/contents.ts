@@ -387,6 +387,68 @@ export const contentIdsInCollection = (collectionId: string) => {
   return effectiveCollectionContentIdsSql(sql`select ${collectionId}::varchar`)
 }
 
+export interface CollectionExportContent {
+  uid: string
+  kind: AppContentKind
+  text: string
+  translation: string | null
+  meta: AppContentMeta
+}
+
+export interface CollectionExportData {
+  revision: number
+  contents: CollectionExportContent[]
+}
+
+export const queryCollectionCurrentRevision = async (collectionId: string): Promise<number> => {
+  const [collectionRow] = await db
+    .select({ syncRevision: dbSchema.appCollections.syncRevision })
+    .from(dbSchema.appCollections)
+    .where(eq(dbSchema.appCollections.id, collectionId))
+    .limit(1)
+  const [contentRow] = await db
+    .select({
+      revision: sql<number>`coalesce(max(${dbSchema.appContents.syncRevision}), 0)`.mapWith(Number),
+    })
+    .from(dbSchema.appContents)
+    .where(inArray(dbSchema.appContents.id, contentIdsInCollection(collectionId)))
+  return Math.max(Number(collectionRow?.syncRevision ?? 0), Number(contentRow?.revision ?? 0))
+}
+
+export const queryCollectionExportData = async (
+  collectionId: string
+): Promise<CollectionExportData> => {
+  const [collectionRow] = await db
+    .select({ syncRevision: dbSchema.appCollections.syncRevision })
+    .from(dbSchema.appCollections)
+    .where(eq(dbSchema.appCollections.id, collectionId))
+    .limit(1)
+  const rows = await db
+    .select({
+      uid: dbSchema.appContents.uid,
+      kind: dbSchema.appContents.kind,
+      text: dbSchema.appContents.text,
+      translation: dbSchema.appContents.translation,
+      meta: dbSchema.appContents.meta,
+      syncRevision: dbSchema.appContents.syncRevision,
+    })
+    .from(dbSchema.appContents)
+    .where(inArray(dbSchema.appContents.id, contentIdsInCollection(collectionId)))
+    .orderBy(asc(dbSchema.appContents.createdAt), asc(dbSchema.appContents.id))
+  let revision = Number(collectionRow?.syncRevision ?? 0)
+  const contents = rows.map((row) => {
+    revision = Math.max(revision, Number(row.syncRevision ?? 0))
+    return {
+      uid: row.uid,
+      kind: normalizeKind(row.kind),
+      text: row.text,
+      translation: row.translation,
+      meta: normalizeAppMeta(row.meta),
+    }
+  })
+  return { revision, contents }
+}
+
 export const queryAppContents = async (
   userId: string,
   opts: ListAppContentsRequestData

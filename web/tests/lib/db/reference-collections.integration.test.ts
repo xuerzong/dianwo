@@ -32,7 +32,7 @@ describeWithDatabase('reference collection copy-on-write', () => {
     await admin.query(`create schema "${schema}"`)
     await admin.query(`set search_path to "${schema}"`)
     const migrationSql = readFileSync(
-      resolve(process.cwd(), 'drizzle/20261224000000_init/migration.sql'),
+      resolve(process.cwd(), 'drizzle/init.sql'),
       'utf8'
     )
     await admin.query(migrationSql)

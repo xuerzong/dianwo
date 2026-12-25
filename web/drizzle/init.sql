@@ -311,3 +311,13 @@ CREATE TRIGGER "app_contents_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app
 DROP TRIGGER IF EXISTS "app_sync_tombstones_bump_sync_revision" ON "app_sync_tombstones";
 --> statement-breakpoint
 CREATE TRIGGER "app_sync_tombstones_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_sync_tombstones" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "app_collection_publications" (
+	"collection_id" varchar PRIMARY KEY NOT NULL REFERENCES "app_collections"("id") ON DELETE cascade,
+	"revision" bigint DEFAULT 0 NOT NULL,
+	"dpkg_key" varchar(512) DEFAULT '' NOT NULL,
+	"manifest_key" varchar(512) DEFAULT '' NOT NULL,
+	"upload_target" varchar(512) DEFAULT '' NOT NULL,
+	"published_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);

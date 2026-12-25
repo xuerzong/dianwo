@@ -65,6 +65,9 @@ impl From<StorageError> for ApiError {
             StorageError::CollectionNameTaken(name) => {
                 Self::new(409, format!("集合「{name}」已存在。"), None)
             }
+            StorageError::ReadOnly(message) => {
+                Self::new(403, message, Some("read_only"))
+            }
             StorageError::Invalid(message) => Self::new(500, message, None),
             StorageError::Sqlite(error) => {
                 eprintln!("[storage] SQLite error: {error}");

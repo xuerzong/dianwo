@@ -4,6 +4,7 @@ mod collections;
 mod contents;
 mod error;
 mod hash;
+mod import;
 mod reviews;
 mod scheduler;
 mod schema;

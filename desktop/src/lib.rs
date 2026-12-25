@@ -1,6 +1,7 @@
 mod chunker;
 mod commands;
 mod config;
+mod dpkg;
 mod error;
 mod http;
 mod json_fields;
@@ -104,6 +105,8 @@ pub fn run() {
             commands::collections::create_collection,
             commands::collections::update_collection,
             commands::collections::delete_collection,
+            commands::collections::import_collection,
+            commands::collections::copy_collection,
             commands::contents::list_contents,
             commands::contents::content_stats,
             commands::contents::get_content,

@@ -29,8 +29,8 @@
     "release:android": "node scripts/release-android.mjs",
     "format": "prettier --write .",
     "lint": "npm run lint:js && npm run lint:style",
-    "lint:js": "eslint app/src packages/ui/components web/app web/components web/context web/hooks web/lib web/services web/layouts",
-    "lint:style": "stylelint \"app/src/**/*.less\" \"packages/ui/components/**/*.css\" \"packages/ui/components/**/*.less\" \"web/app/**/*.css\" \"web/app/**/*.less\" \"web/components/**/*.less\" \"web/layouts/**/*.less\"",
+    "lint:js": "eslint app/src packages/ui/components packages/upload/src web",
+    "lint:style": "stylelint \"app/src/**/*.less\" \"packages/ui/components/**/*.{css,less}\" \"web/{app,components,layouts}/**/*.{css,less}\"",
     "icons:macos": "node scripts/build-macos-icon.mjs",
     "dev:stop": "node scripts/dev-stop.mjs"
   },

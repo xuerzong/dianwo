@@ -13,6 +13,10 @@ pub struct SyncCollection {
     pub name: String,
     #[serde(default)]
     pub color: String,
+    #[serde(default)]
+    pub fork_mode: String,
+    #[serde(default)]
+    pub source_collection_id: String,
     pub created_at: String,
     pub updated_at: String,
     #[serde(default)]
@@ -47,17 +51,55 @@ pub struct SyncChanges {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncReferenceRequest {
+    pub collection_id: String,
+    #[serde(default)]
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncReference {
+    pub collection_id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub color: String,
+    #[serde(default)]
+    pub revision: i64,
+    #[serde(default)]
+    pub contents: Vec<SyncContent>,
+    #[serde(default)]
+    pub active_uids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncResponse {
     #[serde(default)]
     pub cursor: i64,
     #[serde(default)]
     pub changes: SyncChanges,
+    #[serde(default)]
+    pub references: Vec<SyncReference>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncReferenceOverride {
+    pub source_content_uid: String,
+    pub content: Option<SyncContent>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncReferenceFork {
+    pub collection_uid: String,
+    pub overrides: Vec<SyncReferenceOverride>,
 }
 
 #[derive(Debug, Serialize)]
 struct SyncRequest<'a> {
     cursor: i64,
     changes: &'a SyncChanges,
+    references: &'a [SyncReferenceRequest],
+    reference_forks: &'a [SyncReferenceFork],
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,6 +118,9 @@ pub struct SyncExport {
     pub changes: SyncChanges,
 }
 
+const SYNC_COLLECTION_BATCH: usize = 100;
+const SYNC_CONTENT_BATCH: usize = 200;
+
 pub async fn sync_with_cloud(
     state: &AppState,
     base_url: &str,
@@ -92,69 +137,109 @@ pub async fn sync_with_cloud(
         ));
     }
 
-    let export = state.storage.export_sync()?;
-    let request = SyncRequest {
-        cursor: export.cursor,
-        changes: &export.changes,
-    };
-    let pushed_collections = export.changes.collections.len();
-    let pushed_contents = export.changes.contents.len();
-
     let client = crate::http::client_builder()
         .timeout(Duration::from_secs(30))
         .connect_timeout(Duration::from_secs(10))
         .build()
         .map_err(|error| ApiError::new(500, format!("无法初始化云端同步请求：{error}"), None))?;
-    let response = client
-        .post(url)
-        .bearer_auth(token)
-        .header(reqwest::header::CONTENT_TYPE, "application/json")
-        .header(reqwest::header::ACCEPT, "application/json")
-        .json(&request)
-        .send()
-        .await
-        .map_err(|error| {
-            ApiError::new(
-                0,
-                format!("无法连接云端同步服务：{error}"),
-                Some("network_error"),
-            )
-        })?;
-    let status = response.status();
-    let body = response
-        .text()
-        .await
-        .map_err(|error| ApiError::new(502, format!("读取同步响应失败：{error}"), None))?;
-    if !status.is_success() {
-        let detail = body.trim();
-        let message = if detail.is_empty() {
-            format!("云端同步失败：HTTP {}", status.as_u16())
-        } else {
-            detail.chars().take(300).collect::<String>()
-        };
-        return Err(ApiError::new(status.as_u16(), message, None));
-    }
-    let value: Value = serde_json::from_str(&body)
-        .map_err(|error| ApiError::new(502, format!("云端同步响应格式错误：{error}"), None))?;
-    let data = if let Some(code) = value.get("code").and_then(Value::as_i64) {
-        if code != 0 {
-            let message = value
-                .get("message")
-                .and_then(Value::as_str)
-                .unwrap_or("云端同步失败。");
-            return Err(ApiError::new(400, message.to_string(), None));
-        }
-        value.get("data").cloned().unwrap_or(Value::Null)
-    } else {
-        value
+    let mut report = SyncReport {
+        cursor: 0,
+        pushed_collections: 0,
+        pushed_contents: 0,
+        pulled_collections: 0,
+        pulled_contents: 0,
     };
-    let payload: SyncResponse = serde_json::from_value(data)
-        .map_err(|error| ApiError::new(502, format!("云端同步响应格式错误：{error}"), None))?;
-    let mut report = state
-        .storage
-        .apply_sync_response(payload, export.max_outbox_id)?;
-    report.pushed_collections = pushed_collections;
-    report.pushed_contents = pushed_contents;
+    let references = state.storage.list_sync_references()?;
+    let reference_forks = state.storage.list_reference_forks()?;
+    let mut sent_references = false;
+    let mut first = true;
+    loop {
+        let export =
+            state
+                .storage
+                .export_sync_batch(SYNC_COLLECTION_BATCH, SYNC_CONTENT_BATCH)?;
+        let has_pending = export.max_outbox_id > 0;
+        if !has_pending && !first {
+            break;
+        }
+        first = false;
+        let request_references: &[SyncReferenceRequest] = if sent_references {
+            &[]
+        } else {
+            &references
+        };
+        let request_forks: &[SyncReferenceFork] = if sent_references {
+            &[]
+        } else {
+            &reference_forks
+        };
+        let request = SyncRequest {
+            cursor: export.cursor,
+            changes: &export.changes,
+            references: request_references,
+            reference_forks: request_forks,
+        };
+        sent_references = true;
+
+        let response = client
+            .post(url.clone())
+            .bearer_auth(token)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .header(reqwest::header::ACCEPT, "application/json")
+            .json(&request)
+            .send()
+            .await
+            .map_err(|error| {
+                ApiError::new(
+                    0,
+                    format!("无法连接云端同步服务：{error}"),
+                    Some("network_error"),
+                )
+            })?;
+        let status = response.status();
+        let body = response
+            .text()
+            .await
+            .map_err(|error| ApiError::new(502, format!("读取同步响应失败：{error}"), None))?;
+        if !status.is_success() {
+            let detail = body.trim();
+            let message = if detail.is_empty() {
+                format!("云端同步失败：HTTP {}", status.as_u16())
+            } else {
+                detail.chars().take(300).collect::<String>()
+            };
+            return Err(ApiError::new(status.as_u16(), message, None));
+        }
+        let value: Value = serde_json::from_str(&body).map_err(|error| {
+            ApiError::new(502, format!("云端同步响应格式错误：{error}"), None)
+        })?;
+        let data = if let Some(code) = value.get("code").and_then(Value::as_i64) {
+            if code != 0 {
+                let message = value
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("云端同步失败。");
+                return Err(ApiError::new(400, message.to_string(), None));
+            }
+            value.get("data").cloned().unwrap_or(Value::Null)
+        } else {
+            value
+        };
+        let payload: SyncResponse = serde_json::from_value(data).map_err(|error| {
+            ApiError::new(502, format!("云端同步响应格式错误：{error}"), None)
+        })?;
+        let applied = state
+            .storage
+            .apply_sync_response(payload, export.max_outbox_id)?;
+        report.cursor = applied.cursor;
+        report.pushed_collections += export.changes.collections.len();
+        report.pushed_contents += export.changes.contents.len();
+        report.pulled_collections += applied.pulled_collections;
+        report.pulled_contents += applied.pulled_contents;
+        if !has_pending {
+            break;
+        }
+    }
     Ok(report)
 }
 

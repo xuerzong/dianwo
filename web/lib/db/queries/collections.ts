@@ -11,6 +11,7 @@ import { isShareId } from '@/lib/id'
 import { toIso } from '@/lib/utils/app'
 import { effectiveCollectionContentIdsSql } from './effective'
 
+
 export const collectionSelect = {
   id: dbSchema.appCollections.id,
   name: dbSchema.appCollections.name,
@@ -162,6 +163,45 @@ export const queryPublicAppCollections = async (): Promise<AppCollectionResponse
     .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`)
 
   return rows.map((row) => mapCollection(row, null))
+}
+
+export interface PublicCollectionPublishStatus {
+  id: string
+  name: string
+  color: string
+  revision: number
+}
+
+export const queryPublicCollectionPublishStatus = async (): Promise<
+  PublicCollectionPublishStatus[]
+> => {
+  const effectiveIds = effectiveCollectionContentIdsSql(dbSchema.appCollections.id)
+  const rows = await db
+    .select({
+      id: dbSchema.appCollections.id,
+      name: dbSchema.appCollections.name,
+      color: dbSchema.appCollections.color,
+      collectionRevision: dbSchema.appCollections.syncRevision,
+      contentRevision: sql<number>`coalesce((
+        select max(content.sync_revision)
+        from app_contents content
+        where content.id in (${effectiveIds})
+      ), 0)`.mapWith(Number),
+    })
+    .from(dbSchema.appCollections)
+    .where(
+      and(
+        eq(dbSchema.appCollections.visibility, 'public'),
+        officialCollectionCondition()
+      )
+    )
+    .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`)
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    revision: Math.max(Number(row.collectionRevision ?? 0), Number(row.contentRevision ?? 0)),
+  }))
 }
 
 export const queryAppCollection = async (

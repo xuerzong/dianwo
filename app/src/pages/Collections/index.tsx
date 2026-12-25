@@ -1,6 +1,6 @@
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FolderPlus } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FolderPlus, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/api/client'
@@ -19,8 +19,10 @@ const CollectionsPage: React.FC = () => {
   const navigate = useNavigate()
   const [collections, setCollections] = useState<Collection[]>([])
   const [loading, setLoading] = useState(true)
+  const [importing, setImporting] = useState(false)
   const [sortBy, setSortBy] = useState<CollectionSort>('name')
   const [createOpen, setCreateOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadCollections = useCallback(async () => {
     setLoading(true)
@@ -64,6 +66,35 @@ const CollectionsPage: React.FC = () => {
     loadCollections()
   }
 
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || importing) {
+      return
+    }
+    if (!file.name.toLowerCase().endsWith('.dpkg')) {
+      toast.error(t('collections.importInvalidFile'))
+      return
+    }
+    setImporting(true)
+    try {
+      const content = await file.text()
+      const imported = await api.importCollection(content)
+      toast.success(t('collections.imported'), { description: imported.name })
+      await loadCollections()
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : t('collections.importFailed', {
+              message: error instanceof Error ? error.message : t('common.unknown'),
+            })
+      )
+    } finally {
+      setImporting(false)
+    }
+  }
+
   return (
     <div className={s.Page}>
       <header className={s.Header}>
@@ -81,6 +112,25 @@ const CollectionsPage: React.FC = () => {
             </Select>
           </div>
         )}
+        <Button
+          variant="secondary"
+          loading={importing}
+          onClick={() => {
+            fileInputRef.current?.click()
+          }}
+        >
+          <Upload />
+          {importing ? t('collections.importing') : t('collections.import')}
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".dpkg"
+          style={{ display: 'none' }}
+          onChange={(event) => {
+            handleImportFile(event)
+          }}
+        />
         <Button variant="primary" onClick={() => setCreateOpen(true)}>
           <FolderPlus />
           {t('library.collectionNew')}

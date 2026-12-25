@@ -23,10 +23,13 @@ const handle = async (request: NextRequest, method: 'GET' | 'POST') => {
   return method === 'GET' ? handlers.GET(nextRequest) : handlers.POST(nextRequest)
 }
 
-export const GET = (request: NextRequest) => {
+const handleGet = (request: NextRequest) => {
   return handle(request, 'GET')
 }
 
-export const POST = (request: NextRequest) => {
+const handlePost = (request: NextRequest) => {
   return handle(request, 'POST')
 }
+
+export const GET = handleGet
+export const POST = handlePost

@@ -3,6 +3,7 @@ pub enum StorageError {
     Sqlite(rusqlite::Error),
     CollectionNameTaken(String),
     DuplicateInCollection { kind: String, text: String },
+    ReadOnly(String),
     Invalid(String),
     Io(std::io::Error),
 }
@@ -21,6 +22,7 @@ impl std::fmt::Display for StorageError {
                 };
                 write!(formatter, "当前集合中已存在相同的{label}：「{text}」。")
             }
+            Self::ReadOnly(message) => write!(formatter, "{message}"),
             Self::Invalid(message) => write!(formatter, "{message}"),
             Self::Io(error) => write!(formatter, "{error}"),
         }

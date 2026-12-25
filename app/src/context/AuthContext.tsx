@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
-import { syncNow } from '@/api/client'
 import {
   clearAuthSession,
   getAuthSession,
@@ -136,11 +135,6 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         queryFn: () => remoteAuth.me(token),
         staleTime: 0,
       })
-      try {
-        await syncNow({ token })
-      } catch {
-        // Keep local data usable even when the first cloud sync fails.
-      }
       resetRoute()
       queryClient.clear()
       setAuthSession({ token, user })
@@ -148,47 +142,6 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     },
     [queryClient]
   )
-
-  useEffect(() => {
-    if (!session?.token || !isTauri()) {
-      return
-    }
-    let disposed = false
-    const runSync = async () => {
-      try {
-        const report = await syncNow()
-        if (disposed || !report) {
-          return
-        }
-        queryClient.invalidateQueries()
-        window.dispatchEvent(new CustomEvent('dianwo:sync', { detail: report }))
-      } catch {
-        // Background sync failures are retried on the next tick.
-      }
-    }
-    runSync()
-    const interval = window.setInterval(() => {
-      runSync()
-    }, 15000)
-    const handleFocus = () => {
-      runSync()
-    }
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        runSync()
-      }
-    }
-    window.addEventListener('focus', handleFocus)
-    window.addEventListener('online', handleFocus)
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => {
-      disposed = true
-      window.clearInterval(interval)
-      window.removeEventListener('focus', handleFocus)
-      window.removeEventListener('online', handleFocus)
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, [queryClient, session?.token])
 
   useEffect(() => {
     if (!isTauri()) {

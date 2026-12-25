@@ -12,7 +12,11 @@ import type {
   AppContentKind,
   AppContentResponseData,
 } from '@/lib/schemas/app'
-import { CollectionRequestError, joinCollection } from '@/services/collections'
+import {
+  CollectionRequestError,
+  exportCollectionOfflinePackage,
+  joinCollection,
+} from '@/services/collections'
 import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import { LoginDialog } from '@/components/LoginDialog'
 import { PaginationBar } from '@/components/PaginationBar'
@@ -108,6 +112,41 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   }
 
   const showAddCount = !collection.owner_id || Boolean(collection.share_id)
+  const canDownloadOffline = !collection.owner_id && collection.visibility === 'public'
+
+  const offlineExportMutation = useMutation({
+    mutationFn: () => exportCollectionOfflinePackage(collection.id, collection.name),
+    onSuccess: ({ blob, url, fileName }) => {
+      if (url) {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = fileName
+        link.rel = 'noopener'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        return
+      }
+      if (!blob) {
+        return
+      }
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = fileName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl)
+      }, 1000)
+    },
+    onError: (nextError) => {
+      toast.error(
+        nextError instanceof Error ? nextError.message : '下载离线包失败，请稍后重试。'
+      )
+    },
+  })
 
   const openContentDetail = (content: AppContentResponseData) => {
     setDetailContent(content)
@@ -163,35 +202,54 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
               )}
             </p>
           </div>
-          {collection.editable ? (
-            <Button asChild variant="secondary" size="sm" className={styles.JoinButton}>
-              <Link href={`/resources/${encodeURIComponent(collection.id)}/settings`}>
-                <Settings className={styles.SettingsIcon} />
-                设置
-              </Link>
-            </Button>
-          ) : isJoined ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className={styles.JoinButton}
-              disabled
-            >
-              已加入
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              className={styles.JoinButton}
-              loading={addMutation.isPending}
-              onClick={() => handleJoin()}
-            >
-              加入
-            </Button>
-          )}
+          <div className={styles.ActiveCollectionActions}>
+            {canDownloadOffline && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={styles.JoinButton}
+                loading={offlineExportMutation.isPending}
+                onClick={() => {
+                  offlineExportMutation.mutate()
+                }}
+              >
+                {!offlineExportMutation.isPending && (
+                  <LuDownload className={styles.SettingsIcon} />
+                )}
+                下载离线包
+              </Button>
+            )}
+            {collection.editable ? (
+              <Button asChild variant="secondary" size="sm" className={styles.JoinButton}>
+                <Link href={`/resources/${encodeURIComponent(collection.id)}/settings`}>
+                  <Settings className={styles.SettingsIcon} />
+                  设置
+                </Link>
+              </Button>
+            ) : isJoined ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={styles.JoinButton}
+                disabled
+              >
+                已加入
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className={styles.JoinButton}
+                loading={addMutation.isPending}
+                onClick={() => handleJoin()}
+              >
+                加入
+              </Button>
+            )}
+          </div>
         </div>
         <label className={styles.Search}>
           <LuSearch className={styles.SearchIcon} />

@@ -48,6 +48,7 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     ensure_collection_contents_columns(&transaction)?;
     transaction.execute_batch(SCHEMA_SQL)?;
     ensure_sync_columns(&transaction)?;
+    ensure_reference_columns(&transaction)?;
 
     let collection_columns = table_columns(&transaction, "collections")?;
     if !collection_columns.iter().any(|column| column == "color") {
@@ -258,6 +259,46 @@ fn ensure_sync_columns(connection: &Connection) -> Result<(), StorageError> {
         connection.execute_batch(&format!(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_{table}_uid ON {table}(uid) WHERE uid <> '';"
         ))?;
+    }
+    Ok(())
+}
+
+fn ensure_reference_columns(connection: &Connection) -> Result<(), StorageError> {
+    let collection_columns = table_columns(connection, "collections")?;
+    if !collection_columns
+        .iter()
+        .any(|column| column == "source_collection_id")
+    {
+        connection.execute_batch(
+            "ALTER TABLE collections ADD COLUMN source_collection_id TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
+    if !collection_columns
+        .iter()
+        .any(|column| column == "source_revision")
+    {
+        connection.execute_batch(
+            "ALTER TABLE collections ADD COLUMN source_revision INTEGER NOT NULL DEFAULT 0",
+        )?;
+    }
+    if !collection_columns
+        .iter()
+        .any(|column| column == "fork_mode")
+    {
+        connection.execute_batch(
+            "ALTER TABLE collections ADD COLUMN fork_mode TEXT NOT NULL DEFAULT 'copy'",
+        )?;
+    }
+    connection.execute(
+        "UPDATE collections SET fork_mode = 'snapshot' \
+         WHERE source_collection_id <> '' AND fork_mode = 'copy'",
+        [],
+    )?;
+    let link_columns = table_columns(connection, "collection_contents")?;
+    if !link_columns.iter().any(|column| column == "is_reference") {
+        connection.execute_batch(
+            "ALTER TABLE collection_contents ADD COLUMN is_reference INTEGER NOT NULL DEFAULT 0",
+        )?;
     }
     Ok(())
 }

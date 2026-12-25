@@ -37,6 +37,9 @@ export interface Collection {
   id: string
   name: string
   color: string
+  source_collection_id?: string
+  source_revision?: number
+  fork_mode?: 'copy' | 'snapshot' | 'reference'
   sentence_count: number
   word_count: number
   created_at: string

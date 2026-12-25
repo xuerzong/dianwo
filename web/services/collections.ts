@@ -23,6 +23,59 @@ export class CollectionRequestError extends Error {
   }
 }
 
+export interface OfflineCollectionPackage {
+  blob?: Blob
+  url?: string
+  fileName: string
+}
+
+export const exportCollectionOfflinePackage = async (
+  collectionId: string,
+  fallbackName?: string
+): Promise<OfflineCollectionPackage> => {
+  const response = await fetch(
+    `/api/v1/collections/${encodeURIComponent(collectionId)}/export`,
+    {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    }
+  )
+  if (!response.ok) {
+    let message = '下载离线包失败，请稍后重试。'
+    try {
+      const payload = (await response.json()) as { message?: string }
+      if (payload?.message) {
+        message = payload.message
+      }
+    } catch {
+      // ignore non-json error response
+    }
+    throw new CollectionRequestError(message, response.status)
+  }
+  const contentType = response.headers.get('Content-Type') ?? ''
+  if (contentType.includes('application/json')) {
+    const payload = (await response.json()) as { url?: unknown; file_name?: unknown }
+    if (typeof payload.url === 'string' && payload.url) {
+      const fallback = fallbackName?.trim() || 'collection'
+      const fileName =
+        typeof payload.file_name === 'string' && payload.file_name
+          ? payload.file_name
+          : fallback.toLowerCase().endsWith('.dpkg')
+            ? fallback
+            : `${fallback}.dpkg`
+      return { url: payload.url, fileName }
+    }
+  }
+  const blob = await response.blob()
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const match = disposition.match(/filename\*=UTF-8''([^;]+)/i)
+  const fallback = fallbackName?.trim() || 'collection'
+  const fileName = match
+    ? decodeURIComponent(match[1])
+    : `${fallback.toLowerCase().endsWith('.dpkg') ? fallback : `${fallback}.dpkg`}`
+  return { blob, fileName }
+}
+
 const parseEnvelope = <T>(schema: Parameters<typeof apiEnvelope>[0], response: Response, payload: unknown) => {
   const parsed = apiEnvelope(schema).safeParse(payload)
   if (!response.ok || !parsed.success || parsed.data.code !== 0 || parsed.data.data === undefined) {

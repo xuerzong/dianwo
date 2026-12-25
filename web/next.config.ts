@@ -99,9 +99,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ['pg'],
+  serverExternalPackages: ['pg', 'ali-oss'],
   agentRules: false,
-  transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui'],
+  transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui', '@dianwo.co/upload'],
   webpack: (config) => {
     return withLess(config)
   },

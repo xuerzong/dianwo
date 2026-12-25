@@ -210,10 +210,34 @@ pub struct Collection {
     pub uid: String,
     pub name: String,
     pub color: String,
+    #[serde(default)]
+    pub source_collection_id: String,
+    #[serde(default)]
+    pub source_revision: i64,
+    #[serde(default)]
+    pub fork_mode: String,
     pub sentence_count: i64,
     pub word_count: i64,
     pub created_at: String,
     pub updated_at: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct CollectionImportContent {
+    pub uid: String,
+    pub kind: ContentKind,
+    pub text: String,
+    pub translation: Option<String>,
+    pub meta: ContentMeta,
+}
+
+#[derive(Debug, Clone)]
+pub struct CollectionImport {
+    pub collection_id: String,
+    pub revision: i64,
+    pub name: String,
+    pub color: String,
+    pub contents: Vec<CollectionImportContent>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

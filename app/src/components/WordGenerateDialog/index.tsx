@@ -47,18 +47,25 @@ export const WordGenerateDialog: React.FC<WordGenerateDialogProps> = ({
     setDraft((current) => ({ ...current, ...patch }))
   }
 
-  const description =
-    scope === 'basic'
-      ? kind === 'phrase'
-        ? t('words.generatePhraseBasicDesc')
-        : t('words.generateBasicDesc')
-      : scope === 'senses'
-        ? t('words.generateSensesDesc')
-        : scope === 'collocations'
-          ? t('words.generateCollocationsDesc')
-          : scope === 'examples'
-            ? t('words.generateExamplesDesc')
-            : t('words.generateOptionsDesc')
+  const resolveDescription = (): string => {
+    if (scope === 'basic') {
+      if (kind === 'phrase') {
+        return t('words.generatePhraseBasicDesc')
+      }
+      return t('words.generateBasicDesc')
+    }
+    if (scope === 'senses') {
+      return t('words.generateSensesDesc')
+    }
+    if (scope === 'collocations') {
+      return t('words.generateCollocationsDesc')
+    }
+    if (scope === 'examples') {
+      return t('words.generateExamplesDesc')
+    }
+    return t('words.generateOptionsDesc')
+  }
+  const description = resolveDescription()
 
   const canConfirm =
     scope === 'basic'
