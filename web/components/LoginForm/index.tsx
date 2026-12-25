@@ -2,9 +2,8 @@
 
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import {
   Button,
   EmailOtpForm,
@@ -38,6 +37,7 @@ import {
   signInWithPhoneOtp,
   type PasswordSignInResult,
 } from '@/services/auth'
+import BrandLogo from '../BrandLogo'
 import styles from './index.module.less'
 
 type LoginMode = 'otp' | 'password'
@@ -105,19 +105,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     return 'email'
   }
   const activeOtpType = resolveActiveOtpType()
-  const resolveLoginDescription = (): string => {
-    if (activeMode !== 'otp') {
-      return '使用邮箱或手机号和密码登录，学习数据将同步到云端。'
-    }
-    if (emailOtpEnabled && phoneOtpEnabled) {
-      return '使用邮箱或手机号验证码登录，学习数据将同步到云端。'
-    }
-    if (emailOtpEnabled) {
-      return '使用邮箱验证码登录，学习数据将同步到云端。'
-    }
-    return '使用手机号验证码登录，学习数据将同步到云端。'
-  }
-  const loginDescription = resolveLoginDescription()
 
   const sessionTokenQuery = useQuery({
     queryKey: ['auth', 'session-token'],
@@ -323,25 +310,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
   return renderCard(
     <>
-      {variant !== 'dialog' && (
-        <div className={styles.TopRow}>
-          <Link href="/" className={styles.BackLink}>
-            <ArrowLeft className={styles.BackIcon} />
-            返回首页
-          </Link>
-        </div>
-      )}
       <div className={styles.BrandRow}>
-        <img className={styles.Logo} src={cdnUrl('/logo.svg')} alt="" />
-        <span>Dianwo 英语</span>
+        <BrandLogo className={styles.BrandLogo} />
       </div>
-      {variant !== 'dialog' && (
-        <>
-          <h1 className={styles.Title}>登录 Dianwo 英语</h1>
-          <p className={styles.Description}>{loginDescription}</p>
-        </>
-      )}
-      {desktop && <p className={styles.DesktopHint}>登录完成后会自动返回桌面客户端。</p>}
 
       <form className={styles.Form} onSubmit={(event) => handleSubmit(event)}>
         {activeMode === 'otp' ? (
