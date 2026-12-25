@@ -15,7 +15,6 @@ import {
   Spinner,
   toast,
 } from '@dianwo.co/ui'
-import { cdnUrl } from '@/lib/cdn'
 import {
   EMAIL_OTP_CODE_LENGTH,
   Email,
@@ -285,8 +284,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     return renderCard(
       <>
         <div className={styles.BrandRow}>
-          <img className={styles.Logo} src={cdnUrl('/logo.svg')} alt="" />
-          <span>Dianwo 英语</span>
+          <BrandLogo className={styles.BrandLogo} />
         </div>
         <div className={styles.Success}>
           <CheckCircle2 className={styles.SuccessIcon} />
