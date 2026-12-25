@@ -53,6 +53,7 @@ const Page: React.FC<UserPageProps> = async ({ params, searchParams }) => {
 
   return (
     <UserProfileView
+      userId={localUser.id}
       userName={formatDisplayUserName(localUser.name, localUser.id)}
       avatarSeed={localUser.id}
       userAvatar={localUser.image ?? null}

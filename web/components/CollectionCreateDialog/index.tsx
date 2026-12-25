@@ -4,13 +4,12 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useMutation } from '@tanstack/react-query'
-import { Check, FolderPlus, Palette } from 'lucide-react'
+import { Check, Palette } from 'lucide-react'
 import {
   Button,
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -102,17 +101,9 @@ export const CollectionCreateDialog: React.FC<CollectionCreateDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent size="md" className={styles.Dialog}>
+      <DialogContent size="md" className={styles.Dialog} aria-describedby={undefined}>
         <DialogHeader className={styles.Header}>
-          <div>
-            <DialogTitle>
-              <FolderPlus className={styles.TitleIcon} />
-              创建集合
-            </DialogTitle>
-            <DialogDescription>
-              填写集合名称和颜色，创建后可通过分享链接邀请其他用户加入。
-            </DialogDescription>
-          </div>
+          <DialogTitle className={styles.Title}>创建集合</DialogTitle>
           <DialogClose aria-label="关闭" disabled={createMutation.isPending} />
         </DialogHeader>
 
