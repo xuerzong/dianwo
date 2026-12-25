@@ -11,11 +11,13 @@ export const getSsoApiBaseUrl = (): string => {
 }
 
 export const isSsoApiConfigured = (): boolean => {
-  return Boolean(process.env.SSO_API_BASE_URL?.trim())
+  return Boolean(
+    process.env.SSO_API_BASE_URL?.trim() && process.env.SUPER_TOKEN?.trim()
+  )
 }
 
 const getSsoApiToken = (): string => {
-  return (process.env.SSO_API_TOKEN || '').trim()
+  return (process.env.SSO_API_TOKEN || process.env.SUPER_TOKEN || '').trim()
 }
 
 const getSsoApiHeaders = (): Record<string, string> => {
