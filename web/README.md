@@ -57,9 +57,10 @@ npm run web:test:e2e
 - `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
 - `BETTER_AUTH_COOKIE_DOMAIN`：可选，跨子域 Cookie 的 Domain；未配置时根据 `BASE_URL` 自动推导（本地开发不启用）
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
-- `SSO_API_BASE_URL`：SSO API 地址，仅用于发送和校验手机验证码（例如 `https://oss.dianwo.co`）
+- `SSO_API_BASE_URL`：第三方服务地址，手机验证码和邮件发送共用；启用时需要同时配置 `SUPER_TOKEN`，手机验证码请求使用 `SSO_API_TOKEN`（未配置时回退使用 `SUPER_TOKEN`），邮件发送使用 `SUPER_TOKEN`
 - `SSO_API_TOKEN`：SSO 接口访问令牌，作为 `x-api-token` 请求头携带
-- `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`：邮箱验证码发送配置，配置后启用邮箱验证码登录
+- `SUPER_TOKEN`：邮件服务令牌，作为 `x-super-token` 请求头携带；也用于创建公共集合和公共内容
+- `EMAIL_API_BASE_URL` / `EMAIL_API_TOKEN`：邮件验证码发送服务地址和令牌（未配置 `EMAIL_API_TOKEN` 时回退使用 `SUPER_TOKEN`），配置后启用邮箱验证码登录
 - `CHUNKER_BASE_URL`：分词服务地址
 
 用户认证由本服务使用 Better Auth 提供，支持 GitHub 登录、邮箱/手机号验证码登录、账号密码登录；仅手机验证码发送与校验调用第三方服务接口。
