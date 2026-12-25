@@ -30,7 +30,7 @@ export const ResourceCollectionsView: React.FC<ResourceCollectionsViewProps> = (
       <section className={styles.Hero} aria-label="资源介绍">
         <h1 className={styles.Title}>发现共享的学习资源</h1>
         <p className={styles.Subtitle}>
-          浏览大家公开的单词本、句库和学习内容，搜索找到适合你的英语学习资料。
+          浏览公开的单词本、句库和学习内容，搜索找到适合你的英语学习资料。
         </p>
       </section>
 

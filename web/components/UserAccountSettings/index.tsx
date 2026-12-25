@@ -297,9 +297,9 @@ export const UserAccountSettings: React.FC<UserAccountSettingsProps> = ({ user, 
           </div>
           <Button
             type="button"
-            variant="danger"
+            variant="primary"
             size="sm"
-            className={styles.CardAction}
+            className={`${styles.CardAction} ${styles.LogoutButton}`}
             loading={logoutMutation.isPending}
             onClick={() => logoutMutation.mutate()}
           >

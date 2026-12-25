@@ -1,9 +1,23 @@
 .Modal {
+  display: flex;
+  flex-direction: column;
   width: min(48rem, calc(100vw - 2rem));
   max-height: min(52rem, calc(100vh - 2rem));
   padding: 1.5rem;
-  overflow-y: auto;
+  overflow: hidden;
   color: var(--text);
+}
+
+.ModalBody {
+  flex: 1;
+  min-height: 0;
+  margin-top: 1.25rem;
+  padding-right: 0.25rem;
+  overflow-y: auto;
+}
+
+.ModalBody .Body {
+  margin-top: 0;
 }
 
 .ModalHeader,
@@ -34,7 +48,7 @@
 
 .Phonetic {
   color: var(--muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-phonetic), var(--font-sans);
   font-size: 0.875rem;
 }
 

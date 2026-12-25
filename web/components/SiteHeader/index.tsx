@@ -5,8 +5,7 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMutation } from '@tanstack/react-query'
-import { BookOpen, FoldersIcon, LogOut, Menu, Settings, UserRound } from 'lucide-react'
-import { LuDownload } from 'react-icons/lu'
+import { LogOut, Menu, Settings, UserRound } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -15,9 +14,9 @@ import {
   DropdownMenuTrigger,
   toast,
 } from '@dianwo.co/ui'
-import { cdnUrl } from '@/lib/cdn'
 import { signOut } from '@/services/auth'
 import { useAuthMeQuery } from '@/hooks/queries/useAuthMeQuery'
+import BrandLogo from '@/components/BrandLogo'
 import { LoginDialog } from '@/components/LoginDialog'
 import { SiteHeaderSearch } from '@/components/SiteHeaderSearch'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -27,14 +26,13 @@ import styles from './index.module.less'
 interface SiteNavItem {
   href: string
   label: string
-  Icon: React.ComponentType<{ className?: string }>
 }
 
 const docsUrl = 'https://docs.dianwo.cc'
 
 const NAV_ITEMS: SiteNavItem[] = [
-  { href: '/download', label: '下载', Icon: LuDownload },
-  { href: '/resources', label: '资源', Icon: FoldersIcon },
+  { href: '/download', label: '下载' },
+  { href: '/resources', label: '资源' },
 ]
 
 const isActivePath = (pathname: string, href: string): boolean => {
@@ -61,14 +59,12 @@ const SiteHeader: React.FC = () => {
     <header className={styles.Header}>
       <nav className={styles.Nav} aria-label="主导航">
         <div className={styles.Left}>
-          <Link href="/" className={styles.Brand}>
-            <img className={styles.BrandMark} src={cdnUrl('/logo.svg')} alt="" />
-            <span>Dianwo 英语</span>
+          <Link href="/" className={styles.Brand} aria-label="Dianwo 英语">
+            <BrandLogo className={styles.BrandLogo} />
           </Link>
           <div className={styles.NavLinks}>
             {NAV_ITEMS.map((item) => {
               const active = isActivePath(pathname, item.href)
-              const Icon = item.Icon
               return (
                 <Button
                   key={item.href}
@@ -78,17 +74,13 @@ const SiteHeader: React.FC = () => {
                   className={styles.NavLink}
                 >
                   <Link href={item.href} aria-current={active ? 'page' : undefined}>
-                    <Icon />
                     {item.label}
                   </Link>
                 </Button>
               )
             })}
             <Button asChild variant="ghost" size="sm" className={styles.NavLink}>
-              <a href={docsUrl}>
-                <BookOpen />
-                文档
-              </a>
+              <a href={docsUrl}>文档</a>
             </Button>
           </div>
           <Suspense fallback={<div className={styles.SearchFallback} />}>
@@ -161,21 +153,16 @@ const SiteHeader: React.FC = () => {
               <DropdownMenuContent align="end">
                 {NAV_ITEMS.map((item) => {
                   const active = isActivePath(pathname, item.href)
-                  const Icon = item.Icon
                   return (
                     <DropdownMenuItem key={item.href} asChild>
                       <Link href={item.href} aria-current={active ? 'page' : undefined}>
-                        <Icon />
                         {item.label}
                       </Link>
                     </DropdownMenuItem>
                   )
                 })}
                 <DropdownMenuItem asChild>
-                  <a href={docsUrl}>
-                    <BookOpen />
-                    文档
-                  </a>
+                  <a href={docsUrl}>文档</a>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
