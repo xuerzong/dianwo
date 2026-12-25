@@ -3,6 +3,7 @@ import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 export interface LoaderProps {
+  className?: string
   fullscreen?: boolean
   visible?: boolean
   showProgress?: boolean
@@ -12,6 +13,7 @@ export interface LoaderProps {
 }
 
 export const Loader: React.FC<LoaderProps> = ({
+  className,
   fullscreen = false,
   visible = true,
   showProgress = false,
@@ -24,7 +26,7 @@ export const Loader: React.FC<LoaderProps> = ({
 
   return (
     <div
-      className={cx(s.Loader, fullscreen && s.Fullscreen, !visible && s.Hidden)}
+      className={cx(s.Loader, fullscreen && s.Fullscreen, !visible && s.Hidden, className)}
       role="status"
       aria-label="加载中"
       aria-hidden={!visible}

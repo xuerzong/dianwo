@@ -6,7 +6,7 @@ import { AlertCircle, Settings2Icon, XIcon } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
-import { Button, Spinner } from '@dianwo.co/ui'
+import { Button, Loader } from '@dianwo.co/ui'
 import { Combo } from '@/components/Combo'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
@@ -461,7 +461,7 @@ const PracticePage: React.FC = () => {
     return (
       <div className={s.Page}>
         <div className={s.EmptyWrapper}>
-          <Spinner className={s.SpinFallback} />
+          <Loader className={s.LoadingLogo} />
           <div className={s.EmptyDesc}>{t('practice.loading')}</div>
         </div>
       </div>
