@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS contents (
     last_practiced_at TEXT,
     best_accuracy REAL,
     meta TEXT NOT NULL DEFAULT '{}',
+    progress_updated_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -49,6 +50,7 @@ CREATE TABLE IF NOT EXISTS content_cards (
 
 CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL DEFAULT '',
     content_id INTEGER NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
     rating INTEGER NOT NULL,
     review_json TEXT NOT NULL DEFAULT '{}',

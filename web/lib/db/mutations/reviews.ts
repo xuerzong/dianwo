@@ -45,7 +45,10 @@ export const addAppContentCard = async (
   await db
     .insert(dbSchema.appUserContents)
     .values({ userId, contentId, createdAt: now, updatedAt: now })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: [dbSchema.appUserContents.userId, dbSchema.appUserContents.contentId],
+      set: { updatedAt: now },
+    })
   if (!card) {
     const due = toIsoString(now)
     await db.insert(dbSchema.appContentCards).values({
@@ -92,7 +95,10 @@ export const upsertAppContentCard = async (
   await db
     .insert(dbSchema.appUserContents)
     .values({ userId, contentId, createdAt: now, updatedAt: now })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: [dbSchema.appUserContents.userId, dbSchema.appUserContents.contentId],
+      set: { updatedAt: now },
+    })
   await db
     .insert(dbSchema.appContentCards)
     .values({
@@ -118,14 +124,25 @@ export const upsertAppContentCard = async (
 }
 
 export const deleteAppContentCard = async (userId: string, contentId: string) => {
-  await db
-    .delete(dbSchema.appContentCards)
-    .where(
-      and(
-        eq(dbSchema.appContentCards.userId, userId),
-        eq(dbSchema.appContentCards.contentId, contentId)
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(dbSchema.appContentCards)
+      .where(
+        and(
+          eq(dbSchema.appContentCards.userId, userId),
+          eq(dbSchema.appContentCards.contentId, contentId)
+        )
       )
-    )
+    await tx
+      .update(dbSchema.appUserContents)
+      .set({ updatedAt: nowDate() })
+      .where(
+        and(
+          eq(dbSchema.appUserContents.userId, userId),
+          eq(dbSchema.appUserContents.contentId, contentId)
+        )
+      )
+  })
 }
 
 const reviewScheduler = fsrs({ enable_fuzz: true })
@@ -220,7 +237,10 @@ export const createAppContentReview = async (
     await tx
       .insert(dbSchema.appUserContents)
       .values({ userId, contentId, createdAt: now, updatedAt: now })
-      .onConflictDoNothing()
+      .onConflictDoUpdate({
+        target: [dbSchema.appUserContents.userId, dbSchema.appUserContents.contentId],
+        set: { updatedAt: now },
+      })
     await tx.insert(dbSchema.appContentReviews).values({
       userId,
       contentId,

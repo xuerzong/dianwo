@@ -205,10 +205,13 @@ CREATE TABLE IF NOT EXISTS "app_user_contents" (
 	"best_accuracy" double precision,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"sync_revision" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "app_user_contents_user_id_content_id_pk" PRIMARY KEY("user_id", "content_id"),
 	CONSTRAINT "app_user_contents_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE cascade,
 	CONSTRAINT "app_user_contents_content_id_app_contents_id_fkey" FOREIGN KEY ("content_id") REFERENCES "app_contents"("id") ON DELETE cascade
 );
+--> statement-breakpoint
+ALTER TABLE "app_user_contents" ADD COLUMN IF NOT EXISTS "sync_revision" bigint DEFAULT 0 NOT NULL;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_user_contents_content_idx" ON "app_user_contents" ("content_id");
 --> statement-breakpoint
@@ -268,15 +271,29 @@ CREATE INDEX IF NOT EXISTS "app_content_cards_user_due_idx" ON "app_content_card
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "app_content_reviews" (
 	"id" varchar PRIMARY KEY NOT NULL,
+	"uid" varchar(64) DEFAULT gen_random_uuid()::text NOT NULL,
 	"user_id" varchar NOT NULL,
 	"content_id" varchar NOT NULL,
 	"rating" integer NOT NULL,
 	"review_json" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"reviewed_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"sync_revision" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "app_content_reviews_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE cascade,
 	CONSTRAINT "app_content_reviews_content_id_app_contents_id_fkey" FOREIGN KEY ("content_id") REFERENCES "app_contents"("id") ON DELETE cascade
 );
+--> statement-breakpoint
+ALTER TABLE "app_content_reviews" ADD COLUMN IF NOT EXISTS "uid" varchar(64);
+--> statement-breakpoint
+ALTER TABLE "app_content_reviews" ADD COLUMN IF NOT EXISTS "sync_revision" bigint DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+UPDATE "app_content_reviews" SET "uid" = gen_random_uuid()::text WHERE "uid" IS NULL OR "uid" = '';
+--> statement-breakpoint
+ALTER TABLE "app_content_reviews" ALTER COLUMN "uid" SET DEFAULT gen_random_uuid()::text;
+--> statement-breakpoint
+ALTER TABLE "app_content_reviews" ALTER COLUMN "uid" SET NOT NULL;
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "app_content_reviews_uid_uidx" ON "app_content_reviews" ("uid");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "app_content_reviews_content_reviewed_idx" ON "app_content_reviews" ("content_id", "reviewed_at");
 --> statement-breakpoint
@@ -311,6 +328,18 @@ CREATE TRIGGER "app_contents_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app
 DROP TRIGGER IF EXISTS "app_sync_tombstones_bump_sync_revision" ON "app_sync_tombstones";
 --> statement-breakpoint
 CREATE TRIGGER "app_sync_tombstones_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_sync_tombstones" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "app_user_contents_bump_sync_revision" ON "app_user_contents";
+--> statement-breakpoint
+CREATE TRIGGER "app_user_contents_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_user_contents" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "app_content_reviews_bump_sync_revision" ON "app_content_reviews";
+--> statement-breakpoint
+CREATE TRIGGER "app_content_reviews_bump_sync_revision" BEFORE INSERT OR UPDATE ON "app_content_reviews" FOR EACH ROW EXECUTE FUNCTION "app_bump_sync_revision"();
+--> statement-breakpoint
+UPDATE "app_user_contents" SET "sync_revision" = "sync_revision";
+--> statement-breakpoint
+UPDATE "app_content_reviews" SET "sync_revision" = "sync_revision";
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "app_collection_publications" (
 	"collection_id" varchar PRIMARY KEY NOT NULL REFERENCES "app_collections"("id") ON DELETE cascade,

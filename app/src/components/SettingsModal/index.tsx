@@ -14,6 +14,7 @@ import type { SettingsTab } from '@/types'
 import { cx } from '@/utils'
 import { AccountSettings } from './AccountSettings'
 import { AppearanceSettings } from './AppearanceSettings'
+import { CloudSyncSettings } from './CloudSyncSettings'
 import { KeyboardSettings } from './KeyboardSettings'
 import { ModelsSettings } from './ModelsSettings'
 import { SoundSettings } from './SoundSettings'
@@ -76,6 +77,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {tab === 'models' && <ModelsSettings />}
             {tab === 'keyboard' && <KeyboardSettings />}
             {tab === 'updates' && <UpdateSettings />}
+            {tab === 'cloudSync' && <CloudSyncSettings />}
             {tab === 'account' && <AccountSettings />}
           </div>
         </div>

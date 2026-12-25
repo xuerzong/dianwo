@@ -64,6 +64,12 @@ const call = async <T>(name: string, args?: Record<string, unknown>): Promise<T>
   }
 }
 
+const notifyLocalMutation = (): void => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('dianwo:local-mutation'))
+  }
+}
+
 let backendInfoPromise: Promise<BackendInfo | null> | null = null
 
 export const getBackendInfo = async (): Promise<BackendInfo | null> => {
@@ -333,6 +339,7 @@ export const api = {
     const collection = await call<Collection>('create_collection', {
       payload: { name, color },
     })
+    notifyLocalMutation()
     return normalizeLocalCollection(collection)
   },
 
@@ -344,15 +351,18 @@ export const api = {
       collectionId: toLocalId(id),
       payload,
     })
+    notifyLocalMutation()
     return normalizeLocalCollection(collection)
   },
 
   deleteCollection: async (id: string): Promise<void> => {
     await call<void>('delete_collection', { collectionId: toLocalId(id) })
+    notifyLocalMutation()
   },
 
   importCollection: async (content: string): Promise<Collection> => {
     const collection = await call<Collection>('import_collection', { content })
+    notifyLocalMutation()
     return normalizeLocalCollection(collection)
   },
 
@@ -360,6 +370,7 @@ export const api = {
     const collection = await call<Collection>('copy_collection', {
       collectionId: toLocalId(id),
     })
+    notifyLocalMutation()
     return normalizeLocalCollection(collection)
   },
 
@@ -416,6 +427,7 @@ export const contentsApi = {
     const content = await call<Content>('create_content', {
       payload: toLocalPayload(payload),
     })
+    notifyLocalMutation()
     return normalizeLocalContent(content)
   },
 
@@ -424,20 +436,24 @@ export const contentsApi = {
       contentId: toLocalId(id),
       payload: toLocalPayload(payload),
     })
+    notifyLocalMutation()
     return normalizeLocalContent(content)
   },
 
   remove: async (id: string): Promise<void> => {
     await call<void>('delete_content', { contentId: toLocalId(id) })
+    notifyLocalMutation()
   },
 
   putCard: async (id: string): Promise<Content> => {
     const content = await call<Content>('put_content_card', { contentId: toLocalId(id) })
+    notifyLocalMutation()
     return normalizeLocalContent(content)
   },
 
   deleteCard: async (id: string): Promise<void> => {
     await call<void>('delete_content_card', { contentId: toLocalId(id) })
+    notifyLocalMutation()
   },
 
   createReview: async (id: string, rating: 1 | 2 | 3 | 4): Promise<Content> => {
@@ -445,6 +461,7 @@ export const contentsApi = {
       contentId: toLocalId(id),
       rating,
     })
+    notifyLocalMutation()
     return normalizeLocalContent(content)
   },
 
@@ -453,6 +470,7 @@ export const contentsApi = {
       contentId: toLocalId(id),
       payload,
     })
+    notifyLocalMutation()
     return normalizeLocalContent(content)
   },
 }

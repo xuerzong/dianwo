@@ -1,4 +1,5 @@
 import {
+  bigint,
   index,
   integer,
   jsonb,
@@ -6,8 +7,10 @@ import {
   primaryKey,
   smallint,
   timestamp,
+  uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 import { createId } from '@/lib/id'
 import { nowDate } from '@/lib/utils/date'
 import { users } from './users'
@@ -48,6 +51,9 @@ export const appContentReviews = pgTable(
     id: varchar('id')
       .primaryKey()
       .$defaultFn(() => createId('drev')),
+    uid: varchar('uid', { length: 64 })
+      .notNull()
+      .default(sql`gen_random_uuid()::text`),
     userId: varchar('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -58,8 +64,10 @@ export const appContentReviews = pgTable(
     reviewJson: jsonb('review_json').$type<Record<string, unknown>>().notNull().default({}),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    syncRevision: bigint('sync_revision', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
+    uniqueIndex('app_content_reviews_uid_uidx').on(t.uid),
     index('app_content_reviews_content_reviewed_idx').on(t.contentId, t.reviewedAt),
     index('app_content_reviews_user_reviewed_idx').on(t.userId, t.reviewedAt),
   ]

@@ -9,6 +9,7 @@ import { UpdateChecker } from '@/components/UpdateChecker'
 import { AppProvider } from '@/context/AppContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
+import { SyncProvider } from '@/context/SyncContext'
 import { useBackend } from '@/hooks/useBackend'
 import { useModelBootstrap } from '@/hooks/useModelBootstrap'
 import zh from '@/i18n/zh'
@@ -28,10 +29,12 @@ const ReadyContent: React.FC = () => {
     return <LoginScreen />
   }
   return (
-    <SettingsModalProvider>
-      <UpdateChecker />
-      <SessionRouter />
-    </SettingsModalProvider>
+    <SyncProvider>
+      <SettingsModalProvider>
+        <UpdateChecker />
+        <SessionRouter />
+      </SettingsModalProvider>
+    </SyncProvider>
   )
 }
 

@@ -80,6 +80,7 @@ export const appUserContents = pgTable(
       .notNull()
       .defaultNow()
       .$onUpdateFn(() => nowDate()),
+    syncRevision: bigint('sync_revision', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.contentId] }),

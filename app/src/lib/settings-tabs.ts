@@ -1,6 +1,7 @@
 import type React from 'react'
 import {
   BoxIcon,
+  Cloud,
   Keyboard as KeyboardIcon,
   Palette,
   RefreshCw,
@@ -19,7 +20,7 @@ export interface SettingsTabItem {
 const SETTINGS_TAB_GROUPS: SettingsTab[][] = [
   ['account'],
   ['appearance', 'sound', 'models', 'keyboard'],
-  ['updates'],
+  ['cloudSync', 'updates'],
 ]
 
 export const getSettingsTabs = (): SettingsTabItem[] => {
@@ -29,6 +30,7 @@ export const getSettingsTabs = (): SettingsTabItem[] => {
     { key: 'sound', label: translate('settings.tabSound'), icon: Volume2 },
     { key: 'models', label: translate('settings.tabModels'), icon: BoxIcon },
     { key: 'keyboard', label: translate('settings.tabKeyboard'), icon: KeyboardIcon },
+    { key: 'cloudSync', label: translate('settings.tabCloudSync'), icon: Cloud },
     { key: 'updates', label: translate('settings.tabUpdates'), icon: RefreshCw },
   ]
 }

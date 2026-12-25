@@ -39,7 +39,8 @@ const KNOWN_TABLES: [&str; 12] = [
 
 pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     let mut connection = storage.connect()?;
-    if needs_migration(&connection)? {
+    let migration_needed = needs_migration(&connection)?;
+    if migration_needed {
         backup_database(&connection, storage.database_path())?;
     }
     connection.execute_batch("PRAGMA journal_mode=WAL;")?;
@@ -49,6 +50,7 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     transaction.execute_batch(SCHEMA_SQL)?;
     ensure_sync_columns(&transaction)?;
     ensure_reference_columns(&transaction)?;
+    ensure_progress_columns(&transaction)?;
 
     let collection_columns = table_columns(&transaction, "collections")?;
     if !collection_columns.iter().any(|column| column == "color") {
@@ -70,6 +72,9 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     migrate_embedded_cards(&transaction)?;
     merge_existing_cards(&transaction)?;
     migrate_legacy(&transaction)?;
+    if migration_needed {
+        backfill_progress_and_review_outbox(&transaction)?;
+    }
     backfill_content_text_hash(&transaction)?;
     backfill_collection_content_text_hash(&transaction)?;
     transaction.commit()?;
@@ -166,6 +171,16 @@ fn needs_migration(connection: &Connection) -> Result<bool, StorageError> {
         if content_columns.iter().any(|item| item == column) {
             return Ok(true);
         }
+    }
+    if !content_columns
+        .iter()
+        .any(|column| column == "progress_updated_at")
+    {
+        return Ok(true);
+    }
+    let review_columns = table_columns(connection, "reviews")?;
+    if !review_columns.iter().any(|column| column == "uid") {
+        return Ok(true);
     }
 
     let empty_hash_count: i64 = connection.query_row(
@@ -300,6 +315,79 @@ fn ensure_reference_columns(connection: &Connection) -> Result<(), StorageError>
             "ALTER TABLE collection_contents ADD COLUMN is_reference INTEGER NOT NULL DEFAULT 0",
         )?;
     }
+    Ok(())
+}
+
+fn ensure_progress_columns(connection: &Connection) -> Result<(), StorageError> {
+    let content_columns = table_columns(connection, "contents")?;
+    let progress_column_missing = !content_columns
+        .iter()
+        .any(|column| column == "progress_updated_at");
+    if progress_column_missing {
+        connection.execute_batch(
+            "ALTER TABLE contents ADD COLUMN progress_updated_at TEXT NOT NULL DEFAULT ''",
+        )?;
+    }
+    let review_columns = table_columns(connection, "reviews")?;
+    let review_uid_column_missing = !review_columns.iter().any(|column| column == "uid");
+    if review_uid_column_missing {
+        connection.execute_batch("ALTER TABLE reviews ADD COLUMN uid TEXT NOT NULL DEFAULT ''")?;
+    }
+    let missing_review_uids: Vec<i64> = {
+        let mut statement =
+            connection.prepare("SELECT id FROM reviews WHERE uid IS NULL OR uid = ''")?;
+        let rows = statement.query_map([], |row| row.get::<_, i64>(0))?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    let backfill_reviews = review_uid_column_missing || !missing_review_uids.is_empty();
+    for review_id in missing_review_uids {
+        connection.execute(
+            "UPDATE reviews SET uid = ? WHERE id = ?",
+            params![Uuid::new_v4().to_string(), review_id],
+        )?;
+    }
+    connection.execute_batch(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_reviews_uid ON reviews(uid) WHERE uid <> '';",
+    )?;
+    if progress_column_missing || backfill_reviews {
+        backfill_progress_and_review_outbox(connection)?;
+    }
+    Ok(())
+}
+
+fn backfill_progress_and_review_outbox(connection: &Connection) -> Result<(), StorageError> {
+    connection.execute_batch(
+        "UPDATE reviews SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''",
+    )?;
+    connection.execute_batch(
+        "UPDATE contents SET progress_updated_at = COALESCE(
+            (SELECT updated_at FROM content_cards WHERE content_id = contents.id),
+            updated_at
+        ) WHERE progress_updated_at = ''",
+    )?;
+    connection.execute_batch(
+        "INSERT INTO outbox (entity_type, entity_uid, created_at)
+         SELECT 'progress', uid, progress_updated_at
+         FROM contents
+         WHERE uid <> '' AND progress_updated_at <> ''
+           AND (
+             practice_count > 0
+             OR EXISTS (SELECT 1 FROM content_cards WHERE content_id = contents.id)
+             OR EXISTS (SELECT 1 FROM reviews WHERE content_id = contents.id)
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM outbox WHERE entity_type = 'progress' AND entity_uid = contents.uid
+           )",
+    )?;
+    connection.execute_batch(
+        "INSERT INTO outbox (entity_type, entity_uid, created_at)
+         SELECT 'review', uid, reviewed_at
+         FROM reviews
+         WHERE uid <> ''
+           AND NOT EXISTS (
+             SELECT 1 FROM outbox WHERE entity_type = 'review' AND entity_uid = reviews.uid
+           )",
+    )?;
     Ok(())
 }
 
@@ -612,14 +700,16 @@ fn migrate_words(
         let meta_json = json_text(&meta)?;
         let created_at = old.created_at.unwrap_or_default();
         let updated_at = old.updated_at.unwrap_or_default();
+        let uid = Uuid::new_v4().to_string();
         connection.execute(
             r#"
             INSERT INTO contents (
-                kind, text, lemma, text_hash, translation,
+                uid, kind, text, lemma, text_hash, translation,
                 practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
             "#,
             params![
+                &uid,
                 kind.as_str(),
                 &display,
                 &lemma,
@@ -631,6 +721,10 @@ fn migrate_words(
             ],
         )?;
         let new_id = connection.last_insert_rowid();
+        connection.execute(
+            "INSERT INTO outbox (entity_type, entity_uid, created_at) VALUES ('content', ?, ?)",
+            params![&uid, &updated_at],
+        )?;
         if let Some(collection_id) = collection_id {
             connection.execute(
                 "INSERT OR IGNORE INTO collection_contents \
@@ -745,14 +839,16 @@ fn migrate_sentences(
         let meta_json = json_text(&meta)?;
         let created_at = old.created_at.unwrap_or_default();
         let updated_at = old.updated_at.unwrap_or_default();
+        let uid = Uuid::new_v4().to_string();
         connection.execute(
             r#"
             INSERT INTO contents (
-                kind, text, lemma, text_hash, translation,
+                uid, kind, text, lemma, text_hash, translation,
                 practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-            ) VALUES ('sentence', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, 'sentence', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
             params![
+                &uid,
                 &text,
                 &hash,
                 &translation,
@@ -765,6 +861,10 @@ fn migrate_sentences(
             ],
         )?;
         let new_id = connection.last_insert_rowid();
+        connection.execute(
+            "INSERT INTO outbox (entity_type, entity_uid, created_at) VALUES ('content', ?, ?)",
+            params![&uid, &updated_at],
+        )?;
         if let Some(collection_id) = collection_id {
             connection.execute(
                 "INSERT OR IGNORE INTO collection_contents \
@@ -905,8 +1005,10 @@ fn migrate_reviews(
             continue;
         };
         connection.execute(
-            "INSERT INTO reviews (content_id, rating, review_json, reviewed_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO reviews (uid, content_id, rating, review_json, reviewed_at) \
+             VALUES (?, ?, ?, ?, ?)",
             params![
+                Uuid::new_v4().to_string(),
                 new_id,
                 row.rating.unwrap_or(0),
                 row.review_json.unwrap_or_else(|| "{}".to_string()),
@@ -1525,6 +1627,28 @@ mod tests {
             })
             .expect("collection color");
         assert_eq!(collection_color, "#3d8bff");
+        let missing_review_uids: i64 = connection
+            .query_row("SELECT COUNT(*) FROM reviews WHERE uid = ''", [], |row| {
+                row.get(0)
+            })
+            .expect("review uids");
+        assert_eq!(missing_review_uids, 0);
+        let review_outbox_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM outbox WHERE entity_type = 'review'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("review outbox");
+        assert_eq!(review_outbox_count, 2);
+        let progress_outbox_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM outbox WHERE entity_type = 'progress'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("progress outbox");
+        assert_eq!(progress_outbox_count, 2);
     }
 
     #[test]

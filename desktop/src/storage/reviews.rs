@@ -1,7 +1,9 @@
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
+use uuid::Uuid;
 
 use super::contents::{CONTENT_SELECT, attach_content_collections, content_from_row};
+use super::sync::enqueue_outbox;
 use super::types::*;
 use super::{Storage, StorageError};
 use crate::util::now_iso;
@@ -11,16 +13,17 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
+        let exists: Option<(i64, String)> = transaction
             .query_row(
-                "SELECT id FROM contents WHERE id = ?",
+                "SELECT id, uid FROM contents WHERE id = ?",
                 [content_id],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .ok();
-        if exists.is_none() {
+        let Some((_, content_uid)) = exists else {
             return Ok(None);
-        }
+        };
+        let now = now_iso();
         let card: Option<i64> = transaction
             .query_row(
                 "SELECT content_id FROM content_cards WHERE content_id = ?",
@@ -29,19 +32,42 @@ impl Storage {
             )
             .ok();
         if card.is_none() {
-            Self::insert_card(&transaction, content_id, &now_iso())?;
+            Self::insert_card(&transaction, content_id, &now)?;
         }
+        transaction.execute(
+            "UPDATE contents SET progress_updated_at = ? WHERE id = ?",
+            (&now, content_id),
+        )?;
+        enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
         transaction.commit()?;
         self.get_content(content_id)
     }
 
     pub fn delete_content_card(&self, content_id: i64) -> Result<bool, StorageError> {
         self.initialize()?;
-        let connection = self.connect()?;
-        let changed = connection.execute(
+        let mut connection = self.connect()?;
+        let transaction = connection.transaction()?;
+        let content_uid: Option<String> = transaction
+            .query_row(
+                "SELECT uid FROM contents WHERE id = ?",
+                [content_id],
+                |row| row.get(0),
+            )
+            .ok();
+        let Some(content_uid) = content_uid else {
+            return Ok(false);
+        };
+        let now = now_iso();
+        let changed = transaction.execute(
             "DELETE FROM content_cards WHERE content_id = ?",
             [content_id],
         )?;
+        transaction.execute(
+            "UPDATE contents SET progress_updated_at = ? WHERE id = ?",
+            (&now, content_id),
+        )?;
+        enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
+        transaction.commit()?;
         Ok(changed > 0)
     }
 
@@ -53,16 +79,17 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let exists: Option<i64> = transaction
+        let exists: Option<(i64, String)> = transaction
             .query_row(
-                "SELECT id FROM contents WHERE id = ?",
+                "SELECT id, uid FROM contents WHERE id = ?",
                 [content_id],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .ok();
-        if exists.is_none() {
+        let Some((_, content_uid)) = exists else {
             return Ok(None);
-        }
+        };
+        let now = now_iso();
         let card: Option<i64> = transaction
             .query_row(
                 "SELECT content_id FROM content_cards WHERE content_id = ?",
@@ -71,16 +98,29 @@ impl Storage {
             )
             .ok();
         if card.is_none() {
-            Self::insert_card(&transaction, content_id, &now_iso())?;
+            Self::insert_card(&transaction, content_id, &now)?;
         }
         let review_log = self.review_card(&transaction, content_id, rating)?;
         if let Some(log) = review_log {
+            let review_uid = Uuid::new_v4().to_string();
             transaction.execute(
-                "INSERT INTO reviews (content_id, rating, review_json, reviewed_at) \
-                 VALUES (?, ?, ?, ?)",
-                (content_id, rating, log.to_json(), &log.review_datetime),
+                "INSERT INTO reviews (uid, content_id, rating, review_json, reviewed_at) \
+                 VALUES (?, ?, ?, ?, ?)",
+                (
+                    &review_uid,
+                    content_id,
+                    rating,
+                    log.to_json(),
+                    &log.review_datetime,
+                ),
             )?;
+            enqueue_outbox(&transaction, "review", &review_uid, &log.review_datetime)?;
         }
+        transaction.execute(
+            "UPDATE contents SET progress_updated_at = ? WHERE id = ?",
+            (&now, content_id),
+        )?;
+        enqueue_outbox(&transaction, "progress", &content_uid, &now)?;
         transaction.commit()?;
         self.get_content(content_id)
     }

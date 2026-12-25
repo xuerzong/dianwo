@@ -8,19 +8,22 @@ import type {
   SyncCollectionOutput,
   SyncContentInput,
   SyncContentOutput,
+  SyncProgressInput,
   SyncReferenceForkInput,
   SyncReferenceInput,
   SyncReferenceOutput,
   SyncRequestData,
   SyncResponseData,
+  SyncReviewInput,
 } from '@/lib/schemas/sync'
 import { queryAppCollection } from '../queries/collections'
-import { contentIdsInCollection } from '../queries/contents'
+import { contentIdsInCollection, queryAppContent } from '../queries/contents'
 import {
   appTextHash,
   normalizeAppMeta,
   normalizeAppWhitespace,
   normalizeOptionalText,
+  toIso,
 } from '@/lib/utils/app'
 import { nowDate, toIsoString } from '@/lib/utils/date'
 
@@ -30,6 +33,25 @@ const parseSyncDate = (value: string, label: string): Date => {
     throw badRequestError(`${label} 时间格式无效。`)
   }
   return date
+}
+
+const parseOptionalSyncDate = (value: string | null | undefined, label: string): Date | null => {
+  if (!value) {
+    return null
+  }
+  return parseSyncDate(value, label)
+}
+
+const resolveSyncContent = async (userId: string, contentUid: string) => {
+  const [row] = await db
+    .select({ id: dbSchema.appContents.id })
+    .from(dbSchema.appContents)
+    .where(eq(dbSchema.appContents.uid, contentUid))
+    .limit(1)
+  if (!row) {
+    return null
+  }
+  return queryAppContent(userId, row.id)
 }
 
 const findOwnedCollectionByUid = async (userId: string, uid: string) => {
@@ -314,7 +336,7 @@ const applyContentInput = async (userId: string, input: SyncContentInput) => {
         userId,
         contentId,
         createdAt,
-        updatedAt,
+        updatedAt: createdAt,
       })
       .onConflictDoNothing()
   }
@@ -333,6 +355,102 @@ const applyContentInput = async (userId: string, input: SyncContentInput) => {
       }))
     )
   }
+}
+
+const applyProgressInput = async (userId: string, input: SyncProgressInput) => {
+  const content = await resolveSyncContent(userId, input.content_uid)
+  if (!content) {
+    return
+  }
+  const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
+  const [existing] = await db
+    .select({ updatedAt: dbSchema.appUserContents.updatedAt })
+    .from(dbSchema.appUserContents)
+    .where(
+      and(
+        eq(dbSchema.appUserContents.userId, userId),
+        eq(dbSchema.appUserContents.contentId, content.id)
+      )
+    )
+    .limit(1)
+  if (existing && existing.updatedAt.getTime() > updatedAt.getTime()) {
+    return
+  }
+  const lastPracticedAt = parseOptionalSyncDate(input.last_practiced_at, 'last_practiced_at')
+  const card = input.card ?? null
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(dbSchema.appUserContents)
+      .values({
+        userId,
+        contentId: content.id,
+        practiceCount: input.practice_count,
+        lastPracticedAt,
+        bestAccuracy: input.best_accuracy ?? null,
+        createdAt: updatedAt,
+        updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: [dbSchema.appUserContents.userId, dbSchema.appUserContents.contentId],
+        set: {
+          practiceCount: input.practice_count,
+          lastPracticedAt,
+          bestAccuracy: input.best_accuracy ?? null,
+          updatedAt,
+        },
+      })
+    if (card) {
+      const cardValues = {
+        cardJson: card.card_json ?? {},
+        due: parseSyncDate(card.due, 'card.due'),
+        state: card.state,
+        reps: card.reps,
+        lapses: card.lapses,
+        lastReview: parseOptionalSyncDate(card.last_review, 'card.last_review'),
+        updatedAt,
+      }
+      await tx
+        .insert(dbSchema.appContentCards)
+        .values({
+          userId,
+          contentId: content.id,
+          ...cardValues,
+          createdAt: updatedAt,
+        })
+        .onConflictDoUpdate({
+          target: [dbSchema.appContentCards.userId, dbSchema.appContentCards.contentId],
+          set: cardValues,
+        })
+    } else {
+      await tx
+        .delete(dbSchema.appContentCards)
+        .where(
+          and(
+            eq(dbSchema.appContentCards.userId, userId),
+            eq(dbSchema.appContentCards.contentId, content.id)
+          )
+        )
+    }
+  })
+}
+
+const applyReviewInput = async (userId: string, input: SyncReviewInput) => {
+  const content = await resolveSyncContent(userId, input.content_uid)
+  if (!content) {
+    return
+  }
+  const reviewedAt = parseSyncDate(input.reviewed_at, 'reviewed_at')
+  await db
+    .insert(dbSchema.appContentReviews)
+    .values({
+      uid: input.uid,
+      userId,
+      contentId: content.id,
+      rating: input.rating,
+      reviewJson: input.review_json ?? {},
+      reviewedAt,
+    })
+    .onConflictDoNothing()
 }
 
 const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResponseData> => {
@@ -440,6 +558,63 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
     )
     .orderBy(asc(dbSchema.appSyncTombstones.syncRevision))
 
+  const progressRows = await db
+    .select({
+      contentUid: dbSchema.appContents.uid,
+      practiceCount: dbSchema.appUserContents.practiceCount,
+      lastPracticedAt: dbSchema.appUserContents.lastPracticedAt,
+      bestAccuracy: dbSchema.appUserContents.bestAccuracy,
+      updatedAt: dbSchema.appUserContents.updatedAt,
+      syncRevision: dbSchema.appUserContents.syncRevision,
+      cardJson: dbSchema.appContentCards.cardJson,
+      cardDue: dbSchema.appContentCards.due,
+      cardState: dbSchema.appContentCards.state,
+      cardReps: dbSchema.appContentCards.reps,
+      cardLapses: dbSchema.appContentCards.lapses,
+      cardLastReview: dbSchema.appContentCards.lastReview,
+    })
+    .from(dbSchema.appUserContents)
+    .innerJoin(
+      dbSchema.appContents,
+      eq(dbSchema.appContents.id, dbSchema.appUserContents.contentId)
+    )
+    .leftJoin(
+      dbSchema.appContentCards,
+      and(
+        eq(dbSchema.appContentCards.userId, userId),
+        eq(dbSchema.appContentCards.contentId, dbSchema.appUserContents.contentId)
+      )
+    )
+    .where(
+      and(
+        eq(dbSchema.appUserContents.userId, userId),
+        gt(dbSchema.appUserContents.syncRevision, cursor)
+      )
+    )
+    .orderBy(asc(dbSchema.appUserContents.syncRevision))
+
+  const reviewRows = await db
+    .select({
+      uid: dbSchema.appContentReviews.uid,
+      contentUid: dbSchema.appContents.uid,
+      rating: dbSchema.appContentReviews.rating,
+      reviewJson: dbSchema.appContentReviews.reviewJson,
+      reviewedAt: dbSchema.appContentReviews.reviewedAt,
+      syncRevision: dbSchema.appContentReviews.syncRevision,
+    })
+    .from(dbSchema.appContentReviews)
+    .innerJoin(
+      dbSchema.appContents,
+      eq(dbSchema.appContents.id, dbSchema.appContentReviews.contentId)
+    )
+    .where(
+      and(
+        eq(dbSchema.appContentReviews.userId, userId),
+        gt(dbSchema.appContentReviews.syncRevision, cursor)
+      )
+    )
+    .orderBy(asc(dbSchema.appContentReviews.syncRevision))
+
   let nextCursor = cursor
   const bumpCursor = (revision: number) => {
     const value = Number(revision)
@@ -502,9 +677,44 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
     }
   }
 
+  const progress = []
+  for (const row of progressRows) {
+    bumpCursor(row.syncRevision)
+    const hasCard =
+      row.cardState !== null && row.cardDue !== null
+    progress.push({
+      content_uid: row.contentUid,
+      practice_count: Number(row.practiceCount ?? 0),
+      last_practiced_at: toIso(row.lastPracticedAt),
+      best_accuracy: row.bestAccuracy ?? null,
+      card: hasCard
+        ? {
+            card_json: row.cardJson ?? {},
+            due: toIso(row.cardDue) ?? '',
+            state: Number(row.cardState),
+            reps: Number(row.cardReps ?? 0),
+            lapses: Number(row.cardLapses ?? 0),
+            last_review: toIso(row.cardLastReview),
+          }
+        : null,
+      updated_at: toIsoString(row.updatedAt) ?? '',
+    })
+  }
+  const reviews = []
+  for (const row of reviewRows) {
+    bumpCursor(row.syncRevision)
+    reviews.push({
+      uid: row.uid,
+      content_uid: row.contentUid,
+      rating: Number(row.rating),
+      review_json: row.reviewJson ?? {},
+      reviewed_at: toIsoString(row.reviewedAt) ?? '',
+    })
+  }
+
   return {
     cursor: nextCursor,
-    changes: { collections, contents },
+    changes: { collections, contents, progress, reviews },
     references: [],
   }
 }
@@ -673,6 +883,12 @@ export const syncAppData = async (
   }
   for (const content of input.changes.contents) {
     await applyContentInput(userId, content)
+  }
+  for (const progress of input.changes.progress ?? []) {
+    await applyProgressInput(userId, progress)
+  }
+  for (const review of input.changes.reviews ?? []) {
+    await applyReviewInput(userId, review)
   }
   await applyReferenceForks(userId, input.reference_forks)
   const pulled = await pullSyncChanges(userId, input.cursor)

@@ -533,11 +533,13 @@ impl Storage {
                 practice_count = practice_count + 1,
                 last_practiced_at = ?,
                 best_accuracy = ?,
+                progress_updated_at = ?,
                 updated_at = ?
             WHERE id = ?
             "#,
-            (&now, best, &now, content_id),
+            (&now, best, &now, &now, content_id),
         )?;
+        enqueue_outbox(&connection, "progress", &current.uid, &now)?;
         self.get_content(content_id)
     }
 

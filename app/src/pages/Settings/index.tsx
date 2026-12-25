@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { BackButton } from '@/components/BackButton'
 import { AccountSettings } from '@/components/SettingsModal/AccountSettings'
 import { AppearanceSettings } from '@/components/SettingsModal/AppearanceSettings'
+import { CloudSyncSettings } from '@/components/SettingsModal/CloudSyncSettings'
 import { KeyboardSettings } from '@/components/SettingsModal/KeyboardSettings'
 import { ModelsSettings } from '@/components/SettingsModal/ModelsSettings'
 import { SoundSettings } from '@/components/SettingsModal/SoundSettings'
@@ -32,6 +33,9 @@ const renderTabContent = (tab: SettingsTab | null): React.ReactNode => {
   }
   if (tab === 'account') {
     return <AccountSettings />
+  }
+  if (tab === 'cloudSync') {
+    return <CloudSyncSettings />
   }
   return null
 }

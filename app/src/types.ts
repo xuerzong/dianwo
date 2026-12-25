@@ -127,11 +127,39 @@ export interface SyncReport {
   pushedContents: number
   pulledCollections: number
   pulledContents: number
+  logs?: string[]
+}
+
+export interface SyncLogEntry {
+  id: string
+  trigger?: 'manual' | 'auto'
+  status: 'success' | 'error'
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  baseUrl: string
+  report?: SyncReport
+  error?: string
+  logs: string[]
+}
+
+export interface SyncProgressPayload {
+  stage: string
+  processed: number
+  total: number
+  percent: number
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-export type SettingsTab = 'appearance' | 'sound' | 'models' | 'keyboard' | 'updates' | 'account'
+export type SettingsTab =
+  | 'appearance'
+  | 'sound'
+  | 'models'
+  | 'keyboard'
+  | 'updates'
+  | 'account'
+  | 'cloudSync'
 
 export interface AppSettings {
   voice: string

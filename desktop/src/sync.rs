@@ -42,12 +42,59 @@ pub struct SyncContent {
     pub deleted: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncProgressCard {
+    #[serde(default)]
+    pub card_json: Value,
+    #[serde(default)]
+    pub due: String,
+    #[serde(default)]
+    pub state: i64,
+    #[serde(default)]
+    pub reps: i64,
+    #[serde(default)]
+    pub lapses: i64,
+    #[serde(default)]
+    pub last_review: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncProgress {
+    pub content_uid: String,
+    #[serde(default)]
+    pub practice_count: i64,
+    #[serde(default)]
+    pub last_practiced_at: Option<String>,
+    #[serde(default)]
+    pub best_accuracy: Option<f64>,
+    #[serde(default)]
+    pub card: Option<SyncProgressCard>,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncReview {
+    pub uid: String,
+    pub content_uid: String,
+    #[serde(default)]
+    pub rating: i64,
+    #[serde(default)]
+    pub review_json: Value,
+    #[serde(default)]
+    pub reviewed_at: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SyncChanges {
     #[serde(default)]
     pub collections: Vec<SyncCollection>,
     #[serde(default)]
     pub contents: Vec<SyncContent>,
+    #[serde(default)]
+    pub progress: Vec<SyncProgress>,
+    #[serde(default)]
+    pub reviews: Vec<SyncReview>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,6 +157,31 @@ pub struct SyncReport {
     pub pushed_contents: usize,
     pub pulled_collections: usize,
     pub pulled_contents: usize,
+    #[serde(default)]
+    pub logs: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProgressEvent {
+    pub stage: String,
+    pub processed: usize,
+    pub total: usize,
+    pub percent: u8,
+}
+
+impl SyncProgressEvent {
+    fn new(stage: &str, processed: usize, total: usize) -> Self {
+        let total = total.max(1);
+        let processed = processed.min(total);
+        let percent = ((processed * 100) / total).min(100) as u8;
+        Self {
+            stage: stage.to_string(),
+            processed,
+            total,
+            percent,
+        }
+    }
 }
 
 pub struct SyncExport {
@@ -121,11 +193,32 @@ pub struct SyncExport {
 const SYNC_COLLECTION_BATCH: usize = 100;
 const SYNC_CONTENT_BATCH: usize = 200;
 
+macro_rules! sync_log {
+    ($logs:expr, $($arg:tt)*) => {{
+        let line = format!($($arg)*);
+        eprintln!("{line}");
+        $logs.push(line);
+    }};
+}
+
+#[cfg(test)]
 pub async fn sync_with_cloud(
     state: &AppState,
     base_url: &str,
     token: &str,
 ) -> Result<SyncReport, ApiError> {
+    sync_with_cloud_with_progress(state, base_url, token, |_| {}).await
+}
+
+pub async fn sync_with_cloud_with_progress<F>(
+    state: &AppState,
+    base_url: &str,
+    token: &str,
+    mut on_progress: F,
+) -> Result<SyncReport, ApiError>
+where
+    F: FnMut(SyncProgressEvent),
+{
     let base_url = base_url.trim().trim_end_matches('/');
     let url = reqwest::Url::parse(&format!("{base_url}/api/v1/sync"))
         .map_err(|error| ApiError::new(400, format!("云端服务地址无效：{error}"), None))?;
@@ -148,9 +241,24 @@ pub async fn sync_with_cloud(
         pushed_contents: 0,
         pulled_collections: 0,
         pulled_contents: 0,
+        logs: Vec::new(),
     };
+    let mut logs: Vec<String> = Vec::new();
+    let initial_pending = state.storage.count_sync_outbox()?;
+    let total_pending = initial_pending.max(1);
+    let mut completed_pending = 0usize;
+    on_progress(SyncProgressEvent::new("preparing", 0, total_pending));
     let references = state.storage.list_sync_references()?;
     let reference_forks = state.storage.list_reference_forks()?;
+    let mut pushed_progress = 0usize;
+    let mut pushed_reviews = 0usize;
+    sync_log!(
+        &mut logs,
+        "[sync] start base_url={} references={} reference_forks={}",
+        base_url,
+        references.len(),
+        reference_forks.len()
+    );
     let mut sent_references = false;
     let mut first = true;
     loop {
@@ -179,6 +287,23 @@ pub async fn sync_with_cloud(
             references: request_references,
             reference_forks: request_forks,
         };
+        sync_log!(
+            &mut logs,
+            "[sync] batch request cursor={} outbox_max={} collections={} contents={} progress={} reviews={} references={} reference_forks={}",
+            export.cursor,
+            export.max_outbox_id,
+            export.changes.collections.len(),
+            export.changes.contents.len(),
+            export.changes.progress.len(),
+            export.changes.reviews.len(),
+            request_references.len(),
+            request_forks.len()
+        );
+        on_progress(SyncProgressEvent::new(
+            "syncing",
+            completed_pending,
+            total_pending,
+        ));
         sent_references = true;
 
         let response = client
@@ -190,6 +315,12 @@ pub async fn sync_with_cloud(
             .send()
             .await
             .map_err(|error| {
+                sync_log!(
+                    &mut logs,
+                    "[sync] request failed url={} error={}",
+                    url,
+                    error
+                );
                 ApiError::new(
                     0,
                     format!("无法连接云端同步服务：{error}"),
@@ -197,10 +328,15 @@ pub async fn sync_with_cloud(
                 )
             })?;
         let status = response.status();
-        let body = response
-            .text()
-            .await
-            .map_err(|error| ApiError::new(502, format!("读取同步响应失败：{error}"), None))?;
+        let body = response.text().await.map_err(|error| {
+            sync_log!(
+                &mut logs,
+                "[sync] read response failed status={} error={}",
+                status,
+                error
+            );
+            ApiError::new(502, format!("读取同步响应失败：{error}"), None)
+        })?;
         if !status.is_success() {
             let detail = body.trim();
             let message = if detail.is_empty() {
@@ -208,9 +344,20 @@ pub async fn sync_with_cloud(
             } else {
                 detail.chars().take(300).collect::<String>()
             };
+            sync_log!(
+                &mut logs,
+                "[sync] response error status={} message={}",
+                status.as_u16(),
+                message
+            );
             return Err(ApiError::new(status.as_u16(), message, None));
         }
         let value: Value = serde_json::from_str(&body).map_err(|error| {
+            sync_log!(
+                &mut logs,
+                "[sync] parse response json failed error={}",
+                error
+            );
             ApiError::new(502, format!("云端同步响应格式错误：{error}"), None)
         })?;
         let data = if let Some(code) = value.get("code").and_then(Value::as_i64) {
@@ -219,6 +366,12 @@ pub async fn sync_with_cloud(
                     .get("message")
                     .and_then(Value::as_str)
                     .unwrap_or("云端同步失败。");
+                sync_log!(
+                    &mut logs,
+                    "[sync] response business error code={} message={}",
+                    code,
+                    message
+                );
                 return Err(ApiError::new(400, message.to_string(), None));
             }
             value.get("data").cloned().unwrap_or(Value::Null)
@@ -226,20 +379,81 @@ pub async fn sync_with_cloud(
             value
         };
         let payload: SyncResponse = serde_json::from_value(data).map_err(|error| {
+            sync_log!(
+                &mut logs,
+                "[sync] decode response payload failed error={}",
+                error
+            );
             ApiError::new(502, format!("云端同步响应格式错误：{error}"), None)
         })?;
         let applied = state
             .storage
-            .apply_sync_response(payload, export.max_outbox_id)?;
+            .apply_sync_response(payload, export.max_outbox_id)
+            .map_err(|error| {
+                sync_log!(
+                    &mut logs,
+                    "[sync] apply response failed error={}",
+                    error
+                );
+                error
+            })?;
+        let pushed_collections = export.changes.collections.len();
+        let pushed_contents = export.changes.contents.len();
+        let pushed_progress_count = export.changes.progress.len();
+        let pushed_review_count = export.changes.reviews.len();
         report.cursor = applied.cursor;
-        report.pushed_collections += export.changes.collections.len();
-        report.pushed_contents += export.changes.contents.len();
+        report.pushed_collections += pushed_collections;
+        report.pushed_contents +=
+            pushed_contents + pushed_progress_count + pushed_review_count;
         report.pulled_collections += applied.pulled_collections;
         report.pulled_contents += applied.pulled_contents;
+        pushed_progress += pushed_progress_count;
+        pushed_reviews += pushed_review_count;
+        if has_pending {
+            let remaining = state.storage.count_sync_outbox().unwrap_or(0);
+            let next_completed = initial_pending.saturating_sub(remaining).min(initial_pending);
+            completed_pending = completed_pending.max(next_completed);
+        } else {
+            completed_pending = total_pending;
+        }
+        on_progress(SyncProgressEvent::new(
+            "syncing",
+            completed_pending,
+            total_pending,
+        ));
+        sync_log!(
+            &mut logs,
+            "[sync] batch applied status={} cursor={} pushed_collections={} pushed_contents={} pushed_progress={} pushed_reviews={} pulled_collections={} pulled_contents={}",
+            status.as_u16(),
+            applied.cursor,
+            pushed_collections,
+            pushed_contents,
+            pushed_progress_count,
+            pushed_review_count,
+            applied.pulled_collections,
+            applied.pulled_contents
+        );
         if !has_pending {
             break;
         }
     }
+    sync_log!(
+        &mut logs,
+        "[sync] complete cursor={} pushed_collections={} pushed_contents={} pushed_progress={} pushed_reviews={} pulled_collections={} pulled_contents={}",
+        report.cursor,
+        report.pushed_collections,
+        report.pushed_contents,
+        pushed_progress,
+        pushed_reviews,
+        report.pulled_collections,
+        report.pulled_contents
+    );
+    report.logs = logs;
+    on_progress(SyncProgressEvent::new(
+        "done",
+        total_pending,
+        total_pending,
+    ));
     Ok(report)
 }
 
@@ -318,7 +532,7 @@ mod tests {
             },
         )
         .expect("collection");
-        services::contents::create(
+        let word = services::contents::create(
             &state1,
             CreateContent {
                 kind: "word".to_string(),
@@ -359,6 +573,46 @@ mod tests {
                 .expect("lookup")
                 .is_some()
         );
+
+        state1
+            .storage
+            .record_practice(word.id, Some(0.9), None)
+            .expect("practice")
+            .expect("practised word");
+        state1
+            .storage
+            .put_content_card(word.id)
+            .expect("card")
+            .expect("card content");
+        state1
+            .storage
+            .create_content_review(word.id, 3)
+            .expect("review")
+            .expect("reviewed content");
+        let pushed_progress = sync_with_cloud(&state1, &base, &token)
+            .await
+            .expect("push progress");
+        assert!(pushed_progress.pushed_contents >= 2);
+        let pulled_progress = sync_with_cloud(&state2, &base, &token)
+            .await
+            .expect("pull progress");
+        assert!(pulled_progress.pulled_contents >= 2);
+        let local_word = state2
+            .storage
+            .list_contents(Some(&word_text), None, None, 10)
+            .expect("list local word")
+            .into_iter()
+            .find(|content| content.text == word_text)
+            .expect("local word");
+        assert_eq!(local_word.practice_count, 1);
+        assert_eq!(local_word.best_accuracy, Some(0.9));
+        assert!(local_word.card.is_some());
+        let full_word = state2
+            .storage
+            .get_content(local_word.id)
+            .expect("get local word")
+            .expect("local word detail");
+        assert_eq!(full_word.reviews.as_ref().map(Vec::len), Some(1));
 
         let collections_json: Value = http
             .get(format!("{}/api/v1/collections", base.trim_end_matches('/')))
@@ -412,6 +666,57 @@ mod tests {
             .into_iter()
             .any(|content| content.text == phrase_text);
         assert!(found, "web-created phrase was not pulled locally");
+
+        let web_practice = http
+            .post(format!(
+                "{}/api/v1/contents/{cloud_content_id}/practice",
+                base.trim_end_matches('/')
+            ))
+            .bearer_auth(&token)
+            .json(&json!({ "accuracy": 0.75 }))
+            .send()
+            .await
+            .expect("web practice");
+        assert!(
+            web_practice.status().is_success(),
+            "web practice failed: {}",
+            web_practice.status()
+        );
+        let web_review = http
+            .post(format!(
+                "{}/api/v1/contents/{cloud_content_id}/reviews",
+                base.trim_end_matches('/')
+            ))
+            .bearer_auth(&token)
+            .json(&json!({ "rating": 4 }))
+            .send()
+            .await
+            .expect("web review");
+        assert!(
+            web_review.status().is_success(),
+            "web review failed: {}",
+            web_review.status()
+        );
+        let pulled_web_progress = sync_with_cloud(&state2, &base, &token)
+            .await
+            .expect("pull web progress");
+        assert!(pulled_web_progress.pulled_contents >= 2);
+        let local_phrase = state2
+            .storage
+            .list_contents(Some(&phrase_text), None, None, 10)
+            .expect("list local phrase")
+            .into_iter()
+            .find(|content| content.text == phrase_text)
+            .expect("local phrase");
+        assert_eq!(local_phrase.practice_count, 1);
+        assert_eq!(local_phrase.best_accuracy, Some(0.75));
+        assert!(local_phrase.card.is_some());
+        let full_phrase = state2
+            .storage
+            .get_content(local_phrase.id)
+            .expect("get local phrase")
+            .expect("local phrase detail");
+        assert_eq!(full_phrase.reviews.as_ref().map(Vec::len), Some(1));
 
         // Clean up remote test data.
         let _ = http
@@ -478,10 +783,27 @@ mod tests {
             let _ = axum::serve(listener, app).await;
         });
 
-        let report = sync_with_cloud(&state, &format!("http://{address}"), "test-token")
-            .await
-            .expect("sync");
+        let events = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let capture = events.clone();
+        let report = sync_with_cloud_with_progress(
+            &state,
+            &format!("http://{address}"),
+            "test-token",
+            |progress| {
+                capture.lock().expect("progress lock").push(progress);
+            },
+        )
+        .await
+        .expect("sync");
         assert_eq!(report.cursor, 42);
+        assert!(report.logs.iter().any(|line| line.contains("complete")));
+        let events = events.lock().expect("events lock");
+        assert!(events.iter().any(|event| event.stage == "preparing"));
+        assert!(events.iter().any(|event| event.stage == "syncing"));
+        assert_eq!(
+            events.last().map(|event| (event.stage.as_str(), event.percent)),
+            Some(("done", 100))
+        );
         assert_eq!(report.pushed_collections, 1);
         assert_eq!(report.pushed_contents, 0);
         assert_eq!(report.pulled_collections, 1);

@@ -10,8 +10,9 @@ use super::import::content_fingerprint;
 use super::types::ContentKind;
 use super::{Storage, StorageError};
 use crate::sync::{
-    SyncCollection, SyncContent, SyncExport, SyncReference, SyncReferenceFork,
-    SyncReferenceOverride, SyncReferenceRequest, SyncReport, SyncResponse,
+    SyncCollection, SyncContent, SyncExport, SyncProgress, SyncProgressCard, SyncReference,
+    SyncReferenceFork, SyncReferenceOverride, SyncReferenceRequest, SyncReport, SyncResponse,
+    SyncReview,
 };
 
 fn parse_timestamp(value: &str) -> Option<DateTime<FixedOffset>> {
@@ -896,7 +897,221 @@ fn apply_remote_reference(
     Ok((collections.len(), updated_contents))
 }
 
+pub(super) fn build_progress_record(
+    connection: &Connection,
+    content_uid: &str,
+) -> Result<Option<SyncProgress>, StorageError> {
+    let row = connection
+        .query_row(
+            "SELECT c.id, c.practice_count, c.last_practiced_at, c.best_accuracy, \
+                    c.progress_updated_at, c.updated_at, \
+                    card.card_json, card.due, card.state, card.reps, card.lapses, card.last_review \
+             FROM contents c LEFT JOIN content_cards card ON card.content_id = c.id \
+             WHERE c.uid = ?",
+            [content_uid],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<f64>>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, Option<String>>(6)?,
+                    row.get::<_, Option<String>>(7)?,
+                    row.get::<_, Option<i64>>(8)?,
+                    row.get::<_, Option<i64>>(9)?,
+                    row.get::<_, Option<i64>>(10)?,
+                    row.get::<_, Option<String>>(11)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((
+        _id,
+        practice_count,
+        last_practiced_at,
+        best_accuracy,
+        progress_updated_at,
+        updated_at,
+        card_json,
+        card_due,
+        card_state,
+        card_reps,
+        card_lapses,
+        card_last_review,
+    )) = row
+    else {
+        return Ok(None);
+    };
+    let updated_at = if progress_updated_at.is_empty() {
+        updated_at
+    } else {
+        progress_updated_at
+    };
+    let card = match (card_due, card_state) {
+        (Some(due), Some(state)) => {
+            let card_json_value: Value = card_json
+                .as_deref()
+                .and_then(|value| serde_json::from_str(value).ok())
+                .unwrap_or(Value::Null);
+            Some(SyncProgressCard {
+                card_json: card_json_value,
+                due,
+                state,
+                reps: card_reps.unwrap_or(0),
+                lapses: card_lapses.unwrap_or(0),
+                last_review: card_last_review,
+            })
+        }
+        _ => None,
+    };
+    Ok(Some(SyncProgress {
+        content_uid: content_uid.to_string(),
+        practice_count,
+        last_practiced_at,
+        best_accuracy,
+        card,
+        updated_at,
+    }))
+}
+
+pub(super) fn build_review_record(
+    connection: &Connection,
+    review_uid: &str,
+) -> Result<Option<SyncReview>, StorageError> {
+    let row = connection
+        .query_row(
+            "SELECT r.uid, c.uid, r.rating, r.review_json, r.reviewed_at \
+             FROM reviews r JOIN contents c ON c.id = r.content_id WHERE r.uid = ?",
+            [review_uid],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            },
+        )
+        .optional()?;
+    Ok(row.map(
+        |(uid, content_uid, rating, review_json, reviewed_at)| SyncReview {
+            uid,
+            content_uid,
+            rating,
+            review_json: serde_json::from_str(&review_json).unwrap_or(Value::Null),
+            reviewed_at,
+        },
+    ))
+}
+
+fn apply_remote_progress(
+    connection: &Connection,
+    progress: &SyncProgress,
+) -> Result<(), StorageError> {
+    let local: Option<(i64, String)> = connection
+        .query_row(
+            "SELECT id, progress_updated_at FROM contents WHERE uid = ?",
+            [&progress.content_uid],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((content_id, local_updated_at)) = local else {
+        return Ok(());
+    };
+    if timestamp_newer(&local_updated_at, &progress.updated_at) {
+        enqueue_outbox(connection, "progress", &progress.content_uid, &local_updated_at)?;
+        return Ok(());
+    }
+    connection.execute(
+        "UPDATE contents SET practice_count = ?, last_practiced_at = ?, best_accuracy = ?, \
+         progress_updated_at = ? WHERE id = ?",
+        params![
+            progress.practice_count,
+            progress.last_practiced_at,
+            progress.best_accuracy,
+            &progress.updated_at,
+            content_id,
+        ],
+    )?;
+    if let Some(card) = &progress.card {
+        let card_json = if card.card_json.is_null() {
+            "{}".to_string()
+        } else {
+            serde_json::to_string(&card.card_json).unwrap_or_else(|_| "{}".to_string())
+        };
+        connection.execute(
+            "INSERT INTO content_cards \
+             (content_id, card_json, due, state, reps, lapses, last_review, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT(content_id) DO UPDATE SET \
+             card_json = excluded.card_json, due = excluded.due, state = excluded.state, \
+             reps = excluded.reps, lapses = excluded.lapses, last_review = excluded.last_review, \
+             updated_at = excluded.updated_at",
+            params![
+                content_id,
+                &card_json,
+                &card.due,
+                card.state,
+                card.reps,
+                card.lapses,
+                card.last_review,
+                &progress.updated_at,
+                &progress.updated_at,
+            ],
+        )?;
+    } else {
+        connection.execute(
+            "DELETE FROM content_cards WHERE content_id = ?",
+            [content_id],
+        )?;
+    }
+    clear_pending(connection, "progress", &progress.content_uid)?;
+    Ok(())
+}
+
+fn apply_remote_review(connection: &Connection, review: &SyncReview) -> Result<(), StorageError> {
+    let content_id: Option<i64> = connection
+        .query_row(
+            "SELECT id FROM contents WHERE uid = ?",
+            [&review.content_uid],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(content_id) = content_id {
+        let review_json = if review.review_json.is_null() {
+            "{}".to_string()
+        } else {
+            serde_json::to_string(&review.review_json).unwrap_or_else(|_| "{}".to_string())
+        };
+        connection.execute(
+            "INSERT INTO reviews (uid, content_id, rating, review_json, reviewed_at) \
+             SELECT ?, ?, ?, ?, ? \
+             WHERE NOT EXISTS (SELECT 1 FROM reviews WHERE uid = ?)",
+            params![
+                &review.uid,
+                content_id,
+                review.rating,
+                &review_json,
+                &review.reviewed_at,
+                &review.uid,
+            ],
+        )?;
+    }
+    clear_pending(connection, "review", &review.uid)?;
+    Ok(())
+}
+
 impl Storage {
+    pub fn count_sync_outbox(&self) -> Result<usize, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let count: i64 = connection.query_row("SELECT COUNT(*) FROM outbox", [], |row| row.get(0))?;
+        Ok(count.max(0) as usize)
+    }
+
     #[allow(dead_code)]
     pub fn export_sync(&self) -> Result<SyncExport, StorageError> {
         self.export_sync_batch(usize::MAX, usize::MAX)
@@ -936,7 +1151,10 @@ impl Storage {
             if entity_type == "collection" && changes.collections.len() >= max_collections {
                 break;
             }
-            if entity_type == "content" && changes.contents.len() >= max_contents {
+            if matches!(entity_type.as_str(), "content" | "progress" | "review")
+                && changes.contents.len() + changes.progress.len() + changes.reviews.len()
+                    >= max_contents
+            {
                 break;
             }
             seen.insert(key);
@@ -977,6 +1195,16 @@ impl Storage {
                         build_content_record_for_uid(&connection, &entity_uid, None)?
                     {
                         changes.contents.push(record);
+                    }
+                }
+                "progress" => {
+                    if let Some(record) = build_progress_record(&connection, &entity_uid)? {
+                        changes.progress.push(record);
+                    }
+                }
+                "review" => {
+                    if let Some(record) = build_review_record(&connection, &entity_uid)? {
+                        changes.reviews.push(record);
                     }
                 }
                 _ => {}
@@ -1137,6 +1365,14 @@ impl Storage {
         for content in &response.changes.contents {
             apply_remote_content(&transaction, content)?;
         }
+        for progress in &response.changes.progress {
+            apply_remote_progress(&transaction, progress)?;
+            pulled_contents += 1;
+        }
+        for review in &response.changes.reviews {
+            apply_remote_review(&transaction, review)?;
+            pulled_contents += 1;
+        }
         for reference in &response.references {
             let (reference_collections, reference_contents) =
                 apply_remote_reference(&transaction, reference)?;
@@ -1152,6 +1388,7 @@ impl Storage {
             pushed_contents: 0,
             pulled_collections,
             pulled_contents,
+            logs: Vec::new(),
         })
     }
 }
@@ -1214,6 +1451,8 @@ mod tests {
                     updated_at: ts("2026-12-24T00:00:00.000Z"),
                     deleted: false,
                 }],
+                progress: vec![],
+                reviews: vec![],
             },
         };
         let report = storage
@@ -1242,6 +1481,76 @@ mod tests {
         assert_eq!(after_apply.cursor, 20);
         assert!(after_apply.changes.collections.is_empty());
         assert!(after_apply.changes.contents.is_empty());
+    }
+
+    #[test]
+    fn progress_and_reviews_round_trip_through_sync() {
+        let (_source_dir, source) = setup();
+        let word = create_word(&source, "apple", None);
+        let practised = source
+            .record_practice(word.id, Some(0.8), None)
+            .expect("practice")
+            .expect("record");
+        assert_eq!(practised.practice_count, 1);
+        let reviewed = source
+            .create_content_review(word.id, 3)
+            .expect("review")
+            .expect("record");
+        assert!(reviewed.card.is_some());
+
+        let export = source.export_sync().expect("export");
+        assert_eq!(export.changes.progress.len(), 1);
+        let progress = &export.changes.progress[0];
+        assert_eq!(progress.content_uid, word.uid);
+        assert_eq!(progress.practice_count, 1);
+        assert_eq!(progress.best_accuracy, Some(0.8));
+        assert!(progress.card.is_some());
+        assert_eq!(export.changes.reviews.len(), 1);
+        let review = &export.changes.reviews[0];
+        assert!(!review.uid.is_empty());
+        assert_eq!(review.content_uid, word.uid);
+        assert_eq!(review.rating, 3);
+
+        let (_target_dir, target) = setup();
+        let report = target
+            .apply_sync_response(
+                SyncResponse {
+                    cursor: 9,
+                    references: vec![],
+                    changes: SyncChanges {
+                        collections: export.changes.collections.clone(),
+                        contents: export.changes.contents.clone(),
+                        progress: export.changes.progress.clone(),
+                        reviews: export.changes.reviews.clone(),
+                    },
+                },
+                0,
+            )
+            .expect("apply remote progress");
+        assert_eq!(report.cursor, 9);
+
+        let pulled = target
+            .list_contents(Some("apple"), None, None, 10)
+            .expect("list")
+            .into_iter()
+            .next()
+            .expect("pulled word");
+        assert_eq!(pulled.practice_count, 1);
+        assert_eq!(pulled.best_accuracy, Some(0.8));
+        let card = pulled.card.as_ref().expect("pulled card");
+        assert_eq!(card.reps, 1);
+        assert_eq!(card.state, "learning");
+        let pulled_content = target
+            .get_content(pulled.id)
+            .expect("get content")
+            .expect("content");
+        assert_eq!(
+            pulled_content.reviews.as_ref().map(Vec::len),
+            Some(1)
+        );
+        let pending = target.export_sync().expect("target export");
+        assert!(pending.changes.progress.is_empty());
+        assert!(pending.changes.reviews.is_empty());
     }
 
     #[test]
@@ -1356,6 +1665,8 @@ mod tests {
                     deleted: true,
                 }],
                 contents: vec![],
+                progress: vec![],
+                reviews: vec![],
             },
         };
         storage
@@ -1392,6 +1703,8 @@ mod tests {
                     deleted: false,
                 }],
                 contents: vec![],
+                progress: vec![],
+                reviews: vec![],
             },
         };
         storage
@@ -1427,6 +1740,8 @@ mod tests {
                     deleted: false,
                 }],
                 contents: vec![],
+                progress: vec![],
+                reviews: vec![],
             },
         };
         storage
