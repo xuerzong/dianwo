@@ -17,7 +17,7 @@ import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
-import { AUDIO_PREFETCH_BATCH_SIZE, usePronunciation } from '@/hooks/usePronunciation'
+import { usePronunciation } from '@/hooks/usePronunciation'
 import { getCdnUrl } from '@/lib/cdn'
 import { parseContent } from '@/utils/content'
 import { LeaveDialog } from '@/pages/Practice/components/LeaveDialog'
@@ -88,7 +88,7 @@ const SpellingPage: React.FC = () => {
   const successAudioRef = useRef<HTMLAudioElement>(null)
   const failAudioRef = useRef<HTMLAudioElement>(null)
 
-  const { play, prefetch } = usePronunciation({
+  const { play } = usePronunciation({
     voice: settings.voice,
     speed: settings.speed,
   })
@@ -129,10 +129,6 @@ const SpellingPage: React.FC = () => {
     [items, t]
   )
 
-  const audioTexts = useMemo(
-    () => Array.from(new Set(steps.map((step) => step.text).filter(Boolean))),
-    [steps]
-  )
   const currentStep = steps[index] ?? null
   const correctCount = results.filter(
     (result) => result.completed && result.errors === 0 && !result.hinted
@@ -190,78 +186,9 @@ const SpellingPage: React.FC = () => {
       fullscreenLoader.show()
       return () => fullscreenLoader.hidden()
     }
-    if (!steps.length) {
-      setAudioReady(true)
-      fullscreenLoader.hidden()
-      return
-    }
-    if (!ttsReady) {
-      setAudioReady(true)
-      fullscreenLoader.hidden()
-      return
-    }
-
-    const initialTexts = audioTexts.slice(0, AUDIO_PREFETCH_BATCH_SIZE)
-    const total = initialTexts.length
-    if (total === 0) {
-      setAudioReady(true)
-      fullscreenLoader.hidden()
-      return
-    }
-
-    let cancelled = false
-    let completed = 0
-    fullscreenLoader.show()
-    fullscreenLoader.progress(0, total)
-    Promise.all(
-      initialTexts.map((text) =>
-        prefetch(text).finally(() => {
-          if (cancelled) {
-            return
-          }
-          completed += 1
-          fullscreenLoader.progress(completed, total)
-        })
-      )
-    ).finally(() => {
-      if (cancelled) {
-        return
-      }
-      setAudioReady(true)
-      fullscreenLoader.hidden()
-    })
-
-    return () => {
-      cancelled = true
-      fullscreenLoader.hidden()
-    }
-  }, [audioTexts, loading, prefetch, steps, ttsReady])
-
-  useEffect(() => {
-    if (!audioReady || !ttsReady) {
-      return
-    }
-    const remainingTexts = audioTexts.slice(AUDIO_PREFETCH_BATCH_SIZE)
-    if (!remainingTexts.length) {
-      return
-    }
-
-    let cancelled = false
-    const run = async () => {
-      for (let start = 0; start < remainingTexts.length; start += AUDIO_PREFETCH_BATCH_SIZE) {
-        if (cancelled) {
-          return
-        }
-        const batch = remainingTexts.slice(start, start + AUDIO_PREFETCH_BATCH_SIZE)
-        await Promise.all(batch.map((text) => prefetch(text)))
-      }
-    }
-    run()
-
-    return () => {
-      cancelled = true
-    }
-  }, [audioReady, audioTexts, prefetch, ttsReady])
+    setAudioReady(true)
+    fullscreenLoader.hidden()
+  }, [loading, steps.length])
 
   useEffect(() => {
     if (!audioReady || resultOpen || leaveOpen) {
