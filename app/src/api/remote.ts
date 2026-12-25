@@ -62,6 +62,26 @@ export const getRemoteRequestBaseUrl = (): string => {
   return rewriteAndroidEmulatorLoopback(getRemoteBaseUrl())
 }
 
+const deriveWebBaseUrl = (apiBaseUrl: string): string => {
+  try {
+    const url = new URL(apiBaseUrl)
+    if (url.hostname.startsWith('api.')) {
+      url.hostname = url.hostname.slice('api.'.length)
+    }
+    return url.origin
+  } catch {
+    return apiBaseUrl.replace(/\/+$/, '')
+  }
+}
+
+export const getRemoteWebBaseUrl = (): string => {
+  const configured = import.meta.env.VITE_WEB_BASE_URL
+  if (typeof configured === 'string' && configured.trim()) {
+    return configured.trim().replace(/\/+$/, '')
+  }
+  return deriveWebBaseUrl(getRemoteRequestBaseUrl())
+}
+
 export const setRemoteBaseUrl = (value: string): string => {
   const normalized = normalizeRemoteBaseUrl(value)
   try {
