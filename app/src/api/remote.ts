@@ -10,7 +10,7 @@ export const DEFAULT_REMOTE_BASE_URL = (() => {
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim().replace(/\/+$/, '')
   }
-  return import.meta.env.DEV ? 'http://localhost:9898' : 'https://api.dianwo.co'
+  return import.meta.env.DEV ? 'http://localhost:9898' : 'https://api.dianwo.cc'
 })()
 
 export const normalizeRemoteBaseUrl = (value: string): string => {
