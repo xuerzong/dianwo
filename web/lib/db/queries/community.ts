@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
+import { unstable_cache } from 'next/cache'
 import db from '..'
 import * as dbSchema from '../schema'
 import type { AppCollectionResponseData, AppContentResponseData } from '@/lib/schemas/app'
@@ -57,7 +58,10 @@ const buildCommunityContentCondition = (opts: ListCommunityContentsRequestData) 
   )
 }
 
-export const queryCommunityCollections = async (
+const COMMUNITY_COLLECTIONS_CACHE_TAG = 'community-collections'
+const COMMUNITY_COLLECTIONS_REVALIDATE_SECONDS = 300
+
+const loadCommunityCollections = async (
   userId: string | null,
   opts: ListCommunityRequestData
 ): Promise<PageResponseData<AppCollectionResponseData>> => {
@@ -87,6 +91,33 @@ export const queryCommunityCollections = async (
     limit: opts.limit,
     offset: opts.offset,
   }
+}
+
+const loadCachedCommunityCollections = unstable_cache(
+  async (
+    userId: string | null,
+    query: string,
+    limit: number,
+    offset: number
+  ): Promise<PageResponseData<AppCollectionResponseData>> => {
+    return loadCommunityCollections(userId, {
+      query: query || undefined,
+      limit,
+      offset,
+    })
+  },
+  [COMMUNITY_COLLECTIONS_CACHE_TAG],
+  {
+    revalidate: COMMUNITY_COLLECTIONS_REVALIDATE_SECONDS,
+    tags: [COMMUNITY_COLLECTIONS_CACHE_TAG],
+  }
+)
+
+export const queryCommunityCollections = async (
+  userId: string | null,
+  opts: ListCommunityRequestData
+): Promise<PageResponseData<AppCollectionResponseData>> => {
+  return loadCachedCommunityCollections(userId, opts.query ?? '', opts.limit, opts.offset)
 }
 
 export const queryUserCollections = async (

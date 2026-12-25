@@ -1,15 +1,16 @@
+import { cache } from 'react'
 import { desc, eq, sql } from 'drizzle-orm'
 import db from '../index'
 import * as dbSchema from '../schema'
 
-export const queryUserById = async (userId: string) => {
+export const queryUserById = cache(async (userId: string) => {
   const [user] = await db
     .select()
     .from(dbSchema.users)
     .where(eq(dbSchema.users.id, userId))
     .limit(1)
   return user ?? null
-}
+})
 
 export const queryUserByUnionId = async (unionId: string) => {
   const normalized = unionId.trim()
