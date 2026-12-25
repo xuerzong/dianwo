@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { PanelLeftClose, TextAlignStart, UserRound, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Drawer } from 'vaul'
+import { getRemoteWebBaseUrl } from '@/api/remote'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { SyncProgressToast } from '@/components/SyncProgressToast'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -71,6 +72,22 @@ export const AppShell: React.FC = () => {
       return
     }
     setCollapsed(true)
+  }
+
+  const handleAccountClick = () => {
+    if (mobile) {
+      closeMobileMenu()
+      openSettings('account')
+      return
+    }
+    if (!user?.id) {
+      openSettings('account')
+      return
+    }
+    const userSettingsUrl = `${getRemoteWebBaseUrl()}/users/${encodeURIComponent(user.id)}/settings`
+    openUrl(userSettingsUrl).catch(() => {
+      window.open(userSettingsUrl, '_blank', 'noopener,noreferrer')
+    })
   }
 
   const menus = [
@@ -150,10 +167,7 @@ export const AppShell: React.FC = () => {
             type="button"
             className={s.NavItem}
             onClick={() => {
-              if (mobile) {
-                closeMobileMenu()
-              }
-              openSettings('account')
+              handleAccountClick()
             }}
             title={sidebarCollapsed ? undefined : accountLabel}
             aria-label={accountLabel}
