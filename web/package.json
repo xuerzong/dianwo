@@ -18,6 +18,7 @@
     "@coolicons/react": "^5.5.0",
     "@dianwo.co/constants": "*",
     "@dianwo.co/email": "*",
+    "@dianwo.co/next-less": "*",
     "@dianwo.co/ui": "*",
     "@dianwo.co/upload": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
