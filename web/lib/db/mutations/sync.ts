@@ -17,7 +17,7 @@ import type {
   SyncReviewInput,
 } from '@/lib/schemas/sync'
 import { queryAppCollection } from '../queries/collections'
-import { contentIdsInCollection, queryAppContent } from '../queries/contents'
+import { accessibleContentCondition, contentIdsInCollection } from '../queries/contents'
 import {
   appTextHash,
   normalizeAppMeta,
@@ -40,18 +40,6 @@ const parseOptionalSyncDate = (value: string | null | undefined, label: string):
     return null
   }
   return parseSyncDate(value, label)
-}
-
-const resolveSyncContent = async (userId: string, contentUid: string) => {
-  const [row] = await db
-    .select({ id: dbSchema.appContents.id })
-    .from(dbSchema.appContents)
-    .where(eq(dbSchema.appContents.uid, contentUid))
-    .limit(1)
-  if (!row) {
-    return null
-  }
-  return queryAppContent(userId, row.id)
 }
 
 const findOwnedCollectionByUid = async (userId: string, uid: string) => {
@@ -357,100 +345,454 @@ const applyContentInput = async (userId: string, input: SyncContentInput) => {
   }
 }
 
-const applyProgressInput = async (userId: string, input: SyncProgressInput) => {
-  const content = await resolveSyncContent(userId, input.content_uid)
-  if (!content) {
+const loadOwnedCollections = async (userId: string): Promise<Map<string, string>> => {
+  const rows = await db
+    .select({
+      id: dbSchema.appCollections.id,
+      uid: dbSchema.appCollections.uid,
+    })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+  return new Map(rows.map((row) => [row.uid, row.id]))
+}
+
+const bulkApplyCollectionInputs = async (userId: string, inputs: SyncCollectionInput[]) => {
+  if (inputs.length === 0) {
     return
   }
+  const existingRows = await db
+    .select({
+      id: dbSchema.appCollections.id,
+      uid: dbSchema.appCollections.uid,
+      updatedAt: dbSchema.appCollections.updatedAt,
+    })
+    .from(dbSchema.appCollections)
+    .innerJoin(
+      dbSchema.appCollectionsToUsers,
+      and(
+        eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+        eq(dbSchema.appCollectionsToUsers.userId, userId),
+        eq(dbSchema.appCollectionsToUsers.role, 'owner')
+      )
+    )
+    .where(
+      inArray(
+        dbSchema.appCollections.uid,
+        inputs.map((input) => input.uid)
+      )
+    )
+  const existingByUid = new Map(existingRows.map((row) => [row.uid, row]))
+  const deferred: SyncCollectionInput[] = []
+  const updates: Array<{
+    id: string
+    name: string
+    color: string
+    updatedAt: Date
+    forkMode?: 'reference'
+    forkedFromCollectionId?: string
+    visibility?: 'private'
+  }> = []
+  for (const input of inputs) {
+    const existing = existingByUid.get(input.uid)
+    if (!existing || input.deleted) {
+      deferred.push(input)
+      continue
+    }
+    const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
+    if (updatedAt.getTime() < existing.updatedAt.getTime()) {
+      continue
+    }
+    if (!input.name) {
+      throw badRequestError('集合名称不能为空。')
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(input.color)) {
+      throw badRequestError('颜色格式无效，应为 #RRGGBB。')
+    }
+    const forkSource = await resolveForkSource(input)
+    updates.push({
+      id: existing.id,
+      name: input.name,
+      color: input.color,
+      updatedAt,
+      ...(forkSource
+        ? {
+            forkMode: 'reference' as const,
+            forkedFromCollectionId: forkSource.id,
+            visibility: 'private' as const,
+          }
+        : {}),
+    })
+  }
+  for (const update of updates) {
+    await db
+      .update(dbSchema.appCollections)
+      .set({
+        name: update.name,
+        color: update.color,
+        updatedAt: update.updatedAt,
+        ...(update.forkMode
+          ? {
+              forkMode: update.forkMode,
+              forkedFromCollectionId: update.forkedFromCollectionId,
+              visibility: update.visibility,
+            }
+          : {}),
+      })
+      .where(eq(dbSchema.appCollections.id, update.id))
+  }
+  for (const input of deferred) {
+    await applyCollectionInput(userId, input)
+  }
+}
+
+interface PreparedSyncContent {
+  input: SyncContentInput
+  createdAt: Date
+  updatedAt: Date
+  kind: SyncContentInput['kind']
+  text: string
+  lemma: string | null
+  textHash: string
+  translation: string | null
+  meta: ReturnType<typeof normalizeAppMeta>
+}
+
+const prepareSyncContent = (input: SyncContentInput): PreparedSyncContent => {
+  const createdAt = parseSyncDate(input.created_at, 'created_at')
   const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
-  const [existing] = await db
-    .select({ updatedAt: dbSchema.appUserContents.updatedAt })
+  const kind = input.kind
+  const text = kind === 'sentence' ? normalizeAppWhitespace(input.text) : input.text.trim()
+  const maxLength = kind === 'sentence' ? 500 : 100
+  if (!text || Array.from(text).length > maxLength) {
+    throw badRequestError(
+      kind === 'sentence' ? '句子长度需在 1 到 500 个字符之间。' : '单词长度需在 1 到 100 个字符之间。'
+    )
+  }
+  return {
+    input,
+    createdAt,
+    updatedAt,
+    kind,
+    text,
+    lemma: kind === 'sentence' ? null : text.toLowerCase(),
+    textHash: appTextHash(text),
+    translation: normalizeOptionalText(input.translation),
+    meta: normalizeAppMeta(input.meta),
+  }
+}
+
+const bulkApplyContentInputs = async (
+  userId: string,
+  inputs: SyncContentInput[],
+  ownedCollections: Map<string, string>
+) => {
+  if (inputs.length === 0) {
+    return
+  }
+  const deduped = Array.from(new Map(inputs.map((input) => [input.uid, input])).values())
+  const existingRows = await db
+    .select({
+      id: dbSchema.appContents.id,
+      uid: dbSchema.appContents.uid,
+      ownerId: dbSchema.appContents.ownerId,
+      visibility: dbSchema.appContents.visibility,
+      updatedAt: dbSchema.appContents.updatedAt,
+    })
+    .from(dbSchema.appContents)
+    .where(
+      inArray(
+        dbSchema.appContents.uid,
+        deduped.map((input) => input.uid)
+      )
+    )
+  const existingByUid = new Map(existingRows.map((row) => [row.uid, row]))
+
+  const prepared: PreparedSyncContent[] = []
+  const deleteIds: string[] = []
+  const tombstones: Array<{ uid: string; deletedAt: Date }> = []
+  for (const input of deduped) {
+    const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
+    const existing = existingByUid.get(input.uid)
+    if (input.deleted) {
+      if (existing && existing.ownerId === userId) {
+        if (updatedAt.getTime() < existing.updatedAt.getTime()) {
+          continue
+        }
+        deleteIds.push(existing.id)
+      }
+      tombstones.push({ uid: input.uid, deletedAt: updatedAt })
+      continue
+    }
+    const preparedContent = prepareSyncContent(input)
+    if (existing) {
+      if (existing.ownerId !== userId) {
+        continue
+      }
+      if (preparedContent.updatedAt.getTime() < existing.updatedAt.getTime()) {
+        continue
+      }
+    }
+    prepared.push(preparedContent)
+  }
+
+  if (prepared.length > 0) {
+    const contentRows = prepared.map((item) => {
+      const existing = existingByUid.get(item.input.uid)
+      return {
+        id: existing?.id ?? createId('dct'),
+        uid: item.input.uid,
+        ownerId: userId,
+        visibility: existing?.visibility ?? 'private',
+        kind: item.kind,
+        text: item.text,
+        lemma: item.lemma,
+        textHash: item.textHash,
+        translation: item.translation,
+        meta: item.meta,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      }
+    })
+    await db
+      .insert(dbSchema.appContents)
+      .values(contentRows)
+      .onConflictDoUpdate({
+        target: dbSchema.appContents.uid,
+        set: {
+          kind: sql`excluded.kind`,
+          text: sql`excluded.text`,
+          lemma: sql`excluded.lemma`,
+          textHash: sql`excluded.text_hash`,
+          translation: sql`excluded.translation`,
+          meta: sql`excluded.meta`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+        setWhere: sql`${dbSchema.appContents.ownerId} = excluded.owner_id and ${dbSchema.appContents.updatedAt} <= excluded.updated_at`,
+      })
+
+    const contentIdByUid = new Map(contentRows.map((row) => [row.uid, row.id]))
+    const userContentRows = contentRows.map((row) => ({
+      userId,
+      contentId: row.id,
+      createdAt: row.createdAt,
+      updatedAt: row.createdAt,
+    }))
+    await db
+      .insert(dbSchema.appUserContents)
+      .values(userContentRows)
+      .onConflictDoNothing()
+    await db
+      .delete(dbSchema.appCollectionContents)
+      .where(
+        inArray(
+          dbSchema.appCollectionContents.contentId,
+          contentRows.map((row) => row.id)
+        )
+      )
+    const linkRows = prepared.flatMap((item) => {
+      const contentId = contentIdByUid.get(item.input.uid)
+      if (!contentId) {
+        return []
+      }
+      const collectionIds = Array.from(
+        new Set(
+          (item.input.collection_uids ?? [])
+            .map((uid) => ownedCollections.get(uid))
+            .filter((id): id is string => Boolean(id))
+        )
+      )
+      return collectionIds.map((collectionId) => ({
+        collectionId,
+        contentId,
+        textHash: item.textHash,
+        createdAt: item.createdAt,
+      }))
+    })
+    if (linkRows.length > 0) {
+      await db.insert(dbSchema.appCollectionContents).values(linkRows)
+    }
+  }
+
+  if (deleteIds.length > 0) {
+    await db
+      .delete(dbSchema.appContents)
+      .where(
+        and(
+          eq(dbSchema.appContents.ownerId, userId),
+          inArray(dbSchema.appContents.id, deleteIds)
+        )
+      )
+  }
+  for (const tombstone of tombstones) {
+    await recordSyncTombstone(userId, 'content', tombstone.uid, tombstone.deletedAt)
+  }
+}
+
+const findAccessibleContentIdMap = async (
+  userId: string,
+  contentUids: string[]
+): Promise<Map<string, string>> => {
+  if (contentUids.length === 0) {
+    return new Map()
+  }
+  const rows = await db
+    .select({ id: dbSchema.appContents.id, uid: dbSchema.appContents.uid })
+    .from(dbSchema.appContents)
+    .where(
+      and(
+        inArray(dbSchema.appContents.uid, Array.from(new Set(contentUids))),
+        accessibleContentCondition(userId)
+      )
+    )
+  return new Map(rows.map((row) => [row.uid, row.id]))
+}
+
+const bulkApplyProgressInputs = async (userId: string, inputs: SyncProgressInput[]) => {
+  if (inputs.length === 0) {
+    return
+  }
+  const deduped = Array.from(
+    new Map(inputs.map((input) => [input.content_uid, input])).values()
+  )
+  const contentByUid = await findAccessibleContentIdMap(
+    userId,
+    deduped.map((input) => input.content_uid)
+  )
+  const contentIds = Array.from(contentByUid.values())
+  if (contentIds.length === 0) {
+    return
+  }
+  const existingRows = await db
+    .select({
+      contentId: dbSchema.appUserContents.contentId,
+      updatedAt: dbSchema.appUserContents.updatedAt,
+    })
     .from(dbSchema.appUserContents)
     .where(
       and(
         eq(dbSchema.appUserContents.userId, userId),
-        eq(dbSchema.appUserContents.contentId, content.id)
+        inArray(dbSchema.appUserContents.contentId, contentIds)
       )
     )
-    .limit(1)
-  if (existing && existing.updatedAt.getTime() > updatedAt.getTime()) {
-    return
-  }
-  const lastPracticedAt = parseOptionalSyncDate(input.last_practiced_at, 'last_practiced_at')
-  const card = input.card ?? null
-  await db.transaction(async (tx) => {
-    await tx
-      .insert(dbSchema.appUserContents)
-      .values({
-        userId,
-        contentId: content.id,
-        practiceCount: input.practice_count,
-        lastPracticedAt,
-        bestAccuracy: input.best_accuracy ?? null,
-        createdAt: updatedAt,
-        updatedAt,
-      })
-      .onConflictDoUpdate({
-        target: [dbSchema.appUserContents.userId, dbSchema.appUserContents.contentId],
-        set: {
-          practiceCount: input.practice_count,
-          lastPracticedAt,
-          bestAccuracy: input.best_accuracy ?? null,
-          updatedAt,
-        },
-      })
+  const existingByContent = new Map(existingRows.map((row) => [row.contentId, row.updatedAt]))
+  const progressRows = []
+  const cardRows = []
+  const deleteCardIds: string[] = []
+  for (const input of deduped) {
+    const contentId = contentByUid.get(input.content_uid)
+    if (!contentId) {
+      continue
+    }
+    const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
+    const existingUpdatedAt = existingByContent.get(contentId)
+    if (existingUpdatedAt && existingUpdatedAt.getTime() > updatedAt.getTime()) {
+      continue
+    }
+    progressRows.push({
+      userId,
+      contentId,
+      practiceCount: input.practice_count,
+      lastPracticedAt: parseOptionalSyncDate(input.last_practiced_at, 'last_practiced_at'),
+      bestAccuracy: input.best_accuracy ?? null,
+      createdAt: updatedAt,
+      updatedAt,
+    })
+    const card = input.card ?? null
     if (card) {
-      const cardValues = {
+      cardRows.push({
+        userId,
+        contentId,
         cardJson: card.card_json ?? {},
         due: parseSyncDate(card.due, 'card.due'),
         state: card.state,
         reps: card.reps,
         lapses: card.lapses,
         lastReview: parseOptionalSyncDate(card.last_review, 'card.last_review'),
+        createdAt: updatedAt,
         updatedAt,
-      }
-      await tx
-        .insert(dbSchema.appContentCards)
-        .values({
-          userId,
-          contentId: content.id,
-          ...cardValues,
-          createdAt: updatedAt,
-        })
-        .onConflictDoUpdate({
-          target: [dbSchema.appContentCards.userId, dbSchema.appContentCards.contentId],
-          set: cardValues,
-        })
+      })
     } else {
-      await tx
-        .delete(dbSchema.appContentCards)
-        .where(
-          and(
-            eq(dbSchema.appContentCards.userId, userId),
-            eq(dbSchema.appContentCards.contentId, content.id)
-          )
-        )
+      deleteCardIds.push(contentId)
     }
-  })
+  }
+  if (progressRows.length > 0) {
+    await db
+      .insert(dbSchema.appUserContents)
+      .values(progressRows)
+      .onConflictDoUpdate({
+        target: [dbSchema.appUserContents.userId, dbSchema.appUserContents.contentId],
+        set: {
+          practiceCount: sql`excluded.practice_count`,
+          lastPracticedAt: sql`excluded.last_practiced_at`,
+          bestAccuracy: sql`excluded.best_accuracy`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      })
+  }
+  if (cardRows.length > 0) {
+    await db
+      .insert(dbSchema.appContentCards)
+      .values(cardRows)
+      .onConflictDoUpdate({
+        target: [dbSchema.appContentCards.userId, dbSchema.appContentCards.contentId],
+        set: {
+          cardJson: sql`excluded.card_json`,
+          due: sql`excluded.due`,
+          state: sql`excluded.state`,
+          reps: sql`excluded.reps`,
+          lapses: sql`excluded.lapses`,
+          lastReview: sql`excluded.last_review`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      })
+  }
+  if (deleteCardIds.length > 0) {
+    await db
+      .delete(dbSchema.appContentCards)
+      .where(
+        and(
+          eq(dbSchema.appContentCards.userId, userId),
+          inArray(dbSchema.appContentCards.contentId, deleteCardIds)
+        )
+      )
+  }
 }
 
-const applyReviewInput = async (userId: string, input: SyncReviewInput) => {
-  const content = await resolveSyncContent(userId, input.content_uid)
-  if (!content) {
+const bulkApplyReviewInputs = async (userId: string, inputs: SyncReviewInput[]) => {
+  if (inputs.length === 0) {
     return
   }
-  const reviewedAt = parseSyncDate(input.reviewed_at, 'reviewed_at')
-  await db
-    .insert(dbSchema.appContentReviews)
-    .values({
+  const deduped = Array.from(new Map(inputs.map((input) => [input.uid, input])).values())
+  const contentByUid = await findAccessibleContentIdMap(
+    userId,
+    deduped.map((input) => input.content_uid)
+  )
+  const rows = []
+  for (const input of deduped) {
+    const contentId = contentByUid.get(input.content_uid)
+    if (!contentId) {
+      continue
+    }
+    rows.push({
+      id: createId('drev'),
       uid: input.uid,
       userId,
-      contentId: content.id,
+      contentId,
       rating: input.rating,
       reviewJson: input.review_json ?? {},
-      reviewedAt,
+      reviewedAt: parseSyncDate(input.reviewed_at, 'reviewed_at'),
     })
-    .onConflictDoNothing()
+  }
+  if (rows.length > 0) {
+    await db.insert(dbSchema.appContentReviews).values(rows).onConflictDoNothing()
+  }
 }
 
 const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResponseData> => {
@@ -507,13 +849,6 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
         eq(dbSchema.appCollections.id, dbSchema.appCollectionContents.collectionId)
       )
       .where(inArray(dbSchema.appCollectionContents.contentId, contentIds))
-    for (const row of linkRows) {
-      const list = linksByContent.get(row.contentId) ?? []
-      if (!list.includes(row.collectionUid)) {
-        list.push(row.collectionUid)
-      }
-      linksByContent.set(row.contentId, list)
-    }
     const overrideLinkRows = await db
       .select({
         contentId: dbSchema.appCollectionContentOverrides.contentId,
@@ -530,6 +865,13 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
           isNotNull(dbSchema.appCollectionContentOverrides.contentId)
         )
       )
+    for (const row of linkRows) {
+      const list = linksByContent.get(row.contentId) ?? []
+      if (!list.includes(row.collectionUid)) {
+        list.push(row.collectionUid)
+      }
+      linksByContent.set(row.contentId, list)
+    }
     for (const row of overrideLinkRows) {
       if (!row.contentId) {
         continue
@@ -878,18 +1220,11 @@ export const syncAppData = async (
   userId: string,
   input: SyncRequestData
 ): Promise<SyncResponseData> => {
-  for (const collection of input.changes.collections) {
-    await applyCollectionInput(userId, collection)
-  }
-  for (const content of input.changes.contents) {
-    await applyContentInput(userId, content)
-  }
-  for (const progress of input.changes.progress ?? []) {
-    await applyProgressInput(userId, progress)
-  }
-  for (const review of input.changes.reviews ?? []) {
-    await applyReviewInput(userId, review)
-  }
+  await bulkApplyCollectionInputs(userId, input.changes.collections)
+  const ownedCollections = await loadOwnedCollections(userId)
+  await bulkApplyContentInputs(userId, input.changes.contents, ownedCollections)
+  await bulkApplyProgressInputs(userId, input.changes.progress ?? [])
+  await bulkApplyReviewInputs(userId, input.changes.reviews ?? [])
   await applyReferenceForks(userId, input.reference_forks)
   const pulled = await pullSyncChanges(userId, input.cursor)
   const references = await pullSyncReferences(input.references)
