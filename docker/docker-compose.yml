@@ -37,7 +37,6 @@ services:
       # Better Auth
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      AUTH_SECRET: ${AUTH_SECRET:-}
       BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
       BETTER_AUTH_COOKIE_DOMAIN: ${BETTER_AUTH_COOKIE_DOMAIN:-}
 
@@ -49,14 +48,6 @@ services:
       SSO_API_BASE_URL: ${SSO_API_BASE_URL:-}
       SSO_API_TOKEN: ${SSO_API_TOKEN:-}
 
-      # SMTP
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-465}
-      SMTP_SECURE: ${SMTP_SECURE:-true}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-}
-
       # Internal chunker service
       CHUNKER_BASE_URL: http://chunker:8000
 
@@ -67,9 +58,6 @@ services:
       BASE_URL: ${BASE_URL:-}
       DASH_BASE_URL: ${DASH_BASE_URL:-}
       API_BASE_URL: ${API_BASE_URL:-}
-
-      # Optional: CDN base URL (build-time in Next.js)
-      NEXT_PUBLIC_CDN_BASE_URL: ${NEXT_PUBLIC_CDN_BASE_URL:-}
 
     ports:
       - '${WEB_PORT:-9898}:9898'
