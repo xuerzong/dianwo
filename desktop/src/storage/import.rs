@@ -1,4 +1,4 @@
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::{Transaction, params};
 use uuid::Uuid;
 
 use super::hash::{raw_hash, text_hash};
@@ -84,7 +84,7 @@ impl Storage {
         transaction.execute(
             "INSERT INTO collections \
              (uid, name, color, source_collection_id, source_revision, fork_mode, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, 'snapshot', ?, ?)",
+             VALUES (?, ?, ?, ?, ?, 'reference', ?, ?)",
             params![
                 &collection_uid,
                 &name,
@@ -96,6 +96,7 @@ impl Storage {
             ],
         )?;
         let collection_id = transaction.last_insert_rowid();
+        enqueue_outbox(&transaction, "collection", &collection_uid, &now)?;
 
         for content in &input.contents {
             let display = content.text.trim();
@@ -105,55 +106,44 @@ impl Storage {
             let hash = text_hash(display);
             let lemma = content.kind.is_lexical().then(|| display.to_lowercase());
             let meta_json = json_text(&content.meta)?;
-            let existing_id: Option<i64> = transaction
-                .query_row(
-                    "SELECT id FROM contents WHERE uid = ?",
-                    params![&content.uid],
-                    |row| row.get(0),
-                )
-                .optional()?;
-            let content_id = if let Some(existing_id) = existing_id {
-                transaction.execute(
-                    "UPDATE contents SET kind = ?, text = ?, lemma = ?, text_hash = ?, \
-                     translation = ?, meta = ? WHERE id = ?",
-                    params![
-                        content.kind.as_str(),
-                        display,
-                        lemma,
-                        &hash,
-                        content.translation,
-                        &meta_json,
-                        existing_id,
-                    ],
-                )?;
-                existing_id
-            } else {
-                transaction.execute(
-                    r#"
-                    INSERT INTO contents (
-                        uid, kind, text, lemma, text_hash, translation,
-                        practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
-                    "#,
-                    params![
-                        &content.uid,
-                        content.kind.as_str(),
-                        display,
-                        lemma,
-                        &hash,
-                        content.translation,
-                        &meta_json,
-                        &now,
-                        &now,
-                    ],
-                )?;
-                transaction.last_insert_rowid()
-            };
+            let baseline_hash = content_fingerprint(
+                content.kind.as_str(),
+                display,
+                content.translation.as_deref(),
+                &meta_json,
+            );
+            let local_uid = Uuid::new_v4().to_string();
+            transaction.execute(
+                r#"
+                INSERT INTO contents (
+                    uid, kind, text, lemma, text_hash, translation,
+                    practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+                "#,
+                params![
+                    &local_uid,
+                    content.kind.as_str(),
+                    display,
+                    lemma,
+                    &hash,
+                    content.translation,
+                    &meta_json,
+                    &now,
+                    &now,
+                ],
+            )?;
+            let content_id = transaction.last_insert_rowid();
             transaction.execute(
                 "INSERT OR IGNORE INTO collection_contents \
                  (collection_id, content_id, text_hash, is_reference, created_at) \
-                 VALUES (?, ?, ?, 1, ?)",
+                 VALUES (?, ?, ?, 0, ?)",
                 params![collection_id, content_id, &hash, &now],
+            )?;
+            transaction.execute(
+                "INSERT INTO reference_baselines \
+                 (collection_id, local_content_uid, source_content_uid, baseline_hash) \
+                 VALUES (?, ?, ?, ?)",
+                params![collection_id, &local_uid, &content.uid, &baseline_hash],
             )?;
         }
 
@@ -295,10 +285,12 @@ impl Storage {
 mod tests {
     use crate::dpkg::parse;
     use crate::storage::test_support::setup;
+    use crate::storage::text_hash;
+    use rusqlite::{Connection, params};
     use serde_json::json;
 
     #[test]
-    fn imports_reference_collection_without_outbox() {
+    fn imports_as_owned_reference_collection() {
         let (_dir, storage) = setup();
         let package = parse(
             &json!({
@@ -321,12 +313,27 @@ mod tests {
         assert_eq!(first.color, "#22c55e");
         assert_eq!(first.word_count, 1);
         assert_eq!(first.sentence_count, 1);
+        assert_eq!(first.fork_mode, "reference");
+        assert_eq!(first.source_collection_id, "dcol_test");
+        assert_eq!(first.source_revision, 12);
 
         let second = storage.import_collection(&package).expect("import again");
         assert_eq!(second.name, "雅思词汇（导入）");
 
+        let renamed = storage
+            .update_collection(first.id, "我的雅思词汇", None)
+            .expect("editable imported collection")
+            .expect("updated collection");
+        assert_eq!(renamed.name, "我的雅思词汇");
+
         let export = storage.export_sync().expect("export");
-        assert!(export.changes.collections.is_empty());
+        assert_eq!(export.changes.collections.len(), 2);
+        assert!(export
+            .changes
+            .collections
+            .iter()
+            .all(|collection| collection.fork_mode == "reference"
+                && collection.source_collection_id == "dcol_test"));
         assert!(export.changes.contents.is_empty());
         let references = storage.list_sync_references().expect("references");
         assert_eq!(references.len(), 1);
@@ -335,32 +342,65 @@ mod tests {
     }
 
     #[test]
-    fn copies_snapshot_to_reference_fork_and_tracks_overrides_only() {
-        let (_dir, storage) = setup();
-        let package = parse(
-            &json!({
-                "format": "dianwo.dpkg",
-                "version": 1,
-                "collection_id": "dcol_public",
-                "revision": 12,
-                "collection": { "name": "公共集合", "color": "#3d8bff" },
-                "contents": [
-                    { "uid": "ct_source_apple", "kind": "word", "text": "apple", "translation": "苹果", "meta": {} }
-                ]
-            })
-            .to_string(),
-        )
-        .expect("parse");
-        let snapshot = storage.import_collection(&package).expect("import");
-        assert_eq!(snapshot.fork_mode, "snapshot");
+    fn copies_legacy_snapshot_to_reference_fork_and_tracks_overrides_only() {
+        let (dir, storage) = setup();
+        let snapshot_id = {
+            let connection =
+                Connection::open(dir.path().join("dianwo.db")).expect("open database");
+            let now = "2026-12-26T00:00:00+00:00";
+            let hash = text_hash("apple");
+            connection
+                .execute(
+                    "INSERT INTO collections \
+                     (uid, name, color, source_collection_id, source_revision, fork_mode, created_at, updated_at) \
+                     VALUES (?, ?, ?, ?, ?, 'snapshot', ?, ?)",
+                    params![
+                        "legacy-snapshot-uid",
+                        "公共集合",
+                        "#3d8bff",
+                        "dcol_public",
+                        12,
+                        now,
+                        now,
+                    ],
+                )
+                .expect("insert snapshot");
+            let snapshot_id = connection.last_insert_rowid();
+            connection
+                .execute(
+                    "INSERT INTO contents \
+                     (uid, kind, text, lemma, text_hash, translation, practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at) \
+                     VALUES (?, 'word', ?, ?, ?, ?, 0, NULL, NULL, '{}', ?, ?)",
+                    params![
+                        "ct_source_apple",
+                        "apple",
+                        "apple",
+                        &hash,
+                        "苹果",
+                        now,
+                        now,
+                    ],
+                )
+                .expect("insert snapshot content");
+            let content_id = connection.last_insert_rowid();
+            connection
+                .execute(
+                    "INSERT INTO collection_contents \
+                     (collection_id, content_id, text_hash, is_reference, created_at) \
+                     VALUES (?, ?, ?, 1, ?)",
+                    params![snapshot_id, content_id, &hash, now],
+                )
+                .expect("insert snapshot link");
+            snapshot_id
+        };
 
         let readonly = storage
-            .update_collection(snapshot.id, "改名", None)
+            .update_collection(snapshot_id, "改名", None)
             .expect_err("snapshot readonly");
         assert!(matches!(readonly, crate::storage::StorageError::ReadOnly(_)));
 
         let fork = storage
-            .copy_reference_collection(snapshot.id)
+            .copy_reference_collection(snapshot_id)
             .expect("copy");
         assert_eq!(fork.fork_mode, "reference");
         assert_eq!(fork.name, "公共集合（副本）");
