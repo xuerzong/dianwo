@@ -64,6 +64,10 @@ const isApiPath = (pathname: string): boolean => {
   return pathname === '/api' || pathname.startsWith('/api/')
 }
 
+const isLoginPath = (pathname: string): boolean => {
+  return pathname === '/login' || pathname.startsWith('/login/')
+}
+
 const applyApiCorsHeaders = (response: NextResponse): NextResponse => {
   response.headers.set('Access-Control-Allow-Origin', '*')
   response.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
@@ -95,6 +99,9 @@ export const proxy = (request: NextRequest): NextResponse => {
     requestOrigin === apiOrigin && apiOrigin !== baseOrigin && apiOrigin !== dashOrigin
 
   if (isDedicatedApiHost && !isApiPath(pathname)) {
+    if (isLoginPath(pathname)) {
+      return redirectTo(new URL(`${pathname}${search}`, `${baseOrigin}/`))
+    }
     return rewriteApiPath(request, pathname)
   }
 
