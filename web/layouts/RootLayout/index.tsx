@@ -1,6 +1,7 @@
 import type React from 'react'
 import { Inter, JetBrains_Mono, Noto_Sans } from 'next/font/google'
 import Script from 'next/script'
+import NextTopLoader from 'nextjs-toploader'
 import { getColorCssVars, themeColors } from '@dianwo.co/constants'
 import { themeInitScript } from '@/lib/theme'
 import Providers from '@/app/providers'
@@ -47,6 +48,12 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           src="https://cloud.umami.is/script.js"
           data-website-id="30256d56-a513-49e0-b5ed-f5a3768fd56e"
           strategy="afterInteractive"
+        />
+        <NextTopLoader
+          color="rgb(var(--color-primary-600))"
+          height={4}
+          showSpinner={false}
+          shadow={false}
         />
         <Providers>{children}</Providers>
       </body>
