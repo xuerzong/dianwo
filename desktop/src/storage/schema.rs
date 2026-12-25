@@ -41,7 +41,8 @@ pub(super) fn initialize(storage: &Storage) -> Result<(), StorageError> {
     let mut connection = storage.connect()?;
     let migration_needed = needs_migration(&connection)?;
     if migration_needed {
-        backup_database(&connection, storage.database_path())?;
+        let database_path = storage.database_path();
+        backup_database(&connection, &database_path)?;
     }
     connection.execute_batch("PRAGMA journal_mode=WAL;")?;
 

@@ -10,4 +10,5 @@ pub mod meta;
 pub mod models;
 pub mod reviews;
 pub mod stats;
+pub mod storage;
 pub mod sync;

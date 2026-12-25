@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
+import { switchStorageAccount } from '@/api/client'
 import {
   clearAuthSession,
   getAuthSession,
@@ -24,7 +25,7 @@ interface AuthContextValue {
   isAuthenticated: boolean
   startLogin: () => Promise<void>
   loginWithToken: (token: string) => Promise<AuthUser>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -75,6 +76,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   const queryClient = useQueryClient()
   const [session, setSession] = useState<AuthSession | null>(() => getAuthSession())
   const processedTokensRef = useRef(new Set<string>())
+  const lastStorageAccountRef = useRef<string | null | undefined>(undefined)
 
   useEffect(() => {
     return subscribeAuthSession(() => {
@@ -135,6 +137,8 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         queryFn: () => remoteAuth.me(token),
         staleTime: 0,
       })
+      await switchStorageAccount(user.id)
+      lastStorageAccountRef.current = user.id
       resetRoute()
       queryClient.clear()
       setAuthSession({ token, user })
@@ -213,12 +217,26 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     }
   }, [loginWithToken])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     processedTokensRef.current.clear()
+    await switchStorageAccount(null)
+    lastStorageAccountRef.current = null
     resetRoute()
     queryClient.clear()
     clearAuthSession()
   }, [queryClient])
+
+  useEffect(() => {
+    const accountId = session?.user.id ?? null
+    if (lastStorageAccountRef.current === accountId) {
+      return
+    }
+    lastStorageAccountRef.current = accountId
+    switchStorageAccount(accountId).catch((error) => {
+      const message = error instanceof Error ? error.message : String(error)
+      toast.error(translate('account.storageSwitchFailed', { message }))
+    })
+  }, [session?.user.id])
 
   const value = useMemo<AuthContextValue>(() => {
     return {

@@ -452,6 +452,8 @@ const zh = {
   'account.loginFailed': '登录失败：{message}',
   'account.logout': '退出登录',
   'account.loggedOut': '已退出登录，已切换回本地数据',
+  'account.logoutFailed': '退出登录失败：{message}',
+  'account.storageSwitchFailed': '切换本地账号数据失败：{message}',
   'account.accessToken': 'Access Token',
   'account.accessTokenDesc': '用于 MCP 客户端通过用户 ID 和 Access Token 调用 Dianwo 服务。',
   'account.accessTokenList': '令牌列表',

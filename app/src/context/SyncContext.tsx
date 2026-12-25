@@ -37,7 +37,7 @@ const FOCUS_SYNC_INTERVAL_MS = 10 * 1000
 export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
   const t = useTranslate()
   const queryClient = useQueryClient()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, session } = useAuth()
   const [syncing, setSyncing] = useState(false)
   const [showProgress, setShowProgress] = useState(false)
   const [progress, setProgress] = useState<SyncProgressPayload | null>(null)
@@ -195,7 +195,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         autoTimerRef.current = null
       }
     }
-  }, [isAuthenticated, scheduleAutoSync])
+  }, [isAuthenticated, scheduleAutoSync, session?.token])
 
   useEffect(() => {
     if (!isAuthenticated || !isTauri()) {

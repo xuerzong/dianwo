@@ -120,6 +120,7 @@ pub fn run() {
             commands::reviews::review_queue,
             commands::stats::activity_for_year,
             commands::stats::dashboard_stats,
+            commands::storage::switch_storage_account,
             commands::sync::sync_now,
             commands::models::start_download,
             commands::models::download_status,

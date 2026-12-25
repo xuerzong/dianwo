@@ -206,6 +206,30 @@ impl AppConfig {
             .clone()
     }
 
+    pub fn database_path_for_account(&self, account_id: Option<&str>) -> PathBuf {
+        let Some(raw) = account_id.map(str::trim).filter(|value| !value.is_empty()) else {
+            return self.database_path.clone();
+        };
+        let safe_id: String = raw
+            .chars()
+            .map(|character| {
+                if character.is_ascii_alphanumeric() || matches!(character, '_' | '-') {
+                    character
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let safe_id = if safe_id.is_empty() {
+            "account".to_string()
+        } else {
+            safe_id
+        };
+        self.data_dir
+            .join("accounts")
+            .join(format!("{safe_id}.db"))
+    }
+
     /// Mirrors `app.config.kokoro_paths` in the Python backend.
     pub fn kokoro_paths(&self, precision: Option<&str>) -> (PathBuf, PathBuf) {
         let resolved = match precision {

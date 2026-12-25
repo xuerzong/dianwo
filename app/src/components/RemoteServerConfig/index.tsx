@@ -30,7 +30,7 @@ export const RemoteServerConfig: React.FC = () => {
     setDraft(savedUrl)
   }, [open, savedUrl])
 
-  const handleSaveServer = () => {
+  const handleSaveServer = async () => {
     const trimmed = draft.trim()
     if (trimmed && !isValidRemoteBaseUrl(trimmed)) {
       toast.error(t('account.serverInvalid'))
@@ -42,8 +42,13 @@ export const RemoteServerConfig: React.FC = () => {
     setDraft(next)
     setOpen(false)
     if (next !== previous && isAuthenticated) {
-      logout()
-      toast.success(t('account.serverChanged'))
+      try {
+        await logout()
+        toast.success(t('account.serverChanged'))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : t('common.unknown')
+        toast.error(t('account.logoutFailed', { message }))
+      }
       return
     }
     toast.success(t('account.serverSaved'))

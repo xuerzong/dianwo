@@ -342,7 +342,15 @@ where
             let message = if detail.is_empty() {
                 format!("云端同步失败：HTTP {}", status.as_u16())
             } else {
-                detail.chars().take(300).collect::<String>()
+                serde_json::from_str::<Value>(detail)
+                    .ok()
+                    .and_then(|value| {
+                        value
+                            .get("message")
+                            .and_then(Value::as_str)
+                            .map(str::to_string)
+                    })
+                    .unwrap_or_else(|| detail.chars().take(300).collect::<String>())
             };
             sync_log!(
                 &mut logs,

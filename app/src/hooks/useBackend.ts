@@ -3,7 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { UnlistenFn } from '@tauri-apps/api/event'
-import { ApiError, getBackendInfo, setBackendUnreachableHandler } from '@/api/client'
+import {
+  ApiError,
+  getBackendInfo,
+  setBackendUnreachableHandler,
+  switchStorageAccount,
+} from '@/api/client'
+import { getAuthSession } from '@/api/remote'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
 import dayjs from '@/lib/dayjs'
@@ -91,6 +97,22 @@ export const useBackend = () => {
         return
       }
       if (await probeHealth()) {
+        if (id !== connectId.current) {
+          return
+        }
+        try {
+          await switchStorageAccount(getAuthSession()?.user.id ?? null)
+        } catch (error) {
+          if (id !== connectId.current) {
+            return
+          }
+          setState({
+            status: 'error',
+            info,
+            error: error instanceof Error ? error.message : translate('error.backendStart'),
+          })
+          return
+        }
         if (id !== connectId.current) {
           return
         }

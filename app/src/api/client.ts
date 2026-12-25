@@ -231,6 +231,13 @@ const previewChunksInternal = async (
   return buildFallbackChunkResponse(text, chunks)
 }
 
+export const switchStorageAccount = async (accountId: string | null): Promise<void> => {
+  if (!isTauri()) {
+    return
+  }
+  await call<unknown>('switch_storage_account', { accountId })
+}
+
 export const syncNow = async (options?: {
   token?: string
   baseUrl?: string

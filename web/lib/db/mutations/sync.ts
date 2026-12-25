@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
-import { badRequestError } from '@/lib/error/response'
+import { badRequestError, conflictError } from '@/lib/error/response'
 import { createId } from '@/lib/id'
 import type {
   SyncCollectionInput,
@@ -251,13 +251,15 @@ const applyContentInput = async (userId: string, input: SyncContentInput) => {
   const [existing] = await db
     .select({
       id: dbSchema.appContents.id,
+      ownerId: dbSchema.appContents.ownerId,
       updatedAt: dbSchema.appContents.updatedAt,
     })
     .from(dbSchema.appContents)
-    .where(
-      and(eq(dbSchema.appContents.uid, input.uid), eq(dbSchema.appContents.ownerId, userId))
-    )
+    .where(eq(dbSchema.appContents.uid, input.uid))
     .limit(1)
+  if (existing && existing.ownerId !== userId) {
+    throw conflictError('本地数据属于其他账号，请切换到原账号后再同步。')
+  }
 
   if (input.deleted) {
     if (existing) {
@@ -367,14 +369,15 @@ const bulkApplyCollectionInputs = async (userId: string, inputs: SyncCollectionI
   if (inputs.length === 0) {
     return
   }
-  const existingRows = await db
+  const collectionRows = await db
     .select({
       id: dbSchema.appCollections.id,
       uid: dbSchema.appCollections.uid,
       updatedAt: dbSchema.appCollections.updatedAt,
+      ownedUserId: dbSchema.appCollectionsToUsers.userId,
     })
     .from(dbSchema.appCollections)
-    .innerJoin(
+    .leftJoin(
       dbSchema.appCollectionsToUsers,
       and(
         eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
@@ -388,6 +391,12 @@ const bulkApplyCollectionInputs = async (userId: string, inputs: SyncCollectionI
         inputs.map((input) => input.uid)
       )
     )
+  const existingRows = collectionRows.filter((row) => {
+    if (row.ownedUserId !== userId) {
+      throw conflictError('本地集合数据属于其他账号，请切换到原账号后再同步。')
+    }
+    return true
+  })
   const existingByUid = new Map(existingRows.map((row) => [row.uid, row]))
   const deferred: SyncCollectionInput[] = []
   const updates: Array<{
@@ -520,8 +529,11 @@ const bulkApplyContentInputs = async (
   for (const input of deduped) {
     const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
     const existing = existingByUid.get(input.uid)
+    if (existing && existing.ownerId !== userId) {
+      throw conflictError('本地数据属于其他账号，请切换到原账号后再同步。')
+    }
     if (input.deleted) {
-      if (existing && existing.ownerId === userId) {
+      if (existing) {
         if (updatedAt.getTime() < existing.updatedAt.getTime()) {
           continue
         }
@@ -531,13 +543,8 @@ const bulkApplyContentInputs = async (
       continue
     }
     const preparedContent = prepareSyncContent(input)
-    if (existing) {
-      if (existing.ownerId !== userId) {
-        continue
-      }
-      if (preparedContent.updatedAt.getTime() < existing.updatedAt.getTime()) {
-        continue
-      }
+    if (existing && preparedContent.updatedAt.getTime() < existing.updatedAt.getTime()) {
+      continue
     }
     prepared.push(preparedContent)
   }

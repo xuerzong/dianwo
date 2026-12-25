@@ -84,9 +84,14 @@ export const AccountSettings: React.FC = () => {
     }
   }
 
-  const handleLogout = () => {
-    logout()
-    toast.success(t('account.loggedOut'))
+  const handleLogout = async () => {
+    try {
+      await logout()
+      toast.success(t('account.loggedOut'))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t('common.unknown')
+      toast.error(t('account.logoutFailed', { message }))
+    }
   }
 
   const displayName = user?.name || t('account.userName')
