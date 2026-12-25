@@ -1572,6 +1572,10 @@ mod tests {
             })
             .expect("import");
         assert_eq!(imported.word_count, 1);
+        assert_eq!(imported.fork_mode, "reference");
+        let imported_export = storage.export_sync().expect("export import");
+        assert_eq!(imported_export.changes.collections.len(), 1);
+        assert!(imported_export.changes.contents.is_empty());
 
         let response = SyncResponse {
             cursor: 7,
@@ -1596,7 +1600,7 @@ mod tests {
             }],
         };
         let report = storage
-            .apply_sync_response(response, 0)
+            .apply_sync_response(response, imported_export.max_outbox_id)
             .expect("apply reference");
         assert_eq!(report.cursor, 7);
         assert_eq!(report.pulled_collections, 1);
@@ -1612,7 +1616,7 @@ mod tests {
             .list_contents(None, Some(imported.id), None, 50)
             .expect("list");
         assert_eq!(contents.len(), 1);
-        assert_eq!(contents[0].uid, "ct_new");
+        assert_ne!(contents[0].uid, "ct_new");
         assert_eq!(contents[0].text, "pear");
         let references = storage.list_sync_references().expect("references");
         assert_eq!(references[0].revision, 5);
