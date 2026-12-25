@@ -3,19 +3,16 @@
 import type React from 'react'
 import Link from 'next/link'
 import {
-  LuBookOpen,
   LuCheck,
   LuChevronRight,
   LuDownload,
-  LuFlame,
-  LuFolderOpen,
-  LuHouse,
   LuMinus,
-  LuSettings,
 } from 'react-icons/lu'
+import { FaBook, FaFire, FaFolder } from 'react-icons/fa6'
+import { FolderIcon, HouseIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { Button, GithubIcon } from '@dianwo.co/ui'
-import { cdnUrl } from '@/lib/cdn'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
+import BrandLogo from '@/components/BrandLogo'
 import styles from './page.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
@@ -70,16 +67,15 @@ const Page: React.FC = () => {
               <div className={styles.WindowBody}>
                 <aside className={styles.AppSidebar} aria-hidden="true">
                   <div className={styles.AppBrand}>
-                    <img src={cdnUrl('/logo.svg')} alt="" />
-                    <span>Dianwo 英语</span>
+                    <BrandLogo className={styles.AppBrandLogo} />
                   </div>
 
                   <div className={styles.SideItem} data-active>
-                    <LuHouse />
+                    <HouseIcon />
                     首页
                   </div>
                   <div className={styles.SideItem}>
-                    <LuFolderOpen />
+                    <FolderIcon />
                     集合
                   </div>
 
@@ -89,7 +85,7 @@ const Page: React.FC = () => {
                       GitHub
                     </div>
                     <div className={styles.SideItem}>
-                      <LuSettings />
+                      <SettingsAltIcon />
                       设置
                     </div>
                   </div>
@@ -99,7 +95,7 @@ const Page: React.FC = () => {
                   <div className={styles.HomeStats}>
                     <div className={styles.HomeStatCard}>
                       <span className={styles.HomeStatIcon} data-color="green">
-                        <LuFolderOpen />
+                        <FaFolder />
                       </span>
                       <div className={styles.HomeStatContent}>
                         <span className={styles.HomeStatValue}>6</span>
@@ -108,7 +104,7 @@ const Page: React.FC = () => {
                     </div>
                     <div className={styles.HomeStatCard}>
                       <span className={styles.HomeStatIcon} data-color="orange">
-                        <LuBookOpen />
+                        <FaBook />
                       </span>
                       <div className={styles.HomeStatContent}>
                         <span className={styles.HomeStatValue}>12</span>
@@ -123,7 +119,7 @@ const Page: React.FC = () => {
                   <div className={styles.HomeStreak}>
                     <div className={styles.HomeStreakHead}>
                       <span className={styles.HomeStreakTitle}>
-                        <LuFlame />5 天连胜
+                        <FaFire />5 天连胜
                       </span>
                       <LuChevronRight className={styles.HomeStreakArrow} />
                     </div>

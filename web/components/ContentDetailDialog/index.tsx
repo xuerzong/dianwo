@@ -426,7 +426,9 @@ export const ContentDetailDialog: React.FC<ContentDetailDialogProps> = ({
         <DialogDescription className={styles.SrOnly}>
           {kindLabel}详情：{content.text}
         </DialogDescription>
-        <ContentDetailBody content={content} />
+        <div className={styles.ModalBody}>
+          <ContentDetailBody content={content} />
+        </div>
       </DialogContent>
     </Dialog>
   )

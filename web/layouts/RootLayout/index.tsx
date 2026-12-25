@@ -1,19 +1,25 @@
 import type React from 'react'
-import { Figtree, JetBrains_Mono } from 'next/font/google'
+import { Inter, JetBrains_Mono, Noto_Sans } from 'next/font/google'
 import Script from 'next/script'
 import { getColorCssVars, themeColors } from '@dianwo.co/constants'
 import { themeInitScript } from '@/lib/theme'
 import Providers from '@/app/providers'
 
-const figtree = Figtree({
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-figtree',
+  variable: '--font-inter',
   display: 'swap',
 })
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-jetbrains-mono',
+  display: 'swap',
+})
+
+const notoSans = Noto_Sans({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-phonetic',
   display: 'swap',
 })
 
@@ -25,7 +31,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   return (
     <html
       lang="zh-CN"
-      className={`${figtree.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable} ${notoSans.variable}`}
       suppressHydrationWarning
     >
       <head>

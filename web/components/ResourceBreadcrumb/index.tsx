@@ -6,14 +6,21 @@ import { usePathname } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import styles from './index.module.less'
 
+interface ResourceBreadcrumbAuthor {
+  id: string
+  name: string
+}
+
 interface ResourceBreadcrumbProps {
   collectionId: string
   collectionName: string | null
+  author?: ResourceBreadcrumbAuthor | null
 }
 
 export const ResourceBreadcrumb: React.FC<ResourceBreadcrumbProps> = ({
   collectionId,
   collectionName,
+  author,
 }) => {
   const pathname = usePathname() ?? ''
   const isSettings = pathname.endsWith('/settings')
@@ -22,9 +29,22 @@ export const ResourceBreadcrumb: React.FC<ResourceBreadcrumbProps> = ({
   return (
     <div className={styles.Container}>
       <nav className={styles.Breadcrumb} aria-label="面包屑">
-        <Link href="/resources" className={styles.BreadcrumbLink}>
-          资源
-        </Link>
+        {author ? (
+          <Link
+            href={
+              author.id
+                ? `/users/${encodeURIComponent(author.id)}`
+                : '/resources'
+            }
+            className={styles.BreadcrumbLink}
+          >
+            {author.name}
+          </Link>
+        ) : (
+          <Link href="/resources" className={styles.BreadcrumbLink}>
+            资源
+          </Link>
+        )}
         <ChevronRight className={styles.BreadcrumbSeparator} />
         {isSettings && collectionName ? (
           <>
