@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
@@ -204,36 +205,37 @@ export const queryPublicCollectionPublishStatus = async (): Promise<
   }))
 }
 
-export const queryAppCollection = async (
-  userId: string | null,
-  collectionId: string
-): Promise<AppCollectionResponseData | null> => {
-  const [row] = await collectionBaseQuery(userId)
-    .where(and(eq(dbSchema.appCollections.id, collectionId), collectionAccessCondition(userId)))
-    .limit(1)
+export const queryAppCollection = cache(
+  async (
+    userId: string | null,
+    collectionId: string
+  ): Promise<AppCollectionResponseData | null> => {
+    const [row] = await collectionBaseQuery(userId)
+      .where(and(eq(dbSchema.appCollections.id, collectionId), collectionAccessCondition(userId)))
+      .limit(1)
 
-  return row ? mapCollection(row, userId) : null
-}
-
-export const queryAppCollectionByShareId = async (
-  userId: string | null,
-  shareId: string
-): Promise<AppCollectionResponseData | null> => {
-  const normalized = shareId.trim()
-  if (!isShareId(normalized)) {
-    return null
+    return row ? mapCollection(row, userId) : null
   }
-  const [row] = await collectionBaseQuery(userId)
-    .where(
-      and(
-        eq(dbSchema.appCollections.shareId, normalized),
-        eq(dbSchema.appCollections.visibility, 'public')
-      )
-    )
-    .limit(1)
+)
 
-  return row ? mapCollection(row, userId) : null
-}
+export const queryAppCollectionByShareId = cache(
+  async (userId: string | null, shareId: string): Promise<AppCollectionResponseData | null> => {
+    const normalized = shareId.trim()
+    if (!isShareId(normalized)) {
+      return null
+    }
+    const [row] = await collectionBaseQuery(userId)
+      .where(
+        and(
+          eq(dbSchema.appCollections.shareId, normalized),
+          eq(dbSchema.appCollections.visibility, 'public')
+        )
+      )
+      .limit(1)
+
+    return row ? mapCollection(row, userId) : null
+  }
+)
 
 export const queryAppCollectionMembers = async (
   userId: string,

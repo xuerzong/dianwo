@@ -1,8 +1,9 @@
+import { cache } from 'react'
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth/server'
 import type { SessionUser } from './types'
 
-export const getCurrentSession = async (): Promise<SessionUser | null> => {
+export const getCurrentSession = cache(async (): Promise<SessionUser | null> => {
   const session = await auth.api.getSession({
     headers: await headers(),
   })
@@ -18,4 +19,4 @@ export const getCurrentSession = async (): Promise<SessionUser | null> => {
     email: user.email ?? null,
     phoneNumber: user.phoneNumber ?? null,
   }
-}
+})
