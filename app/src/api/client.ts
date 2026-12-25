@@ -225,8 +225,6 @@ const previewChunksInternal = async (
   return buildFallbackChunkResponse(text, chunks)
 }
 
-let syncTimer: number | null = null
-
 export const syncNow = async (options?: {
   token?: string
   baseUrl?: string
@@ -237,19 +235,6 @@ export const syncNow = async (options?: {
   }
   const baseUrl = options?.baseUrl ?? getRemoteRequestBaseUrl()
   return call<SyncReport>('sync_now', { baseUrl, token })
-}
-
-export const scheduleSyncPush = (): void => {
-  if (typeof window === 'undefined' || !getAuthSession()?.token) {
-    return
-  }
-  if (syncTimer !== null) {
-    window.clearTimeout(syncTimer)
-  }
-  syncTimer = window.setTimeout(() => {
-    syncTimer = null
-    syncNow().catch(() => undefined)
-  }, 600)
 }
 
 export interface SynthesizePayload {
@@ -348,7 +333,6 @@ export const api = {
     const collection = await call<Collection>('create_collection', {
       payload: { name, color },
     })
-    scheduleSyncPush()
     return normalizeLocalCollection(collection)
   },
 
@@ -360,13 +344,23 @@ export const api = {
       collectionId: toLocalId(id),
       payload,
     })
-    scheduleSyncPush()
     return normalizeLocalCollection(collection)
   },
 
   deleteCollection: async (id: string): Promise<void> => {
     await call<void>('delete_collection', { collectionId: toLocalId(id) })
-    scheduleSyncPush()
+  },
+
+  importCollection: async (content: string): Promise<Collection> => {
+    const collection = await call<Collection>('import_collection', { content })
+    return normalizeLocalCollection(collection)
+  },
+
+  copyCollection: async (id: string): Promise<Collection> => {
+    const collection = await call<Collection>('copy_collection', {
+      collectionId: toLocalId(id),
+    })
+    return normalizeLocalCollection(collection)
   },
 
   synthesize: async (payload: {
@@ -422,7 +416,6 @@ export const contentsApi = {
     const content = await call<Content>('create_content', {
       payload: toLocalPayload(payload),
     })
-    scheduleSyncPush()
     return normalizeLocalContent(content)
   },
 
@@ -431,13 +424,11 @@ export const contentsApi = {
       contentId: toLocalId(id),
       payload: toLocalPayload(payload),
     })
-    scheduleSyncPush()
     return normalizeLocalContent(content)
   },
 
   remove: async (id: string): Promise<void> => {
     await call<void>('delete_content', { contentId: toLocalId(id) })
-    scheduleSyncPush()
   },
 
   putCard: async (id: string): Promise<Content> => {

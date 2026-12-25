@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   ChevronRight,
+  Copy,
   Ellipsis,
   FileText,
   Languages,
@@ -79,6 +80,7 @@ const CollectionDetailPage: React.FC = () => {
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [copying, setCopying] = useState(false)
 
   const load = useCallback(async () => {
     if (!collectionId) {
@@ -156,6 +158,31 @@ const CollectionDetailPage: React.FC = () => {
     })
   }
 
+  const handleCopy = async () => {
+    const target = headerCollection
+    if (!target || copying) {
+      return
+    }
+    setCopying(true)
+    try {
+      const copied = await api.copyCollection(target.id)
+      toast.success(t('collections.copySuccess'), { description: copied.name })
+      navigate(`/collections/${copied.id}`, {
+        state: { collection: copied } satisfies CollectionDetailState,
+      })
+    } catch (nextError) {
+      toast.error(
+        nextError instanceof ApiError
+          ? nextError.message
+          : t('collections.copyFailed', {
+              message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+            })
+      )
+    } finally {
+      setCopying(false)
+    }
+  }
+
   const handleDelete = async () => {
     if (!collection) {
       return
@@ -181,6 +208,8 @@ const CollectionDetailPage: React.FC = () => {
       setDeleting(false)
     }
   }
+
+  const isSnapshot = headerCollection?.fork_mode === 'snapshot'
 
   const filters: Array<{ key: CardFilter; label: string }> = [
     { key: 'all', label: t('collections.all') },
@@ -369,73 +398,102 @@ const CollectionDetailPage: React.FC = () => {
         desktopExtra={<p className={s.Subtitle}>{t('collections.counts', headerCounts)}</p>}
         onBack={() => goBack()}
         actions={
-          <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="primary" size="sm" disabled={loading}>
-                  <Plus />
-                  {t('collections.add')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() =>
-                    navigate(
-                      contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' })
-                    )
-                  }
-                >
-                  <FileText />
-                  {t('collections.newSentence')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
-                  }
-                >
-                  <BookOpen />
-                  {t('collections.newWord')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
-                  }
-                >
-                  <Quote />
-                  {t('collections.newPhrase')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon
-                  disabled={loading}
-                  aria-label={t('common.more')}
-                  title={t('common.more')}
-                >
-                  <Ellipsis />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
-                  <Play />
-                  {t('collections.review')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                  <Pencil />
-                  {t('common.edit')}
-                </DropdownMenuItem>
-                <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
-                  <Trash2 />
-                  {t('common.delete')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
+          isSnapshot ? (
+            <>
+              <Button variant="primary" size="sm" loading={copying} onClick={() => handleCopy()}>
+                <Copy />
+                {copying ? t('collections.copying') : t('collections.copyAsMine')}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon
+                    disabled={loading}
+                    aria-label={t('common.more')}
+                    title={t('common.more')}
+                  >
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
+                    <Play />
+                    {t('collections.review')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="primary" size="sm" disabled={loading}>
+                    <Plus />
+                    {t('collections.add')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      navigate(
+                        contentNewPath({ collectionId: headerCollection.id, kind: 'sentence' })
+                      )
+                    }
+                  >
+                    <FileText />
+                    {t('collections.newSentence')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'word' }))
+                    }
+                  >
+                    <BookOpen />
+                    {t('collections.newWord')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      navigate(contentNewPath({ collectionId: headerCollection.id, kind: 'phrase' }))
+                    }
+                  >
+                    <Quote />
+                    {t('collections.newPhrase')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon
+                    disabled={loading}
+                    aria-label={t('common.more')}
+                    title={t('common.more')}
+                  >
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
+                    <Play />
+                    {t('collections.review')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                    <Pencil />
+                    {t('common.edit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
+                    <Trash2 />
+                    {t('common.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )
         }
       />
 

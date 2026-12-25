@@ -9,7 +9,8 @@ use super::{Storage, StorageError};
 use crate::util::now_iso;
 
 pub(super) const COLLECTION_SELECT: &str = r#"
-    SELECT c.id, c.uid, c.name, c.color, c.created_at, c.updated_at,
+    SELECT c.id, c.uid, c.name, c.color, c.source_collection_id, c.source_revision,
+           c.fork_mode, c.created_at, c.updated_at,
            (SELECT COUNT(*) FROM collection_contents cc
             JOIN contents ct ON ct.id = cc.content_id
             WHERE cc.collection_id = c.id AND ct.kind = 'sentence') AS sentence_count,
@@ -25,6 +26,9 @@ fn collection_from_row(row: &Row<'_>) -> rusqlite::Result<Collection> {
         uid: row.get("uid")?,
         name: row.get("name")?,
         color: row.get("color")?,
+        source_collection_id: row.get("source_collection_id")?,
+        source_revision: row.get("source_revision")?,
+        fork_mode: row.get("fork_mode")?,
         sentence_count: row.get("sentence_count")?,
         word_count: row.get("word_count")?,
         created_at: row.get("created_at")?,
@@ -103,6 +107,11 @@ impl Storage {
             Some(value) => value,
             None => return Ok(None),
         };
+        if current.fork_mode == "snapshot" {
+            return Err(StorageError::ReadOnly(
+                "公共集合为只读，请先复制为我的集合。".to_string(),
+            ));
+        }
         let next_color = color
             .filter(|value| !value.is_empty())
             .unwrap_or(&current.color);
@@ -127,6 +136,13 @@ impl Storage {
 
     pub fn delete_collection(&self, collection_id: i64) -> Result<bool, StorageError> {
         self.initialize()?;
+        if let Some(current) = self.get_collection(collection_id)? {
+            if current.fork_mode == "snapshot" {
+                return Err(StorageError::ReadOnly(
+                    "公共集合为只读，请先复制为我的集合。".to_string(),
+                ));
+            }
+        }
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
         let uid: Option<String> = transaction

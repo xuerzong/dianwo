@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import db from '..'
 import * as dbSchema from '../schema'
 import { badRequestError } from '@/lib/error/response'
@@ -8,9 +8,14 @@ import type {
   SyncCollectionOutput,
   SyncContentInput,
   SyncContentOutput,
+  SyncReferenceForkInput,
+  SyncReferenceInput,
+  SyncReferenceOutput,
   SyncRequestData,
   SyncResponseData,
 } from '@/lib/schemas/sync'
+import { queryAppCollection } from '../queries/collections'
+import { contentIdsInCollection } from '../queries/contents'
 import {
   appTextHash,
   normalizeAppMeta,
@@ -109,10 +114,29 @@ export const recordSyncTombstones = async (
   }
 }
 
+const resolveForkSource = async (input: SyncCollectionInput) => {
+  if (input.fork_mode !== 'reference' || !input.source_collection_id) {
+    return null
+  }
+  const source = await queryAppCollection(null, input.source_collection_id)
+  if (!source || source.owner_id || source.visibility !== 'public') {
+    throw badRequestError('只能引用官方公共集合。')
+  }
+  return source
+}
+
 const applyCollectionInput = async (userId: string, input: SyncCollectionInput) => {
   const createdAt = parseSyncDate(input.created_at, 'created_at')
   const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
   const existing = await findOwnedCollectionByUid(userId, input.uid)
+  const forkSource = await resolveForkSource(input)
+  const forkFields = forkSource
+    ? {
+        forkMode: 'reference',
+        forkedFromCollectionId: forkSource.id,
+        visibility: 'private' as const,
+      }
+    : {}
 
   if (input.deleted) {
     if (existing) {
@@ -144,6 +168,7 @@ const applyCollectionInput = async (userId: string, input: SyncCollectionInput) 
         name: input.name,
         color: input.color,
         updatedAt,
+        ...forkFields,
       })
       .where(eq(dbSchema.appCollections.id, existing.id))
     return
@@ -162,6 +187,7 @@ const applyCollectionInput = async (userId: string, input: SyncCollectionInput) 
         color: input.color,
         createdAt,
         updatedAt,
+        ...forkFields,
       })
       .where(eq(dbSchema.appCollections.id, sameName.id))
     return
@@ -174,6 +200,8 @@ const applyCollectionInput = async (userId: string, input: SyncCollectionInput) 
     name: input.name,
     color: input.color,
     visibility: 'private',
+    forkMode: forkSource ? 'reference' : 'copy',
+    forkedFromCollectionId: forkSource?.id ?? null,
     createdAt,
     updatedAt,
   })
@@ -368,6 +396,32 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
       }
       linksByContent.set(row.contentId, list)
     }
+    const overrideLinkRows = await db
+      .select({
+        contentId: dbSchema.appCollectionContentOverrides.contentId,
+        collectionUid: dbSchema.appCollections.uid,
+      })
+      .from(dbSchema.appCollectionContentOverrides)
+      .innerJoin(
+        dbSchema.appCollections,
+        eq(dbSchema.appCollections.id, dbSchema.appCollectionContentOverrides.collectionId)
+      )
+      .where(
+        and(
+          inArray(dbSchema.appCollectionContentOverrides.contentId, contentIds),
+          isNotNull(dbSchema.appCollectionContentOverrides.contentId)
+        )
+      )
+    for (const row of overrideLinkRows) {
+      if (!row.contentId) {
+        continue
+      }
+      const list = linksByContent.get(row.contentId) ?? []
+      if (!list.includes(row.collectionUid)) {
+        list.push(row.collectionUid)
+      }
+      linksByContent.set(row.contentId, list)
+    }
   }
 
   const tombstoneRows = await db
@@ -451,6 +505,162 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
   return {
     cursor: nextCursor,
     changes: { collections, contents },
+    references: [],
+  }
+}
+
+const pullSyncReferences = async (
+  references: SyncReferenceInput[] | undefined
+): Promise<SyncReferenceOutput[]> => {
+  if (!references || references.length === 0) {
+    return []
+  }
+  const results: SyncReferenceOutput[] = []
+  for (const reference of references) {
+    const collection = await queryAppCollection(null, reference.collection_id)
+    if (!collection || collection.owner_id || collection.visibility !== 'public') {
+      continue
+    }
+    const effectiveIds = contentIdsInCollection(collection.id)
+    const activeRows = await db
+      .select({
+        uid: dbSchema.appContents.uid,
+        syncRevision: dbSchema.appContents.syncRevision,
+      })
+      .from(dbSchema.appContents)
+      .where(inArray(dbSchema.appContents.id, effectiveIds))
+    let revision = Number(reference.revision ?? 0)
+    for (const row of activeRows) {
+      revision = Math.max(revision, Number(row.syncRevision ?? 0))
+    }
+    const changedRows = await db
+      .select({
+        uid: dbSchema.appContents.uid,
+        kind: dbSchema.appContents.kind,
+        text: dbSchema.appContents.text,
+        translation: dbSchema.appContents.translation,
+        meta: dbSchema.appContents.meta,
+        createdAt: dbSchema.appContents.createdAt,
+        updatedAt: dbSchema.appContents.updatedAt,
+      })
+      .from(dbSchema.appContents)
+      .where(
+        and(
+          inArray(dbSchema.appContents.id, effectiveIds),
+          gt(dbSchema.appContents.syncRevision, Number(reference.revision ?? 0))
+        )
+      )
+      .orderBy(asc(dbSchema.appContents.syncRevision))
+    results.push({
+      collection_id: collection.id,
+      name: collection.name,
+      color: collection.color,
+      revision,
+      active_uids: activeRows.map((row) => row.uid).filter(Boolean),
+      contents: changedRows.map((row) => ({
+        uid: row.uid,
+        kind: row.kind === 'sentence' ? 'sentence' : row.kind === 'phrase' ? 'phrase' : 'word',
+        text: row.text,
+        translation: row.translation,
+        meta: normalizeAppMeta(row.meta),
+        collection_uids: [],
+        created_at: toIsoString(row.createdAt),
+        updated_at: toIsoString(row.updatedAt),
+        deleted: false,
+      })),
+    })
+  }
+  return results
+}
+
+const applyReferenceForks = async (
+  userId: string,
+  forks: SyncReferenceForkInput[] | undefined
+) => {
+  if (!forks || forks.length === 0) {
+    return
+  }
+  for (const fork of forks) {
+    const [collection] = await db
+      .select({
+        id: dbSchema.appCollections.id,
+        forkMode: dbSchema.appCollections.forkMode,
+        forkedFromCollectionId: dbSchema.appCollections.forkedFromCollectionId,
+      })
+      .from(dbSchema.appCollections)
+      .innerJoin(
+        dbSchema.appCollectionsToUsers,
+        and(
+          eq(dbSchema.appCollectionsToUsers.collectionId, dbSchema.appCollections.id),
+          eq(dbSchema.appCollectionsToUsers.userId, userId),
+          eq(dbSchema.appCollectionsToUsers.role, 'owner')
+        )
+      )
+      .where(eq(dbSchema.appCollections.uid, fork.collection_uid))
+      .limit(1)
+    if (
+      !collection ||
+      collection.forkMode !== 'reference' ||
+      !collection.forkedFromCollectionId
+    ) {
+      continue
+    }
+    const sourceCollectionId = collection.forkedFromCollectionId
+    await db
+      .delete(dbSchema.appCollectionContentOverrides)
+      .where(eq(dbSchema.appCollectionContentOverrides.collectionId, collection.id))
+
+    for (const override of fork.overrides) {
+      const [source] = await db
+        .select({ id: dbSchema.appContents.id })
+        .from(dbSchema.appContents)
+        .where(
+          and(
+            eq(dbSchema.appContents.uid, override.source_content_uid),
+            inArray(dbSchema.appContents.id, contentIdsInCollection(sourceCollectionId))
+          )
+        )
+        .limit(1)
+      if (!source) {
+        continue
+      }
+      let contentId: string | null = null
+      if (override.content) {
+        const content = { ...override.content, collection_uids: [] }
+        await applyContentInput(userId, content)
+        const [row] = await db
+          .select({ id: dbSchema.appContents.id })
+          .from(dbSchema.appContents)
+          .where(
+            and(
+              eq(dbSchema.appContents.ownerId, userId),
+              eq(dbSchema.appContents.uid, content.uid)
+            )
+          )
+          .limit(1)
+        contentId = row?.id ?? null
+      }
+      const now = nowDate()
+      await db
+        .insert(dbSchema.appCollectionContentOverrides)
+        .values({
+          collectionId: collection.id,
+          sourceContentId: source.id,
+          contentId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [
+            dbSchema.appCollectionContentOverrides.collectionId,
+            dbSchema.appCollectionContentOverrides.sourceContentId,
+          ],
+          set: {
+            contentId,
+            updatedAt: now,
+          },
+        })
+    }
   }
 }
 
@@ -464,5 +674,8 @@ export const syncAppData = async (
   for (const content of input.changes.contents) {
     await applyContentInput(userId, content)
   }
-  return pullSyncChanges(userId, input.cursor)
+  await applyReferenceForks(userId, input.reference_forks)
+  const pulled = await pullSyncChanges(userId, input.cursor)
+  const references = await pullSyncReferences(input.references)
+  return { ...pulled, references }
 }

@@ -36,6 +36,7 @@ export default tseslint.config(
     files: [
       'app/src/**/*.{ts,tsx}',
       'packages/ui/components/**/*.{ts,tsx}',
+      'packages/upload/src/**/*.{ts,tsx}',
       'web/app/**/*.{ts,tsx}',
       'web/components/**/*.{ts,tsx}',
       'web/context/**/*.{ts,tsx}',
@@ -52,6 +53,7 @@ export default tseslint.config(
       },
       globals: {
         ...globals.browser,
+        ...globals.node,
         ...globals.es2023,
       },
     },

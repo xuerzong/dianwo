@@ -27,6 +27,13 @@
   flex-shrink: 0;
 }
 
+.ActiveCollectionActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .SettingsIcon {
   width: 0.875rem;
   height: 0.875rem;
@@ -316,6 +323,14 @@
 }
 
 @media (max-width: 760px) {
+  .ActiveCollectionInfo {
+    flex-wrap: wrap;
+  }
+
+  .ActiveCollectionActions {
+    margin-left: auto;
+  }
+
   .ActiveCollectionFolder {
     --folder-size: 3rem;
   }

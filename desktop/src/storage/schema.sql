@@ -3,6 +3,9 @@ CREATE TABLE IF NOT EXISTS collections (
     uid TEXT NOT NULL DEFAULT '',
     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
     color TEXT NOT NULL DEFAULT '#3d8bff',
+    source_collection_id TEXT NOT NULL DEFAULT '',
+    source_revision INTEGER NOT NULL DEFAULT 0,
+    fork_mode TEXT NOT NULL DEFAULT 'copy',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -27,6 +30,7 @@ CREATE TABLE IF NOT EXISTS collection_contents (
     collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     content_id INTEGER NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
     text_hash TEXT NOT NULL DEFAULT '',
+    is_reference INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     PRIMARY KEY (collection_id, content_id)
 );
@@ -50,6 +54,17 @@ CREATE TABLE IF NOT EXISTS reviews (
     review_json TEXT NOT NULL DEFAULT '{}',
     reviewed_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS reference_baselines (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    local_content_uid TEXT NOT NULL,
+    source_content_uid TEXT NOT NULL,
+    baseline_hash TEXT NOT NULL,
+    PRIMARY KEY (collection_id, local_content_uid)
+);
+
+CREATE INDEX IF NOT EXISTS idx_reference_baselines_local_uid
+    ON reference_baselines(local_content_uid);
 
 CREATE TABLE IF NOT EXISTS outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

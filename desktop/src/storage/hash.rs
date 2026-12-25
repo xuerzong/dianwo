@@ -20,6 +20,15 @@ pub fn text_hash(text: &str) -> String {
     format!("{value:016x}")
 }
 
+pub(super) fn raw_hash(value: &str) -> String {
+    let mut hash: u64 = 0xCBF29CE484222325;
+    for byte in value.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001B3);
+    }
+    format!("{hash:016x}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -40,3 +40,20 @@ pub fn update_collection(
 pub fn delete_collection(state: State<'_, AppState>, collection_id: i64) -> Result<(), ApiError> {
     collections::delete(&state, collection_id)
 }
+
+#[tauri::command]
+pub fn import_collection(
+    state: State<'_, AppState>,
+    content: String,
+) -> Result<Collection, ApiError> {
+    let package = crate::dpkg::parse(&content)?;
+    Ok(state.storage.import_collection(&package)?)
+}
+
+#[tauri::command]
+pub fn copy_collection(
+    state: State<'_, AppState>,
+    collection_id: i64,
+) -> Result<Collection, ApiError> {
+    Ok(state.storage.copy_reference_collection(collection_id)?)
+}

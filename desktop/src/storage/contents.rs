@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use rusqlite::types::Value;
-use rusqlite::{Connection, Row, params, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use uuid::Uuid;
 
 use super::hash::text_hash;
@@ -265,6 +265,18 @@ impl Storage {
         let transaction = connection.transaction()?;
 
         for collection_id in new.collection_ids {
+            let fork_mode: Option<String> = transaction
+                .query_row(
+                    "SELECT fork_mode FROM collections WHERE id = ?",
+                    [collection_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if fork_mode.as_deref() == Some("snapshot") {
+                return Err(StorageError::ReadOnly(
+                    "公共集合为只读，请先复制为我的集合。".to_string(),
+                ));
+            }
             let duplicate: Option<i64> = transaction
                 .query_row(
                     "SELECT cc.content_id FROM collection_contents cc \
@@ -355,10 +367,43 @@ impl Storage {
                 .map(|collection| collection.id)
                 .collect()
         });
-        let now = now_iso();
 
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
+        let content_fork_modes: Vec<(String,)> = {
+            let mut statement = transaction.prepare(
+                "SELECT DISTINCT col.fork_mode FROM collection_contents cc \
+                 JOIN collections col ON col.id = cc.collection_id WHERE cc.content_id = ?",
+            )?;
+            statement
+                .query_map([content_id], |row| Ok((row.get::<_, String>(0)?,)))?
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        if content_fork_modes
+            .iter()
+            .any(|(mode,)| mode == "snapshot")
+        {
+            return Err(StorageError::ReadOnly(
+                "公共集合为只读，请先复制为我的集合。".to_string(),
+            ));
+        }
+        if let Some(collection_ids) = patch.collection_ids.as_ref() {
+            for collection_id in collection_ids {
+                let fork_mode: Option<String> = transaction
+                    .query_row(
+                        "SELECT fork_mode FROM collections WHERE id = ?",
+                        [collection_id],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                if fork_mode.as_deref() == Some("snapshot") {
+                    return Err(StorageError::ReadOnly(
+                        "公共集合为只读，请先复制为我的集合。".to_string(),
+                    ));
+                }
+            }
+        }
+        let now = now_iso();
         if text_changed || collections_replace {
             for collection_id in &next_collection_ids {
                 let duplicate: Option<i64> = transaction
@@ -425,6 +470,18 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
+        let snapshot_count: i64 = transaction.query_row(
+            "SELECT COUNT(*) FROM collection_contents cc \
+             JOIN collections col ON col.id = cc.collection_id \
+             WHERE cc.content_id = ? AND col.fork_mode = 'snapshot'",
+            [content_id],
+            |row| row.get(0),
+        )?;
+        if snapshot_count > 0 {
+            return Err(StorageError::ReadOnly(
+                "公共集合为只读，请先复制为我的集合。".to_string(),
+            ));
+        }
         let uid: Option<String> = transaction
             .query_row(
                 "SELECT uid FROM contents WHERE id = ?",

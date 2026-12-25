@@ -2,10 +2,13 @@ import React from 'react'
 import { useEffect, useState } from 'react'
 import { Slot } from 'radix-ui'
 import { useLocalStorageState } from 'ahooks'
+import { useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { PanelLeftClose, TextAlignStart, UserRound, X } from 'lucide-react'
+import { PanelLeftClose, RefreshCw, TextAlignStart, UserRound, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Drawer } from 'vaul'
+import { syncNow } from '@/api/client'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Tooltip, TooltipProvider } from '@dianwo.co/ui'
@@ -15,6 +18,7 @@ import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
 import { GithubIcon } from '@/components/GithubIcon'
+import { cx } from '@/utils'
 import s from './index.module.less'
 
 const GITHUB_URL = 'https://github.com/xuerzong/dianwo-english'
@@ -32,10 +36,12 @@ const SidebarTooltip: React.FC<React.PropsWithChildren<SidebarTooltipProps>> = (
 
 export const AppShell: React.FC = () => {
   const t = useTranslate()
+  const queryClient = useQueryClient()
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
-  const { user } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const accountLabel = user ? user.name || t('account.userName') : t('account.login')
+  const [syncing, setSyncing] = useState(false)
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
     defaultValue: false,
   })
@@ -70,6 +76,42 @@ export const AppShell: React.FC = () => {
       return
     }
     setCollapsed(true)
+  }
+
+  const handleSync = async () => {
+    if (syncing || !isAuthenticated) {
+      return
+    }
+    if (mobile) {
+      closeMobileMenu()
+    }
+    setSyncing(true)
+    try {
+      const report = await syncNow()
+      if (!report) {
+        return
+      }
+      queryClient.invalidateQueries()
+      window.dispatchEvent(new CustomEvent('dianwo:sync', { detail: report }))
+      toast.success(t('nav.syncSuccess'), {
+        description: t('nav.syncSummary', {
+          pushed:
+            report.pushedCollections +
+            report.pushedContents,
+          pulled:
+            report.pulledCollections +
+            report.pulledContents,
+        }),
+      })
+    } catch (error) {
+      toast.error(
+        t('nav.syncFailed', {
+          message: error instanceof Error ? error.message : t('common.unknown'),
+        })
+      )
+    } finally {
+      setSyncing(false)
+    }
   }
 
   const menus = [
@@ -167,6 +209,28 @@ export const AppShell: React.FC = () => {
             <span className={s.NavLabel}>{accountLabel}</span>
           </button>
         </SidebarTooltip>
+        {isAuthenticated && (
+          <SidebarTooltip
+            label={syncing ? t('nav.syncing') : t('nav.sync')}
+            collapsed={sidebarCollapsed}
+          >
+            <button
+              type="button"
+              className={s.NavItem}
+              disabled={syncing}
+              onClick={() => {
+                handleSync()
+              }}
+              title={sidebarCollapsed ? undefined : t('nav.sync')}
+              aria-label={t('nav.sync')}
+            >
+              <RefreshCw className={cx(s.NavIcon, syncing && s.SyncSpinning)} />
+              <span className={s.NavLabel}>
+                {syncing ? t('nav.syncing') : t('nav.sync')}
+              </span>
+            </button>
+          </SidebarTooltip>
+        )}
         <SidebarTooltip label="GitHub" collapsed={sidebarCollapsed}>
           <button
             type="button"

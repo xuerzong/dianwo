@@ -3,7 +3,7 @@ import type { Collection, Content, ContentKind } from '@/types'
 export interface CollectionHeader
   extends
     Pick<Collection, 'id' | 'name' | 'color'>,
-    Partial<Pick<Collection, 'sentence_count' | 'word_count'>> {}
+    Partial<Pick<Collection, 'sentence_count' | 'word_count' | 'fork_mode'>> {}
 
 export interface CollectionDetailState {
   collection?: CollectionHeader

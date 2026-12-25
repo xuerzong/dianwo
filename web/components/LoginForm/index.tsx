@@ -82,22 +82,42 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const phoneOtpEnabled = methods.phoneOtp
   const otpEnabled = emailOtpEnabled || phoneOtpEnabled
   const githubEnabled = methods.github
-  const activeMode: LoginMode =
-    mode === 'otp' && !otpEnabled
-      ? passwordEnabled
-        ? 'password'
-        : mode
-      : mode === 'password' && !passwordEnabled && otpEnabled
-        ? 'otp'
-        : mode
-  const activeOtpType: OtpType =
-    otpType === 'phone' && phoneOtpEnabled
-      ? 'phone'
-      : otpType === 'email' && emailOtpEnabled
-        ? 'email'
-        : phoneOtpEnabled
-          ? 'phone'
-          : 'email'
+  const resolveActiveMode = (): LoginMode => {
+    if (mode === 'otp' && !otpEnabled) {
+      return passwordEnabled ? 'password' : mode
+    }
+    if (mode === 'password' && !passwordEnabled && otpEnabled) {
+      return 'otp'
+    }
+    return mode
+  }
+  const activeMode = resolveActiveMode()
+  const resolveActiveOtpType = (): OtpType => {
+    if (otpType === 'phone' && phoneOtpEnabled) {
+      return 'phone'
+    }
+    if (otpType === 'email' && emailOtpEnabled) {
+      return 'email'
+    }
+    if (phoneOtpEnabled) {
+      return 'phone'
+    }
+    return 'email'
+  }
+  const activeOtpType = resolveActiveOtpType()
+  const resolveLoginDescription = (): string => {
+    if (activeMode !== 'otp') {
+      return '使用邮箱或手机号和密码登录，学习数据将同步到云端。'
+    }
+    if (emailOtpEnabled && phoneOtpEnabled) {
+      return '使用邮箱或手机号验证码登录，学习数据将同步到云端。'
+    }
+    if (emailOtpEnabled) {
+      return '使用邮箱验证码登录，学习数据将同步到云端。'
+    }
+    return '使用手机号验证码登录，学习数据将同步到云端。'
+  }
+  const loginDescription = resolveLoginDescription()
 
   const sessionTokenQuery = useQuery({
     queryKey: ['auth', 'session-token'],
@@ -318,15 +338,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       {variant !== 'dialog' && (
         <>
           <h1 className={styles.Title}>登录 Dianwo 英语</h1>
-          <p className={styles.Description}>
-            {activeMode === 'otp'
-              ? emailOtpEnabled && phoneOtpEnabled
-                ? '使用邮箱或手机号验证码登录，学习数据将同步到云端。'
-                : emailOtpEnabled
-                  ? '使用邮箱验证码登录，学习数据将同步到云端。'
-                  : '使用手机号验证码登录，学习数据将同步到云端。'
-              : '使用邮箱或手机号和密码登录，学习数据将同步到云端。'}
-          </p>
+          <p className={styles.Description}>{loginDescription}</p>
         </>
       )}
       {desktop && <p className={styles.DesktopHint}>登录完成后会自动返回桌面客户端。</p>}

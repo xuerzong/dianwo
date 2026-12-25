@@ -1,11 +1,18 @@
+use std::collections::HashSet;
+
 use chrono::{DateTime, FixedOffset};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
+use uuid::Uuid;
 
 use super::hash::text_hash;
+use super::import::content_fingerprint;
 use super::types::ContentKind;
 use super::{Storage, StorageError};
-use crate::sync::{SyncCollection, SyncContent, SyncExport, SyncReport, SyncResponse};
+use crate::sync::{
+    SyncCollection, SyncContent, SyncExport, SyncReference, SyncReferenceFork,
+    SyncReferenceOverride, SyncReferenceRequest, SyncReport, SyncResponse,
+};
 
 fn parse_timestamp(value: &str) -> Option<DateTime<FixedOffset>> {
     DateTime::parse_from_rfc3339(value).ok()
@@ -54,7 +61,7 @@ pub(super) fn build_collection_record(
 ) -> Result<Option<SyncCollection>, StorageError> {
     let row = connection
         .query_row(
-            "SELECT uid, name, color, created_at, updated_at \
+            "SELECT uid, name, color, created_at, updated_at, fork_mode, source_collection_id \
              FROM collections WHERE uid = ?",
             [uid],
             |row| {
@@ -65,6 +72,8 @@ pub(super) fn build_collection_record(
                     created_at: row.get(3)?,
                     updated_at: row.get(4)?,
                     deleted: false,
+                    fork_mode: row.get(5)?,
+                    source_collection_id: row.get(6)?,
                 })
             },
         )
@@ -512,29 +521,436 @@ fn apply_remote_content(connection: &Connection, remote: &SyncContent) -> Result
     Ok(())
 }
 
-impl Storage {
-    pub fn export_sync(&self) -> Result<SyncExport, StorageError> {
-        self.initialize()?;
-        let connection = self.connect()?;
-        let cursor = get_sync_cursor(&connection)?;
-        let max_outbox_id: i64 =
-            connection.query_row("SELECT COALESCE(MAX(id), 0) FROM outbox", [], |row| {
-                row.get(0)
-            })?;
-        let entities: Vec<(String, String)> = {
+fn is_reference_collection(connection: &Connection, uid: &str) -> Result<bool, StorageError> {
+    let fork_mode: Option<String> = connection
+        .query_row(
+            "SELECT fork_mode FROM collections WHERE uid = ?",
+            [uid],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(fork_mode.as_deref() == Some("snapshot"))
+}
+
+fn is_reference_content(connection: &Connection, uid: &str) -> Result<bool, StorageError> {
+    let is_reference: i64 = connection.query_row(
+        "SELECT (
+            EXISTS(
+                SELECT 1 FROM contents c
+                JOIN collection_contents cc ON cc.content_id = c.id
+                JOIN collections col ON col.id = cc.collection_id
+                WHERE c.uid = ? AND col.fork_mode = 'snapshot'
+            )
+            OR EXISTS(
+                SELECT 1 FROM reference_baselines WHERE local_content_uid = ?
+            )
+        )",
+        params![uid, uid],
+        |row| row.get(0),
+    )?;
+    if is_reference != 0 {
+        return Ok(true);
+    }
+    if let Some(payload) = tombstone_record(connection, "content", uid)? {
+        if let Ok(record) = serde_json::from_str::<SyncContent>(&payload) {
+            for collection_uid in &record.collection_uids {
+                if is_reference_collection(connection, collection_uid)? {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn apply_remote_reference(
+    connection: &Connection,
+    reference: &SyncReference,
+) -> Result<(usize, usize), StorageError> {
+    let collections: Vec<(i64, String)> = {
+        let mut statement = connection.prepare(
+            "SELECT id, fork_mode FROM collections WHERE source_collection_id = ? \
+             ORDER BY id ASC",
+        )?;
+        statement
+            .query_map([&reference.collection_id], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    if collections.is_empty() {
+        return Ok((0, 0));
+    }
+    let active_uids: HashSet<&str> = reference.active_uids.iter().map(String::as_str).collect();
+    let now = crate::util::now_iso();
+    let mut updated_contents = 0usize;
+    for (collection_id, fork_mode) in &collections {
+        if !reference.name.is_empty() {
+            let current_name: Option<String> = connection
+                .query_row(
+                    "SELECT name FROM collections WHERE id = ?",
+                    [collection_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if current_name.as_deref() != Some(reference.name.as_str()) {
+                let conflict: i64 = connection.query_row(
+                    "SELECT COUNT(*) FROM collections WHERE name = ? COLLATE NOCASE AND id <> ?",
+                    params![&reference.name, collection_id],
+                    |row| row.get(0),
+                )?;
+                if conflict == 0 {
+                    connection.execute(
+                        "UPDATE collections SET name = ? WHERE id = ?",
+                        params![&reference.name, collection_id],
+                    )?;
+                }
+            }
+        }
+        connection.execute(
+            "UPDATE collections SET color = ?, source_revision = ?, updated_at = ? WHERE id = ?",
+            params![&reference.color, reference.revision, &now, collection_id],
+        )?;
+        let local_collection_uid: Option<String> = connection
+            .query_row(
+                "SELECT uid FROM collections WHERE id = ?",
+                [collection_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(uid) = local_collection_uid {
+            clear_pending(connection, "collection", &uid)?;
+        }
+
+        if fork_mode == "reference" {
+            for content in &reference.contents {
+                if content.deleted {
+                    continue;
+                }
+                let kind = ContentKind::parse(&content.kind).unwrap_or(ContentKind::Word);
+                let display = content.text.trim();
+                if display.is_empty() {
+                    continue;
+                }
+                let hash = text_hash(display);
+                let lemma = kind.is_lexical().then(|| display.to_lowercase());
+                let meta_json = if content.meta.is_null() {
+                    "{}".to_string()
+                } else {
+                    serde_json::to_string(&content.meta).unwrap_or_else(|_| "{}".to_string())
+                };
+                let new_baseline_hash = content_fingerprint(
+                    kind.as_str(),
+                    display,
+                    content.translation.as_deref(),
+                    &meta_json,
+                );
+                let baseline: Option<(String, String)> = connection
+                    .query_row(
+                        "SELECT local_content_uid, baseline_hash FROM reference_baselines \
+                         WHERE collection_id = ? AND source_content_uid = ?",
+                        params![collection_id, &content.uid],
+                        |row| Ok((row.get(0)?, row.get(1)?)),
+                    )
+                    .optional()?;
+                if let Some((local_uid, old_baseline_hash)) = baseline {
+                    let current: Option<(i64, String, String, Option<String>, String)> = connection
+                        .query_row(
+                            "SELECT c.id, c.kind, c.text, c.translation, c.meta \
+                             FROM collection_contents cc JOIN contents c ON c.id = cc.content_id \
+                             WHERE cc.collection_id = ? AND c.uid = ?",
+                            params![collection_id, &local_uid],
+                            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+                        )
+                        .optional()?;
+                    if let Some((local_id, cur_kind, cur_text, cur_translation, cur_meta)) = current {
+                        let current_hash = content_fingerprint(
+                            &cur_kind,
+                            &cur_text,
+                            cur_translation.as_deref(),
+                            &cur_meta,
+                        );
+                        if current_hash == old_baseline_hash {
+                            connection.execute(
+                                "UPDATE contents SET kind = ?, text = ?, lemma = ?, text_hash = ?, \
+                                 translation = ?, meta = ?, updated_at = ? WHERE id = ?",
+                                params![
+                                    kind.as_str(),
+                                    display,
+                                    lemma,
+                                    &hash,
+                                    content.translation,
+                                    &meta_json,
+                                    &content.updated_at,
+                                    local_id,
+                                ],
+                            )?;
+                            connection.execute(
+                                "UPDATE collection_contents SET text_hash = ? \
+                                 WHERE collection_id = ? AND content_id = ?",
+                                params![&hash, collection_id, local_id],
+                            )?;
+                        }
+                        connection.execute(
+                            "UPDATE reference_baselines SET baseline_hash = ? \
+                             WHERE collection_id = ? AND local_content_uid = ?",
+                            params![&new_baseline_hash, collection_id, &local_uid],
+                        )?;
+                        updated_contents += 1;
+                    }
+                } else {
+                    let local_uid = Uuid::new_v4().to_string();
+                    connection.execute(
+                        r#"
+                        INSERT INTO contents (
+                            uid, kind, text, lemma, text_hash, translation,
+                            practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+                        "#,
+                        params![
+                            &local_uid,
+                            kind.as_str(),
+                            display,
+                            lemma,
+                            &hash,
+                            content.translation,
+                            &meta_json,
+                            &content.created_at,
+                            &content.updated_at,
+                        ],
+                    )?;
+                    let content_id = connection.last_insert_rowid();
+                    connection.execute(
+                        "INSERT OR IGNORE INTO collection_contents \
+                         (collection_id, content_id, text_hash, is_reference, created_at) \
+                         VALUES (?, ?, ?, 0, ?)",
+                        params![collection_id, content_id, &hash, &content.created_at],
+                    )?;
+                    connection.execute(
+                        "INSERT INTO reference_baselines \
+                         (collection_id, local_content_uid, source_content_uid, baseline_hash) \
+                         VALUES (?, ?, ?, ?)",
+                        params![collection_id, &local_uid, &content.uid, &new_baseline_hash],
+                    )?;
+                    updated_contents += 1;
+                }
+            }
+
+            let baselines: Vec<(String, String, String)> = {
+                let mut statement = connection.prepare(
+                    "SELECT local_content_uid, source_content_uid, baseline_hash \
+                     FROM reference_baselines WHERE collection_id = ?",
+                )?;
+                statement
+                    .query_map([collection_id], |row| {
+                        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            for (local_uid, source_uid, baseline_hash) in baselines {
+                if active_uids.contains(source_uid.as_str()) {
+                    continue;
+                }
+                let current: Option<(i64, String, String, Option<String>, String)> = connection
+                    .query_row(
+                        "SELECT c.id, c.kind, c.text, c.translation, c.meta \
+                         FROM collection_contents cc JOIN contents c ON c.id = cc.content_id \
+                         WHERE cc.collection_id = ? AND c.uid = ?",
+                        params![collection_id, &local_uid],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+                    )
+                    .optional()?;
+                connection.execute(
+                    "DELETE FROM reference_baselines WHERE collection_id = ? AND local_content_uid = ?",
+                    params![collection_id, &local_uid],
+                )?;
+                if let Some((content_id, cur_kind, cur_text, cur_translation, cur_meta)) = current {
+                    let current_hash = content_fingerprint(
+                        &cur_kind,
+                        &cur_text,
+                        cur_translation.as_deref(),
+                        &cur_meta,
+                    );
+                    if current_hash == baseline_hash {
+                        connection.execute(
+                            "DELETE FROM collection_contents WHERE collection_id = ? AND content_id = ?",
+                            params![collection_id, content_id],
+                        )?;
+                        connection.execute(
+                            "DELETE FROM contents WHERE id = ? \
+                             AND NOT EXISTS (SELECT 1 FROM collection_contents WHERE content_id = ?)",
+                            params![content_id, content_id],
+                        )?;
+                    } else {
+                        connection.execute(
+                            "UPDATE collection_contents SET is_reference = 0 \
+                             WHERE collection_id = ? AND content_id = ?",
+                            params![collection_id, content_id],
+                        )?;
+                    }
+                }
+            }
+            continue;
+        }
+
+        for content in &reference.contents {
+            if content.deleted {
+                continue;
+            }
+            let kind = ContentKind::parse(&content.kind).unwrap_or(ContentKind::Word);
+            let display = content.text.trim();
+            if display.is_empty() {
+                continue;
+            }
+            let hash = text_hash(display);
+            let lemma = kind.is_lexical().then(|| display.to_lowercase());
+            let meta_json = if content.meta.is_null() {
+                "{}".to_string()
+            } else {
+                serde_json::to_string(&content.meta).unwrap_or_else(|_| "{}".to_string())
+            };
+            let existing_id: Option<i64> = connection
+                .query_row(
+                    "SELECT id FROM contents WHERE uid = ?",
+                    [&content.uid],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let content_id = if let Some(content_id) = existing_id {
+                connection.execute(
+                    "UPDATE contents SET kind = ?, text = ?, lemma = ?, text_hash = ?, \
+                     translation = ?, meta = ?, updated_at = ? WHERE id = ?",
+                    params![
+                        kind.as_str(),
+                        display,
+                        lemma,
+                        &hash,
+                        content.translation,
+                        &meta_json,
+                        &content.updated_at,
+                        content_id,
+                    ],
+                )?;
+                content_id
+            } else {
+                connection.execute(
+                    r#"
+                    INSERT INTO contents (
+                        uid, kind, text, lemma, text_hash, translation,
+                        practice_count, last_practiced_at, best_accuracy, meta, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)
+                    "#,
+                    params![
+                        &content.uid,
+                        kind.as_str(),
+                        display,
+                        lemma,
+                        &hash,
+                        content.translation,
+                        &meta_json,
+                        &content.created_at,
+                        &content.updated_at,
+                    ],
+                )?;
+                connection.last_insert_rowid()
+            };
+            clear_pending(connection, "content", &content.uid)?;
+            connection.execute(
+                "INSERT INTO collection_contents \
+                 (collection_id, content_id, text_hash, is_reference, created_at) \
+                 VALUES (?, ?, ?, 1, ?) \
+                 ON CONFLICT(collection_id, content_id) DO UPDATE SET \
+                 text_hash = excluded.text_hash, is_reference = 1",
+                params![collection_id, content_id, &hash, &content.created_at],
+            )?;
+            updated_contents += 1;
+        }
+
+        let linked_rows: Vec<(i64, String)> = {
             let mut statement = connection.prepare(
-                "SELECT DISTINCT entity_type, entity_uid FROM outbox WHERE id <= ? \
-                 ORDER BY entity_type ASC, entity_uid ASC",
+                "SELECT c.id, c.uid FROM collection_contents cc \
+                 JOIN contents c ON c.id = cc.content_id \
+                 WHERE cc.collection_id = ? AND cc.is_reference = 1",
             )?;
             statement
-                .query_map([max_outbox_id], |row| {
-                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                .query_map([collection_id], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
                 })?
                 .collect::<Result<Vec<_>, _>>()?
         };
+        for (content_id, uid) in linked_rows {
+            if active_uids.contains(uid.as_str()) {
+                continue;
+            }
+            connection.execute(
+                "DELETE FROM collection_contents WHERE collection_id = ? AND content_id = ?",
+                params![collection_id, content_id],
+            )?;
+            connection.execute(
+                "DELETE FROM contents WHERE id = ? \
+                 AND NOT EXISTS (SELECT 1 FROM collection_contents WHERE content_id = ?)",
+                params![content_id, content_id],
+            )?;
+        }
+    }
+    Ok((collections.len(), updated_contents))
+}
+
+impl Storage {
+    #[allow(dead_code)]
+    pub fn export_sync(&self) -> Result<SyncExport, StorageError> {
+        self.export_sync_batch(usize::MAX, usize::MAX)
+    }
+
+    pub fn export_sync_batch(
+        &self,
+        max_collections: usize,
+        max_contents: usize,
+    ) -> Result<SyncExport, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let cursor = get_sync_cursor(&connection)?;
+        let rows: Vec<(i64, String, String)> = {
+            let mut statement = connection.prepare(
+                "SELECT id, entity_type, entity_uid FROM outbox ORDER BY id ASC",
+            )?;
+            statement
+                .query_map([], |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                })?
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        let mut max_outbox_id = 0;
+        let mut seen: HashSet<(String, String)> = HashSet::new();
         let mut changes = crate::sync::SyncChanges::default();
-        for (entity_type, entity_uid) in entities {
-            if let Some(payload) = tombstone_record(&connection, &entity_type, &entity_uid)? {
+        for (row_id, entity_type, entity_uid) in rows {
+            let key = (entity_type.clone(), entity_uid.clone());
+            if seen.contains(&key) {
+                max_outbox_id = row_id;
+                continue;
+            }
+            if entity_type == "collection" && changes.collections.len() >= max_collections {
+                break;
+            }
+            if entity_type == "content" && changes.contents.len() >= max_contents {
+                break;
+            }
+            seen.insert(key);
+            max_outbox_id = row_id;
+
+            if entity_type == "collection" && is_reference_collection(&connection, &entity_uid)? {
+                continue;
+            }
+            if entity_type == "content" && is_reference_content(&connection, &entity_uid)? {
+                continue;
+            }
+            if let Some(payload) =
+                tombstone_record(&connection, &entity_type, &entity_uid)?
+            {
                 match entity_type.as_str() {
                     "collection" => {
                         if let Ok(record) = serde_json::from_str::<SyncCollection>(&payload) {
@@ -573,6 +989,138 @@ impl Storage {
         })
     }
 
+    pub fn list_sync_references(&self) -> Result<Vec<SyncReferenceRequest>, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let mut statement = connection.prepare(
+            "SELECT source_collection_id, MIN(source_revision) \
+             FROM collections WHERE source_collection_id <> '' \
+             GROUP BY source_collection_id ORDER BY source_collection_id ASC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(SyncReferenceRequest {
+                collection_id: row.get(0)?,
+                revision: row.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn list_reference_forks(&self) -> Result<Vec<SyncReferenceFork>, StorageError> {
+        self.initialize()?;
+        let connection = self.connect()?;
+        let fork_collections: Vec<(i64, String)> = {
+            let mut statement = connection.prepare(
+                "SELECT id, uid FROM collections \
+                 WHERE fork_mode = 'reference' AND source_collection_id <> '' \
+                 ORDER BY id ASC",
+            )?;
+            statement
+                .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        let mut forks = Vec::with_capacity(fork_collections.len());
+        for (collection_id, collection_uid) in fork_collections {
+            let baselines: Vec<(String, String, String)> = {
+                let mut statement = connection.prepare(
+                    "SELECT local_content_uid, source_content_uid, baseline_hash \
+                     FROM reference_baselines WHERE collection_id = ? \
+                     ORDER BY local_content_uid ASC",
+                )?;
+                statement
+                    .query_map([collection_id], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                        ))
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?
+            };
+            let local_contents: HashSet<String> = {
+                let mut statement = connection.prepare(
+                    "SELECT c.uid FROM contents c \
+                     JOIN collection_contents cc ON cc.content_id = c.id \
+                     WHERE cc.collection_id = ?",
+                )?;
+                statement
+                    .query_map([collection_id], |row| row.get::<_, String>(0))?
+                    .collect::<Result<HashSet<_>, _>>()?
+            };
+            let mut overrides = Vec::new();
+            for (local_content_uid, source_content_uid, baseline_hash) in baselines {
+                if !local_contents.contains(&local_content_uid) {
+                    overrides.push(SyncReferenceOverride {
+                        source_content_uid,
+                        content: None,
+                    });
+                    continue;
+                }
+                let row: Option<(
+                    String,
+                    String,
+                    Option<String>,
+                    String,
+                    String,
+                    String,
+                )> = connection
+                    .query_row(
+                        "SELECT kind, text, translation, meta, created_at, updated_at \
+                         FROM contents WHERE uid = ?",
+                        [&local_content_uid],
+                        |row| {
+                            Ok((
+                                row.get(0)?,
+                                row.get(1)?,
+                                row.get(2)?,
+                                row.get(3)?,
+                                row.get(4)?,
+                                row.get(5)?,
+                            ))
+                        },
+                    )
+                    .optional()?;
+                let Some((kind, text, translation, meta_json, created_at, updated_at)) = row
+                else {
+                    overrides.push(SyncReferenceOverride {
+                        source_content_uid,
+                        content: None,
+                    });
+                    continue;
+                };
+                let fingerprint = content_fingerprint(
+                    &kind,
+                    &text,
+                    translation.as_deref(),
+                    &meta_json,
+                );
+                if fingerprint == baseline_hash {
+                    continue;
+                }
+                let meta: Value = serde_json::from_str(&meta_json).unwrap_or(Value::Null);
+                overrides.push(SyncReferenceOverride {
+                    source_content_uid,
+                    content: Some(SyncContent {
+                        uid: local_content_uid,
+                        kind,
+                        text,
+                        translation,
+                        meta,
+                        collection_uids: vec![],
+                        created_at,
+                        updated_at,
+                        deleted: false,
+                    }),
+                });
+            }
+            forks.push(SyncReferenceFork {
+                collection_uid,
+                overrides,
+            });
+        }
+        Ok(forks)
+    }
+
     pub fn apply_sync_response(
         &self,
         response: SyncResponse,
@@ -581,13 +1129,19 @@ impl Storage {
         self.initialize()?;
         let mut connection = self.connect()?;
         let transaction = connection.transaction()?;
-        let pulled_collections = response.changes.collections.len();
-        let pulled_contents = response.changes.contents.len();
+        let mut pulled_collections = response.changes.collections.len();
+        let mut pulled_contents = response.changes.contents.len();
         for collection in &response.changes.collections {
             apply_remote_collection(&transaction, collection)?;
         }
         for content in &response.changes.contents {
             apply_remote_content(&transaction, content)?;
+        }
+        for reference in &response.references {
+            let (reference_collections, reference_contents) =
+                apply_remote_reference(&transaction, reference)?;
+            pulled_collections += reference_collections;
+            pulled_contents += reference_contents;
         }
         transaction.execute("DELETE FROM outbox WHERE id <= ?", [max_outbox_id])?;
         set_sync_cursor(&transaction, response.cursor)?;
@@ -608,6 +1162,7 @@ mod tests {
 
     use super::*;
     use crate::storage::test_support::*;
+    use crate::storage::types::{CollectionImport, CollectionImportContent, ContentMeta};
     use crate::sync::SyncChanges;
 
     fn ts(value: &str) -> String {
@@ -636,11 +1191,14 @@ mod tests {
 
         let response = SyncResponse {
             cursor: 20,
+            references: vec![],
             changes: SyncChanges {
                 collections: vec![SyncCollection {
                     uid: "remote-collection".to_string(),
                     name: "Cloud Deck".to_string(),
                     color: "#111111".to_string(),
+                    fork_mode: String::new(),
+                    source_collection_id: String::new(),
                     created_at: ts("2026-12-24T00:00:00.000Z"),
                     updated_at: ts("2026-12-24T00:00:00.000Z"),
                     deleted: false,
@@ -687,6 +1245,75 @@ mod tests {
     }
 
     #[test]
+    fn remote_reference_updates_collection_without_touching_outbox() {
+        let (_dir, storage) = setup();
+        let imported = storage
+            .import_collection(&CollectionImport {
+                collection_id: "dcol_remote".to_string(),
+                revision: 1,
+                name: "Deck".to_string(),
+                color: "#3d8bff".to_string(),
+                contents: vec![CollectionImportContent {
+                    uid: "ct_old".to_string(),
+                    kind: ContentKind::Word,
+                    text: "apple".to_string(),
+                    translation: Some("苹果".to_string()),
+                    meta: ContentMeta::default(),
+                }],
+            })
+            .expect("import");
+        assert_eq!(imported.word_count, 1);
+
+        let response = SyncResponse {
+            cursor: 7,
+            changes: SyncChanges::default(),
+            references: vec![SyncReference {
+                collection_id: "dcol_remote".to_string(),
+                name: "Deck v2".to_string(),
+                color: "#22c55e".to_string(),
+                revision: 5,
+                contents: vec![SyncContent {
+                    uid: "ct_new".to_string(),
+                    kind: "word".to_string(),
+                    text: "pear".to_string(),
+                    translation: Some("梨".to_string()),
+                    meta: json!({ "senses": [] }),
+                    collection_uids: vec![],
+                    created_at: ts("2026-12-25T00:00:00.000Z"),
+                    updated_at: ts("2026-12-25T00:00:00.000Z"),
+                    deleted: false,
+                }],
+                active_uids: vec!["ct_new".to_string()],
+            }],
+        };
+        let report = storage
+            .apply_sync_response(response, 0)
+            .expect("apply reference");
+        assert_eq!(report.cursor, 7);
+        assert_eq!(report.pulled_collections, 1);
+        assert_eq!(report.pulled_contents, 1);
+
+        let collection = storage
+            .get_collection(imported.id)
+            .expect("lookup")
+            .expect("collection");
+        assert_eq!(collection.name, "Deck v2");
+        assert_eq!(collection.color, "#22c55e");
+        let contents = storage
+            .list_contents(None, Some(imported.id), None, 50)
+            .expect("list");
+        assert_eq!(contents.len(), 1);
+        assert_eq!(contents[0].uid, "ct_new");
+        assert_eq!(contents[0].text, "pear");
+        let references = storage.list_sync_references().expect("references");
+        assert_eq!(references[0].revision, 5);
+
+        let export = storage.export_sync().expect("export");
+        assert!(export.changes.collections.is_empty());
+        assert!(export.changes.contents.is_empty());
+    }
+
+    #[test]
     fn local_delete_creates_tombstone_and_remote_delete_removes_local_rows() {
         let (_dir, storage) = setup();
         let collection = create_collection(&storage, "Deck");
@@ -707,6 +1334,7 @@ mod tests {
             .apply_sync_response(
                 SyncResponse {
                     cursor: 5,
+                    references: vec![],
                     changes: SyncChanges::default(),
                 },
                 export.max_outbox_id,
@@ -715,11 +1343,14 @@ mod tests {
         let cleanup = storage.export_sync().expect("export pending");
         let response = SyncResponse {
             cursor: 6,
+            references: vec![],
             changes: SyncChanges {
                 collections: vec![SyncCollection {
                     uid: collection.uid.clone(),
                     name: String::new(),
                     color: String::new(),
+                    fork_mode: String::new(),
+                    source_collection_id: String::new(),
                     created_at: ts("2030-01-01T00:00:00.000Z"),
                     updated_at: ts("2030-01-01T00:00:00.000Z"),
                     deleted: true,
@@ -748,11 +1379,14 @@ mod tests {
         let export = storage.export_sync().expect("export");
         let response = SyncResponse {
             cursor: 10,
+            references: vec![],
             changes: SyncChanges {
                 collections: vec![SyncCollection {
                     uid: collection.uid.clone(),
                     name: "Remote Older".to_string(),
                     color: "#000000".to_string(),
+                    fork_mode: String::new(),
+                    source_collection_id: String::new(),
                     created_at: ts("2000-01-01T00:00:00.000Z"),
                     updated_at: ts("2000-01-01T00:00:00.000Z"),
                     deleted: false,
@@ -780,11 +1414,14 @@ mod tests {
         let ack_export = storage.export_sync().expect("export");
         let response = SyncResponse {
             cursor: 11,
+            references: vec![],
             changes: SyncChanges {
                 collections: vec![SyncCollection {
                     uid: collection.uid.clone(),
                     name: "Remote Newer".to_string(),
                     color: "#222222".to_string(),
+                    fork_mode: String::new(),
+                    source_collection_id: String::new(),
                     created_at: ts("2026-12-24T00:00:00.000Z"),
                     updated_at: ts("2099-01-01T00:00:00.000Z"),
                     deleted: false,

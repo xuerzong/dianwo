@@ -24,7 +24,7 @@ describeWithDatabase('desktop sync endpoint', () => {
     await admin.query(`create schema "${schema}"`)
     await admin.query(`set search_path to "${schema}"`)
     const migrationSql = readFileSync(
-      resolve(process.cwd(), 'drizzle/20261224000000_init/migration.sql'),
+      resolve(process.cwd(), 'drizzle/init.sql'),
       'utf8'
     )
     await admin.query(migrationSql)
@@ -71,6 +71,8 @@ describeWithDatabase('desktop sync endpoint', () => {
             uid: collectionUid,
             name: 'Local Deck',
             color: '#22c55e',
+            fork_mode: 'copy',
+            source_collection_id: '',
             created_at: '2026-12-24T00:00:00.000Z',
             updated_at: '2026-12-24T00:00:00.000Z',
             deleted: false,

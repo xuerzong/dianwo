@@ -205,6 +205,19 @@
   text-overflow: ellipsis;
 }
 
+.SyncSpinning {
+  animation: sync-spin 0.9s linear infinite;
+}
+
+@keyframes sync-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .Footer {
   display: flex;
   flex-direction: column;
