@@ -1,5 +1,5 @@
 use tauri::State;
-use tauri::ipc::Response;
+use tauri::ipc::{Channel, Response};
 
 use crate::error::ApiError;
 use crate::services::nlp;
@@ -38,4 +38,31 @@ pub async fn synthesize(
     )
     .await?;
     Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+pub async fn synthesize_stream(
+    state: State<'_, AppState>,
+    payload: SynthesizePayload,
+    on_chunk: Channel<Response>,
+) -> Result<(), ApiError> {
+    let done_chunk = on_chunk.clone();
+    nlp::synthesize_stream(
+        &state,
+        &payload.text,
+        payload.voice.as_deref(),
+        payload.speed,
+        move |bytes| {
+            on_chunk
+                .send(Response::new(bytes))
+                .map_err(|error| error.to_string())
+        },
+    )
+    .await?;
+    done_chunk
+        .send(Response::new(Vec::new()))
+        .map_err(|error| {
+            ApiError::new(422, format!("发送音频流失败：{error}"), Some("tts_failed"))
+        })?;
+    Ok(())
 }

@@ -238,6 +238,104 @@ impl TtsService {
         Ok(values)
     }
 
+    pub fn synthesize_stream<F>(
+        &self,
+        text: &str,
+        voice: Option<&str>,
+        speed: Option<f64>,
+        mut on_wav: F,
+    ) -> Result<(), TtsError>
+    where
+        F: FnMut(Vec<u8>) -> Result<(), String>,
+    {
+        let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if cleaned.is_empty() {
+            return Err(TtsError::Failed("要朗读的文本不能为空。".to_string()));
+        }
+        if cleaned.chars().count() > MAX_TEXT_CHARS {
+            return Err(TtsError::Failed(format!(
+                "文本太长了（最多 {MAX_TEXT_CHARS} 个字符）。"
+            )));
+        }
+
+        let voices = self.list_voices();
+        let mut resolved_voice = voice.unwrap_or("").trim().to_string();
+        if resolved_voice.is_empty() {
+            resolved_voice = self.default_voice_from(&voices);
+        }
+        if !voices.is_empty() && !voices.contains(&resolved_voice) {
+            resolved_voice = voices[0].clone();
+        }
+        let mut resolved_speed = speed.unwrap_or(self.inner.config.kokoro_default_speed);
+        resolved_speed = resolved_speed.clamp(0.5, 2.0);
+        let key = (
+            cleaned.clone(),
+            resolved_voice.clone(),
+            (resolved_speed * 100.0).round() as i64,
+        );
+        {
+            let mut cache = self
+                .inner
+                .cache
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            if let Some(bytes) = cache.get(&key) {
+                on_wav(bytes).map_err(TtsError::Failed)?;
+                return Ok(());
+            }
+        }
+
+        let (model_path, voices_path) = self.inner.config.kokoro_paths(None);
+        if !model_path.is_file() || !voices_path.is_file() {
+            return Err(TtsError::Unavailable(MISSING_MODEL_MESSAGE.to_string()));
+        }
+
+        let mut loaded_guard = self
+            .inner
+            .loaded
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if loaded_guard.is_none() {
+            let model = KokoroModel::load(&model_path)
+                .map_err(|error| TtsError::Unavailable(format!("Kokoro 模型加载失败：{error}")))?;
+            let phonemizer = EspeakPhonemizer::new(&self.inner.config.data_dir)
+                .map_err(|error| TtsError::Unavailable(format!("Kokoro 模型加载失败：{error}")))?;
+            *loaded_guard = Some(Loaded { model, phonemizer });
+            self.inner.is_loaded.store(true, Ordering::SeqCst);
+        }
+        let loaded = loaded_guard
+            .as_mut()
+            .ok_or_else(|| TtsError::Unavailable(MISSING_MODEL_MESSAGE.to_string()))?;
+        let voice_values = self
+            .cached_voice_data(&voices_path, &resolved_voice)
+            .map_err(|error| TtsError::Unavailable(format!("Kokoro 模型加载失败：{error}")))?;
+        let lang = language_for_voice(&resolved_voice);
+        let mut all_samples = Vec::new();
+        pipeline::synthesize_stream(
+            &mut loaded.model,
+            &loaded.phonemizer,
+            &voice_values,
+            &cleaned,
+            &lang,
+            resolved_speed as f32,
+            pipeline::STREAM_MAX_PHONEME_LENGTH,
+            |chunk| {
+                all_samples.extend_from_slice(&chunk);
+                let wav_bytes = wav::encode_wav(&chunk, SAMPLE_RATE);
+                on_wav(wav_bytes).map_err(|error| format!("发送音频流失败：{error}"))
+            },
+        )
+        .map_err(|error| TtsError::Failed(format!("语音合成失败：{error}")))?;
+        let full_wav = wav::encode_wav(&all_samples, SAMPLE_RATE);
+        let mut cache = self
+            .inner
+            .cache
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        cache.put(key, full_wav);
+        Ok(())
+    }
+
     pub fn synthesize(
         &self,
         text: &str,

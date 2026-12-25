@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { translate } from '@/services/i18n'
 import type { MessageKey } from '@/services/i18n'
 import type {
@@ -250,6 +250,56 @@ export const scheduleSyncPush = (): void => {
     syncTimer = null
     syncNow().catch(() => undefined)
   }, 600)
+}
+
+export interface SynthesizePayload {
+  text: string
+  voice?: string | null
+  speed?: number | null
+}
+
+const normalizeStreamChunk = (message: unknown): ArrayBuffer | null => {
+  if (message instanceof ArrayBuffer) {
+    return message
+  }
+  if (ArrayBuffer.isView(message)) {
+    return message.buffer.slice(
+      message.byteOffset,
+      message.byteOffset + message.byteLength
+    ) as ArrayBuffer
+  }
+  return null
+}
+
+export const synthesizeStream = async (
+  payload: SynthesizePayload,
+  onChunk: (chunk: ArrayBuffer) => void
+): Promise<void> => {
+  const channel = new Channel<ArrayBuffer>()
+  let resolveDone: (() => void) | null = null
+  const done = new Promise<void>((resolve) => {
+    resolveDone = resolve
+  })
+  channel.onmessage = (message) => {
+    const chunk = normalizeStreamChunk(message)
+    if (!chunk) {
+      return
+    }
+    if (chunk.byteLength === 0) {
+      resolveDone?.()
+      return
+    }
+    onChunk(chunk)
+  }
+  try {
+    await invoke<void>('synthesize_stream', {
+      payload,
+      onChunk: channel,
+    })
+    await done
+  } catch (error) {
+    throw mapInvokeError(error, 'error.speechNetwork')
+  }
 }
 
 export const api = {

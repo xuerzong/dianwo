@@ -121,7 +121,8 @@ pub fn run() {
             commands::models::start_download,
             commands::models::download_status,
             commands::media::preview_chunks,
-            commands::media::synthesize
+            commands::media::synthesize,
+            commands::media::synthesize_stream
         ])
         .setup(|app| {
             #[cfg(any(target_os = "windows", target_os = "linux"))]

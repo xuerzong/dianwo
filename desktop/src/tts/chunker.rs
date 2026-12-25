@@ -114,6 +114,20 @@ pub fn split_phonemes(phonemes: &str, max_length: usize) -> Vec<String> {
         .collect()
 }
 
+/// Split phonemes into smaller pieces for streaming playback. Sentence
+/// boundaries are always kept so the first audio chunk can start early.
+pub fn split_stream_chunks(phonemes: &str, max_length: usize) -> Vec<String> {
+    let mut chunks = Vec::new();
+    for sentence in split_after_mark(phonemes.trim(), &SENTENCE_MARKS) {
+        let sentence = sentence.trim();
+        if sentence.is_empty() {
+            continue;
+        }
+        chunks.extend(split_phonemes(sentence, max_length));
+    }
+    chunks
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,6 +154,20 @@ mod tests {
         assert_eq!(pause_after("ˈæpəlz.", 0.25, 0.1), 0.25);
         assert_eq!(pause_after("ˈæpəlz,", 0.25, 0.1), 0.1);
         assert_eq!(pause_after("ˈæpəlz", 0.25, 0.1), 0.0);
+    }
+
+    #[test]
+    fn stream_chunks_split_sentence_boundaries() {
+        let phonemes = "həlˈoʊ wˈɜːld! aɪ lˈaɪk ˈæpəlz. ənd bˈanænəz";
+        let chunks = split_stream_chunks(phonemes, 64);
+        assert_eq!(
+            chunks,
+            vec![
+                "həlˈoʊ wˈɜːld!".to_string(),
+                "aɪ lˈaɪk ˈæpəlz.".to_string(),
+                "ənd bˈanænəz".to_string(),
+            ]
+        );
     }
 
     #[test]
