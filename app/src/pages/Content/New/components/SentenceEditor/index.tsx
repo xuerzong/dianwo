@@ -672,7 +672,7 @@ const SentenceEditorPage: React.FC = () => {
                           />
                           <Button
                             variant="soft"
-                            size="sm"
+                            size="md"
                             loading={generatingEnglish}
                             disabled={generateEnglishDisabled}
                             onClick={handleGenerateEnglish}
@@ -747,7 +747,7 @@ const SentenceEditorPage: React.FC = () => {
                           />
                           <Button
                             variant="soft"
-                            size="sm"
+                            size="md"
                             loading={translating}
                             disabled={aiGenerateDisabled}
                             onClick={handleAiGenerate}

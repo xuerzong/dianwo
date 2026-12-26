@@ -778,7 +778,7 @@ const WordCreatePage: React.FC = () => {
               {llmAvailable && (
                 <Button
                   variant="soft"
-                  size="sm"
+                  size="md"
                   className={s.LookupButton}
                   loading={generating && !saving}
                   disabled={!word.trim() || busy}

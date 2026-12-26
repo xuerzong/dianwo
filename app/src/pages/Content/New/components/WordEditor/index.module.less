@@ -208,15 +208,26 @@
   font-size: 0.75rem;
 }
 
+.InputRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  button {
+    flex-shrink: 0;
+  }
+}
+
 .GenerateRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
-
-  button {
-    border-radius: var(--border-radius);
-  }
 }
 
 .Hint {

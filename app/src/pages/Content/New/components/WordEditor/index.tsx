@@ -980,31 +980,7 @@ const WordEditorPage: React.FC = () => {
   }
 
   let sectionAction: React.ReactNode = null
-  if (activeSection === 'inflections') {
-    sectionAction = (
-      <Button
-        variant="primary"
-        size="sm"
-        className={s.HeaderAction}
-        onClick={() => setInflectionDialog({ index: null, value: { ...EMPTY_INFLECTION } })}
-      >
-        <Plus />
-        {t('words.addInflection')}
-      </Button>
-    )
-  } else if (activeSection === 'senses') {
-    sectionAction = (
-      <Button
-        variant="primary"
-        size="sm"
-        className={s.HeaderAction}
-        onClick={() => setSenseDialog({ index: null, value: { ...EMPTY_SENSE } })}
-      >
-        <Plus />
-        {t('words.addSense')}
-      </Button>
-    )
-  } else if (activeSection === 'collocations') {
+  if (activeSection === 'collocations') {
     sectionAction = (
       <Button
         variant="ghost"
@@ -1108,50 +1084,52 @@ const WordEditorPage: React.FC = () => {
                     htmlFor="word-editor-word"
                     hint={kind === 'phrase' ? t('words.phraseHint') : t('words.wordHint')}
                   >
-                    <Input
-                      id="word-editor-word"
-                      value={word}
-                      autoFocus={!isEditing}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      disabled={isEditing}
-                      maxLength={100}
-                      placeholder={
-                        kind === 'phrase' ? t('words.phrasePlaceholder') : t('words.addPlaceholder')
-                      }
-                      onChange={(event) => setWord(event.target.value)}
-                    />
+                    <div className={s.InputRow}>
+                      <Input
+                        id="word-editor-word"
+                        value={word}
+                        autoFocus={!isEditing}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        disabled={isEditing}
+                        maxLength={100}
+                        placeholder={
+                          kind === 'phrase'
+                            ? t('words.phrasePlaceholder')
+                            : t('words.addPlaceholder')
+                        }
+                        onChange={(event) => setWord(event.target.value)}
+                      />
+                      <Button
+                        variant="soft"
+                        size="md"
+                        loading={generating}
+                        disabled={!llmAvailable || !word.trim()}
+                        onClick={() => openGenerate('basic')}
+                      >
+                        {!generating && <Sparkles />}
+                        {generating
+                          ? t('words.generating')
+                          : isEditing
+                            ? t('words.generate')
+                            : t('words.generateNew')}
+                      </Button>
+                    </div>
                   </Field>
 
-                  <div className={s.GenerateRow}>
-                    <Button
-                      variant="soft"
-                      size="sm"
-                      loading={generating}
-                      disabled={!llmAvailable || !word.trim()}
-                      onClick={() => openGenerate('basic')}
-                    >
-                      {!generating && <Sparkles />}
-                      {generating
-                        ? t('words.generating')
-                        : isEditing
-                          ? t('words.generate')
-                          : t('words.generateNew')}
-                    </Button>
-                    {!llmAvailable && (
-                      <p className={s.Hint}>
-                        {t('words.llmRequired')}{' '}
-                        <button
-                          type="button"
-                          className={s.LinkButton}
-                          onClick={() => openSettings('models')}
-                        >
-                          {t('words.openSettings')}
-                        </button>
-                      </p>
-                    )}
-                  </div>
+                  {!llmAvailable && (
+                    <p className={s.Hint}>
+                      {t('words.llmRequired')}{' '}
+                      <button
+                        type="button"
+                        className={s.LinkButton}
+                        onClick={() => openSettings('models')}
+                      >
+                        {t('words.openSettings')}
+                      </button>
+                    </p>
+                  )}
 
                   {kind === 'word' && (
                     <Field label={t('words.phonetic')} htmlFor="word-editor-phonetic">
@@ -1201,7 +1179,7 @@ const WordEditorPage: React.FC = () => {
                       <div className={s.GenerateRow}>
                         <Button
                           variant="soft"
-                          size="sm"
+                          size="md"
                           loading={generating}
                           disabled={!llmAvailable || !word.trim()}
                           onClick={() => openGenerate('inflections')}
@@ -1212,6 +1190,16 @@ const WordEditorPage: React.FC = () => {
                             : isEditing
                               ? t('words.generate')
                               : t('words.generateNew')}
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="md"
+                          onClick={() =>
+                            setInflectionDialog({ index: null, value: { ...EMPTY_INFLECTION } })
+                          }
+                        >
+                          <Plus />
+                          {t('words.addInflection')}
                         </Button>
                         {!llmAvailable && (
                           <p className={s.Hint}>
@@ -1283,7 +1271,7 @@ const WordEditorPage: React.FC = () => {
                       <div className={s.GenerateRow}>
                         <Button
                           variant="soft"
-                          size="sm"
+                          size="md"
                           loading={generating}
                           disabled={!llmAvailable || !word.trim()}
                           onClick={() => openGenerate('senses')}
@@ -1294,6 +1282,16 @@ const WordEditorPage: React.FC = () => {
                             : isEditing
                               ? t('words.generate')
                               : t('words.generateNew')}
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="md"
+                          onClick={() =>
+                            setSenseDialog({ index: null, value: { ...EMPTY_SENSE } })
+                          }
+                        >
+                          <Plus />
+                          {t('words.addSense')}
                         </Button>
                         {!llmAvailable && (
                           <p className={s.Hint}>
@@ -1547,7 +1545,7 @@ const WordEditorPage: React.FC = () => {
                       <div className={s.GenerateRow}>
                         <Button
                           variant="soft"
-                          size="sm"
+                          size="md"
                           loading={generating}
                           disabled={!llmAvailable || !word.trim()}
                           onClick={() => openGenerate('collocations')}
@@ -1708,7 +1706,7 @@ const WordEditorPage: React.FC = () => {
                   <div className={s.GenerateRow}>
                     <Button
                       variant="soft"
-                      size="sm"
+                      size="md"
                       loading={generating}
                       disabled={!llmAvailable || !word.trim()}
                       onClick={() => openGenerate('examples')}
