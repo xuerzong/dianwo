@@ -28,6 +28,7 @@ const FALLBACK_FONTS = [
 const fallbackFont = (name: string): SystemFont => ({
   name,
   aliases: [name],
+  userInstalled: false,
 })
 
 const fallbackFonts = (): SystemFonts => ({
@@ -47,6 +48,7 @@ const normalise = (fonts: SystemFonts): SystemFonts => {
     byName.set(font.name, {
       name: font.name,
       aliases: font.aliases.length > 0 ? font.aliases : [font.name],
+      userInstalled: Boolean(font.userInstalled),
     })
   }
 
@@ -77,13 +79,50 @@ export const getSystemFonts = (): Promise<SystemFonts> => {
 
 const quote = (value: string): string => JSON.stringify(value)
 
-export const buildFontStack = (name: string, aliases: string[] = []): string => {
-  const families = Array.from(new Set([name, ...aliases].filter(Boolean)))
+const loadedFontAliases = new Map<string, Promise<string | null>>()
+let fontAliasSeq = 0
+
+export const loadUserFontAlias = (font: SystemFont): Promise<string | null> => {
+  const cached = loadedFontAliases.get(font.name)
+  if (cached) {
+    return cached
+  }
+  const promise = (async () => {
+    if (typeof FontFace === 'undefined' || typeof document === 'undefined') {
+      return null
+    }
+    try {
+      const bytes = await invoke<ArrayBuffer>('read_system_font', { family: font.name })
+      const alias = `DianwoUserFont${(fontAliasSeq += 1)}`
+      const face = new FontFace(alias, bytes)
+      await face.load()
+      document.fonts.add(face)
+      return alias
+    } catch {
+      return null
+    }
+  })()
+  loadedFontAliases.set(font.name, promise)
+  return promise
+}
+
+export const buildFontStack = (
+  name: string,
+  aliases: string[] = [],
+  alias?: string | null
+): string => {
+  const families = Array.from(
+    new Set([alias, name, ...aliases].filter((value): value is string => Boolean(value)))
+  )
   return families.map(quote).join(', ')
 }
 
 export const resolveFontStack = async (name: string): Promise<string> => {
   const fonts = await getSystemFonts()
   const font = fonts.all.find((entry) => entry.name === name)
-  return buildFontStack(name, font?.aliases)
+  if (!font) {
+    return buildFontStack(name)
+  }
+  const alias = font.userInstalled ? await loadUserFontAlias(font) : null
+  return buildFontStack(name, font.aliases, alias)
 }

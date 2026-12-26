@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { Button } from '@dianwo.co/ui'
 import { fullscreenLoader } from '@/components/FullscreenLoader'
@@ -7,8 +7,6 @@ import dayjs from '@/lib/dayjs'
 import { useTranslate } from '@/services/i18n'
 import type { DownloadStatus } from '@/types'
 import s from './index.module.less'
-
-const MIN_BOOT_LOADER_MS = 2000
 
 interface BootScreenProps {
   status: 'connecting' | 'models' | 'error'
@@ -29,30 +27,15 @@ export const BootScreen: React.FC<BootScreenProps> = ({
 }) => {
   const t = useTranslate()
   const failed = status === 'error'
-  const startedAtRef = useRef(dayjs().valueOf())
-  const hideTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     return () => {
-      const remaining = Math.max(0, MIN_BOOT_LOADER_MS - (dayjs().valueOf() - startedAtRef.current))
       fullscreenLoader.progress(100, 100)
-      if (remaining === 0) {
-        fullscreenLoader.hidden()
-        return
-      }
-      hideTimerRef.current = window.setTimeout(() => {
-        hideTimerRef.current = null
-        fullscreenLoader.hidden()
-      }, remaining)
+      fullscreenLoader.hidden()
     }
   }, [])
 
   useEffect(() => {
-    if (hideTimerRef.current !== null) {
-      window.clearTimeout(hideTimerRef.current)
-      hideTimerRef.current = null
-    }
-
     if (failed) {
       fullscreenLoader.hidden()
       return

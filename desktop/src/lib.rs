@@ -29,6 +29,7 @@ use crate::state::AppState;
 struct SystemFont {
     name: String,
     aliases: Vec<String>,
+    user_installed: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -38,12 +39,31 @@ struct SystemFonts {
 }
 
 static SYSTEM_FONTS: OnceLock<SystemFonts> = OnceLock::new();
+static SYSTEM_FONT_FILES: OnceLock<BTreeMap<String, (i32, PathBuf)>> = OnceLock::new();
 
 fn load_system_fonts() -> SystemFonts {
     let mut database = fontdb::Database::new();
     database.load_system_fonts();
-    let mut groups: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let user_font_dir = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .map(|home| home.join("Library").join("Fonts"));
+    let mut groups: BTreeMap<String, (BTreeSet<String>, bool)> = BTreeMap::new();
+    let mut files: BTreeMap<String, (i32, PathBuf)> = BTreeMap::new();
     for face in database.faces() {
+        let path = match &face.source {
+            fontdb::Source::File(path) => Some(path.clone()),
+            fontdb::Source::SharedFile(path, _) => Some(path.clone()),
+            _ => None,
+        };
+        let user_installed = path
+            .as_ref()
+            .zip(user_font_dir.as_ref())
+            .is_some_and(|(path, dir)| path.starts_with(dir));
+        let score = if face.style == fontdb::Style::Normal {
+            0
+        } else {
+            100
+        } + (i32::from(face.weight.0) - 400).abs();
         let mut families = BTreeSet::new();
         for (family, _) in &face.families {
             let family = family.trim();
@@ -55,21 +75,39 @@ fn load_system_fonts() -> SystemFonts {
             continue;
         }
         for family in &families {
-            groups
-                .entry(family.clone())
-                .or_default()
-                .extend(families.iter().cloned());
+            let entry = groups.entry(family.clone()).or_default();
+            entry.0.extend(families.iter().cloned());
+            entry.1 |= user_installed;
+            if user_installed {
+                if let Some(path) = &path {
+                    match files.get(family) {
+                        Some((best, _)) if *best <= score => {}
+                        _ => {
+                            files.insert(family.clone(), (score, path.clone()));
+                        }
+                    }
+                }
+            }
         }
     }
+    let _ = SYSTEM_FONT_FILES.set(files);
     let mut all: Vec<SystemFont> = groups
         .into_iter()
-        .map(|(name, aliases)| SystemFont {
+        .map(|(name, (aliases, user_installed))| SystemFont {
             name,
             aliases: aliases.into_iter().collect(),
+            user_installed,
         })
         .collect();
     all.sort_by_key(|font| font.name.to_lowercase());
     SystemFonts { all }
+}
+
+pub(crate) fn system_font_file(family: &str) -> Option<PathBuf> {
+    SYSTEM_FONT_FILES
+        .get()
+        .and_then(|files| files.get(family))
+        .map(|(_, path)| path.clone())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -96,6 +134,7 @@ pub fn run() {
             commands::backend::backend_info,
             commands::backend::restart_backend,
             commands::fonts::list_system_fonts,
+            commands::fonts::read_system_font,
             commands::llm::llm_chat_completion,
             commands::mcp::mcp_config,
             commands::meta::health,
