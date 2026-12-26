@@ -2,11 +2,12 @@ import type React from 'react'
 import { forwardRef } from 'react'
 import { Slot } from 'radix-ui'
 import { cx } from '../lib/cx'
+import type { ComponentSize } from '../lib/size'
 import { Spinner } from '../Spinner'
 import s from './index.module.less'
 
 type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger'
-type ButtonSize = 'sm' | 'md' | 'lg'
+type ButtonSize = ComponentSize
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: s.Primary,

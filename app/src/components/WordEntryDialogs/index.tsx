@@ -419,8 +419,6 @@ export const WordPhraseDialog: React.FC<DeletableDialogProps<WordPhraseDialogVal
               <Button
                 type="button"
                 variant="soft"
-                size="sm"
-                className={s.AiButton}
                 loading={ai.generating}
                 disabled={ai.disabled}
                 onClick={() => ai.generate()}
@@ -589,8 +587,6 @@ export const WordExampleDialog: React.FC<DeletableDialogProps<WordExample>> = ({
               <Button
                 type="button"
                 variant="soft"
-                size="sm"
-                className={s.AiButton}
                 loading={ai.generating}
                 disabled={ai.disabled}
                 onClick={() => ai.generate()}

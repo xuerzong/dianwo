@@ -23,7 +23,27 @@
   }
 }
 
-.form-control-size() {
-  height: 3rem;
+.control-size-sm() {
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: var(--border-radius-sm);
+  font-size: 0.875rem;
+}
+
+.control-size-md() {
+  height: 2.5rem;
   padding: 0 1rem;
+  border-radius: var(--border-radius);
+  font-size: 0.875rem;
+}
+
+.control-size-lg() {
+  height: 3rem;
+  padding: 0 1.25rem;
+  border-radius: var(--border-radius-lg);
+  font-size: 1rem;
+}
+
+.form-control-size() {
+  .control-size-md();
 }

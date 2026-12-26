@@ -5,10 +5,17 @@ import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { Dialog, DialogContent, DialogTitle } from '../Dialog'
 import { useUiTranslate } from '../lib/i18n'
+import type { ComponentSize } from '../lib/size'
 import { useDialogZIndex } from '../lib/z-index'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { cx } from '../lib/cx'
 import s from './index.module.less'
+
+const SIZE_CLASS: Record<ComponentSize, string> = {
+  sm: s.Sm,
+  md: s.Md,
+  lg: s.Lg,
+}
 
 export interface CommandSelectOption {
   value: string
@@ -45,6 +52,7 @@ interface CommandSelectBaseProps {
   id?: string
   ariaLabel?: string
   disabled?: boolean
+  size?: ComponentSize
 }
 
 interface CommandSelectSingleProps extends CommandSelectBaseProps {
@@ -62,7 +70,15 @@ interface CommandSelectMultipleProps extends CommandSelectBaseProps {
 export type CommandSelectProps = CommandSelectSingleProps | CommandSelectMultipleProps
 
 export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
-  const { options, placeholder, className, id, ariaLabel, disabled = false } = props
+  const {
+    options,
+    placeholder,
+    className,
+    id,
+    ariaLabel,
+    disabled = false,
+    size = 'md',
+  } = props
   const t = useUiTranslate()
   const [open, setOpen] = useState(false)
   const isMobile = useMediaQuery('(max-width: 640px)')
@@ -142,6 +158,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
         className={cx(
           s.Trigger,
           s.MultipleTrigger,
+          SIZE_CLASS[size],
           disabled && s.Disabled,
           className
         )}
@@ -166,7 +183,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
       <button
         type="button"
         id={id}
-        className={cx(s.Trigger, className)}
+        className={cx(s.Trigger, SIZE_CLASS[size], className)}
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}

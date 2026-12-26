@@ -1,5 +1,6 @@
 import { Children, isValidElement } from 'react'
 import type React from 'react'
+import type { ComponentSize } from '../lib/size'
 import { CommandSelect } from '../CommandSelect'
 
 const EMPTY_VALUE = '__empty__'
@@ -18,7 +19,9 @@ const childrenToText = (children: React.ReactNode): string => {
     .join('')
 }
 
-export type SelectProps = React.SelectHTMLAttributes<HTMLSelectElement>
+export type SelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> & {
+  size?: ComponentSize
+}
 
 export const Select: React.FC<SelectProps> = ({
   className,
@@ -27,6 +30,7 @@ export const Select: React.FC<SelectProps> = ({
   onChange,
   disabled,
   id,
+  size,
   ...props
 }) => {
   const options = Children.toArray(children).flatMap((child) => {
@@ -55,6 +59,7 @@ export const Select: React.FC<SelectProps> = ({
       options={options}
       disabled={disabled}
       ariaLabel={props['aria-label']}
+      size={size}
       onValueChange={(next) => {
         const nextValue = next === EMPTY_VALUE ? '' : next
         onChange?.({
