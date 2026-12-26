@@ -62,6 +62,31 @@ description: 使用 Dianwo 英语 MCP（远程 HTTP 或桌面端 stdio）创建�
 
 桌面端应用内置基于 stdio 的 MCP 服务，不需要启动本地 HTTP 服务器，也不需要账号或 Access Token，直接读写本机 SQLite 数据库。在桌面应用「设置 → 模型 → 本地 MCP」中可以直接复制当前平台对应的配置。
 
+**重要：确认正在读写正确的数据库**
+
+- 未登录/仅使用本地数据时，默认数据库是 `<应用数据目录>/data/dianwo.db`。
+- 登录后桌面应用会切换到当前账号的独立数据库：`<应用数据目录>/data/accounts/<userId>.db`（`userId` 可在「设置 → 账号」或 Access Token 信息中确认）。
+- 桌面端 stdio MCP 默认不会跟随应用当前登录账号自动切换数据库；如果 MCP 配置没有指定账号数据库，它会继续读写默认的 `data/dianwo.db`，内容不会出现在已登录应用的集合中。
+- 要写入当前登录账号的数据，请在 MCP 配置中用 `env` 指定该账号的数据库路径，例如 macOS：
+
+```json
+{
+  "mcpServers": {
+    "dianwo": {
+      "command": "/Applications/Dianwo.app/Contents/MacOS/Dianwo",
+      "args": ["mcp"],
+      "env": {
+        "DIANWO_DATABASE": "/Users/<用户名>/Library/Application Support/me.xuco.dianwo/data/accounts/<userId>.db"
+      }
+    }
+  }
+}
+```
+
+Windows/Linux 同样通过 `DIANWO_DATABASE` 指向 `<应用数据目录>/data/accounts/<userId>.db` 的完整路径即可。
+
+**创建前必须验证目标数据库**：调用 `list_collections` 后，确认用户指定的集合确实出现在返回结果中。如果用户说出了某个集合名但 `list_collections` 中没有它，不要擅自把内容创建到默认数据库或同名集合中：先提示用户检查登录状态/MCP 的 `DIANWO_DATABASE` 配置，或请用户确认要使用的集合。创建成功后调用 `list_contents`（传入目标 `collection_id`）核对内容确实归属该集合，再告知用户结果。
+
 macOS 示例（路径以应用实际安装位置为准）：
 
 ```json
@@ -91,9 +116,9 @@ Windows 示例：
 两种方式的选择：
 
 - 操作云端账号数据、公共集合，或使用 `SUPER_TOKEN`：使用远程 HTTP MCP。
-- 离线操作本机数据：使用桌面端 stdio MCP。
+- 离线操作本机未登录数据：使用桌面端 stdio MCP 的默认数据库；若应用已登录，请按上面的说明用 `DIANWO_DATABASE` 指向当前账号数据库。
 
-> 桌面端 MCP 只读写本地数据库。用户登录后应用切换到云端数据时，本地 MCP 导入的内容仍保存在本地，不会自动出现在云端。
+> 桌面端默认 stdio MCP 只读写默认本地数据库 `data/dianwo.db`；用户登录后应用使用的是 `data/accounts/<userId>.db`。未配置 `DIANWO_DATABASE` 时，通过 stdio MCP 创建的内容不会自动出现在已登录应用的数据中。远程 HTTP MCP 写入云端后，应用登录并同步后可见。
 
 ## 2. 可用工具
 
@@ -110,13 +135,15 @@ Windows 示例：
 
 普通用户使用 MCP 时若没有合集，可在应用中创建合集，再通过 `list_collections` 获取集合 ID 或名称；使用 `SUPER_TOKEN` 时可直接调用 `create_collection` 创建公共合集。
 
-桌面端 stdio MCP 使用同一套工具与参数：不需要鉴权，直接读写本地集合和内容；本地模式没有公共集合概念，`list_public_collections` 与 `list_public_contents` 会直接读取本地集合和内容，`create_collection` 创建的是本地集合。
+桌面端 stdio MCP 使用同一套工具与参数：不需要鉴权，直接读写本地集合和内容；本地模式没有公共集合概念，`list_public_collections` 与 `list_public_contents` 会直接读取本地集合和内容，`create_collection` 创建的是本地集合。本地模式下务必先调用 `list_collections` 核对目标集合是否存在，再决定创建；若集合不存在，按“桌面端本地 MCP（stdio）”一节的说明先检查数据库配置并询问用户。
 
 ## 3. 标准工作流程
 
 创建任何内容前，按顺序执行：
 
 1. 调用 `list_collections`，确认目标合集是否存在，获取 `id` 与 `name`。
+   - 如果用户没有指定合集且存在多个合集，先向用户确认要添加到哪个合集，不要自行猜测。
+   - 如果用户指定了合集但 `list_collections` 中没有该合集，先询问用户确认，并检查是否连到了错误的数据库（尤其是桌面端登录后的账号数据库），不要直接创建到其他集合或默认数据库。
 2. 调用 `list_contents`，按 `kind` / `query` / `collection_id` 检查是否已存在相同内容，避免重复创建。
 3. 根据内容粒度选择工具：
    - 公共集合 → `create_collection`（需要 `SUPER_TOKEN`）
@@ -124,7 +151,7 @@ Windows 示例：
    - 固定搭配、习语、动词短语 → `create_phrase`
    - 完整句子 → `create_sentence`
 4. 一次性提交完整、结构化的字段，不要只传 `text` 和 `translation`；MCP 工具只校验和保存数据，不调用大模型生成内容。
-5. 检查返回结果，核对字段是否完整、翻译是否准确；必要时用 `list_contents` 再次确认归属合集。
+5. 检查返回结果，核对字段是否完整、翻译是否准确；再调用 `list_contents`（传入目标 `collection_id` 或 `query`）确认内容确实已加入目标合集，并在回复用户时说明创建到了哪个集合。
 
 ### 合集参数
 
@@ -132,6 +159,7 @@ Windows 示例：
 - 普通用户使用 `collection_names` 时，必须是当前用户拥有（`role=owner`）的合集名称。
 - `SUPER_TOKEN` 创建公共内容时只能关联公共集合，`collection_ids` 和 `collection_names` 都按公共集合解析。
 - 除非用户明确要求不归类，否则创建内容时都应指定合集。
+- 指定的合集必须出现在 `list_collections` 的返回结果中；如果用户指定的合集不存在，先确认数据库/账号配置或询问用户，不要静默创建到其他集合或未归类。
 
 ## 4. 数据质量要求（重要）
 
@@ -574,8 +602,10 @@ curl -s https://api.dianwo.cc/v1/mcp \
 
 ## 8. 创建前最终检查清单
 
-- [ ] 已调用 `list_collections` 并选择正确合集
+- [ ] 已调用 `list_collections` 并选择正确合集；用户未指定且存在多个合集时已询问；指定的合集确实存在于返回列表中
+- [ ] 桌面端 stdio MCP 已确认数据库与用户当前数据一致（已登录账号时已用 `DIANWO_DATABASE` 指向账号数据库或确认使用默认本地库）
 - [ ] 已调用 `list_contents` 检查重复
+- [ ] 创建后已用 `list_contents` 确认内容归属目标 `collection_id`
 - [ ] 单词：包含音标、词形变化，并按词性拆分 `senses`；每个词性有独立 `translation`，每个词性下有短语，每个短语有例句
 - [ ] 短语：包含准确实际含义和多个语境例句
 - [ ] 句子：包含自然整句翻译、准确分块翻译和练习单元
