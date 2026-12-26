@@ -1,13 +1,63 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
-import { Field, Select, Spinner } from '@dianwo.co/ui'
+import { CommandSelect, Field, Spinner } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
-import { buildFontStack, getSystemFonts } from '@/services/fonts'
+import { buildFontStack, getSystemFonts, loadUserFontAlias } from '@/services/fonts'
 import { useTranslate } from '@/services/i18n'
-import type { SystemFonts, ThemeMode } from '@/types'
+import type { SystemFont, SystemFonts, ThemeMode } from '@/types'
 import { cx } from '@/utils'
 import s from './index.module.less'
+
+const DEFAULT_FONT_VALUE = '__default__'
+
+const FontOptionLabel: React.FC<{ font: SystemFont }> = ({ font }) => {
+  const [stack, setStack] = useState(() => buildFontStack(font.name, font.aliases))
+  const labelRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    if (!font.userInstalled) {
+      return
+    }
+    const node = labelRef.current
+    if (!node) {
+      return
+    }
+    let cancelled = false
+    const load = () => {
+      loadUserFontAlias(font)
+        .then((alias) => {
+          if (!cancelled && alias) {
+            setStack(buildFontStack(font.name, font.aliases, alias))
+          }
+        })
+        .catch(() => {})
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      load()
+      return () => {
+        cancelled = true
+      }
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect()
+        load()
+      }
+    })
+    observer.observe(node)
+    return () => {
+      cancelled = true
+      observer.disconnect()
+    }
+  }, [font])
+
+  return (
+    <span ref={labelRef} style={{ fontFamily: stack }}>
+      {font.name}
+    </span>
+  )
+}
 
 export const AppearanceSettings: React.FC = () => {
   const t = useTranslate()
@@ -33,6 +83,29 @@ export const AppearanceSettings: React.FC = () => {
       cancelled = true
     }
   }, [])
+
+  const fontsList = fonts?.all ?? []
+  const hasSelectedFont = fontsList.some((font) => font.name === settings.fontFamily)
+  const fontOptions = [
+    { value: DEFAULT_FONT_VALUE, label: t('settings.fontDefault') },
+    ...fontsList.map((font) => ({
+      value: font.name,
+      label: <FontOptionLabel font={font} />,
+      keywords: [font.name, ...font.aliases],
+    })),
+    ...(settings.fontFamily && !hasSelectedFont
+      ? [
+          {
+            value: settings.fontFamily,
+            label: (
+              <span style={{ fontFamily: buildFontStack(settings.fontFamily) }}>
+                {settings.fontFamily}
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ]
 
   const themeOptions: Array<{
     value: ThemeMode
@@ -103,26 +176,15 @@ export const AppearanceSettings: React.FC = () => {
           hint={t('settings.fontFamilyDesc')}
           htmlFor="font-family-select"
         >
-          <Select
+          <CommandSelect
             id="font-family-select"
-            value={settings.fontFamily}
-            onChange={(event) => updateSettings({ fontFamily: event.target.value })}
-          >
-            <option value="">{t('settings.fontDefault')}</option>
-            {(fonts?.all ?? []).map((font) => (
-              <option
-                key={font.name}
-                value={font.name}
-                style={{ fontFamily: buildFontStack(font.name, font.aliases) }}
-              >
-                {font.name}
-              </option>
-            ))}
-            {settings.fontFamily &&
-              !(fonts?.all ?? []).some((font) => font.name === settings.fontFamily) && (
-                <option value={settings.fontFamily}>{settings.fontFamily}</option>
-              )}
-          </Select>
+            value={settings.fontFamily || DEFAULT_FONT_VALUE}
+            options={fontOptions}
+            ariaLabel={t('settings.fontFamily')}
+            onValueChange={(next) =>
+              updateSettings({ fontFamily: next === DEFAULT_FONT_VALUE ? '' : next })
+            }
+          />
         </Field>
 
         <div className={s.FontPreview}>

@@ -7,6 +7,7 @@ import type {
 export interface SystemFont {
   name: string
   aliases: string[]
+  userInstalled: boolean
 }
 
 export interface SystemFonts {
