@@ -4,6 +4,7 @@ import { Button } from '../Button'
 import type { ButtonProps } from '../Button'
 import { Field } from '../Field'
 import { Input } from '../Input'
+import type { InputProps } from '../Input'
 import { cx } from '../lib/cx'
 import { useOtpSend } from '../lib/otp'
 import s from './index.module.less'
@@ -26,6 +27,7 @@ export interface EmailOtpFormProps {
   codePlaceholder?: string
   sendButtonVariant?: ButtonProps['variant']
   sendButtonSize?: ButtonProps['size']
+  inputSize?: InputProps['size']
   className?: string
 }
 
@@ -47,17 +49,13 @@ export const EmailOtpForm: React.FC<EmailOtpFormProps> = ({
   codePlaceholder,
   sendButtonVariant = 'secondary',
   sendButtonSize = 'lg',
+  inputSize = 'md',
   className,
 }) => {
   const emailId = `${idPrefix}-email`
   const codeId = `${idPrefix}-code`
   const resolvedCodePlaceholder = codePlaceholder ?? `请输入${codeMaxLength}位验证码`
-  const { countdown, sending, handleSendCode } = useOtpSend(
-    targetSchema,
-    email,
-    sendCode,
-    disabled
-  )
+  const { countdown, sending, handleSendCode } = useOtpSend(targetSchema, email, sendCode, disabled)
 
   const emailInput = (
     <Input
@@ -75,6 +73,7 @@ export const EmailOtpForm: React.FC<EmailOtpFormProps> = ({
       placeholder={emailPlaceholder}
       aria-label={labeled ? undefined : emailLabel}
       disabled={disabled}
+      size={inputSize}
       onChange={(event) => onEmailChange(event.target.value)}
     />
   )
@@ -89,6 +88,7 @@ export const EmailOtpForm: React.FC<EmailOtpFormProps> = ({
       placeholder={resolvedCodePlaceholder}
       aria-label={labeled ? undefined : codeLabel}
       disabled={disabled}
+      size={inputSize}
       onChange={(event) => onCodeChange(event.target.value)}
     />
   )

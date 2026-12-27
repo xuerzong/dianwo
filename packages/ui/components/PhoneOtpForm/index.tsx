@@ -4,6 +4,7 @@ import { Button } from '../Button'
 import type { ButtonProps } from '../Button'
 import { Field } from '../Field'
 import { Input } from '../Input'
+import type { InputProps } from '../Input'
 import { cx } from '../lib/cx'
 import { useOtpSend } from '../lib/otp'
 import s from './index.module.less'
@@ -26,6 +27,7 @@ export interface PhoneOtpFormProps {
   codePlaceholder?: string
   sendButtonVariant?: ButtonProps['variant']
   sendButtonSize?: ButtonProps['size']
+  inputSize?: InputProps['size']
   className?: string
 }
 
@@ -47,6 +49,7 @@ export const PhoneOtpForm: React.FC<PhoneOtpFormProps> = ({
   codePlaceholder,
   sendButtonVariant = 'secondary',
   sendButtonSize = 'lg',
+  inputSize = 'md',
   className,
 }) => {
   const phoneId = `${idPrefix}-phone`
@@ -75,6 +78,7 @@ export const PhoneOtpForm: React.FC<PhoneOtpFormProps> = ({
       placeholder={phonePlaceholder}
       aria-label={labeled ? undefined : phoneLabel}
       disabled={disabled}
+      size={inputSize}
       onChange={(event) => onPhoneNumberChange(event.target.value)}
     />
   )
@@ -89,6 +93,7 @@ export const PhoneOtpForm: React.FC<PhoneOtpFormProps> = ({
       placeholder={resolvedCodePlaceholder}
       aria-label={labeled ? undefined : codeLabel}
       disabled={disabled}
+      size={inputSize}
       onChange={(event) => onCodeChange(event.target.value)}
     />
   )
