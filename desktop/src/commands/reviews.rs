@@ -13,3 +13,11 @@ pub fn review_queue(
 ) -> Result<Vec<Content>, ApiError> {
     reviews::review_queue(&state, collection_id, limit)
 }
+
+#[tauri::command]
+pub fn review_queue_count(
+    state: State<'_, AppState>,
+    collection_id: Option<i64>,
+) -> Result<i64, ApiError> {
+    reviews::review_queue_count(&state, collection_id)
+}

@@ -444,6 +444,11 @@ export const contentsApi = {
     return contents.map(normalizeLocalContent)
   },
 
+  queueCount: (params?: { collectionId?: string | null }): Promise<number> =>
+    call<number>('review_queue_count', {
+      collectionId: params?.collectionId ? toLocalId(params.collectionId) : null,
+    }),
+
   get: async (id: string): Promise<Content> => {
     const content = await call<Content>('get_content', { contentId: toLocalId(id) })
     return normalizeLocalContent(content)

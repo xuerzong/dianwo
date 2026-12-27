@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Keyboard, Layers } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '@/api/client'
+import { api, contentsApi } from '@/api/client'
 import {
   CommandSelect,
   Dialog,
@@ -39,10 +39,17 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
   })
   const collections = collectionsQuery.data ?? []
   const collectionsLoading = open && collectionId === null && collectionsQuery.isPending
+  const targetCollection =
+    collectionId ?? (selectedCollection === 'all' ? null : selectedCollection)
+  const queueCountQuery = useQuery({
+    queryKey: ['review-queue-count', targetCollection],
+    queryFn: () => contentsApi.queueCount({ collectionId: targetCollection }),
+    enabled: open,
+  })
+  const availableCount = queueCountQuery.data ?? 0
+  const availableLoading = open && queueCountQuery.isPending
 
   const go = (mode: 'review' | 'spell') => {
-    const targetCollection =
-      collectionId ?? (selectedCollection === 'all' ? null : selectedCollection)
     const params = new URLSearchParams()
     if (targetCollection) {
       params.set('collection', String(targetCollection))
@@ -109,6 +116,14 @@ export const ReviewModeDialog: React.FC<ReviewModeDialogProps> = ({
             aria-label={t('reviewMode.count')}
             onChange={(event) => setCount(Number(event.target.value))}
           />
+          <div className={s.AvailableRow}>
+            <span>{t('reviewMode.available')}</span>
+            {availableLoading ? (
+              <Spinner className={s.Spin} />
+            ) : (
+              <strong>{t('reviewMode.availableValue', { count: availableCount })}</strong>
+            )}
+          </div>
         </div>
 
         <div className={s.Options}>

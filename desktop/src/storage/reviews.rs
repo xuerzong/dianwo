@@ -134,6 +134,28 @@ impl Storage {
         self.get_content(content_id)
     }
 
+    pub fn review_queue_count(&self, collection_id: Option<i64>) -> Result<i64, StorageError> {
+        self.initialize()?;
+        let now = now_iso();
+        let connection = self.connect()?;
+        let collection_clause = if collection_id.is_some() {
+            " AND EXISTS (SELECT 1 FROM collection_contents cc WHERE cc.content_id = c.id AND cc.collection_id = ?)"
+        } else {
+            ""
+        };
+        let mut values: Vec<Value> = vec![Value::Text(now)];
+        if let Some(id) = collection_id {
+            values.push(Value::Integer(id));
+        }
+        let sql = format!(
+            "SELECT COUNT(*) FROM contents c \
+             LEFT JOIN content_cards card ON card.content_id = c.id \
+             WHERE (card.due <= ? OR card.content_id IS NULL){collection_clause}"
+        );
+        let count = connection.query_row(&sql, params_from_iter(values.iter()), |row| row.get(0))?;
+        Ok(count)
+    }
+
     pub fn review_queue_items(
         &self,
         collection_id: Option<i64>,
