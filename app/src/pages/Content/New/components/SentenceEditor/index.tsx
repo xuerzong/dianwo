@@ -16,7 +16,6 @@ import { TitleBar } from '@/components/TitleBar'
 import { useGoBack } from '@/hooks/useGoBack'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useApp } from '@/context/AppContext'
-import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState } from '@/lib/navigation'
@@ -65,10 +64,9 @@ const SentenceEditorPage: React.FC = () => {
   )
 
   const { models, modelsLoading, settings } = useApp()
-  const { isAuthenticated } = useAuth()
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
-  const chunkerReady = isAuthenticated || spacyReady || !isTauri()
+  const chunkerReady = spacyReady || !isTauri()
   const { play, loadingText, playingText, ttsReady } = usePlayText()
 
   const queryClient = useQueryClient()
