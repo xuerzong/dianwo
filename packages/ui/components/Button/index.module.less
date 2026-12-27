@@ -104,22 +104,6 @@
   --btn-color: rgb(var(--color-primary-700));
 }
 
-.Ghost {
-  --btn-bg: transparent;
-  --btn-hover-bg: rgba(var(--color-neutral-500) / 0.08);
-  --btn-color: rgb(var(--color-neutral-600));
-
-  &::before {
-    border-color: var(--border-color);
-    border-bottom-width: var(--border-width);
-  }
-
-  &:hover:not(:disabled)::before {
-    border-color: var(--border-color);
-    background-color: var(--btn-hover-bg);
-  }
-}
-
 .Danger {
   --btn-bg: rgb(var(--color-red-50));
   --btn-hover-bg: rgb(var(--color-red-100));
@@ -160,6 +144,22 @@
   --btn-color: rgb(var(--color-red-600));
 }
 
+.Ghost {
+  --btn-bg: transparent;
+  --btn-hover-bg: rgba(var(--color-neutral-500) / 0.08);
+  --btn-color: rgb(var(--color-neutral-600));
+
+  &::before {
+    border-color: var(--border-color);
+    border-bottom-width: var(--border-width);
+  }
+
+  &:hover:not(:disabled)::before {
+    border-color: var(--border-color);
+    background-color: var(--btn-hover-bg);
+  }
+}
+
 .Block {
   width: 100%;
 }
@@ -171,11 +171,6 @@
     --btn-color: rgb(var(--color-primary-200));
   }
 
-  .Ghost {
-    --btn-hover-bg: rgba(var(--color-neutral-400) / 0.12);
-    --btn-color: rgb(var(--color-neutral-300));
-  }
-
   .Danger {
     --btn-bg: rgb(var(--color-red-950));
     --btn-hover-bg: rgb(var(--color-red-900));
@@ -185,6 +180,12 @@
   .Icon {
     --btn-bg: rgb(var(--color-neutral-800));
     --btn-hover-bg: rgb(var(--color-neutral-700));
+    --btn-color: rgb(var(--color-neutral-300));
+  }
+
+  .Ghost {
+    --btn-bg: transparent;
+    --btn-hover-bg: rgba(var(--color-neutral-400) / 0.12);
     --btn-color: rgb(var(--color-neutral-300));
   }
 
