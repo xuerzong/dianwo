@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { Navigate, Outlet, createHashRouter } from 'react-router-dom'
+import { LoginScreen } from '@/components/LoginScreen'
 import { UpdateChecker } from '@/components/UpdateChecker'
 import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { AppShell } from '@/layouts/App'
@@ -12,6 +13,8 @@ import PracticePage from '@/pages/Practice'
 import ReviewPage from '@/pages/Review'
 import SettingsPage from '@/pages/Settings'
 import SpellingPage from '@/pages/Spelling'
+
+export const loginRouter = createHashRouter([{ path: '*', element: createElement(LoginScreen) }])
 
 const routerRoot = createElement(
   SettingsModalProvider,
