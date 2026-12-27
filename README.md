@@ -1,12 +1,14 @@
-<h1 align="center">Dianwo 英语</h1>
-
 <p align="center">
-   一款由 AI 驱动的英语学习软件
+  <img width="100%" height="auto" src="./assets/hero.png"/>
 </p>
 
+<p align="center">
+   一个由 AI 驱动的帮助你高效学习英语的 APP。
+</p>
 
 <p align="center">
-  <img width="640" height="auto" alt="Demo" src="https://github.com/user-attachments/assets/3251f993-5d7e-42c5-b1ce-dbd49fa9726a" />
+  <img src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS" />
+  <img src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows" />
 </p>
 
 ## Demo
@@ -31,10 +33,8 @@
 ## 快速开始
 
 ```bash
-# 1. 安装前端依赖
 npm install
 
-# 2. 启动桌面应用（首次启动会自动下载 spaCy 分词模型和 Kokoro 语音模型）
 npm run tauri dev
 ```
 
@@ -44,7 +44,7 @@ npm run tauri dev
 # macOS / Windows 桌面端
 npm run release
 
-# Android（APK + AAB）
+# Android（APK + AAB） beta
 npm run release:android
 ```
 
