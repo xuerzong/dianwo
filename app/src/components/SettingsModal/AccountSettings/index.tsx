@@ -19,12 +19,14 @@ import {
 } from '@dianwo.co/ui'
 import { getRemoteWebBaseUrl, remoteAuth } from '@/api/remote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { MobileLogin } from '@/components/MobileLogin'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { formatDateTimeMinute } from '@/lib/date'
 import { useTranslate } from '@/services/i18n'
+import { isMobile } from '@/utils'
 import s from './index.module.less'
 
 export const AccountSettings: React.FC = () => {
@@ -32,6 +34,7 @@ export const AccountSettings: React.FC = () => {
   const queryClient = useQueryClient()
   const { session, user, isAuthenticated, startLogin, logout } = useAuth()
   const [opening, setOpening] = useState(false)
+  const mobile = isMobile()
   const tokenDialogRoute = useDialogRoute('account.token')
   const [tokenName, setTokenName] = useState('')
   const [deleteToken, setDeleteToken] = useState<{ id: string; name: string } | null>(null)
@@ -300,9 +303,13 @@ export const AccountSettings: React.FC = () => {
         </div>
       ) : (
         <div className={s.LoginBox}>
-          <Button variant="primary" block loading={opening} onClick={() => handleStartLogin()}>
-            {t('account.loginAction')}
-          </Button>
+          {mobile ? (
+            <MobileLogin />
+          ) : (
+            <Button variant="primary" block loading={opening} onClick={() => handleStartLogin()}>
+              {t('account.loginAction')}
+            </Button>
+          )}
         </div>
       )}
 
