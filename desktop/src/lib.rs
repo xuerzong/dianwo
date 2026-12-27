@@ -160,6 +160,7 @@ pub fn run() {
             commands::contents::create_content_review,
             commands::contents::record_content_practice,
             commands::reviews::review_queue,
+            commands::reviews::review_queue_count,
             commands::stats::activity_for_year,
             commands::stats::dashboard_stats,
             commands::storage::switch_storage_account,

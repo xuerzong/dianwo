@@ -510,6 +510,8 @@ const zh = {
   'reviewMode.allCollections': '全部集合',
   'reviewMode.count': '数量',
   'reviewMode.countValue': '{count} 项',
+  'reviewMode.available': '当前可复习',
+  'reviewMode.availableValue': '{count} 项',
   'reviewMode.flashcard': '卡片复习',
   'reviewMode.flashcardDesc': '先回想，再翻面自评。',
   'reviewMode.spelling': '拼写练习',

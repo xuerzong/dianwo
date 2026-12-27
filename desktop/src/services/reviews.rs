@@ -13,6 +13,11 @@ pub fn review_queue(
     Ok(state.storage.review_queue_items(collection_id, limit)?)
 }
 
+pub fn review_queue_count(state: &AppState, collection_id: Option<i64>) -> Result<i64, ApiError> {
+    ensure_collection(state, collection_id)?;
+    Ok(state.storage.review_queue_count(collection_id)?)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::services::reviews;
