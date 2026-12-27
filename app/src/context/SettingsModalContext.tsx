@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { MobileSettingsOverlay } from '@/components/MobileSettingsOverlay'
 import { SettingsModal } from '@/components/SettingsModal'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import type { SettingsTab } from '@/types'
 
@@ -38,7 +39,8 @@ export const SettingsModalProvider: React.FC<
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<SettingsTab>('appearance')
   const [mobileInitialTab, setMobileInitialTab] = useState<SettingsTab | null>(null)
-  const [mobileSettingsOverlay, setMobileSettingsOverlay] = useState(false)
+  const settingsDialog = useDialogRoute('settings')
+  const mobileSettingsOverlay = settingsDialog.open
 
   const openSettings = useCallback(
     (nextTab?: SettingsTab) => {
@@ -46,7 +48,7 @@ export const SettingsModalProvider: React.FC<
         setOpen(false)
         setMobileInitialTab(nextTab ?? null)
         if (isPracticeLikeRoute()) {
-          setMobileSettingsOverlay(true)
+          settingsDialog.openDialog()
           return
         }
         if (window.location.hash !== '#/settings') {
@@ -57,7 +59,7 @@ export const SettingsModalProvider: React.FC<
       setTab(nextTab ?? 'appearance')
       setOpen(true)
     },
-    [mobile]
+    [mobile, settingsDialog]
   )
 
   const closeSettings = useCallback(() => {
@@ -65,9 +67,9 @@ export const SettingsModalProvider: React.FC<
   }, [])
 
   const closeMobileSettingsOverlay = useCallback(() => {
-    setMobileSettingsOverlay(false)
     setMobileInitialTab(null)
-  }, [])
+    settingsDialog.closeDialog()
+  }, [settingsDialog])
 
   const leaveMobileSettings = useCallback(() => {
     if (mobileSettingsOverlay) {

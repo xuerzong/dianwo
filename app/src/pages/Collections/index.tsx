@@ -7,6 +7,7 @@ import { useLocalStorageState } from 'ahooks'
 import { api, ApiError } from '@/api/client'
 import { Button, Select, Spinner } from '@dianwo.co/ui'
 import { CollectionDialog } from '@/components/CollectionDialog'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { CollectionFolder } from '@/components/CollectionFolder'
 import { CollectionListItem } from '@/components/CollectionListItem'
 import type { CollectionDetailState } from '@/lib/navigation'
@@ -29,7 +30,7 @@ const CollectionsPage: React.FC = () => {
     'dianwo.collections.viewMode',
     { defaultValue: 'card' }
   )
-  const [createOpen, setCreateOpen] = useState(false)
+  const createDialog = useDialogRoute('collection.create')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadCollections = useCallback(async () => {
@@ -75,7 +76,6 @@ const CollectionsPage: React.FC = () => {
   }
 
   const handleCreated = (collection: Collection) => {
-    setCreateOpen(false)
     toast.success(t('collections.created'), { description: collection.name })
     loadCollections()
   }
@@ -167,7 +167,7 @@ const CollectionsPage: React.FC = () => {
             handleImportFile(event)
           }}
         />
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
+        <Button variant="primary" onClick={() => createDialog.openDialog()}>
           <FolderPlus />
           {t('library.collectionNew')}
         </Button>
@@ -223,7 +223,7 @@ const CollectionsPage: React.FC = () => {
           </div>
           <h3>{t('collections.emptyTitle')}</h3>
           <p>{t('collections.emptyDesc')}</p>
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" onClick={() => createDialog.openDialog()}>
             <FolderPlus />
             {t('library.collectionNew')}
           </Button>
@@ -254,7 +254,17 @@ const CollectionsPage: React.FC = () => {
         </div>
       )}
 
-      <CollectionDialog open={createOpen} onOpenChange={setCreateOpen} onSaved={handleCreated} />
+      <CollectionDialog
+        open={createDialog.open}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) {
+            createDialog.openDialog()
+          } else {
+            createDialog.closeDialog()
+          }
+        }}
+        onSaved={handleCreated}
+      />
     </div>
   )
 }

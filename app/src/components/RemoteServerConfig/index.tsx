@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
+import { useInRouterContext } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Dialog, DialogContent, DialogTitle, Input } from '@dianwo.co/ui'
@@ -11,15 +12,20 @@ import {
 } from '@/api/remote'
 import { BackButton } from '@/components/BackButton'
 import { useAuth } from '@/context/AuthContext'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
 
-export const RemoteServerConfig: React.FC = () => {
+interface RemoteServerConfigViewProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+const RemoteServerConfigView: React.FC<RemoteServerConfigViewProps> = ({ open, onOpenChange }) => {
   const t = useTranslate()
   const { isAuthenticated, logout } = useAuth()
   const isMobileViewport = useIsMobileViewport()
-  const [open, setOpen] = useState(false)
   const [savedUrl, setSavedUrl] = useState(() => getRemoteBaseUrl())
   const [draft, setDraft] = useState(savedUrl)
 
@@ -40,7 +46,7 @@ export const RemoteServerConfig: React.FC = () => {
     const next = setRemoteBaseUrl(trimmed)
     setSavedUrl(next)
     setDraft(next)
-    setOpen(false)
+    onOpenChange(false)
     if (next !== previous && isAuthenticated) {
       try {
         await logout()
@@ -86,19 +92,19 @@ export const RemoteServerConfig: React.FC = () => {
         className={s.Row}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={() => onOpenChange(true)}
       >
         <span className={s.RowLabel}>{t('account.serverRequestUrl')}</span>
         <span className={s.RowValue}>{savedUrl}</span>
         <ChevronRight className={s.RowIcon} />
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen} mobilePresentation="page">
+      <Dialog open={open} onOpenChange={onOpenChange} mobilePresentation="page">
         <DialogContent size="lg" className={s.Dialog} aria-describedby={undefined}>
           {isMobileViewport ? (
             <form className={s.MobilePage} onSubmit={handleSubmit}>
               <div className={s.MobileHeader}>
-                <BackButton onClick={() => setOpen(false)} />
+                <BackButton onClick={() => onOpenChange(false)} />
                 <DialogTitle>{t('account.serverTitle')}</DialogTitle>
               </div>
               <div className={s.MobileBody}>
@@ -120,7 +126,7 @@ export const RemoteServerConfig: React.FC = () => {
                 {urlInput}
                 {hint}
                 <div className={s.DesktopActions}>
-                  <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                  <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
                     {t('common.cancel')}
                   </Button>
                   <Button type="submit" variant="primary">
@@ -134,4 +140,33 @@ export const RemoteServerConfig: React.FC = () => {
       </Dialog>
     </>
   )
+}
+
+const RemoteServerConfigRouted: React.FC = () => {
+  const dialog = useDialogRoute('server')
+  return (
+    <RemoteServerConfigView
+      open={dialog.open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          dialog.openDialog()
+        } else {
+          dialog.closeDialog()
+        }
+      }}
+    />
+  )
+}
+
+const RemoteServerConfigLocal: React.FC = () => {
+  const [open, setOpen] = useState(false)
+  return <RemoteServerConfigView open={open} onOpenChange={setOpen} />
+}
+
+export const RemoteServerConfig: React.FC = () => {
+  const inRouter = useInRouterContext()
+  if (inRouter) {
+    return <RemoteServerConfigRouted />
+  }
+  return <RemoteServerConfigLocal />
 }

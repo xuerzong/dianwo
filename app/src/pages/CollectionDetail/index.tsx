@@ -35,6 +35,7 @@ import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { TitleBar } from '@/components/TitleBar'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useGoBack } from '@/hooks/useGoBack'
 import { formatDateTimeMinute } from '@/lib/date'
 import { contentNewPath } from '@/lib/navigation'
@@ -136,7 +137,7 @@ const CollectionDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
-  const [editOpen, setEditOpen] = useState(false)
+  const editDialog = useDialogRoute('collection.edit')
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, setCopying] = useState(false)
@@ -174,6 +175,12 @@ const CollectionDetailPage: React.FC = () => {
   useEffect(() => {
     load()
   }, [load])
+
+  useEffect(() => {
+    if (editDialog.open && !loading && !collection) {
+      editDialog.clearDialog()
+    }
+  }, [collection, editDialog, loading])
 
   const searchTerms = useMemo(
     () => query.trim().toLowerCase().split(/\s+/).filter(Boolean),
@@ -726,7 +733,7 @@ const CollectionDetailPage: React.FC = () => {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                <DropdownMenuItem onSelect={() => editDialog.openDialog()}>
                   <Pencil />
                   {t('common.edit')}
                 </DropdownMenuItem>
@@ -751,8 +758,14 @@ const CollectionDetailPage: React.FC = () => {
       />
 
       <CollectionDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
+        open={editDialog.open && Boolean(collection)}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) {
+            editDialog.openDialog()
+          } else {
+            editDialog.closeDialog()
+          }
+        }}
         collection={collection}
         onSaved={(saved) => {
           setCollection(saved)

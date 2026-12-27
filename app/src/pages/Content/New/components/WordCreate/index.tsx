@@ -13,6 +13,7 @@ import { TitleBar } from '@/components/TitleBar'
 import { WordGenerateDialog } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useGoBack } from '@/hooks/useGoBack'
 import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
@@ -251,7 +252,7 @@ const WordCreatePage: React.FC = () => {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [continueAdding, setContinueAdding] = useState(false)
-  const [generateOpen, setGenerateOpen] = useState(false)
+  const generateRoute = useDialogRoute('word.generate')
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
@@ -422,7 +423,7 @@ const WordCreatePage: React.FC = () => {
       return
     }
     setError(null)
-    setGenerateOpen(true)
+    generateRoute.openDialog()
   }
 
   const generate = (options: WordGenerateOptions) => {
@@ -1050,8 +1051,12 @@ const WordCreatePage: React.FC = () => {
       </div>
 
       <WordGenerateDialog
-        open={generateOpen}
-        onOpenChange={setGenerateOpen}
+        open={generateRoute.open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            generateRoute.closeDialog()
+          }
+        }}
         kind={kind}
         scope="create"
         options={generateOptions}
