@@ -12,7 +12,10 @@ interface PlaybackOptions {
 }
 
 export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
-  const [loading, setLoading] = useState(false)
+  const [loadingText, setLoadingText] = useState<string | null>(null)
+  const [playingText, setPlayingText] = useState<string | null>(null)
+  const loading = loadingText !== null
+  const playing = playingText !== null
   const [error, setError] = useState<string | null>(null)
   const cache = useRef(new Map<string, ArrayBuffer[]>())
   const pending = useRef(new Map<string, Promise<ArrayBuffer[]>>())
@@ -34,6 +37,10 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
     })
     sourcesRef.current.clear()
     nextStartRef.current = 0
+    if (mounted.current) {
+      setLoadingText(null)
+      setPlayingText(null)
+    }
   }, [])
 
   useEffect(() => {
@@ -114,12 +121,15 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
           return
         }
         started = true
-        if (mounted.current && !options.silent) {
-          setLoading(false)
+        if (mounted.current) {
+          setPlayingText(text)
+          if (!options.silent) {
+            setLoadingText(null)
+          }
         }
       }
       if (!options.silent) {
-        setLoading(true)
+        setLoadingText(text)
       }
       try {
         const key = `${voice}|${speed}|${text}`
@@ -146,6 +156,13 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
               sourcesRef.current.add(source)
               source.onended = () => {
                 sourcesRef.current.delete(source)
+                if (
+                  mounted.current &&
+                  playbackId === playbackIdRef.current &&
+                  sourcesRef.current.size === 0
+                ) {
+                  setPlayingText(null)
+                }
               }
               const startAt = Math.max(context.currentTime + 0.03, nextStartRef.current)
               source.start(startAt)
@@ -213,7 +230,7 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
         setError(message)
       } finally {
         if (mounted.current && playbackId === playbackIdRef.current) {
-          setLoading(false)
+          setLoadingText(null)
         }
         releaseGate()
       }
@@ -238,5 +255,5 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
 
   const clearError = useCallback(() => setError(null), [])
 
-  return { play, prefetch, loading, error, clearError }
+  return { play, prefetch, loading, playing, loadingText, playingText, error, clearError }
 }

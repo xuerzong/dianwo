@@ -6,10 +6,10 @@ import {
   Gauge,
   Keyboard,
   Trophy,
-  Volume2,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button, Checkbox, Field, Spinner } from '@dianwo.co/ui'
+import { Button, Checkbox, Field } from '@dianwo.co/ui'
+import { PlayIcon } from '@/components/PlayIcon'
 import { useApp } from '@/context/AppContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
@@ -28,6 +28,7 @@ export const SoundSettings: React.FC = () => {
   const {
     play,
     loading: testing,
+    playing: testPlaying,
     error: testError,
   } = usePronunciation({
     voice: DEFAULT_VOICE,
@@ -155,10 +156,11 @@ export const SoundSettings: React.FC = () => {
         <div className={s.TestRow}>
           <Button
             variant="soft"
+            aria-busy={testing}
             onClick={() => play(t('models.testText'))}
             disabled={!kokoroReady || testing}
           >
-            {testing ? <Spinner /> : <Volume2 />}
+            <PlayIcon loading={testing} playing={testPlaying} />
             {testing ? t('models.testing') : t('models.testVoice')}
           </Button>
         </div>

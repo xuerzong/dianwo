@@ -2,7 +2,7 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useKeyPress } from 'ahooks'
 import confetti from 'canvas-confetti'
-import { AlertCircle, Settings2Icon, XIcon } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
@@ -12,7 +12,7 @@ import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
 import { THEMES, createKeyboardTheme } from '@/components/MechanicalKeyboard/constants'
 import { MechanicalKeyboard } from '@/components/MechanicalKeyboard'
-import { ProgressBar } from '@/components/ProgressBar'
+import { ProgressTopBar } from '@/components/ProgressTopBar'
 import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
@@ -501,17 +501,11 @@ const PracticePage: React.FC = () => {
 
   return (
     <div className={s.Page}>
-      <div className={s.Header}>
-        <XIcon className={s.CloseIcon} onClick={() => setLeaveOpen(true)} />
-        <div className={s.ProgressBarWrapper}>
-          <ProgressBar
-            color="green"
-            current={resultOpen ? units.length : index}
-            total={units.length}
-          />
-        </div>
-        <Settings2Icon className={s.CloseIcon} onClick={() => openSettings('appearance')} />
-      </div>
+      <ProgressTopBar
+        current={resultOpen ? units.length : index}
+        total={units.length}
+        onClose={() => setLeaveOpen(true)}
+      />
 
       <div className={s.WordWrapper}>
         <div className={s.ComboWrapper}>
