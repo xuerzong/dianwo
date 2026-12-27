@@ -1,24 +1,16 @@
 @import '../../styles/variables.less';
 
 .Page {
+  --progress-top-bar-max-width: 48rem;
+
   width: 100%;
   max-width: 48rem;
   min-height: var(--app-height);
   margin: 0 auto;
-  padding: 1rem;
+  padding: calc(3.5rem + var(--desktop-titlebar-height, 0px)) 1rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.Header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.Progress {
-  flex: 1;
 }
 
 .Body {
@@ -113,35 +105,14 @@
 .Inflections {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.375rem;
-
-  span {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--border-color);
-    border-radius: 0.5rem;
-    background-color: var(--surface-2);
-  }
-
-  small {
-    color: rgb(var(--color-neutral-400));
-    font-size: 0.625rem;
-  }
-
-  strong {
-    font-size: 0.75rem;
-  }
 }
 
 .Senses {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  max-width: 34rem;
-  margin: 0 auto;
+  width: 100%;
   text-align: left;
 }
 
@@ -216,17 +187,22 @@
 
 .CollocationHead {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.25;
 
   svg {
+    display: block;
+    flex-shrink: 0;
     width: 0.875rem;
     height: 0.875rem;
   }
 
   strong {
     font-size: 0.875rem;
+    line-height: 1.25;
   }
 }
 
@@ -272,13 +248,12 @@
   }
 }
 
-.RatingBar {
+.ActionBar {
   position: sticky;
   bottom: 0;
   z-index: 10;
   margin: auto -1rem -1rem;
   padding: 0.75rem 1rem;
-  border-top: 1px solid var(--border-color);
   background-color: var(--page-background);
 }
 

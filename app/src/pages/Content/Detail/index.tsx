@@ -107,7 +107,7 @@ const ContentDetailPage: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [senseIndex, setSenseIndex] = useState(0)
-  const { play, loading: audioLoading, ttsReady } = usePlayText()
+  const { play, loadingText, playingText, ttsReady } = usePlayText()
 
   const contentQuery = useQuery({
     queryKey: ['content', itemId],
@@ -273,7 +273,8 @@ const ContentDetailPage: React.FC = () => {
             onView={contentViewHandler(entry)}
             onPlay={() => play(collocation.phrase)}
             playDisabled={!ttsReady}
-            playLoading={audioLoading}
+            playLoading={loadingText === collocation.phrase}
+            playPlaying={playingText === collocation.phrase}
           >
             <strong>{collocation.phrase}</strong>
           </HoverPopover>
@@ -292,7 +293,8 @@ const ContentDetailPage: React.FC = () => {
                   onView={contentViewHandler(exampleEntry)}
                   onPlay={() => play(example.sentence)}
                   playDisabled={!ttsReady}
-                  playLoading={audioLoading}
+                  playLoading={loadingText === example.sentence}
+                  playPlaying={playingText === example.sentence}
                 >
                   <span>{example.sentence}</span>
                 </HoverPopover>
@@ -541,7 +543,8 @@ const ContentDetailPage: React.FC = () => {
                             onView={contentViewHandler(entry)}
                             onPlay={() => play(inflection.form)}
                             playDisabled={!ttsReady}
-                            playLoading={audioLoading}
+                            playLoading={loadingText === inflection.form}
+                            playPlaying={playingText === inflection.form}
                           >
                             <strong>{inflection.form}</strong>
                           </HoverPopover>
@@ -588,7 +591,8 @@ const ContentDetailPage: React.FC = () => {
                             onView={contentViewHandler(entry)}
                             onPlay={() => play(example.sentence)}
                             playDisabled={!ttsReady}
-                            playLoading={audioLoading}
+                            playLoading={loadingText === example.sentence}
+                            playPlaying={playingText === example.sentence}
                           >
                             <span>{example.sentence}</span>
                           </HoverPopover>
@@ -652,7 +656,8 @@ const ContentDetailPage: React.FC = () => {
                         onView={contentViewHandler(entry)}
                         onPlay={() => play(chunkText)}
                         playDisabled={!ttsReady}
-                        playLoading={audioLoading}
+                        playLoading={loadingText === chunkText}
+                        playPlaying={playingText === chunkText}
                       >
                         <span>{chunk.text}</span>
                       </HoverPopover>

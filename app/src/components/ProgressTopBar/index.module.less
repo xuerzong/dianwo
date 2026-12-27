@@ -1,0 +1,30 @@
+.TopBar {
+  position: fixed;
+  top: calc(1rem + var(--desktop-titlebar-height, 0px));
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: var(--progress-top-bar-max-width, 60rem);
+  margin: 0 auto;
+  padding: 0 1rem;
+  box-sizing: border-box;
+  background-color: var(--page-background);
+}
+
+.ProgressBarWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.Icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}

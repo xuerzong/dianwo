@@ -13,31 +13,11 @@
   padding: calc(4rem + var(--desktop-titlebar-height, 0px)) 1rem 1rem;
 }
 
-.Header {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-  top: calc(1rem + var(--desktop-titlebar-height, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 1rem;
-  box-sizing: border-box;
-}
-
 .ComboWrapper {
   position: absolute;
   top: -2rem;
   left: 50%;
   transform: translate(-50%, -100%);
-}
-
-.ProgressBarWrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex: 1;
 }
 
 .WordWrapper {
@@ -115,13 +95,6 @@
     font-weight: bold;
     white-space: nowrap;
   }
-}
-
-.CloseIcon {
-  width: 1.5rem;
-  height: 1.5rem;
-  cursor: pointer;
-  flex-shrink: 0;
 }
 
 .WordTipWrapper {

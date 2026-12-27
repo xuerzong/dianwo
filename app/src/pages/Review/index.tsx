@@ -4,9 +4,11 @@ import { BookOpen, Check, RotateCcw, Sparkles } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
 import { Button, Spinner } from '@dianwo.co/ui'
-import { BackButton } from '@/components/BackButton'
-import { ProgressBar } from '@/components/ProgressBar'
+import { HoverPopover } from '@/components/HoverPopover'
+import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
+import { ProgressTopBar } from '@/components/ProgressTopBar'
+import { usePlayText } from '@/hooks/usePlayText'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
@@ -32,6 +34,7 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
 
 const ReviewPage: React.FC = () => {
   const t = useTranslate()
+  const { play, loadingText, playingText, ttsReady } = usePlayText()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const collectionParam = searchParams.get('collection')
@@ -76,6 +79,19 @@ const ReviewPage: React.FC = () => {
   const exit = useCallback(() => {
     navigate(collectionId ? `/collections/${collectionId}` : '/')
   }, [collectionId, navigate])
+
+  const renderPlayable = (text: string, children: React.ReactNode) => {
+    return (
+      <HoverPopover
+        onPlay={() => play(text)}
+        playDisabled={!ttsReady}
+        playLoading={loadingText === text}
+        playPlaying={playingText === text}
+      >
+        {children}
+      </HoverPopover>
+    )
+  }
 
   const current = items[index] ?? null
   const currentId = current?.id ?? null
@@ -233,14 +249,19 @@ const ReviewPage: React.FC = () => {
                             <div key={phrase.phrase} className={s.Collocation}>
                               <div className={s.CollocationHead}>
                                 <BookOpen />
-                                <strong>{phrase.phrase}</strong>
+                                {renderPlayable(phrase.phrase, <strong>{phrase.phrase}</strong>)}
                                 {phrase.translation && (
                                   <span className={s.CollocationMeaning}>{phrase.translation}</span>
                                 )}
                               </div>
                               {phrase.examples.slice(0, 2).map((example, exampleIndex) => (
                                 <div key={`${example.sentence}-${exampleIndex}`}>
-                                  <p className={s.Example}>{example.sentence}</p>
+                                  <p className={s.Example}>
+                                    {renderPlayable(
+                                      example.sentence,
+                                      <span>{example.sentence}</span>
+                                    )}
+                                  </p>
                                   {example.translation && (
                                     <p className={s.ExampleTranslation}>{example.translation}</p>
                                   )}
@@ -260,10 +281,16 @@ const ReviewPage: React.FC = () => {
                       {inflections.length > 0 && (
                         <div className={s.Inflections}>
                           {inflections.map((inflection) => (
-                            <span key={`${inflection.label}-${inflection.form}`}>
-                              <small>{inflection.label}</small>
-                              <strong>{inflection.form}</strong>
-                            </span>
+                            <LabeledPill
+                              key={`${inflection.label}-${inflection.form}`}
+                              label={inflection.label}
+                              variant="plain"
+                            >
+                              {renderPlayable(
+                                inflection.form,
+                                <strong>{inflection.form}</strong>
+                              )}
+                            </LabeledPill>
                           ))}
                         </div>
                       )}
@@ -274,7 +301,10 @@ const ReviewPage: React.FC = () => {
                             <div key={collocation.phrase} className={s.Collocation}>
                               <div className={s.CollocationHead}>
                                 <BookOpen />
-                                <strong>{collocation.phrase}</strong>
+                                {renderPlayable(
+                                  collocation.phrase,
+                                  <strong>{collocation.phrase}</strong>
+                                )}
                                 {collocation.meaning && (
                                   <span className={s.CollocationMeaning}>
                                     {collocation.meaning}
@@ -285,7 +315,12 @@ const ReviewPage: React.FC = () => {
                                 .slice(0, 2)
                                 .map((example, exampleIndex) => (
                                   <div key={`${example.sentence}-${exampleIndex}`}>
-                                    <p className={s.Example}>{example.sentence}</p>
+                                    <p className={s.Example}>
+                                      {renderPlayable(
+                                        example.sentence,
+                                        <span>{example.sentence}</span>
+                                      )}
+                                    </p>
                                     {example.translation && (
                                       <p className={s.ExampleTranslation}>{example.translation}</p>
                                     )}
@@ -301,7 +336,12 @@ const ReviewPage: React.FC = () => {
                       <div className={s.Collocations}>
                         {examples.slice(0, 3).map((example) => (
                           <div key={example.sentence} className={s.Collocation}>
-                            <p className={s.Example}>{example.sentence}</p>
+                            <p className={s.Example}>
+                              {renderPlayable(
+                                example.sentence,
+                                <span>{example.sentence}</span>
+                              )}
+                            </p>
                             {example.translation && (
                               <p className={s.ExampleTranslation}>{example.translation}</p>
                             )}
@@ -321,7 +361,7 @@ const ReviewPage: React.FC = () => {
                       {chunks.map((chunk) => (
                         <span key={chunk.index} className={s.Chunk}>
                           <small>{chunk.roleLabel}</small>
-                          {chunk.text}
+                          {renderPlayable(chunk.text, <span>{chunk.text}</span>)}
                         </span>
                       ))}
                     </div>
@@ -333,12 +373,14 @@ const ReviewPage: React.FC = () => {
         </section>
 
         {!revealed ? (
-          <Button variant="primary" size="lg" block onClick={() => setRevealed(true)}>
-            {t('words.showAnswer')}
-            <span className={s.KeyHint}>Space</span>
-          </Button>
+          <div className={s.ActionBar}>
+            <Button variant="primary" block onClick={() => setRevealed(true)}>
+              {t('words.showAnswer')}
+              <span className={s.KeyHint}>Space</span>
+            </Button>
+          </div>
         ) : (
-          <div className={s.RatingBar}>
+          <div className={s.ActionBar}>
             <div className={s.Ratings}>
               {ratings.map((rating) => (
                 <Button
@@ -362,12 +404,11 @@ const ReviewPage: React.FC = () => {
   return (
     <div className={s.Page}>
       {items.length > 0 && (
-        <header className={s.Header}>
-          <BackButton onClick={exit} />
-          <div className={s.Progress}>
-            <ProgressBar total={items.length} current={done ? items.length : index} color="green" />
-          </div>
-        </header>
+        <ProgressTopBar
+          current={done ? items.length : index}
+          total={items.length}
+          onClose={exit}
+        />
       )}
 
       {error && <p className={s.Error}>{error}</p>}

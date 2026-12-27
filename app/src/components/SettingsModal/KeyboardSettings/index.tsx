@@ -1,6 +1,6 @@
 import type React from 'react'
-import { useMemo } from 'react'
-import { Check, Palette, Volume2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Check, Palette } from 'lucide-react'
 import { Button, Select } from '@dianwo.co/ui'
 import {
   DEFAULT_KEYBOARD_COLORS,
@@ -10,6 +10,7 @@ import {
 } from '@/components/MechanicalKeyboard/constants'
 import { MechanicalKeyboard } from '@/components/MechanicalKeyboard'
 import { playWensityKeyboardSample } from '@/components/MechanicalKeyboard/useKeyboardSound'
+import { PlayIcon } from '@/components/PlayIcon'
 import { useApp } from '@/context/AppContext'
 import type { KeyboardColorKey, KeyboardSwitchType, KeyboardThemeName } from '@/lib/keyboard-types'
 import { KEYBOARD_THEME_NAMES } from '@/lib/keyboard-types'
@@ -20,6 +21,7 @@ import s from './index.module.less'
 export const KeyboardSettings: React.FC = () => {
   const t = useTranslate()
   const { settings, updateSettings } = useApp()
+  const [samplePlaying, setSamplePlaying] = useState(false)
 
   const keyboardTheme = useMemo(
     () =>
@@ -90,8 +92,18 @@ export const KeyboardSettings: React.FC = () => {
     })
   }
 
-  const playKeyboardSample = () => {
-    playWensityKeyboardSample(settings.keyboardVolume, settings.keyboardSwitch).catch(() => {})
+  const playKeyboardSample = async () => {
+    if (samplePlaying) {
+      return
+    }
+    setSamplePlaying(true)
+    try {
+      await playWensityKeyboardSample(settings.keyboardVolume, settings.keyboardSwitch)
+    } catch {
+      // Ignore preview playback failures.
+    } finally {
+      setSamplePlaying(false)
+    }
   }
 
   return (
@@ -208,8 +220,13 @@ export const KeyboardSettings: React.FC = () => {
             <option value="tactile">{t('settings.switchTactile')}</option>
             <option value="clicky">{t('settings.switchClicky')}</option>
           </Select>
-          <Button variant="secondary" size="sm" onClick={playKeyboardSample}>
-            <Volume2 />
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-busy={samplePlaying}
+            onClick={() => playKeyboardSample()}
+          >
+            <PlayIcon playing={samplePlaying} />
             {t('settings.keyboardTest')}
           </Button>
         </div>

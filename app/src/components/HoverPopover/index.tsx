@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { CheckIcon, MenuIcon, PlusIcon, Volume2 } from 'lucide-react'
+import { CheckIcon, MenuIcon, PlusIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,13 +7,14 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from '@dianwo.co/ui'
+import { PlayIcon } from '@/components/PlayIcon'
 import { useTranslate } from '@/services/i18n'
 import { cx } from '@/utils'
 import s from './index.module.less'
 
 interface HoverPopoverProps {
-  actionLabel: string
-  onAction: () => void
+  actionLabel?: string
+  onAction?: () => void
   loading?: boolean
   done?: boolean
   block?: boolean
@@ -22,6 +23,7 @@ interface HoverPopoverProps {
   onPlay?: () => void
   playDisabled?: boolean
   playLoading?: boolean
+  playPlaying?: boolean
 }
 
 export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> = ({
@@ -35,6 +37,7 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
   onPlay,
   playDisabled = false,
   playLoading = false,
+  playPlaying = false,
   children,
 }) => {
   const t = useTranslate()
@@ -103,7 +106,9 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
       >
         {onPlay && (
           <DropdownMenuItem
-            className={cx(playItemDisabled && s.DisabledItem)}
+            className={cx(
+              playLoading ? s.LoadingItem : playDisabled && s.DisabledItem
+            )}
             disabled={playItemDisabled}
             onSelect={(event) => {
               event.preventDefault()
@@ -113,22 +118,24 @@ export const HoverPopover: React.FC<React.PropsWithChildren<HoverPopoverProps>> 
               onPlay()
             }}
           >
-            {playLoading ? <Spinner className={s.Spin} /> : <Volume2 />}
+            <PlayIcon loading={playLoading} playing={playPlaying} />
             {t('common.playAudio')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem
-          variant={done ? 'success' : 'default'}
-          onSelect={() => {
-            if (loading || done) {
-              return
-            }
-            onAction()
-          }}
-        >
-          {loading ? <Spinner className={s.Spin} /> : done ? <CheckIcon /> : <PlusIcon />}
-          {actionLabel}
-        </DropdownMenuItem>
+        {actionLabel && onAction && (
+          <DropdownMenuItem
+            variant={done ? 'success' : 'default'}
+            onSelect={() => {
+              if (loading || done) {
+                return
+              }
+              onAction()
+            }}
+          >
+            {loading ? <Spinner className={s.Spin} /> : done ? <CheckIcon /> : <PlusIcon />}
+            {actionLabel}
+          </DropdownMenuItem>
+        )}
         {done && onView && (
           <DropdownMenuItem
             onSelect={() => {

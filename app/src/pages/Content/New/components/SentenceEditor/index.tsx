@@ -69,7 +69,7 @@ const SentenceEditorPage: React.FC = () => {
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
   const chunkerReady = isAuthenticated || spacyReady || !isTauri()
-  const { play, loading: audioLoading, ttsReady } = usePlayText()
+  const { play, loadingText, playingText, ttsReady } = usePlayText()
 
   const queryClient = useQueryClient()
   const [direction, setDirection] = useState<TranslationDirection>(
@@ -856,7 +856,8 @@ const SentenceEditorPage: React.FC = () => {
                                   onView={viewPath ? () => navigate(viewPath) : undefined}
                                   onPlay={() => play(text)}
                                   playDisabled={!ttsReady}
-                                  playLoading={audioLoading}
+                                  playLoading={loadingText === text}
+                                  playPlaying={playingText === text}
                                 >
                                   <span>{chunk.text}</span>
                                 </HoverPopover>

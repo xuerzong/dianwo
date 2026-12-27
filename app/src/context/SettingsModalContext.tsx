@@ -15,7 +15,7 @@ interface SettingsModalContextValue {
 
 const isPracticeLikeRoute = (): boolean => {
   const hash = window.location.hash
-  return hash.startsWith('#/practice/') || hash.startsWith('#/spell')
+  return hash.startsWith('#/practice/') || hash.startsWith('#/spell') || hash.startsWith('#/review')
 }
 
 const leaveSettingsRoute = () => {
