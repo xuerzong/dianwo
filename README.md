@@ -8,7 +8,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS" />
-  <img src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg%3D%3D" alt="Windows" />
+  <img src="https://img.shields.io/badge/Android-coming%20soon-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android (coming soon)" />
+  <img src="https://img.shields.io/badge/iOS-coming%20soon-000000?style=flat-square&logo=apple&logoColor=white" alt="iOS (coming soon)" />
 </p>
 
 ## Demo
@@ -22,7 +24,8 @@
 - 🔊 **本地发音**：使用 Kokoro ONNX 在本机为单词、片段和整句生成语音，逐段跟读。
 - ⌨️ **逐段打字练习**：按照「片段 → 连读 → 整句」的顺序练习拼写，逐步建立句子语感。
 - 🔁 **科学复习**：内置 FSRS 间隔复习，自动安排单词、句子和短语的复习时间。
-- 📴 **完全离线**：语法和语音模型都保存在本机，学习数据不上传云端，无需账号即可使用。
+- 📴 **本地优先**：语法和语音模型都保存在本机，学习数据默认不上传云端，无需账号即可使用，也可按需开启云端同步。
+- 🌐 **后端可自部署**：云端同步、账号认证与 Web 官网后端均支持自行部署，提供 Docker Compose 配置，数据由自己掌控。
 
 ## 环境要求
 
@@ -49,3 +52,12 @@ npm run release:android
 ```
 
 分词（spaCy）和语音（Kokoro fp16）模型不会打进安装包，应用首次启动时会自动下载到本地模型目录，之后启动直接复用。下载完成后即可离线使用。
+
+## 自部署云端同步
+
+云端同步后端支持自部署，可选择以下方式：
+
+| 方式   | 说明                                                                                                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Docker | 使用仓库中的 `docker/docker-compose.yml` 启动，环境变量与部署说明见 [web/README.md](./web/README.md)。                                                                                                             |
+| Vercel | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxuerzong%2Fdianwo&project-name=dianwo-web&repository-name=dianwo-web&root-directory=web) |
