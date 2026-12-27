@@ -14,7 +14,7 @@ import { getAuthSession } from '@/api/remote'
 import { translate } from '@/services/i18n'
 import type { BackendInfo, HealthResponse } from '@/types'
 import dayjs from '@/lib/dayjs'
-import { isMobile, isTauri, sleep } from '@/utils'
+import { isTauri, sleep } from '@/utils'
 
 export type BackendConnectionStatus = 'connecting' | 'ready' | 'error'
 
@@ -50,7 +50,7 @@ const probeHealth = async (): Promise<boolean> => {
 }
 
 const usesNativeBackend = (): boolean => {
-  return isTauri() && !isMobile()
+  return isTauri()
 }
 
 export const useBackend = () => {

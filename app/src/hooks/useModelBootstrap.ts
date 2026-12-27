@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { translate } from '@/services/i18n'
 import type { DownloadStatus, ModelStatus } from '@/types'
-import { isMobile, isTauri } from '@/utils'
+import { isTauri } from '@/utils'
 
 export type ModelBootstrapStatus = 'checking' | 'downloading' | 'ready' | 'error'
 
@@ -21,7 +21,7 @@ const errorMessage = (error: unknown, fallbackKey: 'error.modelsStatus' | 'error
 export const useModelBootstrap = (enabled: boolean) => {
   const queryClient = useQueryClient()
   const ensuredRef = useRef(false)
-  const native = isTauri() && !isMobile()
+  const native = isTauri()
 
   const modelsQuery = useQuery({
     queryKey: ['model-bootstrap-models'],
