@@ -27,6 +27,7 @@ import {
 } from '@/lib/schemas'
 import {
   fetchAuthMethods,
+  fetchCurrentUser,
   fetchSessionToken,
   sendEmailOtp,
   sendPhoneOtp,
@@ -36,11 +37,14 @@ import {
   signInWithPhoneOtp,
   type PasswordSignInResult,
 } from '@/services/auth'
+import { formatDisplayUserName } from '@/lib/utils/display'
 import BrandLogo from '../BrandLogo'
+import { UserAvatar } from '../UserAvatar'
 import styles from './index.module.less'
 
 type LoginMode = 'otp' | 'password'
 type OtpType = 'phone' | 'email'
+type AccountSelectType = 'current' | 'other'
 
 interface LoginFormProps {
   desktop?: boolean
@@ -65,11 +69,20 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [desktopToken, setDesktopToken] = useState<string | null>(null)
+  const [accountSelectType, setAccountSelectType] = useState<AccountSelectType | null>(null)
 
   const methodsQuery = useQuery({
     queryKey: ['auth', 'methods'],
     queryFn: fetchAuthMethods,
   })
+  const currentUserQuery = useQuery({
+    queryKey: ['auth', 'current-user'],
+    queryFn: fetchCurrentUser,
+    retry: false,
+  })
+  const currentUser = currentUserQuery.data ?? null
+  const activeAccountSelectType: AccountSelectType =
+    currentUser && (accountSelectType ?? 'current') === 'current' ? 'current' : 'other'
   const methods = methodsQuery.data ?? {
     password: true,
     emailOtp: false,
@@ -105,10 +118,17 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   }
   const activeOtpType = resolveActiveOtpType()
 
-  const sessionTokenQuery = useQuery({
-    queryKey: ['auth', 'session-token'],
-    queryFn: fetchSessionToken,
-    enabled: desktop,
+  const currentAccountMutation = useMutation({
+    mutationFn: async () => {
+      if (!desktop) {
+        return null
+      }
+      const token = await fetchSessionToken()
+      if (!token) {
+        throw new Error('未获取到登录凭证，请重试。')
+      }
+      return token
+    },
   })
 
   const passwordMutation = useMutation({
@@ -142,12 +162,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   })
 
   useEffect(() => {
-    if (sessionTokenQuery.data) {
-      setDesktopToken(sessionTokenQuery.data)
-    }
-  }, [sessionTokenQuery.data])
-
-  useEffect(() => {
     if (!desktopToken) {
       return
     }
@@ -158,6 +172,30 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       window.clearTimeout(timer)
     }
   }, [desktopToken])
+
+  const handleUseCurrentAccount = () => {
+    if (!currentUser || currentAccountMutation.isPending) {
+      return
+    }
+    if (!desktop) {
+      if (onSuccess) {
+        onSuccess()
+        return
+      }
+      window.location.href = '/'
+      return
+    }
+    currentAccountMutation.mutate(undefined, {
+      onSuccess: (token) => {
+        if (token) {
+          setDesktopToken(token)
+        }
+      },
+      onError: (nextError) => {
+        toast.error(nextError instanceof Error ? nextError.message : '登录失败，请稍后重试。')
+      },
+    })
+  }
 
   const handleGithubLogin = () => {
     if (githubMutation.isPending) {
@@ -259,6 +297,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   }
 
   const isSubmitting = passwordMutation.isPending || otpLoginMutation.isPending
+  const isCurrentAccountView = activeAccountSelectType === 'current' && Boolean(currentUser)
+  const currentAccountName = currentUser
+    ? formatDisplayUserName(currentUser.name, currentUser.id)
+    : ''
+  const currentAccountContact = currentUser
+    ? currentUser.email || currentUser.phoneNumber || ''
+    : ''
   const cardClassName = variant === 'dialog' ? `${styles.Card} ${styles.DialogCard}` : styles.Card
 
   const renderCard = (children: React.ReactNode) => {
@@ -272,7 +317,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     )
   }
 
-  if (methodsQuery.isPending) {
+  if (methodsQuery.isPending || currentUserQuery.isPending) {
     return renderCard(
       <div className={styles.Loading}>
         <Spinner className={styles.LoadingSpinner} />
@@ -306,127 +351,183 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     )
   }
 
+  const renderLoginMethods = () => {
+    return (
+      <>
+        <form className={styles.Form} onSubmit={(event) => handleSubmit(event)}>
+          {activeMode === 'otp' ? (
+            <>
+              {emailOtpEnabled && phoneOtpEnabled && (
+                <div className={styles.TypeTabs} role="tablist" aria-label="验证码方式">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeOtpType === 'phone'}
+                    className={styles.TypeTab}
+                    data-active={activeOtpType === 'phone' ? 'true' : undefined}
+                    onClick={() => switchOtpType('phone')}
+                  >
+                    手机号
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeOtpType === 'email'}
+                    className={styles.TypeTab}
+                    data-active={activeOtpType === 'email' ? 'true' : undefined}
+                    onClick={() => switchOtpType('email')}
+                  >
+                    邮箱
+                  </button>
+                </div>
+              )}
+              {activeOtpType === 'phone' ? (
+                <PhoneOtpForm
+                  idPrefix="login-phone"
+                  phoneNumber={phoneNumber}
+                  code={code}
+                  targetSchema={PhoneNumber}
+                  codeMaxLength={PHONE_OTP_CODE_LENGTH}
+                  disabled={otpLoginMutation.isPending}
+                  inputSize="lg"
+                  onPhoneNumberChange={setPhoneNumber}
+                  onCodeChange={setCode}
+                  sendCode={(nextPhoneNumber) => sendPhoneMutation.mutateAsync(nextPhoneNumber)}
+                />
+              ) : (
+                <EmailOtpForm
+                  idPrefix="login-email"
+                  email={email}
+                  code={code}
+                  targetSchema={Email}
+                  codeMaxLength={EMAIL_OTP_CODE_LENGTH}
+                  disabled={otpLoginMutation.isPending}
+                  inputSize="lg"
+                  onEmailChange={setEmail}
+                  onCodeChange={setCode}
+                  sendCode={(nextEmail) => sendEmailMutation.mutateAsync(nextEmail)}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <Field label="邮箱或手机号" htmlFor="login-account">
+                <Input
+                  id="login-account"
+                  size="lg"
+                  value={account}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="邮箱或手机号"
+                  onChange={(event) => setAccount(event.target.value)}
+                />
+              </Field>
+              <Field label="密码" htmlFor="login-password">
+                <PasswordInput
+                  id="login-password"
+                  size="lg"
+                  value={password}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="输入密码"
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </Field>
+            </>
+          )}
+          <Button type="submit" variant="primary" size="lg" block loading={isSubmitting}>
+            {isSubmitting ? '登录中…' : '登录'}
+          </Button>
+        </form>
+
+        {githubEnabled && (
+          <>
+            <div className={styles.Divider}>
+              <span>或</span>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              block
+              className={styles.GithubButton}
+              loading={githubMutation.isPending}
+              onClick={() => handleGithubLogin()}
+            >
+              <GithubIcon className={styles.GithubIcon} />
+              使用 GitHub 登录
+            </Button>
+          </>
+        )}
+        {passwordEnabled && otpEnabled && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            block
+            className={styles.ModeSwitch}
+            onClick={() => switchMode(activeMode === 'otp' ? 'password' : 'otp')}
+          >
+            {activeMode === 'otp' ? '使用密码登录' : '使用验证码登录'}
+          </Button>
+        )}
+      </>
+    )
+  }
+
   return renderCard(
     <>
       <div className={styles.BrandRow}>
         <BrandLogo className={styles.BrandLogo} />
       </div>
 
-      <form className={styles.Form} onSubmit={(event) => handleSubmit(event)}>
-        {activeMode === 'otp' ? (
-          <>
-            {emailOtpEnabled && phoneOtpEnabled && (
-              <div className={styles.TypeTabs} role="tablist" aria-label="验证码方式">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeOtpType === 'phone'}
-                  className={styles.TypeTab}
-                  data-active={activeOtpType === 'phone' ? 'true' : undefined}
-                  onClick={() => switchOtpType('phone')}
-                >
-                  手机号
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeOtpType === 'email'}
-                  className={styles.TypeTab}
-                  data-active={activeOtpType === 'email' ? 'true' : undefined}
-                  onClick={() => switchOtpType('email')}
-                >
-                  邮箱
-                </button>
-              </div>
-            )}
-            {activeOtpType === 'phone' ? (
-              <PhoneOtpForm
-                idPrefix="login-phone"
-                phoneNumber={phoneNumber}
-                code={code}
-                targetSchema={PhoneNumber}
-                codeMaxLength={PHONE_OTP_CODE_LENGTH}
-                disabled={otpLoginMutation.isPending}
-                onPhoneNumberChange={setPhoneNumber}
-                onCodeChange={setCode}
-                sendCode={(nextPhoneNumber) => sendPhoneMutation.mutateAsync(nextPhoneNumber)}
-              />
-            ) : (
-              <EmailOtpForm
-                idPrefix="login-email"
-                email={email}
-                code={code}
-                targetSchema={Email}
-                codeMaxLength={EMAIL_OTP_CODE_LENGTH}
-                disabled={otpLoginMutation.isPending}
-                onEmailChange={setEmail}
-                onCodeChange={setCode}
-                sendCode={(nextEmail) => sendEmailMutation.mutateAsync(nextEmail)}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <Field label="邮箱或手机号" htmlFor="login-account">
-              <Input
-                id="login-account"
-                value={account}
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="邮箱或手机号"
-                onChange={(event) => setAccount(event.target.value)}
-              />
-            </Field>
-            <Field label="密码" htmlFor="login-password">
-              <PasswordInput
-                id="login-password"
-                value={password}
-                autoComplete="current-password"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="输入密码"
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
-          </>
-        )}
-        <Button type="submit" variant="primary" size="lg" block loading={isSubmitting}>
-          {isSubmitting ? '登录中…' : '登录'}
-        </Button>
-      </form>
-
-      {githubEnabled && (
-        <>
-          <div className={styles.Divider}>
-            <span>或</span>
+      {isCurrentAccountView && currentUser ? (
+        <div className={styles.CurrentAccount}>
+          <div className={styles.CurrentAccountInfo}>
+            <UserAvatar
+              seed={currentUser.id}
+              src={currentUser.avatar}
+              alt={currentAccountName}
+              className={styles.CurrentAccountAvatar}
+            />
+            <div className={styles.CurrentAccountText}>
+              <span className={styles.CurrentAccountName}>{currentAccountName}</span>
+              {currentAccountContact && (
+                <span className={styles.CurrentAccountContact}>{currentAccountContact}</span>
+              )}
+            </div>
           </div>
           <Button
             type="button"
-            variant="secondary"
+            variant="primary"
             size="lg"
             block
-            className={styles.GithubButton}
-            loading={githubMutation.isPending}
-            onClick={() => handleGithubLogin()}
+            loading={currentAccountMutation.isPending}
+            onClick={() => handleUseCurrentAccount()}
           >
-            <GithubIcon className={styles.GithubIcon} />
-            使用 GitHub 登录
+            {currentAccountMutation.isPending ? '登录中…' : '使用当前账号登录'}
           </Button>
-        </>
+        </div>
+      ) : (
+        renderLoginMethods()
       )}
-      {passwordEnabled && otpEnabled && (
+
+      {currentUser && (
         <Button
           type="button"
-          variant="secondary"
+          variant="ghost"
           size="lg"
           block
-          className={styles.ModeSwitch}
-          onClick={() => switchMode(activeMode === 'otp' ? 'password' : 'otp')}
+          className={styles.AccountSwitch}
+          onClick={() => {
+            setAccountSelectType(activeAccountSelectType === 'current' ? 'other' : 'current')
+          }}
         >
-          {activeMode === 'otp' ? '使用密码登录' : '使用验证码登录'}
+          {isCurrentAccountView ? '切换其他账号登录' : '使用当前账号登录'}
         </Button>
       )}
     </>
