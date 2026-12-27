@@ -22,6 +22,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { formatDateTimeMinute } from '@/lib/date'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
@@ -31,7 +32,7 @@ export const AccountSettings: React.FC = () => {
   const queryClient = useQueryClient()
   const { session, user, isAuthenticated, startLogin, logout } = useAuth()
   const [opening, setOpening] = useState(false)
-  const [tokenDialogOpen, setTokenDialogOpen] = useState(false)
+  const tokenDialogRoute = useDialogRoute('account.token')
   const [tokenName, setTokenName] = useState('')
   const [deleteToken, setDeleteToken] = useState<{ id: string; name: string } | null>(null)
   const tokensQueryKey = ['auth', 'tokens', session?.token ?? null]
@@ -47,7 +48,7 @@ export const AccountSettings: React.FC = () => {
     mutationFn: (name: string) => remoteAuth.createAccessToken(name),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tokensQueryKey })
-      setTokenDialogOpen(false)
+      tokenDialogRoute.closeDialog()
       setTokenName('')
       toast.success(t('account.accessTokenCreated'))
     },
@@ -112,17 +113,19 @@ export const AccountSettings: React.FC = () => {
 
   const handleOpenCreateToken = () => {
     setTokenName('')
-    setTokenDialogOpen(true)
+    tokenDialogRoute.openDialog()
   }
 
   const handleTokenDialogOpenChange = (nextOpen: boolean) => {
     if (createAccessTokenMutation.isPending) {
       return
     }
-    setTokenDialogOpen(nextOpen)
-    if (!nextOpen) {
-      setTokenName('')
+    if (nextOpen) {
+      tokenDialogRoute.openDialog()
+      return
     }
+    setTokenName('')
+    tokenDialogRoute.closeDialog()
   }
 
   const handleCreateAccessToken = (event: React.FormEvent<HTMLFormElement>) => {
@@ -305,7 +308,7 @@ export const AccountSettings: React.FC = () => {
 
       <RemoteServerConfig />
 
-      <Dialog open={tokenDialogOpen} onOpenChange={handleTokenDialogOpenChange}>
+      <Dialog open={tokenDialogRoute.open} onOpenChange={handleTokenDialogOpenChange}>
         <DialogContent size="sm">
           <DialogHeader>
             <div>

@@ -35,6 +35,7 @@ import {
 import { WordGenerateDialog, type WordGenerateScope } from '@/components/WordGenerateDialog'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
+import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useGoBack } from '@/hooks/useGoBack'
 import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
@@ -225,15 +226,95 @@ const WordEditorPage: React.FC = () => {
   const [examples, setExamples] = useState<WordExample[]>([])
   const [generateOptions, setGenerateOptions] =
     useState<WordGenerateOptions>(DEFAULT_GENERATE_OPTIONS)
-  const [generateOpen, setGenerateOpen] = useState(false)
   const [generateScope, setGenerateScope] = useState<WordGenerateScope>('basic')
   const [collectionIds, setCollectionIds] = useState<string[]>(defaultCollectionIds)
   const [error, setError] = useState<string | null>(null)
-  const [inflectionDialog, setInflectionDialog] = useState<InflectionDialogState | null>(null)
-  const [senseDialog, setSenseDialog] = useState<SenseDialogState | null>(null)
-  const [phraseDialog, setPhraseDialog] = useState<PhraseDialogState | null>(null)
-  const [collocationDialog, setCollocationDialog] = useState<CollocationDialogState | null>(null)
-  const [exampleDialog, setExampleDialog] = useState<ExampleDialogState | null>(null)
+  const [inflectionDialog, setInflectionDialogState] = useState<InflectionDialogState | null>(null)
+  const [senseDialog, setSenseDialogState] = useState<SenseDialogState | null>(null)
+  const [phraseDialog, setPhraseDialogState] = useState<PhraseDialogState | null>(null)
+  const [collocationDialog, setCollocationDialogState] =
+    useState<CollocationDialogState | null>(null)
+  const [exampleDialog, setExampleDialogState] = useState<ExampleDialogState | null>(null)
+  const generateRoute = useDialogRoute('word.generate')
+  const inflectionRoute = useDialogRoute('word.inflection')
+  const senseRoute = useDialogRoute('word.sense')
+  const phraseRoute = useDialogRoute('word.phrase')
+  const collocationRoute = useDialogRoute('word.collocation')
+  const exampleRoute = useDialogRoute('word.example')
+
+  const setInflectionDialog = (next: InflectionDialogState | null) => {
+    if (next === null) {
+      inflectionRoute.closeDialog()
+      return
+    }
+    setInflectionDialogState(next)
+    inflectionRoute.openDialog()
+  }
+
+  const setSenseDialog = (next: SenseDialogState | null) => {
+    if (next === null) {
+      senseRoute.closeDialog()
+      return
+    }
+    setSenseDialogState(next)
+    senseRoute.openDialog()
+  }
+
+  const setPhraseDialog = (next: PhraseDialogState | null) => {
+    if (next === null) {
+      phraseRoute.closeDialog()
+      return
+    }
+    setPhraseDialogState(next)
+    phraseRoute.openDialog()
+  }
+
+  const setCollocationDialog = (next: CollocationDialogState | null) => {
+    if (next === null) {
+      collocationRoute.closeDialog()
+      return
+    }
+    setCollocationDialogState(next)
+    collocationRoute.openDialog()
+  }
+
+  const setExampleDialog = (next: ExampleDialogState | null) => {
+    if (next === null) {
+      exampleRoute.closeDialog()
+      return
+    }
+    setExampleDialogState(next)
+    exampleRoute.openDialog()
+  }
+
+  useEffect(() => {
+    if (inflectionRoute.open && inflectionDialog === null) {
+      inflectionRoute.clearDialog()
+    }
+    if (senseRoute.open && senseDialog === null) {
+      senseRoute.clearDialog()
+    }
+    if (phraseRoute.open && phraseDialog === null) {
+      phraseRoute.clearDialog()
+    }
+    if (collocationRoute.open && collocationDialog === null) {
+      collocationRoute.clearDialog()
+    }
+    if (exampleRoute.open && exampleDialog === null) {
+      exampleRoute.clearDialog()
+    }
+  }, [
+    collocationDialog,
+    collocationRoute,
+    exampleDialog,
+    exampleRoute,
+    inflectionDialog,
+    inflectionRoute,
+    phraseDialog,
+    phraseRoute,
+    senseDialog,
+    senseRoute,
+  ])
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<EditorSectionKey>('basic')
@@ -420,7 +501,7 @@ const WordEditorPage: React.FC = () => {
       return
     }
     setGenerateScope(scope)
-    setGenerateOpen(true)
+    generateRoute.openDialog()
   }
 
   const saveMutation = useMutation({
@@ -1798,8 +1879,12 @@ const WordEditorPage: React.FC = () => {
       </div>
 
       <WordGenerateDialog
-        open={generateOpen}
-        onOpenChange={setGenerateOpen}
+        open={generateRoute.open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            generateRoute.closeDialog()
+          }
+        }}
         kind={kind}
         scope={generateScope}
         options={generateOptions}
@@ -1810,7 +1895,7 @@ const WordEditorPage: React.FC = () => {
       />
 
       <WordInflectionDialog
-        open={inflectionDialog !== null}
+        open={inflectionRoute.open && inflectionDialog !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
             setInflectionDialog(null)
@@ -1822,7 +1907,7 @@ const WordEditorPage: React.FC = () => {
       />
 
       <WordSenseDialog
-        open={senseDialog !== null}
+        open={senseRoute.open && senseDialog !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
             setSenseDialog(null)
@@ -1834,7 +1919,7 @@ const WordEditorPage: React.FC = () => {
       />
 
       <WordPhraseDialog
-        open={phraseDialog !== null}
+        open={phraseRoute.open && phraseDialog !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
             setPhraseDialog(null)
@@ -1846,7 +1931,7 @@ const WordEditorPage: React.FC = () => {
       />
 
       <WordCollocationDialog
-        open={collocationDialog !== null}
+        open={collocationRoute.open && collocationDialog !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
             setCollocationDialog(null)
@@ -1859,7 +1944,7 @@ const WordEditorPage: React.FC = () => {
       />
 
       <WordExampleDialog
-        open={exampleDialog !== null}
+        open={exampleRoute.open && exampleDialog !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
             setExampleDialog(null)

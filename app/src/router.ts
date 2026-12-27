@@ -1,5 +1,7 @@
 import { createElement } from 'react'
-import { Navigate, createHashRouter } from 'react-router-dom'
+import { Navigate, Outlet, createHashRouter } from 'react-router-dom'
+import { UpdateChecker } from '@/components/UpdateChecker'
+import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { AppShell } from '@/layouts/App'
 import CollectionDetailPage from '@/pages/CollectionDetail'
 import CollectionsPage from '@/pages/Collections'
@@ -11,26 +13,38 @@ import ReviewPage from '@/pages/Review'
 import SettingsPage from '@/pages/Settings'
 import SpellingPage from '@/pages/Spelling'
 
+const routerRoot = createElement(
+  SettingsModalProvider,
+  null,
+  createElement(UpdateChecker),
+  createElement(Outlet)
+)
+
 export const router = createHashRouter([
   {
-    path: '/',
-    element: createElement(AppShell),
+    element: routerRoot,
     children: [
-      { index: true, element: createElement(HomePage) },
-      { path: 'collections', element: createElement(CollectionsPage) },
-      { path: 'collections/:id', element: createElement(CollectionDetailPage) },
-      { path: 'contents/new', element: createElement(ContentNewPage) },
-      { path: 'contents/:id/edit', element: createElement(ContentNewPage) },
-      { path: 'contents/:id', element: createElement(ContentDetailPage) },
-      { path: 'settings', element: createElement(SettingsPage) },
-
       {
-        path: '*',
-        element: createElement(Navigate, { to: '/', replace: true }),
+        path: '/',
+        element: createElement(AppShell),
+        children: [
+          { index: true, element: createElement(HomePage) },
+          { path: 'collections', element: createElement(CollectionsPage) },
+          { path: 'collections/:id', element: createElement(CollectionDetailPage) },
+          { path: 'contents/new', element: createElement(ContentNewPage) },
+          { path: 'contents/:id/edit', element: createElement(ContentNewPage) },
+          { path: 'contents/:id', element: createElement(ContentDetailPage) },
+          { path: 'settings', element: createElement(SettingsPage) },
+
+          {
+            path: '*',
+            element: createElement(Navigate, { to: '/', replace: true }),
+          },
+        ],
       },
+      { path: 'practice/:id', element: createElement(PracticePage) },
+      { path: 'review', element: createElement(ReviewPage) },
+      { path: 'spell', element: createElement(SpellingPage) },
     ],
   },
-  { path: 'practice/:id', element: createElement(PracticePage) },
-  { path: 'review', element: createElement(ReviewPage) },
-  { path: 'spell', element: createElement(SpellingPage) },
 ])

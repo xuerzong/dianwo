@@ -1,14 +1,12 @@
 import type React from 'react'
 import { useEffect } from 'react'
-import { RouterProvider } from 'react-router-dom'
+import { RouterProvider, createHashRouter } from 'react-router-dom'
 import { Toaster, UiMessagesProvider, ZIndexProvider } from '@dianwo.co/ui'
 import { BootScreen } from '@/components/BootScreen'
 import { LoginScreen } from '@/components/LoginScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
-import { UpdateChecker } from '@/components/UpdateChecker'
 import { AppProvider } from '@/context/AppContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
-import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { SyncProvider } from '@/context/SyncContext'
 import { useBackend } from '@/hooks/useBackend'
 import { useModelBootstrap } from '@/hooks/useModelBootstrap'
@@ -18,6 +16,8 @@ import { translate } from '@/services/i18n'
 import { useZIndexStore } from '@/stores/zIndex'
 import { isMobile, isTauri } from '@/utils'
 
+const loginRouter = createHashRouter([{ path: '*', element: <LoginScreen /> }])
+
 const SessionRouter: React.FC = () => {
   const { session } = useAuth()
   return <RouterProvider router={router} key={session?.token ?? 'local'} />
@@ -26,14 +26,11 @@ const SessionRouter: React.FC = () => {
 const ReadyContent: React.FC = () => {
   const { isAuthenticated } = useAuth()
   if ((!isTauri() || isMobile()) && !isAuthenticated) {
-    return <LoginScreen />
+    return <RouterProvider router={loginRouter} />
   }
   return (
     <SyncProvider>
-      <SettingsModalProvider>
-        <UpdateChecker />
-        <SessionRouter />
-      </SettingsModalProvider>
+      <SessionRouter />
     </SyncProvider>
   )
 }
