@@ -644,7 +644,7 @@ const CollectionDetailPage: React.FC = () => {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
                     icon
                     disabled={loading}
@@ -670,7 +670,7 @@ const CollectionDetailPage: React.FC = () => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
                   icon
                   disabled={loading}
