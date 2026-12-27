@@ -1,9 +1,8 @@
 import type React from 'react'
 import { useEffect } from 'react'
-import { RouterProvider, createHashRouter } from 'react-router-dom'
+import { RouterProvider } from 'react-router-dom'
 import { Toaster, UiMessagesProvider, ZIndexProvider } from '@dianwo.co/ui'
 import { BootScreen } from '@/components/BootScreen'
-import { LoginScreen } from '@/components/LoginScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
 import { AppProvider } from '@/context/AppContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
@@ -11,12 +10,10 @@ import { SyncProvider } from '@/context/SyncContext'
 import { useBackend } from '@/hooks/useBackend'
 import { useModelBootstrap } from '@/hooks/useModelBootstrap'
 import zh from '@/i18n/zh'
-import { router } from '@/router'
+import { loginRouter, router } from '@/router'
 import { translate } from '@/services/i18n'
 import { useZIndexStore } from '@/stores/zIndex'
 import { isTauri } from '@/utils'
-
-const loginRouter = createHashRouter([{ path: '*', element: <LoginScreen /> }])
 
 const SessionRouter: React.FC = () => {
   const { session } = useAuth()
