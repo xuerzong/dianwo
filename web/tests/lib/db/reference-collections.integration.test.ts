@@ -203,4 +203,31 @@ describeWithDatabase('reference collection copy-on-write', () => {
     expect(await readCount(admin, 'app_contents', `owner_id = '${readerId}'`)).toBe(0)
     expect(await readCount(admin, 'app_contents', `owner_id = '${ownerId}'`)).toBe(3)
   }, 30000)
+
+  it('only returns publicly visible collection tags for community contents', async () => {
+    const sourceCollection = await mutations.createAppCollection(ownerId, {
+      name: '公开标签来源',
+    })
+    await mutations.createAppContent(ownerId, {
+      kind: 'word',
+      text: 'taggedword',
+      translation: '标签词',
+      collection_ids: [sourceCollection.id],
+    })
+    await mutations.createAppCollectionShare(ownerId, sourceCollection.id)
+    const reference = await mutations.forkPublicAppCollection(readerId, sourceCollection.id)
+
+    const result = await queries.queryCommunityContents(readerId, {
+      collection_id: sourceCollection.id,
+      limit: 20,
+      offset: 0,
+    })
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]?.collections.map((item) => item.id)).toEqual([
+      sourceCollection.id,
+    ])
+    expect(result.items[0]?.collections.some((item) => item.id === reference.id)).toBe(
+      false
+    )
+  }, 30000)
 })

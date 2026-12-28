@@ -185,7 +185,7 @@ export const queryCommunityContents = async (
     db.select({ count: count() }).from(dbSchema.appContents).where(condition),
   ])
 
-  const items = await mapContents(userId, rows)
+  const items = await mapContents(userId, rows, { publicOnlyCollections: true })
   return {
     items,
     total: Number(countRow?.count ?? 0),
