@@ -14,6 +14,7 @@ import {
   PhoneOtpForm,
   Spinner,
   toast,
+  UserAvatar,
 } from '@dianwo.co/ui'
 import {
   EMAIL_OTP_CODE_LENGTH,
@@ -39,7 +40,6 @@ import {
 } from '@/services/auth'
 import { formatDisplayUserName } from '@/lib/utils/display'
 import BrandLogo from '../BrandLogo'
-import { UserAvatar } from '../UserAvatar'
 import styles from './index.module.less'
 
 type LoginMode = 'otp' | 'password'

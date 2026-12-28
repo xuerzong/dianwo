@@ -18,6 +18,7 @@ import {
   Input,
   PhoneOtpForm,
   toast,
+  UserAvatar,
 } from '@dianwo.co/ui'
 import {
   EMAIL_OTP_CODE_LENGTH,
@@ -39,7 +40,6 @@ import {
   updateProfile,
   type AuthUser,
 } from '@/services/auth'
-import { UserAvatar } from '@/components/UserAvatar'
 import styles from './index.module.less'
 
 const readErrorMessage = (error: unknown, fallback: string): string => {
