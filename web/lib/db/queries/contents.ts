@@ -137,8 +137,10 @@ export const contentBaseQuery = (userId: string | null) =>
 
 export const loadContentCollections = async (
   userId: string | null,
-  contentIds: string[]
+  contentIds: string[],
+  publicOnly = false
 ): Promise<Map<string, AppContentCollectionResponseData[]>> => {
+  const publicCondition = publicOnly ? publiclyVisibleCollectionCondition() : undefined
   const grouped = new Map<string, AppContentCollectionResponseData[]>()
   if (contentIds.length === 0) {
     return grouped
@@ -174,7 +176,8 @@ export const loadContentCollections = async (
     .where(
       and(
         inArray(dbSchema.appCollectionContents.contentId, contentIds),
-        collectionAccessCondition(userId)
+        collectionAccessCondition(userId),
+        publicCondition
       )
     )
 
@@ -207,6 +210,7 @@ export const loadContentCollections = async (
       and(
         eq(dbSchema.appCollections.forkMode, 'reference'),
         collectionAccessCondition(userId),
+        publicCondition,
         notExists(
           db
             .select({ one: sql`1` })
@@ -248,6 +252,7 @@ export const loadContentCollections = async (
         inArray(dbSchema.appCollectionContentOverrides.contentId, contentIds),
         eq(dbSchema.appCollections.forkMode, 'reference'),
         collectionAccessCondition(userId),
+        publicCondition,
         exists(
           db
             .select({ one: sql`1` })
@@ -288,11 +293,13 @@ export const loadContentCollections = async (
 
 export const mapContents = async (
   userId: string | null,
-  rows: ContentRow[]
+  rows: ContentRow[],
+  options?: { publicOnlyCollections?: boolean }
 ): Promise<AppContentResponseData[]> => {
   const collections = await loadContentCollections(
     userId,
-    rows.map((row) => row.id)
+    rows.map((row) => row.id),
+    options?.publicOnlyCollections ?? false
   )
   const ownedCollectionIds = new Set<string>()
   if (userId) {
