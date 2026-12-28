@@ -48,7 +48,11 @@ pub fn import_collection(
     content: String,
 ) -> Result<Collection, ApiError> {
     let package = crate::dpkg::parse(&content)?;
-    Ok(state.storage.import_collection(&package)?)
+    let imported = state.storage.import_collection(&package)?;
+    match state.storage.enable_collection_sync(imported.id)? {
+        Some(enabled) => Ok(enabled),
+        None => Ok(imported),
+    }
 }
 
 #[tauri::command]

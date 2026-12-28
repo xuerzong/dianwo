@@ -10,6 +10,7 @@ import { WEEKDAY_LABELS, dateKey } from '@/lib/date'
 import { Button, Spinner } from '@dianwo.co/ui'
 import { ActivityCalendarDialog } from '@/components/ActivityCalendarDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
+import { useSyncRefresh } from '@/hooks/useSyncRefresh'
 import { useTranslate } from '@/services/i18n'
 import type { ActivityDay, DashboardStats } from '@/types'
 import { cx } from '@/utils'
@@ -73,6 +74,8 @@ const HomePage: React.FC = () => {
   useEffect(() => {
     load()
   }, [load])
+
+  useSyncRefresh(load)
 
   const loading = stats === null && error === null
   const week = useMemo(() => buildWeekActivity(stats?.activity ?? []), [stats?.activity])

@@ -124,29 +124,39 @@ export const recordSyncTombstones = async (
   }
 }
 
-const resolveForkSource = async (input: SyncCollectionInput) => {
+const resolveForkSource = async (userId: string, input: SyncCollectionInput) => {
   if (input.fork_mode !== 'reference' || !input.source_collection_id) {
     return null
   }
-  const source = await queryAppCollection(null, input.source_collection_id)
-  if (!source || source.owner_id || source.visibility !== 'public') {
-    throw badRequestError('只能引用官方公共集合。')
+  return queryAppCollection(userId, input.source_collection_id)
+}
+
+const resolveForkFields = (
+  input: SyncCollectionInput,
+  forkSource: Awaited<ReturnType<typeof resolveForkSource>>
+) => {
+  if (input.fork_mode !== 'reference' || !input.source_collection_id) {
+    return {}
   }
-  return source
+  if (forkSource) {
+    return {
+      forkMode: 'reference' as const,
+      forkedFromCollectionId: forkSource.id,
+      visibility: 'private' as const,
+    }
+  }
+  return {
+    forkMode: 'copy' as const,
+    forkedFromCollectionId: null,
+  }
 }
 
 const applyCollectionInput = async (userId: string, input: SyncCollectionInput) => {
   const createdAt = parseSyncDate(input.created_at, 'created_at')
   const updatedAt = parseSyncDate(input.updated_at, 'updated_at')
   const existing = await findOwnedCollectionByUid(userId, input.uid)
-  const forkSource = await resolveForkSource(input)
-  const forkFields = forkSource
-    ? {
-        forkMode: 'reference',
-        forkedFromCollectionId: forkSource.id,
-        visibility: 'private' as const,
-      }
-    : {}
+  const forkSource = await resolveForkSource(userId, input)
+  const forkFields = resolveForkFields(input, forkSource)
 
   if (input.deleted) {
     if (existing) {
@@ -404,8 +414,8 @@ const bulkApplyCollectionInputs = async (userId: string, inputs: SyncCollectionI
     name: string
     color: string
     updatedAt: Date
-    forkMode?: 'reference'
-    forkedFromCollectionId?: string
+    forkMode?: 'copy' | 'reference'
+    forkedFromCollectionId?: string | null
     visibility?: 'private'
   }> = []
   for (const input of inputs) {
@@ -424,19 +434,13 @@ const bulkApplyCollectionInputs = async (userId: string, inputs: SyncCollectionI
     if (!/^#[0-9a-fA-F]{6}$/.test(input.color)) {
       throw badRequestError('颜色格式无效，应为 #RRGGBB。')
     }
-    const forkSource = await resolveForkSource(input)
+    const forkSource = await resolveForkSource(userId, input)
     updates.push({
       id: existing.id,
       name: input.name,
       color: input.color,
       updatedAt,
-      ...(forkSource
-        ? {
-            forkMode: 'reference' as const,
-            forkedFromCollectionId: forkSource.id,
-            visibility: 'private' as const,
-          }
-        : {}),
+      ...resolveForkFields(input, forkSource),
     })
   }
   for (const update of updates) {
@@ -450,7 +454,7 @@ const bulkApplyCollectionInputs = async (userId: string, inputs: SyncCollectionI
           ? {
               forkMode: update.forkMode,
               forkedFromCollectionId: update.forkedFromCollectionId,
-              visibility: update.visibility,
+              ...(update.visibility ? { visibility: update.visibility } : {}),
             }
           : {}),
       })
@@ -1077,6 +1081,7 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
 }
 
 const pullSyncReferences = async (
+  userId: string,
   references: SyncReferenceInput[] | undefined
 ): Promise<SyncReferenceOutput[]> => {
   if (!references || references.length === 0) {
@@ -1084,8 +1089,8 @@ const pullSyncReferences = async (
   }
   const results: SyncReferenceOutput[] = []
   for (const reference of references) {
-    const collection = await queryAppCollection(null, reference.collection_id)
-    if (!collection || collection.owner_id || collection.visibility !== 'public') {
+    const collection = await queryAppCollection(userId, reference.collection_id)
+    if (!collection) {
       continue
     }
     const effectiveIds = contentIdsInCollection(collection.id)
@@ -1262,6 +1267,7 @@ export const syncAppData = async (
     }
   }
   const references = await pullSyncReferences(
+    userId,
     Array.from(referenceRevisions, ([collection_id, revision]) => ({
       collection_id,
       revision,

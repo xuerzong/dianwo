@@ -10,6 +10,9 @@ import { CollectionDialog } from '@/components/CollectionDialog'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { CollectionFolder } from '@/components/CollectionFolder'
 import { CollectionListItem } from '@/components/CollectionListItem'
+import { useAuth } from '@/context/AuthContext'
+import { useSync } from '@/context/SyncContext'
+import { useSyncRefresh } from '@/hooks/useSyncRefresh'
 import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
@@ -21,6 +24,8 @@ type CollectionViewMode = 'card' | 'list'
 
 const CollectionsPage: React.FC = () => {
   const t = useTranslate()
+  const { isAuthenticated } = useAuth()
+  const { sync } = useSync()
   const navigate = useNavigate()
   const [collections, setCollections] = useState<Collection[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,27 +38,40 @@ const CollectionsPage: React.FC = () => {
   const createDialog = useDialogRoute('collection.create')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const loadCollections = useCallback(async () => {
-    setLoading(true)
-    try {
-      const nextCollections = await api.listCollections()
-      setCollections(nextCollections)
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t('collections.loadFailed', {
-              message: error instanceof Error ? error.message : t('common.unknown'),
-            })
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
+  const loadCollections = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true)
+      }
+      try {
+        const nextCollections = await api.listCollections()
+        setCollections(nextCollections)
+      } catch (error) {
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : t('collections.loadFailed', {
+                message: error instanceof Error ? error.message : t('common.unknown'),
+              })
+        )
+      } finally {
+        if (!silent) {
+          setLoading(false)
+        }
+      }
+    },
+    [t]
+  )
+
+  const refreshCollections = useCallback(() => {
+    loadCollections(true)
+  }, [loadCollections])
 
   useEffect(() => {
     loadCollections()
   }, [loadCollections])
+
+  useSyncRefresh(refreshCollections)
 
   const sortedCollections = useMemo(() => {
     const items = [...collections]
@@ -96,6 +114,9 @@ const CollectionsPage: React.FC = () => {
       const imported = await api.importCollection(content)
       toast.success(t('collections.imported'), { description: imported.name })
       await loadCollections()
+      if (isAuthenticated) {
+        await sync('manual')
+      }
     } catch (error) {
       toast.error(
         error instanceof ApiError

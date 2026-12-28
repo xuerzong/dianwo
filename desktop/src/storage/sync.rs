@@ -39,6 +39,57 @@ pub(super) fn enqueue_outbox(
     Ok(())
 }
 
+pub(super) fn enqueue_collection_sync_records(
+    connection: &Connection,
+    collection_id: i64,
+    now: &str,
+) -> Result<(), StorageError> {
+    let content_uids: Vec<String> = {
+        let mut statement = connection.prepare(
+            "SELECT c.uid FROM collection_contents cc \
+             JOIN contents c ON c.id = cc.content_id \
+             WHERE cc.collection_id = ? ORDER BY c.id ASC",
+        )?;
+        statement
+            .query_map([collection_id], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    for uid in content_uids {
+        enqueue_outbox(connection, "content", &uid, now)?;
+    }
+    let progress_uids: Vec<String> = {
+        let mut statement = connection.prepare(
+            "SELECT c.uid FROM collection_contents cc \
+             JOIN contents c ON c.id = cc.content_id \
+             WHERE cc.collection_id = ? AND c.progress_updated_at <> '' \
+             ORDER BY c.id ASC",
+        )?;
+        statement
+            .query_map([collection_id], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    for uid in progress_uids {
+        enqueue_outbox(connection, "progress", &uid, now)?;
+    }
+    let review_uids: Vec<String> = {
+        let mut statement = connection.prepare(
+            "SELECT r.uid FROM reviews r \
+             JOIN collection_contents cc ON cc.content_id = r.content_id \
+             WHERE cc.collection_id = ? \
+             ORDER BY r.id ASC",
+        )?;
+        statement
+            .query_map([collection_id], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    for uid in review_uids {
+        if !uid.is_empty() {
+            enqueue_outbox(connection, "review", &uid, now)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn save_tombstone(
     connection: &Connection,
     entity_type: &str,
@@ -280,17 +331,36 @@ fn delete_local_collection(
     Ok(())
 }
 
+fn downgrade_reference_collection(
+    connection: &Connection,
+    collection_id: i64,
+) -> Result<(), StorageError> {
+    connection.execute(
+        "DELETE FROM reference_baselines WHERE collection_id = ?",
+        [collection_id],
+    )?;
+    connection.execute(
+        "UPDATE collection_contents SET is_reference = 0 WHERE collection_id = ?",
+        [collection_id],
+    )?;
+    connection.execute(
+        "UPDATE collections SET source_revision = 0 WHERE id = ?",
+        [collection_id],
+    )?;
+    enqueue_collection_sync_records(connection, collection_id, &crate::util::now_iso())
+}
+
 fn apply_remote_collection(
     connection: &Connection,
     remote: &SyncCollection,
 ) -> Result<(), StorageError> {
     let remote_fork_mode = remote.fork_mode.trim();
     let remote_source_collection_id = remote.source_collection_id.trim();
-    let local: Option<(i64, String)> = connection
+    let local: Option<(i64, String, String)> = connection
         .query_row(
-            "SELECT id, updated_at FROM collections WHERE uid = ?",
+            "SELECT id, updated_at, fork_mode FROM collections WHERE uid = ?",
             [&remote.uid],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?;
     let tombstone = tombstone_record(connection, "collection", &remote.uid)?;
@@ -300,7 +370,7 @@ fn apply_remote_collection(
         .map(|record| record.updated_at);
 
     if remote.deleted {
-        if let Some((collection_id, local_updated_at)) = local {
+        if let Some((collection_id, local_updated_at, _)) = local {
             if timestamp_newer(&local_updated_at, &remote.updated_at) {
                 enqueue_outbox(connection, "collection", &remote.uid, &local_updated_at)?;
             } else {
@@ -316,11 +386,13 @@ fn apply_remote_collection(
         return Ok(());
     }
 
-    if let Some((collection_id, local_updated_at)) = local {
+    if let Some((collection_id, local_updated_at, local_fork_mode)) = local {
         if timestamp_newer(&local_updated_at, &remote.updated_at) {
             enqueue_outbox(connection, "collection", &remote.uid, &local_updated_at)?;
             return Ok(());
         }
+        let downgraded = local_fork_mode == "reference"
+            && remote_fork_mode.eq_ignore_ascii_case("copy");
         connection.execute(
             "UPDATE collections SET name = ?, color = ?, created_at = ?, updated_at = ?, \
              fork_mode = CASE WHEN ? <> '' THEN ? ELSE fork_mode END, \
@@ -338,6 +410,9 @@ fn apply_remote_collection(
                 collection_id
             ],
         )?;
+        if downgraded {
+            downgrade_reference_collection(connection, collection_id)?;
+        }
         clear_pending(connection, "collection", &remote.uid)?;
         return Ok(());
     }
@@ -349,18 +424,20 @@ fn apply_remote_collection(
         }
     }
 
-    let existing_by_name: Option<(i64, String, String)> = connection
+    let existing_by_name: Option<(i64, String, String, String)> = connection
         .query_row(
-            "SELECT id, uid, updated_at FROM collections WHERE name = ? COLLATE NOCASE",
+            "SELECT id, uid, updated_at, fork_mode FROM collections WHERE name = ? COLLATE NOCASE",
             [&remote.name],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()?;
-    if let Some((collection_id, old_uid, old_updated_at)) = existing_by_name {
+    if let Some((collection_id, old_uid, old_updated_at, local_fork_mode)) = existing_by_name {
         if timestamp_newer(&old_updated_at, &remote.updated_at) {
             enqueue_outbox(connection, "collection", &old_uid, &old_updated_at)?;
             return Ok(());
         }
+        let downgraded = local_fork_mode == "reference"
+            && remote_fork_mode.eq_ignore_ascii_case("copy");
         connection.execute(
             "UPDATE collections SET uid = ?, name = ?, color = ?, created_at = ?, updated_at = ?, \
              fork_mode = CASE WHEN ? <> '' THEN ? ELSE fork_mode END, \
@@ -379,6 +456,9 @@ fn apply_remote_collection(
                 collection_id
             ],
         )?;
+        if downgraded {
+            downgrade_reference_collection(connection, collection_id)?;
+        }
         connection.execute(
             "UPDATE outbox SET entity_uid = ? WHERE entity_type = 'collection' AND entity_uid = ?",
             params![remote.uid, old_uid],
@@ -1714,6 +1794,92 @@ mod tests {
         let pending = storage.export_sync().expect("pending");
         assert!(pending.changes.collections.is_empty());
         assert!(pending.changes.contents.is_empty());
+    }
+
+    #[test]
+    fn missing_reference_source_downgrades_to_copy_and_uploads_contents() {
+        let (_dir, storage) = setup();
+        let imported = storage
+            .import_collection(&CollectionImport {
+                collection_id: "dcol_missing".to_string(),
+                revision: 3,
+                name: "Old Deck".to_string(),
+                color: "#3d8bff".to_string(),
+                local_origin: false,
+                contents: vec![CollectionImportContent {
+                    uid: "ct_apple".to_string(),
+                    kind: ContentKind::Word,
+                    text: "apple".to_string(),
+                    translation: Some("苹果".to_string()),
+                    meta: ContentMeta::default(),
+                }],
+            })
+            .expect("import reference");
+        let content = storage
+            .list_contents(None, Some(imported.id), None, 50)
+            .expect("list")
+            .into_iter()
+            .next()
+            .expect("imported content");
+        storage
+            .record_practice(content.id, Some(0.8), None)
+            .expect("practice")
+            .expect("content");
+        storage
+            .create_content_review(content.id, 3)
+            .expect("review")
+            .expect("content");
+        storage
+            .enable_collection_sync(imported.id)
+            .expect("enable")
+            .expect("collection");
+
+        let first_export = storage.export_sync().expect("export");
+        assert_eq!(first_export.changes.collections.len(), 1);
+        assert!(first_export.changes.contents.is_empty());
+
+        let response = SyncResponse {
+            cursor: 20,
+            references: vec![],
+            changes: SyncChanges {
+                collections: vec![SyncCollection {
+                    uid: imported.uid.clone(),
+                    name: imported.name.clone(),
+                    color: imported.color.clone(),
+                    fork_mode: "copy".to_string(),
+                    source_collection_id: String::new(),
+                    created_at: imported.created_at.clone(),
+                    updated_at: ts("2099-01-01T00:00:00.000Z"),
+                    deleted: false,
+                }],
+                contents: vec![],
+                progress: vec![],
+                reviews: vec![],
+            },
+        };
+        storage
+            .apply_sync_response(response, first_export.max_outbox_id)
+            .expect("apply downgrade");
+
+        let updated = storage
+            .get_collection(imported.id)
+            .expect("lookup")
+            .expect("collection");
+        assert_eq!(updated.fork_mode, "copy");
+        assert_eq!(updated.source_collection_id, "");
+        assert_eq!(updated.source_revision, 0);
+        assert!(updated.sync_enabled);
+
+        let pending = storage.export_sync().expect("pending upload");
+        assert!(pending.changes.collections.is_empty());
+        assert_eq!(pending.changes.contents.len(), 1);
+        assert_eq!(pending.changes.contents[0].uid, content.uid);
+        assert_eq!(
+            pending.changes.contents[0].collection_uids,
+            vec![imported.uid.clone()]
+        );
+        assert_eq!(pending.changes.progress.len(), 1);
+        assert_eq!(pending.changes.reviews.len(), 1);
     }
 
     #[test]
