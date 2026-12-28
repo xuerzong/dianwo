@@ -15,7 +15,7 @@ import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import BrandLogo from '@/components/BrandLogo'
 import styles from './page.module.less'
 
-const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
+const repositoryUrl = 'https://github.com/xuerzong/dianwo'
 const downloadUrl = '/download'
 
 const Page: React.FC = () => {

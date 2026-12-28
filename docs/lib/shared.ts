@@ -6,7 +6,7 @@ export const docsImageRoute = '/og/docs'
 
 export const gitConfig = {
   user: 'xuerzong',
-  repo: 'dianwo-english',
+  repo: 'dianwo',
   branch: 'main',
 }
 

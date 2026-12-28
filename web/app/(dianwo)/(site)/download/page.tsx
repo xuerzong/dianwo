@@ -9,7 +9,7 @@ import { LuMonitor } from 'react-icons/lu'
 import { fetchLatestRelease } from '@/services/latestRelease'
 import styles from './page.module.less'
 
-const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
+const repositoryUrl = 'https://github.com/xuerzong/dianwo'
 const releasesUrl = `${repositoryUrl}/releases/latest`
 
 type DevicePlatform = 'mac' | 'windows' | 'other' | null

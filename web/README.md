@@ -94,4 +94,4 @@ npm run web:test:e2e
 官网通过 `@dianwo.co/ui` 引用组件和颜色。
 
 「下载应用」按钮指向
-[GitHub Releases](https://github.com/xuerzong/dianwo-english/releases/latest)。
+[GitHub Releases](https://github.com/xuerzong/dianwo/releases/latest)。

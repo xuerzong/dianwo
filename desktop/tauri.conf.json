@@ -52,7 +52,7 @@
       "pubkey": "__TAURI_SIGNING_PUBLIC_KEY__",
       "endpoints": [
         "https://cdn.xuerzong.com/dianwo-english/latest.json",
-        "https://github.com/xuerzong/dianwo-english/releases/latest/download/latest.json"
+        "https://github.com/xuerzong/dianwo/releases/latest/download/latest.json"
       ]
     }
   }

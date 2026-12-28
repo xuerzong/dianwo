@@ -20,7 +20,7 @@ if (existsSync(envFile)) {
   envFileLoaded = true
 }
 
-const repo = process.env.GITHUB_REPO?.trim() || 'xuerzong/dianwo-english'
+const repo = process.env.GITHUB_REPO?.trim() || 'xuerzong/dianwo'
 const tag = process.env.RELEASE_TAG?.trim()
 const githubToken = process.env.GITHUB_TOKEN?.trim()
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()

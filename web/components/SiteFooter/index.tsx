@@ -7,7 +7,7 @@ import { cdnUrl } from '@/lib/cdn'
 import styles from './index.module.less'
 
 const docsUrl = 'https://docs.dianwo.cc'
-const repositoryUrl = 'https://github.com/xuerzong/dianwo-english'
+const repositoryUrl = 'https://github.com/xuerzong/dianwo'
 
 const SiteFooter: React.FC = () => {
   return (
