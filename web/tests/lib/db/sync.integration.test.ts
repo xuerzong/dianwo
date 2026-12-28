@@ -160,4 +160,62 @@ describeWithDatabase('desktop sync endpoint', () => {
     const kept = snapshot.changes.contents.find((item) => item.uid === contentUid)
     expect(kept?.text).toBe('patient')
   })
+
+  it('pulls reference collection metadata and source contents on a new device', async () => {
+    const sourceCollectionId = `dcol_${randomUUID().replace(/-/g, '').slice(0, 12)}`
+    const sourceContentId = `dct_${randomUUID().replace(/-/g, '').slice(0, 12)}`
+    const sourceContentUid = randomUUID()
+    const forkUid = randomUUID()
+    await admin.query(
+      `insert into app_collections (id, uid, name, color, visibility, fork_mode)
+       values ($1, $2, $3, $4, 'public', 'copy')`,
+      [sourceCollectionId, randomUUID(), 'Public Deck', '#22c55e']
+    )
+    await admin.query(
+      `insert into app_contents (id, uid, visibility, kind, text, lemma, text_hash, meta)
+       values ($1, $2, 'public', 'word', 'apple', 'apple', 'apple-hash', '{"senses":[]}'::jsonb)`,
+      [sourceContentId, sourceContentUid]
+    )
+    await admin.query(
+      `insert into app_collection_contents (collection_id, content_id, text_hash)
+       values ($1, $2, 'apple-hash')`,
+      [sourceCollectionId, sourceContentId]
+    )
+
+    const pushed = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: {
+        collections: [
+          {
+            uid: forkUid,
+            name: 'Public Deck',
+            color: '#22c55e',
+            fork_mode: 'reference',
+            source_collection_id: sourceCollectionId,
+            created_at: '2026-12-24T00:00:00.000Z',
+            updated_at: '2026-12-24T00:00:00.000Z',
+            deleted: false,
+          },
+        ],
+        contents: [],
+      },
+    })
+    expect(pushed.changes.collections.find((item) => item.uid === forkUid)).toMatchObject({
+      fork_mode: 'reference',
+      source_collection_id: sourceCollectionId,
+    })
+
+    const pulled = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: { collections: [], contents: [] },
+    })
+    expect(pulled.changes.collections.find((item) => item.uid === forkUid)).toMatchObject({
+      fork_mode: 'reference',
+      source_collection_id: sourceCollectionId,
+    })
+    const reference = pulled.references.find(
+      (item) => item.collection_id === sourceCollectionId
+    )
+    expect(reference?.contents.some((item) => item.uid === sourceContentUid)).toBe(true)
+  })
 })
