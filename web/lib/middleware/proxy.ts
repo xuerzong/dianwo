@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const MARKETING_PATHS = new Set(['/', '/download', '/login'])
 
-const DASH_PATH_PREFIXES = ['/resources', '/users', '/share']
+const DASH_PATH_PREFIXES = ['/users', '/share']
 
 const readOrigin = (value: string | undefined, fallback: string): string => {
   const raw = value?.trim()
@@ -48,6 +48,19 @@ const isMarketingPath = (pathname: string): boolean => {
     MARKETING_PATHS.has(pathname) ||
     pathname.startsWith('/download/') ||
     pathname.startsWith('/login/')
+  )
+}
+
+const isResourcesPath = (pathname: string): boolean => {
+  return pathname === '/resources' || pathname.startsWith('/resources/')
+}
+
+const isBaseSitePath = (pathname: string): boolean => {
+  return (
+    pathname === '/' ||
+    pathname === '/download' ||
+    pathname.startsWith('/download/') ||
+    isResourcesPath(pathname)
   )
 }
 
@@ -117,6 +130,21 @@ export const proxy = (request: NextRequest): NextResponse => {
   if (requestOrigin === baseOrigin && baseOrigin !== dashOrigin && isDashAppPath(pathname)) {
     const target = new URL(`${pathname}${search}`, `${dashOrigin}/`)
     return redirectTo(target)
+  }
+
+  if (requestOrigin === dashOrigin && baseOrigin !== dashOrigin && isBaseSitePath(pathname)) {
+    const target = new URL(`${pathname}${search}`, `${baseOrigin}/`)
+    return redirectTo(target)
+  }
+
+  if (
+    requestOrigin === baseOrigin &&
+    baseOrigin !== dashOrigin &&
+    isResourcesPath(pathname)
+  ) {
+    const url = request.nextUrl.clone()
+    url.pathname = `/dash${pathname}`
+    return NextResponse.rewrite(url)
   }
 
   const shouldRewriteDashPath =
