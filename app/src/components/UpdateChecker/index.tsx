@@ -2,10 +2,12 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { check } from '@tauri-apps/plugin-updater'
 import { toast } from 'sonner'
+import { Button } from '@dianwo.co/ui'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useTranslate } from '@/services/i18n'
 import { isMobile } from '@/utils'
+import s from './index.module.less'
 
 export const UpdateChecker: React.FC = () => {
   const { settings } = useApp()
@@ -13,7 +15,7 @@ export const UpdateChecker: React.FC = () => {
   const t = useTranslate()
 
   useEffect(() => {
-    if (!settings.autoCheckUpdates || isMobile()) {
+    if (!import.meta.env.PROD || !settings.autoCheckUpdates || isMobile()) {
       return
     }
 
@@ -28,10 +30,19 @@ export const UpdateChecker: React.FC = () => {
             id: 'update-available',
             description: t('updates.availableToastDesc', { version: update.version }),
             duration: 12000,
-            action: {
-              label: t('updates.view'),
-              onClick: () => openSettings('updates'),
-            },
+            action: (
+              <Button
+                variant="primary"
+                size="sm"
+                className={s.Action}
+                onClick={() => {
+                  toast.dismiss('update-available')
+                  openSettings('updates')
+                }}
+              >
+                {t('updates.view')}
+              </Button>
+            ),
           })
           update.close().catch(() => {})
         })

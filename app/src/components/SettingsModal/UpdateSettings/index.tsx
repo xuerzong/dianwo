@@ -173,7 +173,12 @@ export const UpdateSettings: React.FC = () => {
             </div>
           )}
 
-          <Button variant="primary" loading={installing} onClick={() => install()}>
+          <Button
+            variant="primary"
+            className={s.UpdateButton}
+            loading={installing}
+            onClick={() => install()}
+          >
             {!installing && <Download />}
             {installing ? t('updates.installing') : t('updates.download')}
           </Button>
