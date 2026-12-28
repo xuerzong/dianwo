@@ -284,6 +284,8 @@ fn apply_remote_collection(
     connection: &Connection,
     remote: &SyncCollection,
 ) -> Result<(), StorageError> {
+    let remote_fork_mode = remote.fork_mode.trim();
+    let remote_source_collection_id = remote.source_collection_id.trim();
     let local: Option<(i64, String)> = connection
         .query_row(
             "SELECT id, updated_at FROM collections WHERE uid = ?",
@@ -320,13 +322,19 @@ fn apply_remote_collection(
             return Ok(());
         }
         connection.execute(
-            "UPDATE collections SET name = ?, color = ?, created_at = ?, updated_at = ? \
+            "UPDATE collections SET name = ?, color = ?, created_at = ?, updated_at = ?, \
+             fork_mode = CASE WHEN ? <> '' THEN ? ELSE fork_mode END, \
+             source_collection_id = CASE WHEN ? <> '' THEN ? ELSE source_collection_id END \
              WHERE id = ?",
             params![
                 remote.name,
                 remote.color,
                 remote.created_at,
                 remote.updated_at,
+                remote_fork_mode,
+                remote_fork_mode,
+                remote_fork_mode,
+                remote_source_collection_id,
                 collection_id
             ],
         )?;
@@ -354,7 +362,9 @@ fn apply_remote_collection(
             return Ok(());
         }
         connection.execute(
-            "UPDATE collections SET uid = ?, name = ?, color = ?, created_at = ?, updated_at = ? \
+            "UPDATE collections SET uid = ?, name = ?, color = ?, created_at = ?, updated_at = ?, \
+             fork_mode = CASE WHEN ? <> '' THEN ? ELSE fork_mode END, \
+             source_collection_id = CASE WHEN ? <> '' THEN ? ELSE source_collection_id END \
              WHERE id = ?",
             params![
                 remote.uid,
@@ -362,6 +372,10 @@ fn apply_remote_collection(
                 remote.color,
                 remote.created_at,
                 remote.updated_at,
+                remote_fork_mode,
+                remote_fork_mode,
+                remote_fork_mode,
+                remote_source_collection_id,
                 collection_id
             ],
         )?;
@@ -377,13 +391,21 @@ fn apply_remote_collection(
         return Ok(());
     }
 
+    let fork_mode = if remote_fork_mode.is_empty() {
+        "copy"
+    } else {
+        remote_fork_mode
+    };
     connection.execute(
-        "INSERT INTO collections (uid, name, color, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO collections \
+         (uid, name, color, source_collection_id, fork_mode, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
         params![
             remote.uid,
             remote.name,
             remote.color,
+            remote_source_collection_id,
+            fork_mode,
             remote.created_at,
             remote.updated_at
         ],
@@ -1622,6 +1644,76 @@ mod tests {
         let pending = target.export_sync().expect("target export");
         assert!(pending.changes.progress.is_empty());
         assert!(pending.changes.reviews.is_empty());
+    }
+
+    #[test]
+    fn remote_reference_collection_and_contents_apply_on_new_device() {
+        let (_dir, storage) = setup();
+        let response = SyncResponse {
+            cursor: 11,
+            changes: SyncChanges {
+                collections: vec![SyncCollection {
+                    uid: "remote-fork".to_string(),
+                    name: "Public Deck".to_string(),
+                    color: "#22c55e".to_string(),
+                    fork_mode: "reference".to_string(),
+                    source_collection_id: "dcol_public".to_string(),
+                    created_at: ts("2026-12-24T00:00:00.000Z"),
+                    updated_at: ts("2026-12-24T00:00:00.000Z"),
+                    deleted: false,
+                }],
+                contents: vec![],
+                progress: vec![],
+                reviews: vec![],
+            },
+            references: vec![SyncReference {
+                collection_id: "dcol_public".to_string(),
+                name: "Public Deck".to_string(),
+                color: "#22c55e".to_string(),
+                revision: 8,
+                contents: vec![SyncContent {
+                    uid: "ct_apple".to_string(),
+                    kind: "word".to_string(),
+                    text: "apple".to_string(),
+                    translation: Some("苹果".to_string()),
+                    meta: json!({ "senses": [] }),
+                    collection_uids: vec![],
+                    created_at: ts("2026-12-24T00:00:00.000Z"),
+                    updated_at: ts("2026-12-24T00:00:00.000Z"),
+                    deleted: false,
+                }],
+                active_uids: vec!["ct_apple".to_string()],
+            }],
+        };
+
+        let report = storage.apply_sync_response(response, 0).expect("apply");
+        assert_eq!(report.pulled_collections, 2);
+        assert_eq!(report.pulled_contents, 1);
+
+        let collection = storage
+            .get_collection_by_uid("remote-fork")
+            .expect("lookup")
+            .expect("collection");
+        assert_eq!(collection.name, "Public Deck");
+        assert_eq!(collection.fork_mode, "reference");
+        assert_eq!(collection.source_collection_id, "dcol_public");
+        assert_eq!(collection.source_revision, 8);
+        assert!(collection.sync_enabled);
+
+        let contents = storage
+            .list_contents(None, Some(collection.id), None, 50)
+            .expect("list");
+        assert_eq!(contents.len(), 1);
+        assert_eq!(contents[0].text, "apple");
+        assert_eq!(contents[0].translation.as_deref(), Some("苹果"));
+
+        let references = storage.list_sync_references().expect("references");
+        assert_eq!(references.len(), 1);
+        assert_eq!(references[0].collection_id, "dcol_public");
+        assert_eq!(references[0].revision, 8);
+        let pending = storage.export_sync().expect("pending");
+        assert!(pending.changes.collections.is_empty());
+        assert!(pending.changes.contents.is_empty());
     }
 
     #[test]

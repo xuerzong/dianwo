@@ -105,6 +105,10 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         }
         return null
       }
+      if (trigger === 'manual' && autoTimerRef.current !== null) {
+        window.clearTimeout(autoTimerRef.current)
+        autoTimerRef.current = null
+      }
       syncingRef.current = true
       setSyncing(true)
       setShowProgress(trigger === 'manual')

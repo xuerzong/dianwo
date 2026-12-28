@@ -35,6 +35,8 @@ import { CollectionDialog } from '@/components/CollectionDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ReviewModeDialog } from '@/components/ReviewModeDialog'
 import { TitleBar } from '@/components/TitleBar'
+import { useAuth } from '@/context/AuthContext'
+import { useSync } from '@/context/SyncContext'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useGoBack } from '@/hooks/useGoBack'
 import { formatDateTimeMinute } from '@/lib/date'
@@ -116,6 +118,8 @@ const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string =
 
 const CollectionDetailPage: React.FC = () => {
   const t = useTranslate()
+  const { isAuthenticated } = useAuth()
+  const { sync } = useSync()
   const location = useLocation()
   const navigate = useNavigate()
   const goBack = useGoBack('/collections')
@@ -334,7 +338,11 @@ const CollectionDetailPage: React.FC = () => {
       const updated = await api.enableCollectionSync(target.id)
       setCollection(updated)
       setSyncConfirmOpen(false)
-      toast.success(t('collections.syncEnabled'))
+      if (isAuthenticated) {
+        await sync('manual')
+      } else {
+        toast.success(t('collections.syncEnabled'))
+      }
     } catch (nextError) {
       toast.error(
         nextError instanceof ApiError

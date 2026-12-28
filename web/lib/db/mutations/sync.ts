@@ -808,6 +808,8 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
       uid: dbSchema.appCollections.uid,
       name: dbSchema.appCollections.name,
       color: dbSchema.appCollections.color,
+      forkMode: dbSchema.appCollections.forkMode,
+      forkedFromCollectionId: dbSchema.appCollections.forkedFromCollectionId,
       createdAt: dbSchema.appCollections.createdAt,
       updatedAt: dbSchema.appCollections.updatedAt,
       syncRevision: dbSchema.appCollections.syncRevision,
@@ -975,10 +977,14 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
   const collections: SyncCollectionOutput[] = []
   for (const row of collectionRows) {
     bumpCursor(row.syncRevision)
+    const forkMode = row.forkMode === 'reference' ? 'reference' : 'copy'
     collections.push({
       uid: row.uid,
       name: row.name,
       color: row.color,
+      fork_mode: forkMode,
+      source_collection_id:
+        forkMode === 'reference' ? row.forkedFromCollectionId ?? '' : '',
       created_at: toIsoString(row.createdAt),
       updated_at: toIsoString(row.updatedAt),
       deleted: false,
@@ -1007,6 +1013,8 @@ const pullSyncChanges = async (userId: string, cursor: number): Promise<SyncResp
         uid: row.entityId,
         name: '',
         color: '#3d8bff',
+        fork_mode: 'copy',
+        source_collection_id: '',
         created_at: deletedAt,
         updated_at: deletedAt,
         deleted: true,
@@ -1234,6 +1242,30 @@ export const syncAppData = async (
   await bulkApplyReviewInputs(userId, input.changes.reviews ?? [])
   await applyReferenceForks(userId, input.reference_forks)
   const pulled = await pullSyncChanges(userId, input.cursor)
-  const references = await pullSyncReferences(input.references)
+  const referenceRevisions = new Map<string, number>()
+  for (const reference of input.references ?? []) {
+    referenceRevisions.set(
+      reference.collection_id,
+      Math.max(referenceRevisions.get(reference.collection_id) ?? 0, reference.revision ?? 0)
+    )
+  }
+  for (const collection of pulled.changes.collections) {
+    if (
+      collection.deleted ||
+      collection.fork_mode !== 'reference' ||
+      !collection.source_collection_id
+    ) {
+      continue
+    }
+    if (!referenceRevisions.has(collection.source_collection_id)) {
+      referenceRevisions.set(collection.source_collection_id, 0)
+    }
+  }
+  const references = await pullSyncReferences(
+    Array.from(referenceRevisions, ([collection_id, revision]) => ({
+      collection_id,
+      revision,
+    }))
+  )
   return { ...pulled, references }
 }

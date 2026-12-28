@@ -90,6 +90,8 @@ export interface SyncCollectionOutput {
   uid: string
   name: string
   color: string
+  fork_mode: 'copy' | 'reference' | 'snapshot'
+  source_collection_id: string
   created_at: string
   updated_at: string
   deleted: boolean
