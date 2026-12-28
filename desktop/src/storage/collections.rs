@@ -2,7 +2,8 @@ use rusqlite::Row;
 use uuid::Uuid;
 
 use super::sync::{
-    build_collection_record, build_content_record_by_id, enqueue_outbox, save_tombstone,
+    build_collection_record, build_content_record_by_id, enqueue_collection_sync_records,
+    enqueue_outbox, save_tombstone,
 };
 use super::types::*;
 use super::{Storage, StorageError};
@@ -238,49 +239,7 @@ impl Storage {
         )?;
         enqueue_outbox(&transaction, "collection", &current.uid, &now)?;
         if current.fork_mode != "reference" {
-            let content_uids: Vec<String> = {
-                let mut statement = transaction.prepare(
-                    "SELECT c.uid FROM collection_contents cc \
-                     JOIN contents c ON c.id = cc.content_id \
-                     WHERE cc.collection_id = ? ORDER BY c.id ASC",
-                )?;
-                statement
-                    .query_map([collection_id], |row| row.get(0))?
-                    .collect::<Result<Vec<_>, _>>()?
-            };
-            for uid in content_uids {
-                enqueue_outbox(&transaction, "content", &uid, &now)?;
-            }
-            let progress_uids: Vec<String> = {
-                let mut statement = transaction.prepare(
-                    "SELECT c.uid FROM collection_contents cc \
-                     JOIN contents c ON c.id = cc.content_id \
-                     WHERE cc.collection_id = ? AND c.progress_updated_at <> '' \
-                     ORDER BY c.id ASC",
-                )?;
-                statement
-                    .query_map([collection_id], |row| row.get(0))?
-                    .collect::<Result<Vec<_>, _>>()?
-            };
-            for uid in progress_uids {
-                enqueue_outbox(&transaction, "progress", &uid, &now)?;
-            }
-            let review_uids: Vec<String> = {
-                let mut statement = transaction.prepare(
-                    "SELECT r.uid FROM reviews r \
-                     JOIN collection_contents cc ON cc.content_id = r.content_id \
-                     WHERE cc.collection_id = ? \
-                     ORDER BY r.id ASC",
-                )?;
-                statement
-                    .query_map([collection_id], |row| row.get(0))?
-                    .collect::<Result<Vec<_>, _>>()?
-            };
-            for uid in review_uids {
-                if !uid.is_empty() {
-                    enqueue_outbox(&transaction, "review", &uid, &now)?;
-                }
-            }
+            enqueue_collection_sync_records(&transaction, collection_id, &now)?;
         }
         transaction.commit()?;
         self.get_collection(collection_id)

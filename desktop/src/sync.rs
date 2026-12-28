@@ -441,7 +441,7 @@ where
             applied.pulled_collections,
             applied.pulled_contents
         );
-        if !has_pending {
+        if state.storage.count_sync_outbox()? == 0 {
             break;
         }
     }
@@ -726,6 +726,81 @@ mod tests {
             .expect("local phrase detail");
         assert_eq!(full_phrase.reviews.as_ref().map(Vec::len), Some(1));
 
+        let web_collection_name = format!("Web Deck {suffix}");
+        let web_collection_response = http
+            .post(format!("{}/api/v1/collections", base.trim_end_matches('/')))
+            .bearer_auth(&token)
+            .json(&json!({
+                "name": web_collection_name,
+                "color": "#f97316"
+            }))
+            .send()
+            .await
+            .expect("create web collection");
+        let web_collection_status = web_collection_response.status();
+        let web_collection_json: Value = web_collection_response
+            .json()
+            .await
+            .expect("web collection json");
+        assert!(
+            web_collection_status.is_success(),
+            "web collection create failed: {web_collection_status} {web_collection_json}"
+        );
+        let web_collection_id = web_collection_json["data"]["id"]
+            .as_str()
+            .expect("web collection id")
+            .to_string();
+        let web_word_text = format!("webword{suffix}");
+        let web_word_response = http
+            .post(format!("{}/api/v1/contents", base.trim_end_matches('/')))
+            .bearer_auth(&token)
+            .json(&json!({
+                "kind": "word",
+                "text": web_word_text,
+                "translation": "网页单词",
+                "collection_ids": [web_collection_id]
+            }))
+            .send()
+            .await
+            .expect("create web collection content");
+        let web_word_status = web_word_response.status();
+        let web_word_json: Value = web_word_response
+            .json()
+            .await
+            .expect("web collection content json");
+        assert!(
+            web_word_status.is_success(),
+            "web collection content create failed: {web_word_status} {web_word_json}"
+        );
+
+        let pulled_web_collection = sync_with_cloud(&state2, &base, &token)
+            .await
+            .expect("pull web collection");
+        assert!(pulled_web_collection.pulled_collections >= 1);
+        assert!(pulled_web_collection.pulled_contents >= 1);
+        let local_web_collection = state2
+            .storage
+            .list_collections()
+            .expect("list local collections")
+            .into_iter()
+            .find(|item| item.name == web_collection_name)
+            .expect("web-created collection was not pulled locally");
+        let local_web_content = state2
+            .storage
+            .list_contents(Some(&web_word_text), None, None, 10)
+            .expect("list web word")
+            .into_iter()
+            .find(|item| item.text == web_word_text)
+            .expect("web-created collection content was not pulled locally");
+        assert_eq!(
+            local_web_content
+                .collections
+                .iter()
+                .map(|item| item.id)
+                .collect::<Vec<_>>(),
+            vec![local_web_collection.id]
+        );
+
         // Clean up remote test data.
         let _ = http
             .delete(format!(
@@ -743,6 +818,193 @@ mod tests {
             .bearer_auth(&token)
             .send()
             .await;
+        let _ = http
+            .delete(format!(
+                "{}/api/v1/contents/{}",
+                base.trim_end_matches('/'),
+                web_word_json["data"]["id"].as_str().unwrap_or_default()
+            ))
+            .bearer_auth(&token)
+            .send()
+            .await;
+        let _ = http
+            .delete(format!(
+                "{}/api/v1/collections/{web_collection_id}",
+                base.trim_end_matches('/')
+            ))
+            .bearer_auth(&token)
+            .send()
+            .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "requires remote sync env vars"]
+    async fn syncs_reference_collection_from_remote_environment() {
+        let base = std::env::var("DIANWO_SYNC_TEST_BASE_URL").expect("base url");
+        let email = std::env::var("DIANWO_SYNC_TEST_EMAIL").expect("email");
+        let password = std::env::var("DIANWO_SYNC_TEST_PASSWORD").expect("password");
+        let source_collection_id =
+            std::env::var("DIANWO_SYNC_TEST_REFERENCE_ID").expect("reference id");
+        let origin =
+            std::env::var("DIANWO_SYNC_TEST_ORIGIN").unwrap_or_else(|_| base.clone());
+        let http = reqwest::Client::new();
+        let login = http
+            .post(format!("{}/api/auth/sign-in/email", base.trim_end_matches('/')))
+            .header(reqwest::header::ORIGIN, &origin)
+            .json(&json!({ "email": email, "password": password }))
+            .send()
+            .await
+            .expect("login request");
+        assert!(login.status().is_success(), "login failed: {}", login.status());
+        let login_json: Value = login.json().await.expect("login json");
+        let token = login_json["token"].as_str().expect("token").to_string();
+
+        let (_dir1, state1) = setup_state();
+        let imported = state1
+            .storage
+            .import_collection(&crate::storage::types::CollectionImport {
+                collection_id: source_collection_id.clone(),
+                revision: 0,
+                name: "Reference Deck".to_string(),
+                color: "#8b5cf6".to_string(),
+                local_origin: false,
+                contents: vec![],
+            })
+            .expect("import reference");
+        state1
+            .storage
+            .enable_collection_sync(imported.id)
+            .expect("enable reference sync");
+
+        sync_with_cloud(&state1, &base, &token)
+            .await
+            .expect("push reference collection");
+        let first_device_contents = state1
+            .storage
+            .list_contents(None, Some(imported.id), None, 50)
+            .expect("first device contents");
+        assert!(first_device_contents.iter().any(|item| item.text == "refword"));
+
+        let (_dir2, state2) = setup_state();
+        sync_with_cloud(&state2, &base, &token)
+            .await
+            .expect("pull reference collection");
+        let pulled_collection = state2
+            .storage
+            .get_collection_by_uid(&imported.uid)
+            .expect("lookup collection")
+            .expect("reference collection pulled");
+        assert_eq!(pulled_collection.fork_mode, "reference");
+        assert_eq!(pulled_collection.source_collection_id, source_collection_id);
+        let pulled_contents = state2
+            .storage
+            .list_contents(None, Some(pulled_collection.id), None, 50)
+            .expect("second device contents");
+        assert!(pulled_contents.iter().any(|item| item.text == "refword"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sync_with_cloud_uploads_contents_after_reference_downgrade() {
+        let (_dir, state) = setup_state();
+        let imported = state
+            .storage
+            .import_collection(&crate::storage::types::CollectionImport {
+                collection_id: "dcol_missing".to_string(),
+                revision: 1,
+                name: "Old Deck".to_string(),
+                color: "#0ea5e9".to_string(),
+                local_origin: false,
+                contents: vec![crate::storage::types::CollectionImportContent {
+                    uid: "ct_apple".to_string(),
+                    kind: crate::storage::types::ContentKind::Word,
+                    text: "apple".to_string(),
+                    translation: Some("苹果".to_string()),
+                    meta: crate::storage::types::ContentMeta::default(),
+                }],
+            })
+            .expect("import reference");
+        state
+            .storage
+            .enable_collection_sync(imported.id)
+            .expect("enable")
+            .expect("collection");
+
+        async fn handler(
+            State(requests): State<Arc<std::sync::Mutex<Vec<Value>>>>,
+            Json(request): Json<Value>,
+        ) -> Json<Value> {
+            let mut requests = requests.lock().expect("requests lock");
+            requests.push(request);
+            let first = requests.len() == 1;
+            let data = if first {
+                json!({
+                    "cursor": 10,
+                    "changes": {
+                        "collections": [{
+                            "uid": requests[0]["changes"]["collections"][0]["uid"],
+                            "name": "Old Deck",
+                            "color": "#0ea5e9",
+                            "fork_mode": "copy",
+                            "source_collection_id": "",
+                            "created_at": "2026-12-24T00:00:00.000Z",
+                            "updated_at": "2099-01-01T00:00:00.000Z",
+                            "deleted": false
+                        }],
+                        "contents": []
+                    }
+                })
+            } else {
+                json!({
+                    "cursor": 11,
+                    "changes": {
+                        "collections": [],
+                        "contents": []
+                    }
+                })
+            };
+            Json(json!({ "code": 0, "message": "ok", "data": data }))
+        }
+
+        let requests = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let app = Router::new()
+            .route("/api/v1/sync", post(handler))
+            .with_state(requests.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let report = sync_with_cloud(&state, &format!("http://{address}"), "test-token")
+            .await
+            .expect("sync");
+        assert_eq!(report.pushed_collections, 1);
+        assert_eq!(report.pushed_contents, 1);
+
+        let requests = requests.lock().expect("requests lock");
+        assert_eq!(requests.len(), 2);
+        assert_eq!(
+            requests[1]["changes"]["contents"][0]["text"],
+            json!("apple")
+        );
+        assert_eq!(
+            requests[1]["changes"]["contents"][0]["collection_uids"],
+            json!([imported.uid])
+        );
+        drop(requests);
+
+        let collection = state
+            .storage
+            .get_collection(imported.id)
+            .expect("lookup")
+            .expect("collection");
+        assert_eq!(collection.fork_mode, "copy");
+        assert_eq!(collection.source_collection_id, "");
+        let pending = state.storage.export_sync().expect("pending");
+        assert!(pending.changes.contents.is_empty());
+        assert!(pending.changes.collections.is_empty());
     }
 
     #[tokio::test(flavor = "multi_thread")]

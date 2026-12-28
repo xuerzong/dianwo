@@ -218,4 +218,108 @@ describeWithDatabase('desktop sync endpoint', () => {
     )
     expect(reference?.contents.some((item) => item.uid === sourceContentUid)).toBe(true)
   })
+
+  it('allows syncing a reference to a user-owned private collection', async () => {
+    const sourceCollection = await mutations.createAppCollection(userId, {
+      name: 'My Private Source',
+    })
+    await mutations.updateAppCollection(userId, sourceCollection.id, { visibility: 'private' })
+    await mutations.createAppContent(userId, {
+      kind: 'word',
+      text: 'ownedword',
+      translation: '自己的词',
+      collection_ids: [sourceCollection.id],
+    })
+    const forkUid = randomUUID()
+    const now = new Date().toISOString()
+
+    const pushed = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: {
+        collections: [
+          {
+            uid: forkUid,
+            name: 'My Private Source',
+            color: '#22c55e',
+            fork_mode: 'reference',
+            source_collection_id: sourceCollection.id,
+            created_at: now,
+            updated_at: now,
+            deleted: false,
+          },
+        ],
+        contents: [],
+      },
+    })
+    expect(pushed.changes.collections.find((item) => item.uid === forkUid)).toMatchObject({
+      fork_mode: 'reference',
+      source_collection_id: sourceCollection.id,
+    })
+
+    const pulled = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: { collections: [], contents: [] },
+    })
+    const reference = pulled.references.find(
+      (item) => item.collection_id === sourceCollection.id
+    )
+    expect(reference?.contents.some((item) => item.text === 'ownedword')).toBe(true)
+  })
+
+  it('downgrades a reference without an accessible source to an owned copy', async () => {
+    const forkUid = randomUUID()
+    const contentUid = randomUUID()
+    const now = new Date().toISOString()
+    const pushed = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: {
+        collections: [
+          {
+            uid: forkUid,
+            name: 'Missing Source Deck',
+            color: '#0ea5e9',
+            fork_mode: 'reference',
+            source_collection_id: 'dcol_missing_source',
+            created_at: now,
+            updated_at: now,
+            deleted: false,
+          },
+        ],
+        contents: [],
+      },
+    })
+    expect(pushed.changes.collections.find((item) => item.uid === forkUid)).toMatchObject({
+      fork_mode: 'copy',
+      source_collection_id: '',
+    })
+
+    const contentPushed = await sync.syncAppData(userId, {
+      cursor: pushed.cursor,
+      changes: {
+        collections: [],
+        contents: [
+          {
+            uid: contentUid,
+            kind: 'word',
+            text: 'fallbackword',
+            translation: '降级同步',
+            meta: { senses: [] },
+            collection_uids: [forkUid],
+            created_at: now,
+            updated_at: now,
+            deleted: false,
+          },
+        ],
+      },
+    })
+    expect(contentPushed.cursor).toBeGreaterThan(pushed.cursor)
+    const pulled = await sync.syncAppData(userId, {
+      cursor: 0,
+      changes: { collections: [], contents: [] },
+    })
+    expect(pulled.changes.contents.find((item) => item.uid === contentUid)).toMatchObject({
+      text: 'fallbackword',
+      collection_uids: [forkUid],
+    })
+  })
 })

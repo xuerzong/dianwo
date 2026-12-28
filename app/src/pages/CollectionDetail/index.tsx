@@ -39,6 +39,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/context/SyncContext'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useGoBack } from '@/hooks/useGoBack'
+import { useSyncRefresh } from '@/hooks/useSyncRefresh'
 import { formatDateTimeMinute } from '@/lib/date'
 import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
@@ -119,7 +120,7 @@ const stateLabel = (state: string, t: ReturnType<typeof useTranslate>): string =
 const CollectionDetailPage: React.FC = () => {
   const t = useTranslate()
   const { isAuthenticated } = useAuth()
-  const { sync } = useSync()
+  const { sync, syncing } = useSync()
   const location = useLocation()
   const navigate = useNavigate()
   const goBack = useGoBack('/collections')
@@ -149,36 +150,49 @@ const CollectionDetailPage: React.FC = () => {
   const [enablingSync, setEnablingSync] = useState(false)
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false)
 
-  const load = useCallback(async () => {
-    if (!collectionId) {
-      setLoading(false)
-      setError(t('collections.loadFailed', { message: t('common.unknown') }))
-      return
-    }
-    setLoading(true)
-    setVisibleCount(PAGE_SIZE)
-    try {
-      const [nextCollection, nextContents] = await Promise.all([
-        api.getCollection(collectionId),
-        contentsApi.list({ collectionId: collectionId }),
-      ])
-      setCollection(nextCollection)
-      setContents(nextContents)
-      setError(null)
-    } catch (nextError) {
-      setError(
-        t('collections.loadFailed', {
-          message: nextError instanceof Error ? nextError.message : t('common.unknown'),
-        })
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [collectionId, t])
+  const load = useCallback(
+    async (silent = false) => {
+      if (!collectionId) {
+        setLoading(false)
+        setError(t('collections.loadFailed', { message: t('common.unknown') }))
+        return
+      }
+      if (!silent) {
+        setLoading(true)
+        setVisibleCount(PAGE_SIZE)
+      }
+      try {
+        const [nextCollection, nextContents] = await Promise.all([
+          api.getCollection(collectionId),
+          contentsApi.list({ collectionId: collectionId }),
+        ])
+        setCollection(nextCollection)
+        setContents(nextContents)
+        setError(null)
+      } catch (nextError) {
+        setError(
+          t('collections.loadFailed', {
+            message: nextError instanceof Error ? nextError.message : t('common.unknown'),
+          })
+        )
+      } finally {
+        if (!silent) {
+          setLoading(false)
+        }
+      }
+    },
+    [collectionId, t]
+  )
+
+  const refreshCollection = useCallback(() => {
+    load(true)
+  }, [load])
 
   useEffect(() => {
     load()
   }, [load])
+
+  useSyncRefresh(refreshCollection)
 
   useEffect(() => {
     if (editDialog.open && !loading && !collection) {
@@ -326,6 +340,17 @@ const CollectionDetailPage: React.FC = () => {
     } finally {
       setExporting(false)
     }
+  }
+
+  const handleSyncCollection = async () => {
+    if (syncing) {
+      return
+    }
+    if (!isAuthenticated) {
+      toast.error(t('cloudSync.loginRequired'))
+      return
+    }
+    await sync('manual')
   }
 
   const handleEnableSync = async () => {
@@ -629,6 +654,15 @@ const CollectionDetailPage: React.FC = () => {
     )
   }
 
+  let syncActionLabel = t('collections.syncToCloud')
+  if (headerCollection.syncEnabled === false) {
+    if (enablingSync) {
+      syncActionLabel = t('collections.syncingCloud')
+    }
+  } else if (syncing) {
+    syncActionLabel = t('nav.syncing')
+  }
+
   return (
     <div className={s.Page}>
       <TitleBar
@@ -731,15 +765,19 @@ const CollectionDetailPage: React.FC = () => {
                   <Download />
                   {exporting ? t('collections.exporting') : t('collections.export')}
                 </DropdownMenuItem>
-                {headerCollection.syncEnabled === false && (
-                  <DropdownMenuItem
-                    disabled={enablingSync}
-                    onSelect={() => setSyncConfirmOpen(true)}
-                  >
-                    <Upload />
-                    {enablingSync ? t('collections.syncingCloud') : t('collections.syncToCloud')}
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem
+                  disabled={enablingSync || syncing}
+                  onSelect={() => {
+                    if (headerCollection.syncEnabled === false) {
+                      setSyncConfirmOpen(true)
+                    } else {
+                      handleSyncCollection()
+                    }
+                  }}
+                >
+                  <Upload />
+                  {syncActionLabel}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => editDialog.openDialog()}>
                   <Pencil />
