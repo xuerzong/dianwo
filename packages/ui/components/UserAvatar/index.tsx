@@ -4,11 +4,12 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import BoringAvatar from 'boring-avatars'
 import { themeColors } from '@dianwo.co/constants'
-import styles from './index.module.less'
+import { cx } from '../lib/cx'
+import s from './index.module.less'
 
 const AVATAR_COLORS = [themeColors.blue[500], themeColors.orange[500], themeColors.green[500]]
 
-interface UserAvatarProps {
+export interface UserAvatarProps {
   seed: string
   src?: string | null
   alt?: string
@@ -23,13 +24,12 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({ seed, src, alt = '', cla
   }, [src])
 
   const showImage = Boolean(src) && !imageFailed
-  const avatarClassName = className ? `${styles.Avatar} ${className}` : styles.Avatar
 
   return (
-    <span className={avatarClassName}>
+    <span className={cx(s.Avatar, className)}>
       {showImage && src ? (
         <img
-          className={styles.Image}
+          className={s.Image}
           src={src}
           alt={alt}
           onError={() => {
@@ -41,7 +41,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({ seed, src, alt = '', cla
           name={seed || 'user'}
           colors={AVATAR_COLORS}
           variant="beam"
-          className={styles.Beam}
+          className={s.Beam}
         />
       )}
     </span>

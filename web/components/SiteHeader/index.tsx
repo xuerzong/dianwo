@@ -13,13 +13,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   toast,
+  UserAvatar,
 } from '@dianwo.co/ui'
 import { signOut } from '@/services/auth'
 import { useAuthMeQuery } from '@/hooks/queries/useAuthMeQuery'
 import BrandLogo from '@/components/BrandLogo'
 import { LoginDialog } from '@/components/LoginDialog'
 import { SiteHeaderSearch } from '@/components/SiteHeaderSearch'
-import { UserAvatar } from '@/components/UserAvatar'
 import ThemeToggle from '@/components/ThemeToggle'
 import styles from './index.module.less'
 

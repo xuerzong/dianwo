@@ -16,12 +16,12 @@ import {
   DialogTitle,
   Input,
   Spinner,
+  UserAvatar,
 } from '@dianwo.co/ui'
 import { getRemoteWebBaseUrl, remoteAuth } from '@/api/remote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { MobileLogin } from '@/components/MobileLogin'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
-import { UserAvatar } from '@/components/UserAvatar'
 import { useAuth } from '@/context/AuthContext'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { formatDateTimeMinute } from '@/lib/date'
