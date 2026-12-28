@@ -12,6 +12,7 @@ import { Tooltip, TooltipProvider, UserAvatar } from '@dianwo.co/ui'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
+import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
 import { GithubIcon } from '@/components/GithubIcon'
@@ -44,6 +45,7 @@ export const AppShell: React.FC = () => {
   const sidebarCollapsed = mobile ? false : Boolean(collapsed)
   const showMobileMenuButton = mobile && (pathname === '/' || pathname === '/collections')
   const mainRef = useRef<HTMLElement>(null)
+  useWindowDragRegion(!mobile)
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'auto' })

@@ -2,7 +2,12 @@
 
 .Shell {
   --sidebar-width: 18rem;
-  --sider-collapsed-width: calc(2rem + 1.5rem + 2rem + 0.25rem);
+  /* 系统原生红绿灯总宽 60px，左右各留 trafficLightPosition.x；x 需与 tauri.conf.json 保持一致 */
+  /* stylelint-disable dianwo/px-size */
+  --traffic-light-x: 16px;
+  --traffic-light-width: calc(60px + 2 * var(--traffic-light-x));
+  /* stylelint-enable dianwo/px-size */
+  --sider-collapsed-width: var(--traffic-light-width);
   min-height: var(--app-height);
   display: flex;
 
@@ -22,6 +27,16 @@
 
   &[data-collapse] {
     --sidebar-width: var(--sider-collapsed-width);
+
+    .NavItem {
+      justify-content: center;
+      padding-right: 0;
+      padding-left: 0;
+    }
+
+    .NavLabel {
+      display: none;
+    }
   }
 
   &[data-mobile] {
@@ -106,7 +121,8 @@
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width);
-  padding: 1rem;
+  min-width: var(--traffic-light-width);
+  padding: 2.75rem 1rem 1rem;
   background-color: var(--page-background);
   overflow-y: auto;
   overflow-x: hidden;
