@@ -1,1 +1,1 @@
-export type ComponentSize = 'sm' | 'md' | 'lg'
+export type ComponentSize = 'xs' | 'sm' | 'md' | 'lg'

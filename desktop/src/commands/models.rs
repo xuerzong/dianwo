@@ -18,3 +18,8 @@ pub async fn start_download(
 pub fn download_status(state: State<'_, AppState>) -> DownloadStatus {
     models::download_status(&state)
 }
+
+#[tauri::command]
+pub fn cancel_download(state: State<'_, AppState>) -> DownloadStatus {
+    models::cancel_download(&state)
+}

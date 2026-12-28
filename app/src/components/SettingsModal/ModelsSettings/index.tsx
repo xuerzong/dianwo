@@ -1,20 +1,26 @@
 import type React from 'react'
-import { useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import copy from 'copy-to-clipboard'
-import { Copy } from 'lucide-react'
+import { CheckCircle2, Copy, Download, Languages, Volume2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Field, Input, PasswordInput, Spinner } from '@dianwo.co/ui'
+import { Button, Field, Input, PasswordInput, Spinner } from '@dianwo.co/ui'
 import { api } from '@/api/client'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
-import { isMobile, isTauri } from '@/utils'
+import { formatBytes, isMobile, isTauri } from '@/utils'
 import s from './index.module.less'
+
+type ModelKind = 'spacy' | 'kokoro'
 
 export const ModelsSettings: React.FC = () => {
   const t = useTranslate()
-  const { modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
-  const showMcp = isTauri() && !isMobile()
+  const { models, modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
+  const queryClient = useQueryClient()
+  const native = isTauri()
+  const showMcp = native && !isMobile()
+  const spacyReady = models?.spacy.available ?? false
+  const kokoroReady = models?.kokoro.available ?? false
   const mcpConfigQuery = useQuery({
     queryKey: ['mcp-config'],
     queryFn: () => api.mcpConfig(),
@@ -22,6 +28,61 @@ export const ModelsSettings: React.FC = () => {
     retry: false,
     staleTime: Infinity,
   })
+  const downloadStatusQuery = useQuery({
+    queryKey: ['model-download-status'],
+    queryFn: () => api.downloadStatus(),
+    enabled: native,
+    retry: false,
+    staleTime: 0,
+    refetchInterval: (query) => {
+      return query.state.data?.status === 'running' ? 500 : false
+    },
+  })
+  const startDownloadMutation = useMutation({
+    mutationFn: (kind: ModelKind) => {
+      return api.startDownload({
+        kind,
+        ...(kind === 'spacy' ? {} : { precision: 'fp16' }),
+      })
+    },
+    onSuccess: (status) => {
+      queryClient.setQueryData(['model-download-status'], status)
+      queryClient.invalidateQueries({ queryKey: ['model-download-status'] })
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : t('error.modelDownload'), {
+        id: 'model-download-error',
+      })
+    },
+  })
+  const cancelDownloadMutation = useMutation({
+    mutationFn: () => api.cancelDownload(),
+    onSuccess: (status) => {
+      queryClient.setQueryData(['model-download-status'], status)
+      queryClient.invalidateQueries({ queryKey: ['model-download-status'] })
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : t('error.modelDownload'), {
+        id: 'model-download-cancel-error',
+      })
+    },
+  })
+
+  const downloadStatus = downloadStatusQuery.data ?? null
+  const downloading = downloadStatus?.status === 'running' || startDownloadMutation.isPending
+  const previousStatusRef = useRef(downloadStatus?.status)
+
+  useEffect(() => {
+    const previous = previousStatusRef.current
+    const status = downloadStatus?.status
+    previousStatusRef.current = status
+    if (
+      status === 'done' ||
+      (previous === 'running' && (status === 'idle' || status === 'error'))
+    ) {
+      refreshAll()
+    }
+  }, [downloadStatus?.status, refreshAll])
 
   useEffect(() => {
     if (!modelsError) {
@@ -37,6 +98,67 @@ export const ModelsSettings: React.FC = () => {
       },
     })
   }, [modelsError, refreshAll, t])
+
+  const startDownload = (kind: ModelKind) => {
+    if (downloading) {
+      return
+    }
+    startDownloadMutation.mutate(kind)
+  }
+
+  const isKindDownloading = (kind: ModelKind) => {
+    if (startDownloadMutation.isPending && startDownloadMutation.variables === kind) {
+      return true
+    }
+    return downloadStatus?.status === 'running' && downloadStatus.kind === kind
+  }
+
+  const renderDownloadProgress = (kind: ModelKind) => {
+    if (downloadStatus?.status !== 'running' || downloadStatus.kind !== kind) {
+      return null
+    }
+    const percent = downloadStatus.percent
+    return (
+      <div className={s.ModelProgress}>
+        <div
+          className={s.ToastProgressBar}
+          data-indeterminate={percent === null ? 'true' : undefined}
+        >
+          <span className={s.ToastProgressFill} style={{ width: `${percent ?? 0}%` }} />
+        </div>
+        <div className={s.ModelProgressMeta}>
+          <span className={s.ModelProgressStage}>
+            {downloadStatus.stage || t('models.downloading')}
+          </span>
+          <span>
+            {percent !== null ? `${Math.round(percent)}%` : formatBytes(downloadStatus.downloaded)}
+          </span>
+          <Button
+            type="button"
+            variant="danger"
+            size="xs"
+            loading={cancelDownloadMutation.isPending}
+            onClick={() => cancelDownloadMutation.mutate()}
+          >
+            {t('models.cancel')}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const renderDownloadError = (kind: ModelKind) => {
+    if (downloadStatus?.status !== 'error' || downloadStatus.kind !== kind) {
+      return null
+    }
+    return (
+      <p className={s.DownloadError}>
+        {t('models.downloadFailed', {
+          message: downloadStatus.error ?? t('common.unknown'),
+        })}
+      </p>
+    )
+  }
 
   const mcpConfig = mcpConfigQuery.data
     ? JSON.stringify(
@@ -69,12 +191,90 @@ export const ModelsSettings: React.FC = () => {
     }
   }
 
+  const spacyDownloading = isKindDownloading('spacy')
+  const kokoroDownloading = isKindDownloading('kokoro')
+
   return (
     <section className={s.Section}>
       <div className={s.SectionHead}>
         <h3>{t('settings.tabModels')}</h3>
         <p>{t('settings.modelsDesc')}</p>
       </div>
+
+      {native && (
+        <div className={s.SubSection}>
+          <div className={s.SubHead}>
+            <h4>{t('models.localTitle')}</h4>
+            <p>{t('models.localDesc')}</p>
+          </div>
+
+          <div className={s.ModelCard}>
+            <div className={s.ModelHead}>
+              <span className={s.ModelIcon}>
+                <Languages />
+              </span>
+              <div className={s.ModelTitle}>
+                <h4>{t('models.spacyTitle')}</h4>
+                <p>{t('models.spacyDesc')}</p>
+              </div>
+              {spacyReady ? (
+                <p className={s.ModelReady}>
+                  <CheckCircle2 />
+                  {t('models.statusInstalled')}
+                </p>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="xs"
+                  className={s.ModelDownload}
+                  loading={spacyDownloading}
+                  disabled={downloading}
+                  onClick={() => startDownload('spacy')}
+                >
+                  {!spacyDownloading && <Download />}
+                  {t('models.install')}
+                </Button>
+              )}
+            </div>
+            {renderDownloadProgress('spacy')}
+            {renderDownloadError('spacy')}
+          </div>
+
+          <div className={s.ModelCard}>
+            <div className={s.ModelHead}>
+              <span className={`${s.ModelIcon} ${s.ModelIconAudio}`}>
+                <Volume2 />
+              </span>
+              <div className={s.ModelTitle}>
+                <h4>{t('models.kokoroTitle')}</h4>
+                <p>{t('models.kokoroDesc')}</p>
+              </div>
+              {kokoroReady ? (
+                <p className={s.ModelReady}>
+                  <CheckCircle2 />
+                  {t('models.statusInstalled')}
+                </p>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="xs"
+                  className={s.ModelDownload}
+                  loading={kokoroDownloading}
+                  disabled={downloading}
+                  onClick={() => startDownload('kokoro')}
+                >
+                  {!kokoroDownloading && <Download />}
+                  {t('models.install')}
+                </Button>
+              )}
+            </div>
+            {renderDownloadProgress('kokoro')}
+            {renderDownloadError('kokoro')}
+          </div>
+        </div>
+      )}
 
       <div className={s.SubSection}>
         <div className={s.SubHead}>

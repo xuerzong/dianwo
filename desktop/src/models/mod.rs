@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -10,6 +11,7 @@ use crate::tts::TtsService;
 use crate::util::now_iso;
 
 const USER_AGENT: &str = "dianwo-desktop/0.1";
+pub(super) const DOWNLOAD_CANCELLED: &str = "__download_cancelled__";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct DownloadStatus {
@@ -58,6 +60,7 @@ struct Inner {
     tts: TtsService,
     client: reqwest::Client,
     state: Mutex<DownloadStatus>,
+    cancel_requested: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -79,6 +82,7 @@ impl DownloadManager {
                 tts,
                 client,
                 state: Mutex::new(DownloadStatus::idle()),
+                cancel_requested: AtomicBool::new(false),
             }),
         }
     }
@@ -100,6 +104,33 @@ impl DownloadManager {
         mutate(&mut guard);
     }
 
+    pub(super) fn is_cancel_requested(&self) -> bool {
+        self.inner.cancel_requested.load(Ordering::SeqCst)
+    }
+
+    pub(super) async fn wait_cancelled(&self) {
+        while !self.is_cancel_requested() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    pub fn cancel(&self) -> DownloadStatus {
+        if self.snapshot().status == "running" {
+            self.inner.cancel_requested.store(true, Ordering::SeqCst);
+        }
+        self.snapshot()
+    }
+
+    pub(super) fn mark_cancelled(&self) {
+        self.update(|state| {
+            *state = DownloadStatus {
+                status: "idle".to_string(),
+                finished_at: Some(now_iso()),
+                ..DownloadStatus::idle()
+            };
+        });
+    }
+
     pub fn start(
         &self,
         kind: &str,
@@ -114,6 +145,7 @@ impl DownloadManager {
             if guard.status == "running" {
                 return Err(DownloadBusy);
             }
+            self.inner.cancel_requested.store(false, Ordering::SeqCst);
             *guard = DownloadStatus {
                 status: "running".to_string(),
                 kind: if kind == "all" {
@@ -134,6 +166,7 @@ impl DownloadManager {
         Ok(self.snapshot())
     }
 
+    #[cfg(test)]
     pub fn ensure_models(&self, precision: Option<String>) {
         if self.snapshot().status == "running" {
             return;
@@ -196,6 +229,31 @@ mod tests {
             all_model_filename(&config.kokoro_precision_override().unwrap()),
             Some("kokoro-v1.0.fp16.onnx")
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn cancel_stops_running_download() {
+        let (base, _state) = start_mock_server(spacy_wheel_bytes(), 200).await;
+        let dir = tempfile::tempdir().unwrap();
+        let config = test_config(&dir, &base);
+        let manager = test_manager(config.clone());
+
+        let started = manager.start("spacy", None).expect("start");
+        assert_eq!(started.status, "running");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let _ = manager.cancel();
+
+        let mut status = manager.snapshot();
+        for _ in 0..100 {
+            status = manager.snapshot();
+            if status.status != "running" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(status.status, "idle");
+        assert_eq!(status.error, None);
+        assert!(!config.spacy_models_present());
     }
 
     #[tokio::test(flavor = "multi_thread")]

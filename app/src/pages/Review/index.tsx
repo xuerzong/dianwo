@@ -34,7 +34,7 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
 
 const ReviewPage: React.FC = () => {
   const t = useTranslate()
-  const { play, loadingText, playingText, ttsReady } = usePlayText()
+  const { play, loadingText, playingText } = usePlayText()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const collectionParam = searchParams.get('collection')
@@ -84,7 +84,6 @@ const ReviewPage: React.FC = () => {
     return (
       <HoverPopover
         onPlay={() => play(text)}
-        playDisabled={!ttsReady}
         playLoading={loadingText === text}
         playPlaying={playingText === text}
       >

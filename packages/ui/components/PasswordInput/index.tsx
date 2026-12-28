@@ -12,15 +12,17 @@ export type PasswordInputProps = InputProps
 export const PasswordInput: React.FC<PasswordInputProps> = ({
   className,
   disabled,
+  size,
   ...props
 }) => {
   const t = useUiTranslate()
   const [visible, setVisible] = useState(false)
 
   return (
-    <div className={cx(s.Root, className)}>
+    <div className={cx(s.Root, className)} data-size={size}>
       <Input
         {...props}
+        size={size}
         type={visible ? 'text' : 'password'}
         disabled={disabled}
         className={s.Input}

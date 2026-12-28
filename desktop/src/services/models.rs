@@ -29,6 +29,10 @@ pub fn download_status(state: &AppState) -> DownloadStatus {
     state.downloads.snapshot()
 }
 
+pub fn cancel_download(state: &AppState) -> DownloadStatus {
+    state.downloads.cancel()
+}
+
 #[cfg(test)]
 mod tests {
     use crate::services::test_support::*;

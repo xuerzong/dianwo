@@ -107,7 +107,7 @@ const ContentDetailPage: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [senseIndex, setSenseIndex] = useState(0)
-  const { play, loadingText, playingText, ttsReady } = usePlayText()
+  const { play, loadingText, playingText } = usePlayText()
 
   const contentQuery = useQuery({
     queryKey: ['content', itemId],
@@ -272,7 +272,6 @@ const ContentDetailPage: React.FC = () => {
             onAction={() => openPhraseDraft(collocation)}
             onView={contentViewHandler(entry)}
             onPlay={() => play(collocation.phrase)}
-            playDisabled={!ttsReady}
             playLoading={loadingText === collocation.phrase}
             playPlaying={playingText === collocation.phrase}
           >
@@ -292,7 +291,6 @@ const ContentDetailPage: React.FC = () => {
                   onAction={() => openExampleDraft(example)}
                   onView={contentViewHandler(exampleEntry)}
                   onPlay={() => play(example.sentence)}
-                  playDisabled={!ttsReady}
                   playLoading={loadingText === example.sentence}
                   playPlaying={playingText === example.sentence}
                 >
@@ -542,7 +540,6 @@ const ContentDetailPage: React.FC = () => {
                             onAction={() => openInflectionDraft(inflection)}
                             onView={contentViewHandler(entry)}
                             onPlay={() => play(inflection.form)}
-                            playDisabled={!ttsReady}
                             playLoading={loadingText === inflection.form}
                             playPlaying={playingText === inflection.form}
                           >
@@ -590,7 +587,6 @@ const ContentDetailPage: React.FC = () => {
                             onAction={() => openExampleDraft(example)}
                             onView={contentViewHandler(entry)}
                             onPlay={() => play(example.sentence)}
-                            playDisabled={!ttsReady}
                             playLoading={loadingText === example.sentence}
                             playPlaying={playingText === example.sentence}
                           >
@@ -655,7 +651,6 @@ const ContentDetailPage: React.FC = () => {
                         onAction={() => openChunkDraft(chunk)}
                         onView={contentViewHandler(entry)}
                         onPlay={() => play(chunkText)}
-                        playDisabled={!ttsReady}
                         playLoading={loadingText === chunkText}
                         playPlaying={playingText === chunkText}
                       >

@@ -8,10 +8,8 @@ import { AppProvider } from '@/context/AppContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { SyncProvider } from '@/context/SyncContext'
 import { useBackend } from '@/hooks/useBackend'
-import { useModelBootstrap } from '@/hooks/useModelBootstrap'
 import zh from '@/i18n/zh'
 import { loginRouter, router } from '@/router'
-import { translate } from '@/services/i18n'
 import { useZIndexStore } from '@/stores/zIndex'
 import { isTauri } from '@/utils'
 
@@ -34,7 +32,6 @@ const ReadyContent: React.FC = () => {
 
 const App: React.FC = () => {
   const { state, retry } = useBackend()
-  const modelBootstrap = useModelBootstrap(state.status === 'ready')
   const nextZIndex = useZIndexStore((store) => store.nextZIndex)
 
   useEffect(() => {
@@ -78,18 +75,6 @@ const App: React.FC = () => {
         onRetry={retry}
       />
     )
-  } else if (modelBootstrap.status === 'error') {
-    content = (
-      <BootScreen
-        status="error"
-        error={modelBootstrap.error}
-        logPath={state.info?.logPath ?? null}
-        onRetry={modelBootstrap.retry}
-        retryLabel={translate('boot.retryDownload')}
-      />
-    )
-  } else if (modelBootstrap.status !== 'ready') {
-    content = <BootScreen status="models" download={modelBootstrap.download} />
   } else {
     content = (
       <AuthProvider>

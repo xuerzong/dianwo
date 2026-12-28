@@ -67,7 +67,7 @@ const SentenceEditorPage: React.FC = () => {
   const { openSettings } = useSettingsModal()
   const spacyReady = models?.spacy.available ?? false
   const chunkerReady = spacyReady || !isTauri()
-  const { play, loadingText, playingText, ttsReady } = usePlayText()
+  const { play, loadingText, playingText } = usePlayText()
 
   const queryClient = useQueryClient()
   const [direction, setDirection] = useState<TranslationDirection>(
@@ -819,7 +819,17 @@ const SentenceEditorPage: React.FC = () => {
                     </p>
                   )}
                   {text.trim() && !manualMode && !chunkerReady && !modelsLoading && (
-                    <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
+                    <div className={s.PreviewMissing}>
+                      <p className={s.PreviewEmpty}>{t('library.previewNeedModel')}</p>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="xs"
+                        onClick={() => openSettings('models')}
+                      >
+                        {t('library.openSettings')}
+                      </Button>
+                    </div>
                   )}
                   {text.trim() && (manualMode || chunkerReady) && previewLoading && !preview && (
                     <p className={s.PreviewLoading}>
@@ -853,7 +863,6 @@ const SentenceEditorPage: React.FC = () => {
                                   onAction={() => openChunkDraft(chunk)}
                                   onView={viewPath ? () => navigate(viewPath) : undefined}
                                   onPlay={() => play(text)}
-                                  playDisabled={!ttsReady}
                                   playLoading={loadingText === text}
                                   playPlaying={playingText === text}
                                 >

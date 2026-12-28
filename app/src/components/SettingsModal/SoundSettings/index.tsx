@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { Button, Checkbox, Field } from '@dianwo.co/ui'
 import { PlayIcon } from '@/components/PlayIcon'
 import { useApp } from '@/context/AppContext'
+import { useSettingsModal } from '@/context/SettingsModalContext'
 import { usePronunciation } from '@/hooks/usePronunciation'
 import { useTranslate } from '@/services/i18n'
 import type { AppSettings } from '@/types'
@@ -23,13 +24,15 @@ type VolumeKey = 'keyboardVolume' | 'successVolume' | 'failureVolume' | 'complet
 
 export const SoundSettings: React.FC = () => {
   const t = useTranslate()
-  const { models, settings, updateSettings } = useApp()
+  const { models, settings, updateSettings, refreshModels } = useApp()
+  const { openSettings } = useSettingsModal()
 
   const {
     play,
     loading: testing,
     playing: testPlaying,
     error: testError,
+    errorCode: testErrorCode,
   } = usePronunciation({
     voice: DEFAULT_VOICE,
     speed: settings.speed,
@@ -41,8 +44,13 @@ export const SoundSettings: React.FC = () => {
     if (!testError) {
       return
     }
+    if (testErrorCode === 'tts_unavailable') {
+      refreshModels()
+      openSettings('models')
+      return
+    }
     toast.error(testError, { id: 'models-test-error' })
-  }, [testError])
+  }, [openSettings, refreshModels, testError, testErrorCode])
 
   const volumes: Array<{
     key: VolumeKey
@@ -157,8 +165,14 @@ export const SoundSettings: React.FC = () => {
           <Button
             variant="soft"
             aria-busy={testing}
-            onClick={() => play(t('models.testText'))}
-            disabled={!kokoroReady || testing}
+            onClick={() => {
+              if (!kokoroReady) {
+                openSettings('models')
+                return
+              }
+              play(t('models.testText'))
+            }}
+            disabled={testing}
           >
             <PlayIcon loading={testing} playing={testPlaying} />
             {testing ? t('models.testing') : t('models.testVoice')}

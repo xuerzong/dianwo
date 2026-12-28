@@ -12,6 +12,7 @@ import { cx } from '../lib/cx'
 import s from './index.module.less'
 
 const SIZE_CLASS: Record<ComponentSize, string> = {
+  xs: s.Xs,
   sm: s.Sm,
   md: s.Md,
   lg: s.Lg,

@@ -5,36 +5,9 @@ use std::time::{Duration, Instant};
 
 use crate::config::{AppConfig, SPACY_MODEL_NAME};
 
-use super::{DownloadManager, USER_AGENT};
+use super::{DOWNLOAD_CANCELLED, DownloadManager, USER_AGENT};
 
 impl DownloadManager {
-    pub(super) async fn remote_size(&self, sources: &[String]) -> Option<u64> {
-        for url in sources {
-            let result = self
-                .inner
-                .client
-                .head(url)
-                .header(reqwest::header::USER_AGENT, USER_AGENT)
-                .timeout(Duration::from_secs(15))
-                .send()
-                .await;
-            if let Ok(response) = result {
-                if !response.status().is_success() {
-                    continue;
-                }
-                if let Some(length) = response
-                    .headers()
-                    .get(reqwest::header::CONTENT_LENGTH)
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| value.parse::<u64>().ok())
-                {
-                    return Some(length);
-                }
-            }
-        }
-        None
-    }
-
     pub(super) async fn download_file(
         &self,
         url: &str,
@@ -57,6 +30,10 @@ impl DownloadManager {
             .map(|value| value.to_string_lossy().to_string())
             .unwrap_or_default();
         let temporary = destination.with_file_name(format!("{name}.part"));
+        if self.is_cancel_requested() {
+            let _ = fs::remove_file(&temporary);
+            return Err(DOWNLOAD_CANCELLED.to_string());
+        }
         let mut offset = if temporary.is_file() {
             temporary
                 .metadata()
@@ -75,9 +52,15 @@ impl DownloadManager {
         if offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
-        let mut response = match request.send().await {
-            Ok(response) => response,
-            Err(error) => return Err(error.to_string()),
+        let mut response = tokio::select! {
+            _ = self.wait_cancelled() => {
+                let _ = fs::remove_file(&temporary);
+                return Err(DOWNLOAD_CANCELLED.to_string());
+            }
+            result = request.send() => match result {
+                Ok(response) => response,
+                Err(error) => return Err(error.to_string()),
+            },
         };
         if response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
             fs::rename(&temporary, destination).map_err(|error| error.to_string())?;
@@ -119,7 +102,18 @@ impl DownloadManager {
                 .map_err(|error| error.to_string())?
         };
 
-        while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        loop {
+            let next_chunk = tokio::select! {
+                _ = self.wait_cancelled() => {
+                    drop(file);
+                    let _ = fs::remove_file(&temporary);
+                    return Err(DOWNLOAD_CANCELLED.to_string());
+                }
+                chunk = response.chunk() => chunk,
+            };
+            let Some(chunk) = next_chunk.map_err(|error| error.to_string())? else {
+                break;
+            };
             file.write_all(&chunk).map_err(|error| error.to_string())?;
             downloaded += chunk.len() as u64;
             if last_update.elapsed() >= Duration::from_millis(150) {
@@ -137,6 +131,10 @@ impl DownloadManager {
                 ));
             }
         }
+        if self.is_cancel_requested() {
+            let _ = fs::remove_file(&temporary);
+            return Err(DOWNLOAD_CANCELLED.to_string());
+        }
         fs::rename(&temporary, destination).map_err(|error| error.to_string())?;
         Ok(())
     }
@@ -152,6 +150,9 @@ impl DownloadManager {
             match self.download_file(url, destination, progress).await {
                 Ok(()) => return Ok(()),
                 Err(error) => {
+                    if error == DOWNLOAD_CANCELLED {
+                        return Err(error);
+                    }
                     last_error = Some(error);
                     if index + 1 < sources.len() {
                         eprintln!("[models] Download failed from {url}: {:?}", last_error);

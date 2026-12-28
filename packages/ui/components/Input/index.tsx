@@ -9,6 +9,7 @@ export type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size
 }
 
 const SIZE_CLASS: Record<ComponentSize, string> = {
+  xs: s.Xs,
   sm: s.Sm,
   md: s.Md,
   lg: s.Lg,

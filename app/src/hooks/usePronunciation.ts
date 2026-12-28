@@ -17,6 +17,7 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
   const loading = loadingText !== null
   const playing = playingText !== null
   const [error, setError] = useState<string | null>(null)
+  const [errorCode, setErrorCode] = useState<string | null>(null)
   const cache = useRef(new Map<string, ArrayBuffer[]>())
   const pending = useRef(new Map<string, Promise<ArrayBuffer[]>>())
   const contextRef = useRef<AudioContext | null>(null)
@@ -109,6 +110,7 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
         return
       }
       setError(null)
+      setErrorCode(null)
       stopPlayback()
       let releaseGate: () => void = () => undefined
       playGateRef.current = new Promise<void>((resolve) => {
@@ -228,6 +230,7 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
               ? cause.message
               : translate('error.playback')
         setError(message)
+        setErrorCode(cause instanceof ApiError ? (cause.code ?? null) : null)
       } finally {
         if (mounted.current && playbackId === playbackIdRef.current) {
           setLoadingText(null)
@@ -253,7 +256,20 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
     [load]
   )
 
-  const clearError = useCallback(() => setError(null), [])
+  const clearError = useCallback(() => {
+    setError(null)
+    setErrorCode(null)
+  }, [])
 
-  return { play, prefetch, loading, playing, loadingText, playingText, error, clearError }
+  return {
+    play,
+    prefetch,
+    loading,
+    playing,
+    loadingText,
+    playingText,
+    error,
+    errorCode,
+    clearError,
+  }
 }

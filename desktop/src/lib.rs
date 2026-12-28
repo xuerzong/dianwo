@@ -167,6 +167,7 @@ pub fn run() {
             commands::sync::sync_now,
             commands::models::start_download,
             commands::models::download_status,
+            commands::models::cancel_download,
             commands::media::preview_chunks,
             commands::media::synthesize,
             commands::media::synthesize_stream
@@ -198,15 +199,12 @@ pub fn run() {
             let state = AppState {
                 config,
                 storage,
-                downloads: downloads.clone(),
+                downloads,
                 chunker,
                 tts,
             };
             state.chunker.warm_up_in_background();
             app.manage(state);
-            tauri::async_runtime::spawn(async move {
-                downloads.ensure_models(None);
-            });
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -50,6 +50,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={cx(
           s.Button,
           VARIANT_CLASS[variant],
+          size === 'xs' && s.Xs,
           size === 'sm' && s.Sm,
           size === 'lg' && s.Lg,
           icon && s.Icon,

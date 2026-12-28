@@ -9,6 +9,7 @@ import { Drawer } from 'vaul'
 import { Logo, LogoIcon } from '@/components/Logo'
 import { SyncProgressToast } from '@/components/SyncProgressToast'
 import { Tooltip, TooltipProvider, UserAvatar } from '@dianwo.co/ui'
+import { useApp } from '@/context/AppContext'
 import { useAuth } from '@/context/AuthContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
@@ -16,9 +17,11 @@ import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import { HouseIcon, FolderIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { useTranslate } from '@/services/i18n'
 import { GithubIcon } from '@/components/GithubIcon'
+import { isTauri } from '@/utils'
 import s from './index.module.less'
 
 const GITHUB_URL = 'https://github.com/xuerzong/dianwo'
+const FIRST_ENTRY_KEY = 'dianwo.models.first-entry.v1'
 
 interface SidebarTooltipProps {
   label: string
@@ -35,6 +38,7 @@ export const AppShell: React.FC = () => {
   const t = useTranslate()
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
+  const { models } = useApp()
   const { user } = useAuth()
   const accountLabel = user ? user.name || t('account.userName') : t('account.login')
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
@@ -46,6 +50,30 @@ export const AppShell: React.FC = () => {
   const showMobileMenuButton = mobile && (pathname === '/' || pathname === '/collections')
   const mainRef = useRef<HTMLElement>(null)
   useWindowDragRegion(!mobile)
+
+  useEffect(() => {
+    if (!isTauri() || !models) {
+      return
+    }
+    let handled = false
+    try {
+      handled = window.localStorage.getItem(FIRST_ENTRY_KEY) === '1'
+    } catch {
+      return
+    }
+    if (handled) {
+      return
+    }
+    try {
+      window.localStorage.setItem(FIRST_ENTRY_KEY, '1')
+    } catch {
+      // Ignore storage failures and keep the settings modal closed.
+      return
+    }
+    if (!models.spacy.available || !models.kokoro.available) {
+      openSettings('models')
+    }
+  }, [models, openSettings])
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'auto' })

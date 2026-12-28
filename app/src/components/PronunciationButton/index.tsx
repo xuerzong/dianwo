@@ -23,8 +23,8 @@ export const PronunciationButton: React.FC<PronunciationButtonProps> = ({ text }
       className={s.Button}
       aria-label={t('common.playAudio')}
       aria-busy={loading}
-      title={ttsReady ? t('common.playAudio') : t('practice.ttsMissing')}
-      disabled={!ttsReady || loading}
+      title={ttsReady ? t('common.playAudio') : t('models.installRequired')}
+      disabled={loading}
       onClick={() => play(text)}
     >
       <PlayIcon className={s.Icon} loading={loading} playing={playing} />

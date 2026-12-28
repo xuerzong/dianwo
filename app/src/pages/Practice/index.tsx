@@ -49,7 +49,7 @@ const PracticePage: React.FC = () => {
   const goBack = useGoBack(sentenceId ? `/contents/${sentenceId}` : '/')
   const collectionParam = searchParams.get('collection')
   const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
-  const { models, modelsLoading, settings, updateSettings } = useApp()
+  const { models, modelsLoading, refreshModels, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
@@ -82,10 +82,20 @@ const PracticePage: React.FC = () => {
   const successAudioRef = useRef<HTMLAudioElement>(null)
   const failAudioRef = useRef<HTMLAudioElement>(null)
 
-  const { play, prefetch } = usePronunciation({
-    voice: settings.voice,
-    speed: settings.speed,
-  })
+  const { play, prefetch, errorCode: pronunciationErrorCode, clearError: clearPronunciationError } =
+    usePronunciation({
+      voice: settings.voice,
+      speed: settings.speed,
+    })
+
+  useEffect(() => {
+    if (pronunciationErrorCode !== 'tts_unavailable') {
+      return
+    }
+    clearPronunciationError()
+    refreshModels()
+    openSettings('models')
+  }, [clearPronunciationError, openSettings, pronunciationErrorCode, refreshModels])
 
   const parsed = useMemo(() => (sentence ? parseContent(sentence) : null), [sentence])
   const chunks = useMemo(() => parsed?.meta.chunks ?? [], [parsed])
@@ -308,7 +318,12 @@ const PracticePage: React.FC = () => {
   }
 
   const handlePlayCurrentWordAudio = () => {
-    if (!currentUnit || !ttsReady) {
+    if (!currentUnit) {
+      return
+    }
+    if (!ttsReady) {
+      refreshModels()
+      openSettings('models')
       return
     }
     play(currentUnit.text)
@@ -377,7 +392,9 @@ const PracticePage: React.FC = () => {
     setResults(next)
     setCombo(0)
     playFailAudio()
-    handlePlayCurrentWordAudio()
+    if (ttsReady) {
+      handlePlayCurrentWordAudio()
+    }
   }
 
   const handleToggleHint = () => {

@@ -313,6 +313,8 @@ export const api = {
 
   downloadStatus: () => call<DownloadStatus>('download_status'),
 
+  cancelDownload: () => call<DownloadStatus>('cancel_download'),
+
   startDownload: (payload: {
     kind: 'kokoro' | 'spacy' | 'all'
     precision?: 'int8' | 'full' | 'fp16'

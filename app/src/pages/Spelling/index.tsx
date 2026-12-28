@@ -58,7 +58,7 @@ const SpellingPage: React.FC = () => {
   )
   const limitParam = Number(searchParams.get('limit'))
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
-  const { models, settings, updateSettings } = useApp()
+  const { models, refreshModels, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
@@ -88,10 +88,20 @@ const SpellingPage: React.FC = () => {
   const successAudioRef = useRef<HTMLAudioElement>(null)
   const failAudioRef = useRef<HTMLAudioElement>(null)
 
-  const { play } = usePronunciation({
-    voice: settings.voice,
-    speed: settings.speed,
-  })
+  const { play, errorCode: pronunciationErrorCode, clearError: clearPronunciationError } =
+    usePronunciation({
+      voice: settings.voice,
+      speed: settings.speed,
+    })
+
+  useEffect(() => {
+    if (pronunciationErrorCode !== 'tts_unavailable') {
+      return
+    }
+    clearPronunciationError()
+    refreshModels()
+    openSettings('models')
+  }, [clearPronunciationError, openSettings, pronunciationErrorCode, refreshModels])
 
   const steps = useMemo<SpellStep[]>(
     () =>
@@ -317,7 +327,7 @@ const SpellingPage: React.FC = () => {
     setResults(next)
     setCombo(0)
     playFailAudio()
-    if (currentStep) {
+    if (currentStep && ttsReady) {
       play(currentStep.text)
     }
   }
@@ -332,6 +342,11 @@ const SpellingPage: React.FC = () => {
 
   const handlePlayCurrentAudio = () => {
     if (!currentStep) {
+      return
+    }
+    if (!ttsReady) {
+      refreshModels()
+      openSettings('models')
       return
     }
     play(currentStep.text)
