@@ -19,8 +19,8 @@ if (!pubkey) {
 
 const tag = process.env.RELEASE_TAG?.trim().replace(/^refs\/tags\//, '')
 const version = tag?.replace(/^v/, '')
-if (version && !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) {
-  console.error(`RELEASE_TAG must contain a semver version, got: ${tag}`)
+if (version && !/^\d{4}\.\d{2}\.\d{2}$/.test(version)) {
+  console.error(`RELEASE_TAG must be a date version like v2026.12.08, got: ${tag}`)
   process.exit(1)
 }
 
