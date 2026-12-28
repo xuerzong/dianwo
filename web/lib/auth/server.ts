@@ -35,7 +35,7 @@ export const auth = betterAuth({
   secret:
     process.env.BETTER_AUTH_SECRET?.trim() ||
     process.env.AUTH_SECRET?.trim() ||
-    'dianwo-english-dev-secret-change-me',
+    'dianwo-dev-secret-change-me',
   trustedOrigins,
   database: drizzleAdapter(db, {
     provider: 'pg',

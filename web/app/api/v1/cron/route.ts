@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 
 const readPrefix = (): string => {
   const configured = process.env.DPKG_CDN_PREFIX?.trim()
-  const value = configured || 'dianwo-english/collections'
+  const value = configured || 'dianwo/collections'
   return value.replace(/^\/+|\/+$/g, '')
 }
 

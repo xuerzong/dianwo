@@ -6,7 +6,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'web/public/latest.json')
 const source =
   process.env.LATEST_JSON_URL?.trim() ||
-  'https://cdn.xuerzong.com/dianwo-english/latest.json'
+  'https://cdn.xuerzong.com/dianwo/latest.json'
 
 const main = async () => {
   const isDev = process.argv.includes('--dev') || process.env.NODE_ENV === 'development'

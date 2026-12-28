@@ -63,7 +63,7 @@ npm run web:test:e2e
 - `CHUNKER_BASE_URL`：分词服务地址
 - `UPLOAD_PROVIDER`：可选，上传服务提供方，支持 `oss`、`s3`、`r2`；不指定时自动根据配置检测
 - `UPLOAD_PUBLIC_BASE_URL`：上传对象的公开访问基础地址，用于生成 CDN 下载 URL
-- `DPKG_CDN_PREFIX`：公共集合 `.dpkg` 在对象存储中的路径前缀，默认 `dianwo-english/collections`
+- `DPKG_CDN_PREFIX`：公共集合 `.dpkg` 在对象存储中的路径前缀，默认 `dianwo/collections`
 - `ALI_OSS_ACCESS_KEY_ID` / `ALI_OSS_ACCESS_KEY_SECRET` / `ALI_OSS_BUCKET` / `ALI_OSS_REGION`：阿里云 OSS 上传配置
 - `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `CLOUDFLARE_ACCOUNT_ID`（或 `R2_ENDPOINT`）：Cloudflare R2 上传配置；也支持 `S3_*` 通用变量名
 

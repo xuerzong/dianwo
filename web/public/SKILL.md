@@ -1,5 +1,5 @@
 ---
-name: dianwo-english-mcp
+name: dianwo-mcp
 description: 使用 Dianwo 英语 MCP（远程 HTTP 或桌面端 stdio）创建详细、准确的单词、短语和句子学习内容。包含鉴权、工具调用流程、数据质量规范与完整示例。
 ---
 

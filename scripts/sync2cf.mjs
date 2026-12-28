@@ -27,8 +27,8 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
 const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim()
 const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim()
 const bucket = process.env.R2_BUCKET?.trim()
-const publicBase = 'https://cdn.xuerzong.com/dianwo-english'
-const keyPrefix = 'dianwo-english'
+const publicBase = 'https://cdn.xuerzong.com/dianwo'
+const keyPrefix = 'dianwo'
 const endpoint =
   process.env.R2_ENDPOINT?.trim() ||
   (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : '')

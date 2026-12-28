@@ -138,7 +138,7 @@ impl AppConfig {
         }
 
         let mirror = env::var("DIANWO_MODEL_MIRROR_URL")
-            .unwrap_or_else(|_| "https://cdn.xuerzong.com/dianwo-english/models".to_string());
+            .unwrap_or_else(|_| "https://cdn.xuerzong.com/dianwo/models".to_string());
         let model_mirror_url = mirror.trim_end_matches('/').to_string();
 
         let precision = env::var("DIANWO_KOKORO_PRECISION").ok();
