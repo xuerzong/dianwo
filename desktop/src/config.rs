@@ -29,6 +29,14 @@ pub const KOKORO_DEFAULT_PRECISION: &str = "fp16";
 pub const KOKORO_DEFAULT_VOICE: &str = "af_heart";
 pub const KOKORO_DEFAULT_SPEED: f64 = 1.0;
 
+pub fn default_kokoro_precision() -> &'static str {
+    if cfg!(target_os = "android") {
+        "int8"
+    } else {
+        KOKORO_DEFAULT_PRECISION
+    }
+}
+
 pub fn model_filename(precision: &str) -> Option<&'static str> {
     KOKORO_MODEL_FILES
         .iter()
@@ -145,7 +153,7 @@ impl AppConfig {
         let default_precision = precision
             .clone()
             .filter(|value| all_model_filename(value).is_some())
-            .unwrap_or_else(|| KOKORO_DEFAULT_PRECISION.to_string());
+            .unwrap_or_else(|| default_kokoro_precision().to_string());
 
         Self {
             data_dir,
@@ -180,7 +188,7 @@ impl AppConfig {
             kokoro_dir,
             database_path,
             model_mirror_url: mirror_url.trim_end_matches('/').to_string(),
-            kokoro_default_precision: KOKORO_DEFAULT_PRECISION.to_string(),
+            kokoro_default_precision: default_kokoro_precision().to_string(),
             kokoro_default_voice: KOKORO_DEFAULT_VOICE.to_string(),
             kokoro_default_speed: KOKORO_DEFAULT_SPEED,
             precision_override: Mutex::new(None),
@@ -232,7 +240,7 @@ impl AppConfig {
     pub fn kokoro_paths(&self, precision: Option<&str>) -> (PathBuf, PathBuf) {
         let resolved = match precision {
             Some(value) if all_model_filename(value).is_some() => value.to_string(),
-            Some(_) => KOKORO_DEFAULT_PRECISION.to_string(),
+            Some(_) => default_kokoro_precision().to_string(),
             None => {
                 let override_precision = self.kokoro_precision_override();
                 if let Some(value) = override_precision
@@ -241,14 +249,19 @@ impl AppConfig {
                 {
                     value.to_string()
                 } else {
-                    let candidate = ["fp16", "full", "qdq", "int8"]
-                        .into_iter()
-                        .find(|candidate| {
-                            all_model_filename(candidate)
-                                .map(|file| self.kokoro_dir.join(file).is_file())
-                                .unwrap_or(false)
-                        });
-                    candidate.unwrap_or(KOKORO_DEFAULT_PRECISION).to_string()
+                    let candidates: &[&str] = if cfg!(target_os = "android") {
+                        &["int8", "fp16", "full", "qdq"]
+                    } else {
+                        &["fp16", "full", "qdq", "int8"]
+                    };
+                    let candidate = candidates.iter().copied().find(|candidate| {
+                        all_model_filename(candidate)
+                            .map(|file| self.kokoro_dir.join(file).is_file())
+                            .unwrap_or(false)
+                    });
+                    candidate
+                        .unwrap_or_else(default_kokoro_precision)
+                        .to_string()
                 }
             }
         };

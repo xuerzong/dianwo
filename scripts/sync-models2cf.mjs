@@ -177,6 +177,9 @@ const spacyWheelUrl =
   `en_core_web_sm-3.8.0/${spacyWheelName}`
 const spacyWheelOverride = process.env.SPACY_WHEEL_PATH?.trim()
 
+const kokoroReleaseUrl =
+  'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1'
+
 const files = [
   {
     name: 'kokoro-v1.0.fp16.onnx',
@@ -184,6 +187,15 @@ const files = [
       join(root, 'desktop/resources/kokoro/kokoro-v1.0.fp16.onnx'),
       join(root, 'models/kokoro/kokoro-v1.0.fp16.onnx'),
     ],
+    downloadUrl: `${kokoroReleaseUrl}/kokoro-v1.0.fp16.onnx`,
+  },
+  {
+    name: 'kokoro-v1.0.int8.onnx',
+    candidates: [
+      join(root, 'desktop/resources/kokoro/kokoro-v1.0.int8.onnx'),
+      join(root, 'models/kokoro/kokoro-v1.0.int8.onnx'),
+    ],
+    downloadUrl: `${kokoroReleaseUrl}/kokoro-v1.0.int8.onnx`,
   },
   {
     name: 'voices-v1.0.bin',
@@ -191,6 +203,7 @@ const files = [
       join(root, 'desktop/resources/kokoro/voices-v1.0.bin'),
       join(root, 'models/kokoro/voices-v1.0.bin'),
     ],
+    downloadUrl: `${kokoroReleaseUrl}/voices-v1.0.bin`,
   },
   {
     name: spacyWheelName,
