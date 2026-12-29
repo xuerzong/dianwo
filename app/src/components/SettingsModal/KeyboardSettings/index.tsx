@@ -222,7 +222,7 @@ export const KeyboardSettings: React.FC = () => {
           </Select>
           <Button
             variant="secondary"
-            size="sm"
+            size="md"
             aria-busy={samplePlaying}
             onClick={() => playKeyboardSample()}
           >
