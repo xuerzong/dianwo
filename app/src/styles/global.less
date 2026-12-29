@@ -111,17 +111,18 @@ body {
   background-color: var(--background-color);
 }
 
-html.dark #root[data-mobile-shell='true'] {
-  background-color: var(--page-background);
-}
-
 html.android,
 html.iphone,
 html.ipad,
 html.pad {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
+  background-color: var(--background-color);
   user-select: none;
+
+  body {
+    background-color: var(--background-color);
+  }
 
   * {
     -webkit-touch-callout: none;

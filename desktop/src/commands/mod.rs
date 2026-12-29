@@ -12,3 +12,4 @@ pub mod reviews;
 pub mod stats;
 pub mod storage;
 pub mod sync;
+pub mod theme;

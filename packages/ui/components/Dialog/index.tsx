@@ -1,5 +1,12 @@
 import type React from 'react'
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { X } from 'lucide-react'
 import { Drawer } from 'vaul'
@@ -100,12 +107,30 @@ export const DialogContent: React.FC<DialogContentProps> = ({
 }) => {
   const { open, mobile, mobilePresentation } = useContext(DialogOpenContext)
   const zIndex = useDialogZIndex(open)
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (!open) {
+      return
+    }
+    const content = contentRef.current
+    if (!content) {
+      return
+    }
+    const input = content.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([type="color"]):not([disabled]), textarea:not([disabled]), [contenteditable="true"]'
+    )
+    if (input) {
+      input.focus()
+    }
+  }, [open])
 
   if (mobile && mobilePresentation === 'page') {
     return (
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={s.PageOverlay} style={{ zIndex }} />
         <RadixDialog.Content
+          ref={contentRef}
           className={cx(s.PageContent, className)}
           style={{ ...style, zIndex: zIndex + 1 }}
           {...props}
@@ -120,7 +145,12 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     return (
       <Drawer.Portal>
         <Drawer.Overlay className={s.DrawerOverlay} style={{ zIndex }} />
-        <Drawer.Content className={s.DrawerContent} style={{ zIndex: zIndex + 1 }} {...props}>
+        <Drawer.Content
+          ref={contentRef}
+          className={s.DrawerContent}
+          style={{ zIndex: zIndex + 1 }}
+          {...props}
+        >
           <div className={s.DrawerHandle} aria-hidden="true" />
           <div className={cx(s.DrawerBody, className)} style={style}>
             {children}
@@ -134,6 +164,7 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     <RadixDialog.Portal>
       <RadixDialog.Overlay className={s.Overlay} style={{ zIndex }} />
       <RadixDialog.Content
+        ref={contentRef}
         className={cx(s.Content, SIZE_CLASS[size], className)}
         style={{ ...style, zIndex: zIndex + 1 }}
         {...props}

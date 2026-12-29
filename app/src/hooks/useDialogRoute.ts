@@ -44,7 +44,7 @@ export const useDialogRoute = (name: string): DialogRouteController => {
   }, [location.key])
 
   const goToSearch = useCallback(
-    (next: URLSearchParams, replace: boolean) => {
+    (next: URLSearchParams, replace: boolean, flushSync = false) => {
       const search = next.toString()
       navigate(
         {
@@ -52,7 +52,7 @@ export const useDialogRoute = (name: string): DialogRouteController => {
           search: search ? `?${search}` : '',
           hash: location.hash,
         },
-        { replace }
+        { replace, flushSync }
       )
     },
     [location.hash, location.pathname, navigate]
@@ -65,7 +65,7 @@ export const useDialogRoute = (name: string): DialogRouteController => {
     const next = new URLSearchParams(searchParams)
     next.set(DIALOG_PARAM, name)
     closingRef.current = false
-    goToSearch(next, false)
+    goToSearch(next, false, true)
   }, [goToSearch, name, searchParams])
 
   const clearDialog = useCallback(() => {

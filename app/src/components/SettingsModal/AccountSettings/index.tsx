@@ -20,6 +20,7 @@ import {
 } from '@dianwo.co/ui'
 import { getRemoteWebBaseUrl, remoteAuth } from '@/api/remote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Logo } from '@/components/Logo'
 import { MobileLogin } from '@/components/MobileLogin'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { useAuth } from '@/context/AuthContext'
@@ -231,10 +232,16 @@ export const AccountSettings: React.FC = () => {
 
   return (
     <section className={s.Section}>
-      <div className={s.SectionHead}>
-        <h3>{t('settings.tabAccount')}</h3>
-        <p>{t('settings.accountDesc')}</p>
-      </div>
+      {isAuthenticated ? (
+        <div className={s.SectionHead}>
+          <h3>{t('settings.tabAccount')}</h3>
+          <p>{t('settings.accountDesc')}</p>
+        </div>
+      ) : (
+        <div className={s.LoginBrand}>
+          <Logo />
+        </div>
+      )}
 
       {isAuthenticated ? (
         <div className={s.Authenticated}>
