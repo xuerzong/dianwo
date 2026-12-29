@@ -187,5 +187,5 @@ const wordsQuery = useQuery({
 ### 其他约定
 
 - 前端路径别名使用 `@/`。
-- 样式类名使用 camelCase，通过 `s.className` 引用。
+- 样式类名使用 PascalCase，通过 `s.ClassName` 引用。
 - 遵循现有目录、命名和 i18n 文案组织方式，不新增重复的组件或工具函数。
