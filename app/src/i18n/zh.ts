@@ -35,6 +35,7 @@ const zh = {
   'error.voices': '无法读取音色列表。',
   'error.speechNetwork': '无法连接本地语音服务。',
   'error.remoteNetwork': '无法连接远程服务，请检查网络或服务器地址。',
+  'error.iosNetworkHint': '如果已关闭 Dianwo 的无线数据权限，请到 iPhone 设置中开启。',
   'error.remoteFormat': '远程接口返回了无法解析的数据。',
   'error.invalidResource': '资源不存在或已被删除。',
   'error.manualChunkEmpty': '手动分词至少需要一个片段。',

@@ -254,7 +254,7 @@
   z-index: 10;
   margin: auto -1rem -1rem;
   padding: 0.75rem 1rem;
-  background-color: var(--page-background);
+  background-color: var(--background-color);
 }
 
 .Ratings {
@@ -368,5 +368,11 @@
   .Error {
     background-color: rgb(var(--color-red-950));
     color: rgb(var(--color-red-300));
+  }
+}
+
+@media (max-width: 640px) {
+  .KeyHint {
+    display: none;
   }
 }

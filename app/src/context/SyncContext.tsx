@@ -11,13 +11,13 @@ import {
 import { listen } from '@tauri-apps/api/event'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { syncNow as requestSyncNow } from '@/api/client'
+import { ApiError, syncNow as requestSyncNow } from '@/api/client'
 import { getRemoteRequestBaseUrl } from '@/api/remote'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslate } from '@/services/i18n'
 import { addSyncLog } from '@/services/sync-log'
 import type { SyncProgressPayload, SyncReport } from '@/types'
-import { isTauri } from '@/utils'
+import { appendIosNetworkHint, isTauri } from '@/utils'
 
 export type SyncTrigger = 'manual' | 'auto'
 
@@ -151,7 +151,11 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         return report
       } catch (error) {
         const finishedAt = Date.now()
-        const message = error instanceof Error ? error.message : t('common.unknown')
+        const rawMessage = error instanceof Error ? error.message : t('common.unknown')
+        const message =
+          error instanceof ApiError && error.status === 0
+            ? appendIosNetworkHint(rawMessage)
+            : rawMessage
         addSyncLog({
           id: `${finishedAt.toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
           trigger,

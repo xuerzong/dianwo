@@ -42,7 +42,8 @@ const renderTabContent = (tab: SettingsTab | null): React.ReactNode => {
 
 const SettingsPage: React.FC = () => {
   const t = useTranslate()
-  const { mobileInitialTab, clearMobileInitialTab, leaveMobileSettings } = useSettingsModal()
+  const { mobileInitialTab, mobileSettingsOverlay, clearMobileInitialTab, leaveMobileSettings } =
+    useSettingsModal()
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(null)
   const openedWithTabRef = useRef(false)
   const tabGroups = getSettingsTabGroups()
@@ -74,7 +75,10 @@ const SettingsPage: React.FC = () => {
 
   return (
     <div className={s.Page}>
-      <header className={s.Header}>
+      <header
+        className={s.Header}
+        data-overlay={mobileSettingsOverlay ? 'true' : undefined}
+      >
         <BackButton onClick={() => handleBack()} />
         <h1 className={s.Title}>{t('settings.title')}</h1>
       </header>
