@@ -24,6 +24,21 @@ use tauri::Manager;
 
 use crate::state::AppState;
 
+#[cfg(target_os = "ios")]
+fn configure_audio_session() {
+    use objc2_avf_audio::{AVAudioSession, AVAudioSessionCategoryPlayback};
+
+    let category = unsafe { AVAudioSessionCategoryPlayback };
+    let Some(category) = category else {
+        return;
+    };
+    unsafe {
+        let session = AVAudioSession::sharedInstance();
+        let _ = session.setCategory_error(category);
+        let _ = session.setActive_error(true);
+    }
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SystemFont {
@@ -180,6 +195,8 @@ pub fn run() {
                     eprintln!("[deep-link] failed to register schemes: {error}");
                 }
             }
+            #[cfg(target_os = "ios")]
+            configure_audio_session();
             let data_root = app
                 .path()
                 .app_data_dir()

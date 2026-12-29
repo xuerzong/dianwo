@@ -2,6 +2,7 @@ use std::path::Path;
 
 use ort::inputs;
 use ort::session::Session;
+use ort::session::builder::AutoDevicePolicy;
 use ort::value::TensorRef;
 
 pub struct KokoroModel {
@@ -13,6 +14,8 @@ impl KokoroModel {
         let environment = ort::init().build().map_err(|error| error.to_string())?;
         let session = Session::builder(&environment)
             .map_err(|error| error.to_string())?
+            .with_auto_device(AutoDevicePolicy::PreferCPU)
+            .unwrap_or_else(|error| error.recover())
             .commit_from_file(model_path)
             .map_err(|error| error.to_string())?;
         Ok(Self { session })
@@ -46,7 +49,10 @@ impl KokoroModel {
                 "style" => style_tensor,
                 "speed" => speed_tensor,
             ])
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| {
+                eprintln!("[tts] kokoro inference failed: {error}");
+                error.to_string()
+            })?;
         let (_, audio) = outputs["waveform"]
             .try_extract_tensor::<f32>()
             .map_err(|error| error.to_string())?;
