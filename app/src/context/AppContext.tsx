@@ -164,19 +164,19 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
 
     const applyFont = async () => {
       if (!settings.fontFamily) {
-        document.documentElement.style.setProperty('--font-app', 'var(--font-app-default)')
+        document.documentElement.style.removeProperty('--font-sans')
         return
       }
 
       try {
         const stack = await resolveFontStack(settings.fontFamily)
         if (!cancelled) {
-          document.documentElement.style.setProperty('--font-app', stack)
+          document.documentElement.style.setProperty('--font-sans', stack)
         }
       } catch {
         if (!cancelled) {
           document.documentElement.style.setProperty(
-            '--font-app',
+            '--font-sans',
             JSON.stringify(settings.fontFamily)
           )
         }
