@@ -63,6 +63,10 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
     if (contextRef.current) {
       return contextRef.current
     }
+    const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (audioSession) {
+      audioSession.type = 'playback'
+    }
     const AudioContextClass =
       window.AudioContext ??
       (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
