@@ -8,7 +8,7 @@ import { Button, Field, Input, PasswordInput, Spinner } from '@dianwo.co/ui'
 import { api } from '@/api/client'
 import { useApp } from '@/context/AppContext'
 import { useTranslate } from '@/services/i18n'
-import { formatBytes, isMobile, isTauri } from '@/utils'
+import { appendIosNetworkHint, formatBytes, isMobile, isTauri } from '@/utils'
 import s from './index.module.less'
 
 type ModelKind = 'spacy' | 'kokoro'
@@ -156,7 +156,7 @@ export const ModelsSettings: React.FC = () => {
     return (
       <p className={s.DownloadError}>
         {t('models.downloadFailed', {
-          message: downloadStatus.error ?? t('common.unknown'),
+          message: appendIosNetworkHint(downloadStatus.error ?? t('common.unknown')),
         })}
       </p>
     )

@@ -26,6 +26,13 @@ export const isIosDevice = (): boolean => {
   return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
 }
 
+export const appendIosNetworkHint = (message: string): string => {
+  if (!isIosDevice()) {
+    return message
+  }
+  return `${message}\n${translate('error.iosNetworkHint')}`
+}
+
 export type PlatformClassName = 'iphone' | 'ipad' | 'android' | 'pad'
 
 const PLATFORM_CLASS_NAMES: PlatformClassName[] = ['iphone', 'ipad', 'android', 'pad']

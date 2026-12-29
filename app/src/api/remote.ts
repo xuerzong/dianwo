@@ -1,6 +1,7 @@
 import { deepCamelKeys } from 'string-ts'
 import type { AuthAccessToken, AuthSession, AuthUser } from '@/types'
 import { translate } from '@/services/i18n'
+import { appendIosNetworkHint } from '@/utils'
 import { ApiError } from './error'
 
 const AUTH_STORAGE_KEY = 'dianwo.auth.v1'
@@ -275,7 +276,7 @@ export const remoteRequest = async <T>(
       body,
     })
   } catch {
-    throw new ApiError(translate('error.remoteNetwork'), 0, 'network_error')
+    throw new ApiError(appendIosNetworkHint(translate('error.remoteNetwork')), 0, 'network_error')
   }
 
   if (!response.ok) {
@@ -349,7 +350,7 @@ const requestBetterAuth = async <T>(
       body,
     })
   } catch {
-    throw new ApiError(translate('error.remoteNetwork'), 0, 'network_error')
+    throw new ApiError(appendIosNetworkHint(translate('error.remoteNetwork')), 0, 'network_error')
   }
 
   if (!response.ok) {
