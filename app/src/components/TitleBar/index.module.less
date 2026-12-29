@@ -2,7 +2,9 @@
 
 .Header {
   position: sticky;
-  top: calc(var(--safe-area-top) + var(--mobile-shell-top, 0px));
+  top: calc(
+    var(--safe-area-top) + var(--mobile-shell-top, 0px) + var(--visual-viewport-offset-top, 0px)
+  );
   z-index: 20;
   display: flex;
   align-items: center;

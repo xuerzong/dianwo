@@ -133,42 +133,40 @@ const CollectionsPage: React.FC = () => {
   return (
     <div className={s.Page}>
       <header className={s.Header}>
-        {!loading && collections.length > 0 && (
-          <div className={s.Toolbar}>
-            <span className={s.SortLabel}>{t('collections.sort')}</span>
-            <Select
-              value={sortBy}
-              aria-label={t('collections.sort')}
-              onChange={(event) => setSortBy(event.target.value as CollectionSort)}
+        <div className={s.Toolbar}>
+          <span className={s.SortLabel}>{t('collections.sort')}</span>
+          <Select
+            value={sortBy}
+            aria-label={t('collections.sort')}
+            onChange={(event) => setSortBy(event.target.value as CollectionSort)}
+          >
+            <option value="name">{t('collections.sortName')}</option>
+            <option value="createdAt">{t('collections.sortCreatedAt')}</option>
+            <option value="updatedAt">{t('collections.sortUpdatedAt')}</option>
+          </Select>
+          <div className={s.ViewToggle} role="group" aria-label={t('collections.viewMode')}>
+            <button
+              type="button"
+              className={cx(s.ViewButton, viewMode !== 'list' && s.ViewButtonActive)}
+              aria-label={t('collections.cardView')}
+              aria-pressed={viewMode !== 'list'}
+              title={t('collections.cardView')}
+              onClick={() => setViewMode('card')}
             >
-              <option value="name">{t('collections.sortName')}</option>
-              <option value="createdAt">{t('collections.sortCreatedAt')}</option>
-              <option value="updatedAt">{t('collections.sortUpdatedAt')}</option>
-            </Select>
-            <div className={s.ViewToggle} role="group" aria-label={t('collections.viewMode')}>
-              <button
-                type="button"
-                className={cx(s.ViewButton, viewMode !== 'list' && s.ViewButtonActive)}
-                aria-label={t('collections.cardView')}
-                aria-pressed={viewMode !== 'list'}
-                title={t('collections.cardView')}
-                onClick={() => setViewMode('card')}
-              >
-                <LayoutGrid className={s.ViewIcon} />
-              </button>
-              <button
-                type="button"
-                className={cx(s.ViewButton, viewMode === 'list' && s.ViewButtonActive)}
-                aria-label={t('collections.listView')}
-                aria-pressed={viewMode === 'list'}
-                title={t('collections.listView')}
-                onClick={() => setViewMode('list')}
-              >
-                <List className={s.ViewIcon} />
-              </button>
-            </div>
+              <LayoutGrid className={s.ViewIcon} />
+            </button>
+            <button
+              type="button"
+              className={cx(s.ViewButton, viewMode === 'list' && s.ViewButtonActive)}
+              aria-label={t('collections.listView')}
+              aria-pressed={viewMode === 'list'}
+              title={t('collections.listView')}
+              onClick={() => setViewMode('list')}
+            >
+              <List className={s.ViewIcon} />
+            </button>
           </div>
-        )}
+        </div>
         <Button
           variant="secondary"
           loading={importing}

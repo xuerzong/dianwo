@@ -365,7 +365,7 @@ const SentenceEditorPage: React.FC = () => {
           goBack()
         }
       } else {
-        navigate(collectionPath)
+        navigate(collectionPath, { replace: true })
       }
     },
     onError: (error) => {

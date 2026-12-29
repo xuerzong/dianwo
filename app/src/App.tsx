@@ -8,6 +8,7 @@ import { AppProvider } from '@/context/AppContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { SyncProvider } from '@/context/SyncContext'
 import { useBackend } from '@/hooks/useBackend'
+import { useVisualViewportOffset } from '@/hooks/useVisualViewportOffset'
 import zh from '@/i18n/zh'
 import { loginRouter, router } from '@/router'
 import { useZIndexStore } from '@/stores/zIndex'
@@ -33,6 +34,7 @@ const ReadyContent: React.FC = () => {
 const App: React.FC = () => {
   const { state, retry } = useBackend()
   const nextZIndex = useZIndexStore((store) => store.nextZIndex)
+  useVisualViewportOffset()
 
   useEffect(() => {
     if (!import.meta.env.PROD) {

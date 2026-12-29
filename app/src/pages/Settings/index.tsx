@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { BackButton } from '@/components/BackButton'
 import { AccountSettings } from '@/components/SettingsModal/AccountSettings'
@@ -44,12 +44,14 @@ const SettingsPage: React.FC = () => {
   const t = useTranslate()
   const { mobileInitialTab, clearMobileInitialTab, leaveMobileSettings } = useSettingsModal()
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(null)
+  const openedWithTabRef = useRef(false)
   const tabGroups = getSettingsTabGroups()
 
   useEffect(() => {
     if (!mobileInitialTab) {
       return
     }
+    openedWithTabRef.current = true
     setActiveTab(mobileInitialTab)
     clearMobileInitialTab()
   }, [clearMobileInitialTab, mobileInitialTab])
@@ -61,10 +63,12 @@ const SettingsPage: React.FC = () => {
   }, [activeTab])
 
   const handleBack = () => {
-    if (activeTab) {
+    if (activeTab && !openedWithTabRef.current) {
       setActiveTab(null)
       return
     }
+    openedWithTabRef.current = false
+    setActiveTab(null)
     leaveMobileSettings()
   }
 

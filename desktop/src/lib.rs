@@ -25,6 +25,27 @@ use tauri::Manager;
 use crate::state::AppState;
 
 #[cfg(target_os = "ios")]
+fn request_network_permission(config: std::sync::Arc<crate::config::AppConfig>) {
+    tauri::async_runtime::spawn(async move {
+        let Ok(client) = crate::http::client_builder()
+            .timeout(std::time::Duration::from_secs(8))
+            .build()
+        else {
+            return;
+        };
+        let url = if config.model_mirror_url.is_empty() {
+            "https://cdn.xuerzong.com/dianwo/models/kokoro-v1.0.int8.onnx".to_string()
+        } else {
+            format!(
+                "{}/kokoro-v1.0.int8.onnx",
+                config.model_mirror_url.trim_end_matches('/')
+            )
+        };
+        let _ = client.head(url).send().await;
+    });
+}
+
+#[cfg(target_os = "ios")]
 fn configure_audio_session() {
     use objc2_avf_audio::{AVAudioSession, AVAudioSessionCategoryPlayback};
 
@@ -205,6 +226,8 @@ pub fn run() {
                 data_root.join("data"),
                 data_root.join("models"),
             ));
+            #[cfg(target_os = "ios")]
+            request_network_permission(config.clone());
             let storage = Arc::new(storage::Storage::new(config.database_path.clone()));
             if let Err(error) = storage.initialize() {
                 eprintln!("[storage] failed to initialise database: {error}");
