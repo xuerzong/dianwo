@@ -1,7 +1,7 @@
 use std::fs;
 
 use crate::config::{
-    AppConfig, KOKORO_DEFAULT_PRECISION, KOKORO_RELEASE_URL, KOKORO_VOICES_FILE, model_filename,
+    AppConfig, KOKORO_RELEASE_URL, KOKORO_VOICES_FILE, default_kokoro_precision, model_filename,
 };
 use crate::config::{SPACY_MODEL_NAME, SPACY_RELEASE_URL, SPACY_WHEEL_FILE};
 
@@ -15,7 +15,7 @@ pub(super) fn resolve_kokoro_precision(config: &AppConfig, precision: Option<&st
     if model_filename(&candidate).is_some() {
         candidate
     } else {
-        KOKORO_DEFAULT_PRECISION.to_string()
+        default_kokoro_precision().to_string()
     }
 }
 
@@ -38,7 +38,9 @@ impl DownloadManager {
         }
         if matches!(kind, "all" | "kokoro") {
             let resolved = resolve_kokoro_precision(config, precision);
-            let model_name = model_filename(&resolved).unwrap_or("kokoro-v1.0.fp16.onnx");
+            let model_name = model_filename(&resolved)
+                .or_else(|| model_filename(default_kokoro_precision()))
+                .unwrap_or("kokoro-v1.0.fp16.onnx");
             let model_path = config.kokoro_dir.join(model_name);
             let voices_path = config.kokoro_dir.join(KOKORO_VOICES_FILE);
             if !model_path.is_file() {

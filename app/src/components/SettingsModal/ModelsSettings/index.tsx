@@ -18,9 +18,11 @@ export const ModelsSettings: React.FC = () => {
   const { models, modelsError, modelsLoading, refreshAll, settings, updateSettings } = useApp()
   const queryClient = useQueryClient()
   const native = isTauri()
-  const showMcp = native && !isMobile()
+  const mobile = isMobile()
+  const showMcp = native && !mobile
   const spacyReady = models?.spacy.available ?? false
-  const kokoroReady = models?.kokoro.available ?? false
+  const kokoroReady =
+    (models?.kokoro.available ?? false) && (!mobile || models?.kokoro.precision === 'int8')
   const mcpConfigQuery = useQuery({
     queryKey: ['mcp-config'],
     queryFn: () => api.mcpConfig(),
@@ -42,7 +44,7 @@ export const ModelsSettings: React.FC = () => {
     mutationFn: (kind: ModelKind) => {
       return api.startDownload({
         kind,
-        ...(kind === 'spacy' ? {} : { precision: 'fp16' }),
+        ...(kind === 'spacy' ? {} : { precision: mobile ? 'int8' : 'fp16' }),
       })
     },
     onSuccess: (status) => {
