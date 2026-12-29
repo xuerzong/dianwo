@@ -168,6 +168,8 @@ export const MobileLogin: React.FC = () => {
                 codeLabel={t('account.code')}
                 phonePlaceholder={t('account.phonePlaceholder')}
                 codePlaceholder={t('account.phoneCodePlaceholder')}
+                inputSize="lg"
+                sendButtonSize="lg"
                 disabled={otpLoginMutation.isPending}
                 onPhoneNumberChange={setPhoneNumber}
                 onCodeChange={setCode}
@@ -184,6 +186,8 @@ export const MobileLogin: React.FC = () => {
                 codeLabel={t('account.code')}
                 emailPlaceholder={t('account.emailPlaceholder')}
                 codePlaceholder={t('account.emailCodePlaceholder')}
+                inputSize="lg"
+                sendButtonSize="lg"
                 disabled={otpLoginMutation.isPending}
                 onEmailChange={(value) => setEmail(normalizeAsciiInput(value))}
                 onCodeChange={setCode}
@@ -199,6 +203,7 @@ export const MobileLogin: React.FC = () => {
                 value={account}
                 type="text"
                 inputMode="email"
+                size="lg"
                 lang="en"
                 autoComplete="username"
                 autoCapitalize="none"
@@ -212,6 +217,7 @@ export const MobileLogin: React.FC = () => {
               <PasswordInput
                 id="mobile-login-password"
                 value={password}
+                size="lg"
                 autoComplete="current-password"
                 autoCapitalize="none"
                 autoCorrect="off"

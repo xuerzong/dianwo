@@ -1,13 +1,14 @@
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { BookOpen, Check, RotateCcw, Sparkles } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { contentsApi } from '@/api/client'
 import { Button, Spinner } from '@dianwo.co/ui'
 import { HoverPopover } from '@/components/HoverPopover'
 import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
 import { ProgressTopBar } from '@/components/ProgressTopBar'
+import { useGoBack } from '@/hooks/useGoBack'
 import { usePlayText } from '@/hooks/usePlayText'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
@@ -35,7 +36,6 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
 const ReviewPage: React.FC = () => {
   const t = useTranslate()
   const { play, loadingText, playingText } = usePlayText()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const collectionParam = searchParams.get('collection')
   const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
@@ -76,9 +76,7 @@ const ReviewPage: React.FC = () => {
     loadQueue()
   }, [loadQueue])
 
-  const exit = useCallback(() => {
-    navigate(collectionId ? `/collections/${collectionId}` : '/')
-  }, [collectionId, navigate])
+  const exit = useGoBack(collectionId ? `/collections/${collectionId}` : '/')
 
   const renderPlayable = (text: string, children: React.ReactNode) => {
     return (
