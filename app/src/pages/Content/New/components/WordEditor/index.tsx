@@ -557,9 +557,9 @@ const WordEditorPage: React.FC = () => {
           goBack()
         }
       } else if (collectionIds[0]) {
-        navigate(`/collections/${collectionIds[0]}`)
+        navigate(`/collections/${collectionIds[0]}`, { replace: true })
       } else {
-        navigate(`/contents/${id}`)
+        navigate(`/contents/${id}`, { replace: true })
       }
     },
     onError: (nextError) => {

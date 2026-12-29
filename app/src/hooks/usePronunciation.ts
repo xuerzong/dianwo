@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, synthesizeStream } from '@/api/client'
+import { ApiError } from '@/api/client'
+import { usePronunciationCache } from '@/hooks/usePronunciationCache'
 import { translate } from '@/services/i18n'
+import { isIosDevice } from '@/utils'
+import { createSilentWavBlob } from '@/utils/wav'
 
 interface PronunciationOptions {
   voice: string
@@ -18,14 +21,19 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
   const playing = playingText !== null
   const [error, setError] = useState<string | null>(null)
   const [errorCode, setErrorCode] = useState<string | null>(null)
-  const cache = useRef(new Map<string, ArrayBuffer[]>())
-  const pending = useRef(new Map<string, Promise<ArrayBuffer[]>>())
+  const { getCachedChunks, getPendingChunks, loadChunks, loadBlob } = usePronunciationCache({
+    voice,
+    speed,
+  })
   const contextRef = useRef<AudioContext | null>(null)
   const sourcesRef = useRef(new Set<AudioBufferSourceNode>())
   const nextStartRef = useRef(0)
   const playbackIdRef = useRef(0)
   const playGateRef = useRef<Promise<void>>(Promise.resolve())
   const mounted = useRef(true)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioUrlRef = useRef<string | null>(null)
+  const unlockUrlRef = useRef<string | null>(null)
 
   const stopPlayback = useCallback(() => {
     playbackIdRef.current += 1
@@ -38,6 +46,16 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
     })
     sourcesRef.current.clear()
     nextStartRef.current = 0
+    const audio = audioRef.current
+    if (audio) {
+      audio.onended = null
+      audio.pause()
+    }
+    const audioUrl = audioUrlRef.current
+    audioUrlRef.current = null
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl)
+    }
     if (mounted.current) {
       setLoadingText(null)
       setPlayingText(null)
@@ -46,13 +64,15 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
 
   useEffect(() => {
     mounted.current = true
-    const chunks = cache.current
-    const promises = pending.current
     return () => {
       mounted.current = false
       stopPlayback()
-      chunks.clear()
-      promises.clear()
+      const unlockUrl = unlockUrlRef.current
+      unlockUrlRef.current = null
+      if (unlockUrl) {
+        URL.revokeObjectURL(unlockUrl)
+      }
+      audioRef.current = null
       const context = contextRef.current
       contextRef.current = null
       context?.close().catch(() => undefined)
@@ -78,35 +98,18 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
     return context
   }, [])
 
-  const load = useCallback(
-    async (text: string): Promise<ArrayBuffer[]> => {
-      const key = `${voice}|${speed}|${text}`
-      const existing = cache.current.get(key)
-      if (existing) {
-        return existing
-      }
-      const inFlight = pending.current.get(key)
-      if (inFlight) {
-        return inFlight
-      }
-      const promise = (async () => {
-        const chunks: ArrayBuffer[] = []
-        await synthesizeStream({ text, voice, speed }, (chunk) => {
-          chunks.push(chunk)
-        })
-        if (!mounted.current || chunks.length === 0) {
-          throw new Error(translate('error.playback'))
-        }
-        cache.current.set(key, chunks)
-        return chunks
-      })().finally(() => {
-        pending.current.delete(key)
-      })
-      pending.current.set(key, promise)
-      return promise
-    },
-    [speed, voice]
-  )
+  const ensureIosAudio = useCallback(() => {
+    if (!audioRef.current) {
+      const audio = new Audio()
+      audio.preload = 'auto'
+      audio.setAttribute('playsinline', '')
+      audioRef.current = audio
+    }
+    if (!unlockUrlRef.current) {
+      unlockUrlRef.current = URL.createObjectURL(createSilentWavBlob())
+    }
+    return audioRef.current
+  }, [])
 
   const play = useCallback(
     async (text: string, options: PlaybackOptions = {}) => {
@@ -138,7 +141,32 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
         setLoadingText(text)
       }
       try {
-        const key = `${voice}|${speed}|${text}`
+        if (isIosDevice()) {
+          const audio = ensureIosAudio()
+          const unlockUrl = unlockUrlRef.current
+          if (unlockUrl) {
+            audio.loop = true
+            audio.src = unlockUrl
+            audio.play().catch(() => undefined)
+          }
+          const blob = await loadBlob(text)
+          if (!mounted.current || playbackId !== playbackIdRef.current) {
+            return
+          }
+          const audioUrl = URL.createObjectURL(blob)
+          audioUrlRef.current = audioUrl
+          audio.loop = false
+          audio.onended = () => {
+            if (mounted.current && playbackId === playbackIdRef.current) {
+              setPlayingText(null)
+            }
+          }
+          audio.src = audioUrl
+          await audio.play()
+          markStarted()
+          return
+        }
+
         const context = ensureAudioContext()
         await context.resume().catch(() => undefined)
         let scheduleError: unknown = null
@@ -196,12 +224,12 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
           return true
         }
 
-        const cached = cache.current.get(key)
+        const cached = getCachedChunks(text)
         if (cached) {
           await finishScheduling(cached)
           return
         }
-        const inFlight = pending.current.get(key)
+        const inFlight = getPendingChunks(text)
         if (inFlight) {
           const buffers = await inFlight
           if (!mounted.current || playbackId !== playbackIdRef.current) {
@@ -211,18 +239,13 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
           return
         }
 
-        const chunks: ArrayBuffer[] = []
-        await synthesizeStream({ text, voice, speed }, (chunk) => {
-          chunks.push(chunk)
+        await loadChunks(text, (chunk) => {
           if (!mounted.current || playbackId !== playbackIdRef.current) {
             return
           }
           scheduleChunk(chunk)
         })
-        const completed = await finishScheduling([])
-        if (completed && mounted.current && chunks.length > 0) {
-          cache.current.set(key, chunks)
-        }
+        await finishScheduling([])
       } catch (cause) {
         if (!mounted.current || playbackId !== playbackIdRef.current) {
           return
@@ -242,7 +265,15 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
         releaseGate()
       }
     },
-    [ensureAudioContext, speed, stopPlayback, voice]
+    [
+      ensureAudioContext,
+      ensureIosAudio,
+      getCachedChunks,
+      getPendingChunks,
+      loadBlob,
+      loadChunks,
+      stopPlayback,
+    ]
   )
 
   const prefetch = useCallback(
@@ -252,12 +283,16 @@ export const usePronunciation = ({ voice, speed }: PronunciationOptions) => {
       }
       try {
         await playGateRef.current
-        await load(text)
+        if (isIosDevice()) {
+          await loadBlob(text)
+        } else {
+          await loadChunks(text)
+        }
       } catch {
         // Prefetch failures are silent; the play button shows the real error.
       }
     },
-    [load]
+    [loadBlob, loadChunks]
   )
 
   const clearError = useCallback(() => {

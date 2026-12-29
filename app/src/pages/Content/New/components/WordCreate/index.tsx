@@ -499,9 +499,9 @@ const WordCreatePage: React.FC = () => {
         return
       }
       if (collectionIds[0]) {
-        navigate(`/collections/${collectionIds[0]}`)
+        navigate(`/collections/${collectionIds[0]}`, { replace: true })
       } else {
-        navigate(`/contents/${id}`)
+        navigate(`/contents/${id}`, { replace: true })
       }
     },
     onError: (nextError) => {

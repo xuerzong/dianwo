@@ -1,6 +1,6 @@
 .TopBar {
   position: fixed;
-  top: calc(1rem + var(--desktop-titlebar-height, 0px));
+  top: calc(1rem + var(--safe-area-top) + var(--desktop-titlebar-height, 0px));
   right: 0;
   left: 0;
   z-index: 20;
@@ -10,7 +10,7 @@
   width: 100%;
   max-width: var(--progress-top-bar-max-width, 60rem);
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 calc(1rem + var(--safe-area-right)) 0 calc(1rem + var(--safe-area-left));
   box-sizing: border-box;
   background-color: var(--page-background);
 }

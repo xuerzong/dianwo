@@ -16,6 +16,16 @@ export const isMobile = (): boolean => {
   return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
 }
 
+export const isIosDevice = (): boolean => {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+    return true
+  }
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+}
+
 export type PlatformClassName = 'iphone' | 'ipad' | 'android' | 'pad'
 
 const PLATFORM_CLASS_NAMES: PlatformClassName[] = ['iphone', 'ipad', 'android', 'pad']

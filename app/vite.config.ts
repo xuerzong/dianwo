@@ -9,6 +9,11 @@ const host = process.env.TAURI_DEV_HOST
 export default defineConfig(() => ({
   plugins: [react()],
 
+  build: {
+    target: ['es2020', 'safari15', 'ios15'],
+    cssTarget: ['safari15', 'ios15'],
+  },
+
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
