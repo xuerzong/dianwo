@@ -12,6 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  GithubIcon,
   toast,
   UserAvatar,
 } from '@dianwo.co/ui'
@@ -29,11 +30,9 @@ interface SiteNavItem {
 }
 
 const docsUrl = 'https://docs.dianwo.cc'
+const repositoryUrl = 'https://github.com/xuerzong/dianwo'
 
-const NAV_ITEMS: SiteNavItem[] = [
-  { href: '/download', label: '下载' },
-  { href: '/resources', label: '资源' },
-]
+const NAV_ITEMS: SiteNavItem[] = [{ href: '/resources', label: '资源' }]
 
 const isActivePath = (pathname: string, href: string): boolean => {
   if (href === '/') {
@@ -130,19 +129,32 @@ const SiteHeader: React.FC = () => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : (
+          ) : null}
+          <a
+            href={repositoryUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={styles.IconLink}
+            aria-label="GitHub"
+            title="GitHub"
+          >
+            <GithubIcon className={styles.ActionIcon} />
+          </a>
+          <ThemeToggle />
+          <Button asChild size="sm">
+            <Link href="/download">下载</Link>
+          </Button>
+          {!user && (
             <Button
               type="button"
-              variant="primary"
+              variant="ghost"
               size="sm"
               className={styles.NavLink}
               onClick={() => setLoginOpen(true)}
             >
-              <UserRound />
               登录
             </Button>
           )}
-          <ThemeToggle />
           <div className={styles.MobileMenu}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
