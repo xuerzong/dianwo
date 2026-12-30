@@ -15,12 +15,12 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Logo,
   Spinner,
   UserAvatar,
 } from '@dianwo.co/ui'
 import { getRemoteWebBaseUrl, remoteAuth } from '@/api/remote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Logo } from '@/components/Logo'
 import { MobileLogin } from '@/components/MobileLogin'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { useAuth } from '@/context/AuthContext'
