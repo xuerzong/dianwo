@@ -1,5 +1,13 @@
-import type { AppCollectionResponseData, AppContentKind, AppContentResponseData } from '@/lib/schemas/app'
-import { queryCommunityContents, queryHasJoinedCollection } from '@/lib/db/queries/app'
+import type {
+  AppCollectionResponseData,
+  AppContentKind,
+  AppContentResponseData,
+} from '@/lib/schemas/app'
+import {
+  queryCommunityContents,
+  queryHasJoinedCollection,
+  queryUserCollectionIds,
+} from '@/lib/db/queries/app'
 import { queryUserById } from '@/lib/db/queries/user'
 import { formatDisplayUserName } from '@/lib/utils/display'
 import {
@@ -45,6 +53,16 @@ export const loadResourceCollectionPage = async (
     offset,
   })
 
+  const userCollectionIds = sessionId ? await queryUserCollectionIds(sessionId) : new Set<string>()
+  const contents = result.items.map((item) => {
+    return {
+      ...item,
+      collections: item.collections.filter((collection) => {
+        return userCollectionIds.has(collection.id)
+      }),
+    }
+  })
+
   const joined =
     sessionId && !collection.editable
       ? collection.role === 'member' || (await queryHasJoinedCollection(sessionId, collection.id))
@@ -65,7 +83,7 @@ export const loadResourceCollectionPage = async (
     ownerName,
     ownerAvatar,
     ownerAvatarSeed,
-    contents: result.items,
+    contents,
     query,
     kinds,
     pageSize,

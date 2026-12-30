@@ -5,11 +5,7 @@ import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { Drawer } from 'vaul'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@dianwo.co/ui'
-import type {
-  AppContentResponseData,
-  AppWordCollocation,
-  AppWordExample,
-} from '@/lib/schemas/app'
+import type { AppContentResponseData, AppWordCollocation, AppWordExample } from '@/lib/schemas/app'
 import { CONTENT_KIND_LABELS } from '@/lib/utils/display'
 import styles from './index.module.less'
 
@@ -81,9 +77,7 @@ const formatUpos = (value: string): string => {
   return UPOS_LABELS[trimmed.toLowerCase()] ?? trimmed
 }
 
-const getCollocationExamples = (
-  collocation: AppWordCollocation
-): AppWordExample[] => {
+const getCollocationExamples = (collocation: AppWordCollocation): AppWordExample[] => {
   if (collocation.examples?.length > 0) {
     return collocation.examples
   }
@@ -130,7 +124,10 @@ const ContentDetailBody: React.FC<{ content: AppContentResponseData }> = ({ cont
   const examples = meta.examples ?? []
   const chunks = meta.chunks ?? []
   const units = meta.units ?? []
-  const collections = content.collections ?? []
+  const collections = (content.collections ?? []).filter((collection, index, items) => {
+    const name = collection.name.trim().toLowerCase()
+    return items.findIndex((item) => item.name.trim().toLowerCase() === name) === index
+  })
   const activeSenseIndex = Math.min(senseIndex, Math.max(senses.length - 1, 0))
   const activeSense = senses[activeSenseIndex] ?? null
 

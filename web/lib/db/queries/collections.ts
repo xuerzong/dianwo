@@ -12,7 +12,6 @@ import { isShareId } from '@/lib/id'
 import { toIso } from '@/lib/utils/app'
 import { effectiveCollectionContentIdsSql } from './effective'
 
-
 export const collectionSelect = {
   id: dbSchema.appCollections.id,
   name: dbSchema.appCollections.name,
@@ -190,12 +189,7 @@ export const queryPublicCollectionPublishStatus = async (): Promise<
       ), 0)`.mapWith(Number),
     })
     .from(dbSchema.appCollections)
-    .where(
-      and(
-        eq(dbSchema.appCollections.visibility, 'public'),
-        officialCollectionCondition()
-      )
-    )
+    .where(and(eq(dbSchema.appCollections.visibility, 'public'), officialCollectionCondition()))
     .orderBy(sql`lower(${dbSchema.appCollections.name}) asc`)
   return rows.map((row) => ({
     id: row.id,
@@ -203,6 +197,14 @@ export const queryPublicCollectionPublishStatus = async (): Promise<
     color: row.color,
     revision: Math.max(Number(row.collectionRevision ?? 0), Number(row.contentRevision ?? 0)),
   }))
+}
+
+export const queryUserCollectionIds = async (userId: string): Promise<Set<string>> => {
+  const rows = await db
+    .select({ collectionId: dbSchema.appCollectionsToUsers.collectionId })
+    .from(dbSchema.appCollectionsToUsers)
+    .where(eq(dbSchema.appCollectionsToUsers.userId, userId))
+  return new Set(rows.map((row) => row.collectionId))
 }
 
 export const queryAppCollection = cache(
