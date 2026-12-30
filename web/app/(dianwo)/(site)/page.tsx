@@ -1,25 +1,31 @@
 'use client'
 
 import type React from 'react'
-import Link from 'next/link'
-import {
-  LuCheck,
-  LuChevronRight,
-  LuDownload,
-  LuMinus,
-} from 'react-icons/lu'
-import { FaBook, FaFire, FaFolder } from 'react-icons/fa6'
+import { useState } from 'react'
+import copy from 'copy-to-clipboard'
+import { LuCheck, LuChevronRight, LuCopy, LuMinus } from 'react-icons/lu'
+import { FaApple, FaBook, FaFire, FaFolder, FaWindows } from 'react-icons/fa6'
 import { FolderIcon, HouseIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { Button, GithubIcon } from '@dianwo.co/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import BrandLogo from '@/components/BrandLogo'
+import DownloadButton from '@/components/DownloadButton'
 import styles from './page.module.less'
 
 const repositoryUrl = 'https://github.com/xuerzong/dianwo'
-const downloadUrl = '/download'
+const skillUrl = 'https://dianwo.cc/SKILL.md'
 
 const Page: React.FC = () => {
   const windowRef = useReflectiveCard<HTMLDivElement>()
+  const [skillCopied, setSkillCopied] = useState(false)
+
+  const handleCopySkill = () => {
+    copy(skillUrl)
+    setSkillCopied(true)
+    window.setTimeout(() => {
+      setSkillCopied(false)
+    }, 1500)
+  }
 
   return (
     <div className={styles.Site}>
@@ -27,18 +33,13 @@ const Page: React.FC = () => {
         <section className={styles.Hero} aria-label="产品介绍">
           <div className={styles.HeroInner}>
             <h1 className={styles.HeroTitle}>
-              <span>为你量身定做的英语学习软件</span>
+              <span>AI 驱动的英语学习软件</span>
             </h1>
 
             <p className={styles.HeroSub}>Dianwo 英语是一款开源的、由 AI 驱动的英语学习软件</p>
 
             <div className={styles.HeroActions}>
-              <Button asChild size="lg">
-                <Link href={downloadUrl}>
-                  <LuDownload />
-                  下载应用
-                </Link>
-              </Button>
+              <DownloadButton />
               <Button asChild variant="secondary" size="lg">
                 <a href={repositoryUrl} target="_blank" rel="noreferrer">
                   <GithubIcon />
@@ -47,9 +48,16 @@ const Page: React.FC = () => {
               </Button>
             </div>
 
-            <p className={styles.HeroMeta}>
-              支持 macOS（Apple Silicon）与 Windows x64 · 模型与数据保存在本机
-            </p>
+            <div className={styles.HeroPlatforms} aria-label="支持的平台">
+              <span className={styles.HeroPlatform} title="macOS（Apple Silicon）">
+                <FaApple aria-hidden="true" />
+                <span>macOS</span>
+              </span>
+              <span className={styles.HeroPlatform} title="Windows x64">
+                <FaWindows aria-hidden="true" />
+                <span>Windows</span>
+              </span>
+            </div>
           </div>
 
           <div className={styles.HeroStage} aria-label="Dianwo 英语应用界面示意">
@@ -146,6 +154,45 @@ const Page: React.FC = () => {
                 </div>
               </div>
               <div className={styles.AppWindowSheen} aria-hidden="true" />
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.Skill} aria-labelledby="skill-title">
+          <div className={styles.SkillInner}>
+            <div className={styles.SkillCopy}>
+              <span className={styles.SkillLabel}>SKILL</span>
+              <h2 className={styles.SkillTitle} id="skill-title">
+                把这份 Skill 交给你的 AI Agent
+              </h2>
+              <p className={styles.SkillDesc}>
+                让 Claude、Codex、OpenCode 等 Agent 读取这份 Skill，即可通过 Dianwo MCP
+                创建单词、短语和句子。
+              </p>
+            </div>
+
+            <div className={styles.CodeBlock}>
+              <div className={styles.CodeBlockHead}>
+                <span className={styles.CodeBlockDots} aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className={styles.CodeBlockName}>SKILL.md</span>
+              </div>
+              <div className={styles.CodeBlockBody}>
+                <code className={styles.CodeBlockUrl}>{skillUrl}</code>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className={styles.CopyButton}
+                  onClick={() => handleCopySkill()}
+                >
+                  {skillCopied ? <LuCheck /> : <LuCopy />}
+                  {skillCopied ? '已复制' : '复制'}
+                </Button>
+              </div>
             </div>
           </div>
         </section>

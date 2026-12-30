@@ -1,7 +1,8 @@
 'use client'
 
 import type React from 'react'
-import { BookOpen } from 'lucide-react'
+import Link from 'next/link'
+import { BookOpen, Download, Library } from 'lucide-react'
 import { GithubIcon } from '@dianwo.co/ui'
 import { cdnUrl } from '@/lib/cdn'
 import styles from './index.module.less'
@@ -18,10 +19,15 @@ const SiteFooter: React.FC = () => {
           <span>Dianwo 英语</span>
           <span className={styles.Year}>© 2026</span>
         </div>
-        <p className={styles.Desc}>
-          本地运行 · 完全离线 · 支持 macOS（Apple Silicon）与 Windows x64
-        </p>
         <div className={styles.Links}>
+          <Link href="/download" className={styles.Link}>
+            <Download />
+            下载
+          </Link>
+          <Link href="/resources" className={styles.Link}>
+            <Library />
+            资源
+          </Link>
           <a href={docsUrl} className={styles.Link}>
             <BookOpen />
             文档

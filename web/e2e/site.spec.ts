@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('首页可以进入下载页和资源页', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '为你量身定做的英语学习软件' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AI 驱动的英语学习软件' })).toBeVisible()
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '下载' }).click()
   await expect(page).toHaveURL(/\/download/)
   await expect(page.getByRole('heading', { name: '选择你的平台' })).toBeVisible()
@@ -29,7 +29,7 @@ test('可以切换深色主题', async ({ page }) => {
   await page.getByRole('button', { name: '切换主题' }).click()
   await page.getByRole('menuitem', { name: '深色' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await expect.poll(async () => page.evaluate(() => localStorage.getItem('dianwo.web.theme'))).toBe(
-    'dark'
-  )
+  await expect
+    .poll(async () => page.evaluate(() => localStorage.getItem('dianwo.web.theme')))
+    .toBe('dark')
 })

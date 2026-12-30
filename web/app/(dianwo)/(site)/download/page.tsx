@@ -6,17 +6,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '@dianwo.co/ui'
 import { FaApple, FaWindows } from 'react-icons/fa6'
 import { LuMonitor } from 'react-icons/lu'
-import { fetchLatestRelease } from '@/services/latestRelease'
+import {
+  fetchLatestRelease,
+  formatReleaseVersion,
+  getDownloadableAssets,
+  getReleaseUrl,
+  releasesUrl,
+} from '@/services/latestRelease'
 import styles from './page.module.less'
 
-const repositoryUrl = 'https://github.com/xuerzong/dianwo'
-const releasesUrl = `${repositoryUrl}/releases/latest`
-
 type DevicePlatform = 'mac' | 'windows' | 'other' | null
-
-const formatVersion = (version: string): string => {
-  return version.startsWith('v') ? version : `v${version}`
-}
 
 const detectDevicePlatform = (): DevicePlatform => {
   const userAgent = navigator.userAgent
@@ -31,6 +30,22 @@ const detectDevicePlatform = (): DevicePlatform => {
   }
 }
 
+const formatFileSize = (bytes: number): string => {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '—'
+  }
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KB`
+  }
+  return `${bytes} B`
+}
+
 const Page: React.FC = () => {
   const [platform, setPlatform] = useState<DevicePlatform>(null)
   const releaseQuery = useQuery({
@@ -42,9 +57,10 @@ const Page: React.FC = () => {
     setPlatform(detectDevicePlatform())
   }, [])
   const release = releaseQuery.data
-  const version = release ? formatVersion(release.version) : null
-  const macUrl = release?.platforms['darwin-aarch64']?.url ?? releasesUrl
-  const windowsUrl = release?.platforms['windows-x86_64']?.url ?? releasesUrl
+  const version = release ? formatReleaseVersion(release.version) : null
+  const macUrl = getReleaseUrl(release, 'darwin-aarch64')
+  const windowsUrl = getReleaseUrl(release, 'windows-x86_64')
+  const releaseAssets = getDownloadableAssets(release?.assets ?? [])
 
   return (
     <div className={styles.Page}>
@@ -92,7 +108,7 @@ const Page: React.FC = () => {
             data-active={platform === 'windows' ? 'true' : undefined}
           >
             <div className={styles.PlatformHead}>
-              <span className={styles.PlatformIcon}>
+              <span className={`${styles.PlatformIcon} ${styles.PlatformIconBlue}`}>
                 <FaWindows />
               </span>
               <div>
@@ -144,6 +160,71 @@ const Page: React.FC = () => {
             </>
           )}
         </p>
+
+        {releaseAssets.length > 0 && (
+          <section className={styles.AllFiles} aria-labelledby="download-all-files">
+            <div className={styles.AllFilesHeader}>
+              <div>
+                <h2 className={styles.AllFilesTitle} id="download-all-files">
+                  全部文件
+                </h2>
+                <p className={styles.AllFilesDesc}>
+                  {version ? `当前版本 ${version}` : '最新版本'} · 所有安装包均托管在 GitHub
+                  Releases
+                </p>
+              </div>
+              <a
+                href={releasesUrl}
+                className={styles.AllFilesLink}
+                target="_blank"
+                rel="noreferrer"
+              >
+                GitHub Release
+              </a>
+            </div>
+
+            <div className={styles.TableScroll}>
+              <table className={styles.Table}>
+                <thead>
+                  <tr>
+                    <th>系统</th>
+                    <th>版本</th>
+                    <th>文件</th>
+                    <th>大小</th>
+                    <th>下载</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {releaseAssets.map((asset) => {
+                    const archLabel = asset.detail ? `${asset.arch} · ${asset.detail}` : asset.arch
+                    return (
+                      <tr key={asset.name}>
+                        <td>
+                          <div className={styles.SystemCell}>
+                            <span className={styles.SystemName}>{asset.platform}</span>
+                            {archLabel && <span className={styles.SystemArch}>{archLabel}</span>}
+                          </div>
+                        </td>
+                        <td className={styles.VersionCell}>{version ?? '—'}</td>
+                        <td className={styles.FileCell}>
+                          <code>{asset.name}</code>
+                        </td>
+                        <td className={styles.SizeCell}>{formatFileSize(asset.size)}</td>
+                        <td className={styles.ActionCell}>
+                          <Button asChild size="xs" variant="soft">
+                            <a href={asset.url} title={asset.name}>
+                              下载
+                            </a>
+                          </Button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   )

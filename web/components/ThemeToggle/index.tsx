@@ -4,7 +4,6 @@ import type React from 'react'
 import type { IconType } from 'react-icons'
 import { LuCheck, LuMonitor, LuMoon, LuSun } from 'react-icons/lu'
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -34,16 +33,14 @@ const ThemeToggle: React.FC = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
-          icon
+          className={s.Trigger}
           aria-label="切换主题"
           title={`切换主题（当前${currentOption.label}）`}
         >
           <CurrentIcon className={s.Icon} />
-        </Button>
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {THEME_OPTIONS.map((option) => {
