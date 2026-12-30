@@ -1,0 +1,65 @@
+name: Extension Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v2026.12.30'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extension-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  chrome:
+    name: Chrome Extension
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build extension
+        run: npm run extension:build
+
+      - name: Package and upload extension
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          zip="Dianwo_${version}_chrome.zip"
+          (cd extension/dist && zip -r "../../${zip}" .)
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft \
+              --title "Dianwo ${RELEASE_TAG}" \
+              --notes "See the assets below to download and install Dianwo."
+          fi
+          gh release upload "$RELEASE_TAG" "$zip" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "ZIP_PATH=${zip}" >> "$GITHUB_ENV"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dianwo-chrome-extension
+          path: ${{ env.ZIP_PATH }}
