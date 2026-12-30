@@ -1,5 +1,8 @@
+export { BrandLogo } from './BrandLogo'
+export type { BrandLogoProps } from './BrandLogo'
 export { Button } from './Button'
 export type { ButtonProps } from './Button'
+export { Logo, LogoIcon, LogoLabel } from './Logo'
 export { Checkbox } from './Checkbox'
 export type { CheckboxProps } from './Checkbox'
 export { CommandSelect } from './CommandSelect'

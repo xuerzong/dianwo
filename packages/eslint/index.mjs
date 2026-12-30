@@ -36,6 +36,8 @@ export default tseslint.config(
     files: [
       'app/src/**/*.{ts,tsx}',
       'packages/ui/components/**/*.{ts,tsx}',
+      'packages/ui/layouts/**/*.{ts,tsx}',
+      'packages/ui/views/**/*.{ts,tsx}',
       'packages/upload/src/**/*.{ts,tsx}',
       'web/app/**/*.{ts,tsx}',
       'web/components/**/*.{ts,tsx}',

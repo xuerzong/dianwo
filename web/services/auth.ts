@@ -2,22 +2,27 @@ import type {
   AccessTokenResponseData,
   AuthMethodsResponseData,
   AuthProvidersResponseData,
+  AuthSessionResponseData,
   AuthUserResponseData,
   PasswordSignInResponseData,
+  UpdatePasswordRequestData,
   UpdateProfileRequestData,
 } from '@/lib/schemas'
 import {
   AccessTokenListResponseData,
   AuthMethodsResponseData as AuthMethodsResponseDataSchema,
   AuthProvidersResponseData as AuthProvidersResponseDataSchema,
+  AuthSessionListResponseData,
   AuthUserResponseData as AuthUserResponseDataSchema,
   ChangeEmailFormData,
   CreateAccessTokenFormData,
   CreateAccessTokenResponseData,
   Email,
   EmailOtpFormData,
+  PasswordFormData,
   PasswordLoginFormData,
   PasswordSignInResponseData as PasswordSignInResponseDataSchema,
+  PasswordStatusResponseData,
   PhoneNumber,
   PhoneOtpFormData,
   SessionTokenResponseData,
@@ -29,6 +34,7 @@ import { readResponseErrorMessage } from '@/lib/client-http'
 export type AuthUser = AuthUserResponseData
 export type PasswordSignInResult = PasswordSignInResponseData
 export type AccessToken = AccessTokenResponseData
+export type AuthSession = AuthSessionResponseData
 export type UpdateProfileInput = UpdateProfileRequestData
 
 const normalizeUser = (value: unknown): AuthUser => {
@@ -179,6 +185,54 @@ export const updateProfile = async (input: UpdateProfileInput): Promise<AuthUser
     body: { name: parsed.name },
   })
   return normalizeUser(data)
+}
+
+export const fetchPasswordStatus = async (): Promise<boolean> => {
+  const data = await requestLocalAuth('/password')
+  return parseSchema(PasswordStatusResponseData, data).hasPassword
+}
+
+export const updatePassword = async (input: {
+  currentPassword?: string
+  newPassword: string
+  confirmPassword: string
+}): Promise<void> => {
+  const parsed = parseSchema(PasswordFormData, input)
+  const body: UpdatePasswordRequestData = {
+    newPassword: parsed.newPassword,
+    ...(parsed.currentPassword ? { currentPassword: parsed.currentPassword } : {}),
+  }
+  await requestLocalAuth('/password', {
+    method: 'PATCH',
+    body: body as unknown as Record<string, unknown>,
+  })
+}
+
+export const fetchAuthSessions = async (): Promise<AuthSession[]> => {
+  const data = await requestLocalAuth('/sessions')
+  return parseSchema(AuthSessionListResponseData, data).sessions
+}
+
+export const revokeAuthSession = async (sessionId: string): Promise<boolean> => {
+  const data = await requestLocalAuth(`/sessions/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+  })
+  const record = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  return record.current === true
+}
+
+export const revokeOtherAuthSessions = async (): Promise<void> => {
+  await requestLocalAuth('/sessions/revoke-others', {
+    method: 'POST',
+    body: {},
+  })
+}
+
+export const revokeAllAuthSessions = async (): Promise<void> => {
+  await requestLocalAuth('/sessions/revoke-all', {
+    method: 'POST',
+    body: {},
+  })
 }
 
 export const sendChangeEmailOtp = async (newEmail: string): Promise<void> => {

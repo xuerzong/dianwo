@@ -36,5 +36,7 @@ export const loginWithPassword = async (page: Page, email: string): Promise<void
   await page.getByRole('textbox', { name: '密码' }).fill(e2ePassword)
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.waitForURL((url) => !url.pathname.startsWith('/login'))
-  await expect(page.getByRole('button', { name: '用户菜单' })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: '应用导航' }).getByRole('link', { name: '主页' })
+  ).toBeVisible()
 }

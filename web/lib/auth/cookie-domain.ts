@@ -27,7 +27,7 @@ export const resolveBetterAuthCookieDomain = (
     return `.${configuredHostname}`
   }
 
-  const rawUrl = env.BASE_URL?.trim() || env.BETTER_AUTH_URL?.trim()
+  const rawUrl = env.BETTER_AUTH_URL?.trim()
   if (!rawUrl) {
     return undefined
   }

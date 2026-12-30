@@ -1,9 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-const MARKETING_PATHS = new Set(['/', '/download', '/login'])
-
-const DASH_PATH_PREFIXES = ['/users', '/share']
-
 const readOrigin = (value: string | undefined, fallback: string): string => {
   const raw = value?.trim()
   if (!raw) {
@@ -37,33 +33,6 @@ const stripDashPrefix = (pathname: string): string => {
   return pathname
 }
 
-const isDashAppPath = (pathname: string): boolean => {
-  return DASH_PATH_PREFIXES.some((prefix) => {
-    return pathname === prefix || pathname.startsWith(`${prefix}/`)
-  })
-}
-
-const isMarketingPath = (pathname: string): boolean => {
-  return (
-    MARKETING_PATHS.has(pathname) ||
-    pathname.startsWith('/download/') ||
-    pathname.startsWith('/login/')
-  )
-}
-
-const isResourcesPath = (pathname: string): boolean => {
-  return pathname === '/resources' || pathname.startsWith('/resources/')
-}
-
-const isBaseSitePath = (pathname: string): boolean => {
-  return (
-    pathname === '/' ||
-    pathname === '/download' ||
-    pathname.startsWith('/download/') ||
-    isResourcesPath(pathname)
-  )
-}
-
 const redirectTo = (url: URL): NextResponse => {
   return new NextResponse(null, {
     status: 307,
@@ -79,6 +48,14 @@ const isApiPath = (pathname: string): boolean => {
 
 const isLoginPath = (pathname: string): boolean => {
   return pathname === '/login' || pathname.startsWith('/login/')
+}
+
+const isSharePath = (pathname: string): boolean => {
+  return pathname === '/share' || pathname.startsWith('/share/')
+}
+
+const isResourcesPath = (pathname: string): boolean => {
+  return pathname === '/resources' || pathname.startsWith('/resources/')
 }
 
 const applyApiCorsHeaders = (response: NextResponse): NextResponse => {
@@ -104,17 +81,17 @@ const rewriteApiPath = (request: NextRequest, pathname: string): NextResponse =>
 
 export const proxy = (request: NextRequest): NextResponse => {
   const requestOrigin = readRequestOrigin(request)
-  const baseOrigin = readOrigin(process.env.BASE_URL, requestOrigin)
-  const dashOrigin = readOrigin(process.env.DASH_BASE_URL, baseOrigin)
-  const apiOrigin = readOrigin(process.env.API_BASE_URL, baseOrigin)
+  const dashOrigin = readOrigin(process.env.DASH_BASE_URL, requestOrigin)
+  const apiOrigin = readOrigin(process.env.API_BASE_URL, dashOrigin)
   const { pathname, search } = request.nextUrl
-  const isDedicatedApiHost =
-    requestOrigin === apiOrigin && apiOrigin !== baseOrigin && apiOrigin !== dashOrigin
+  const isDedicatedApiHost = requestOrigin === apiOrigin && apiOrigin !== dashOrigin
 
-  if (isDedicatedApiHost && !isApiPath(pathname)) {
-    if (isLoginPath(pathname)) {
-      return redirectTo(new URL(`${pathname}${search}`, `${baseOrigin}/`))
-    }
+  if (pathname === '/dash' || pathname.startsWith('/dash/')) {
+    const target = new URL(`${stripDashPrefix(pathname)}${search}`, `${dashOrigin}/`)
+    return redirectTo(target)
+  }
+
+  if (isDedicatedApiHost && !isApiPath(pathname) && !isLoginPath(pathname)) {
     return rewriteApiPath(request, pathname)
   }
 
@@ -122,37 +99,15 @@ export const proxy = (request: NextRequest): NextResponse => {
     return NextResponse.next()
   }
 
-  if (pathname === '/dash' || pathname.startsWith('/dash/')) {
-    const target = new URL(`${stripDashPrefix(pathname)}${search}`, `${dashOrigin}/`)
-    return redirectTo(target)
-  }
-
-  if (requestOrigin === baseOrigin && baseOrigin !== dashOrigin && isDashAppPath(pathname)) {
-    const target = new URL(`${pathname}${search}`, `${dashOrigin}/`)
-    return redirectTo(target)
-  }
-
-  if (requestOrigin === dashOrigin && baseOrigin !== dashOrigin && isBaseSitePath(pathname)) {
-    const target = new URL(`${pathname}${search}`, `${baseOrigin}/`)
-    return redirectTo(target)
-  }
-
   if (
-    requestOrigin === baseOrigin &&
-    baseOrigin !== dashOrigin &&
-    isResourcesPath(pathname)
+    requestOrigin === dashOrigin &&
+    !isLoginPath(pathname) &&
+    !isSharePath(pathname) &&
+    !isResourcesPath(pathname) &&
+    !pathname.startsWith('/dash')
   ) {
     const url = request.nextUrl.clone()
-    url.pathname = `/dash${pathname}`
-    return NextResponse.rewrite(url)
-  }
-
-  const shouldRewriteDashPath =
-    requestOrigin === dashOrigin || (baseOrigin === dashOrigin && requestOrigin === baseOrigin)
-
-  if (shouldRewriteDashPath && !isMarketingPath(pathname) && !pathname.startsWith('/dash')) {
-    const url = request.nextUrl.clone()
-    url.pathname = `/dash${pathname}`
+    url.pathname = pathname === '/' ? '/dash' : `/dash${pathname}`
     return NextResponse.rewrite(url)
   }
 

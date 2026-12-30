@@ -1,0 +1,249 @@
+.Page {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+}
+
+.Flush {
+  padding: 0;
+}
+
+.Error {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--border-radius-sm);
+  background-color: rgb(var(--color-red-50));
+  color: rgb(var(--color-red-600));
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Loading {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  color: var(--muted);
+}
+
+.Spin {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.Stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.StatCard {
+  position: relative;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  color: inherit;
+  font: inherit;
+  background-color: var(--surface-2);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+
+  &[data-color='green'] {
+    .StatIcon {
+      color: rgba(var(--color-green-600));
+    }
+  }
+
+  &[data-color='orange'] {
+    .StatIcon {
+      color: rgba(var(--color-orange-600));
+    }
+  }
+}
+
+.StatContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.StatCaption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.StatIcon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+
+  svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+.StatLabel {
+  color: rgb(var(--color-neutral-500));
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.StatValue {
+  --number-flow-mask-width: 0px;
+
+  color: var(--text);
+  font-size: 1.625rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.StatHint {
+  color: rgb(var(--color-neutral-400));
+  font-size: 0.625rem;
+  line-height: 1.4;
+}
+
+.WinningStreak {
+  background-color: var(--surface-2);
+  border-radius: var(--border-radius-lg);
+  padding: 1.5rem;
+}
+
+.WinningStreakHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.WinningStreakTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.WinningStreakArrow {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background-color: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  &:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+.WinningStreakIcon {
+  height: 1.5rem;
+  width: 1.5rem;
+}
+
+.WinningStreakTitle {
+  --number-flow-mask-width: 0px;
+
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: 1.5rem;
+  font-weight: bold;
+}
+
+.WinningStreakDates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.WinningStreakDate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 1.125rem;
+}
+
+.WinningStreakDateStatus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 100%;
+  background-color: rgba(var(--color-neutral-300));
+
+  &[data-status='success'] {
+    background-color: rgba(var(--color-orange-500));
+
+    .WinningStreakDateStatusCheckIcon {
+      display: block;
+    }
+  }
+
+  &[data-status='none'] {
+    .WinningStreakDateStatusMinusIcon {
+      display: block;
+    }
+  }
+}
+
+.WinningStreakDateStatusIcon {
+  width: 1rem;
+  height: 1rem;
+  color: #fff;
+}
+
+.WinningStreakDateStatusCheckIcon {
+  display: none;
+}
+
+.WinningStreakDateStatusMinusIcon {
+  display: none;
+}
+
+.WinningStreakActionButton {
+  margin-top: 2rem;
+  --btn-bg: rgb(var(--color-blue-600));
+  --btn-shadow: rgb(var(--color-blue-800));
+  --btn-hover-bg: rgb(var(--color-blue-700));
+  --btn-color: rgb(var(--color-white));
+}
+
+:global(html.dark) {
+  .StatLabel {
+    color: rgb(var(--color-neutral-400));
+  }
+
+  .Error {
+    background-color: rgb(var(--color-red-950));
+    color: rgb(var(--color-red-300));
+  }
+}

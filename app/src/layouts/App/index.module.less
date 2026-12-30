@@ -7,7 +7,7 @@
   --traffic-light-x: 16px;
   --traffic-light-width: calc(60px + 2 * var(--traffic-light-x));
   /* stylelint-enable dianwo/px-size */
-  --sider-collapsed-width: var(--traffic-light-width);
+  --sider-collapsed-width: 5.5rem;
   min-height: var(--app-height);
   display: flex;
 
@@ -121,12 +121,11 @@
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width);
-  min-width: var(--traffic-light-width);
+  min-width: var(--sider-collapsed-width);
   padding: 2.75rem 1rem 1rem;
   background-color: var(--page-background);
   overflow-y: auto;
   overflow-x: hidden;
-  transition: width 0.2s;
 }
 
 .Main {
@@ -134,7 +133,6 @@
   min-width: 0;
   margin-left: var(--sidebar-width);
   background-color: var(--background-color);
-  transition: margin-left 0.2s;
 }
 
 .SidebarHeader {
@@ -217,15 +215,6 @@
   width: 1.5rem;
   height: 1.5rem;
   flex-shrink: 0;
-}
-
-.NavAvatar {
-  display: block;
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-  border-radius: 62.5rem;
-  overflow: hidden;
 }
 
 .NavLabel {

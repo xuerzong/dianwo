@@ -71,15 +71,7 @@ interface CommandSelectMultipleProps extends CommandSelectBaseProps {
 export type CommandSelectProps = CommandSelectSingleProps | CommandSelectMultipleProps
 
 export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
-  const {
-    options,
-    placeholder,
-    className,
-    id,
-    ariaLabel,
-    disabled = false,
-    size = 'md',
-  } = props
+  const { options, placeholder, className, id, ariaLabel, disabled = false, size = 'md' } = props
   const t = useUiTranslate()
   const [open, setOpen] = useState(false)
   const isMobile = useMediaQuery('(max-width: 640px)')
@@ -152,49 +144,48 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
       </span>
     )
 
-  const trigger =
-    props.multiple ? (
-      <div
-        id={id}
-        className={cx(
-          s.Trigger,
-          s.MultipleTrigger,
-          SIZE_CLASS[size],
-          disabled && s.Disabled,
-          className
-        )}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-disabled={disabled}
-        aria-label={ariaLabel}
-        onClick={openSelect}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            openSelect()
-          }
-        }}
-      >
-        {multipleContent}
-        <ChevronDown className={s.Icon} />
-      </div>
-    ) : (
-      <button
-        type="button"
-        id={id}
-        className={cx(s.Trigger, SIZE_CLASS[size], className)}
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={ariaLabel}
-        onClick={openSelect}
-      >
-        {singleContent}
-        <ChevronDown className={s.Icon} />
-      </button>
-    )
+  const trigger = props.multiple ? (
+    <div
+      id={id}
+      className={cx(
+        s.Trigger,
+        s.MultipleTrigger,
+        SIZE_CLASS[size],
+        disabled && s.Disabled,
+        className
+      )}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-disabled={disabled}
+      aria-label={ariaLabel}
+      onClick={openSelect}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          openSelect()
+        }
+      }}
+    >
+      {multipleContent}
+      <ChevronDown className={s.Icon} />
+    </div>
+  ) : (
+    <button
+      type="button"
+      id={id}
+      className={cx(s.Trigger, SIZE_CLASS[size], className)}
+      disabled={disabled}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={ariaLabel}
+      onClick={openSelect}
+    >
+      {singleContent}
+      <ChevronDown className={s.Icon} />
+    </button>
+  )
 
   const command = (
     <Command className={s.Command} label={ariaLabel ?? placeholder ?? t('common.select')}>

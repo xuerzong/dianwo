@@ -213,7 +213,7 @@ const dianwoPlugin = {
           Program(node) {
             const normalized = context.filename.split(path.sep).join('/')
             const match = normalized.match(
-              /(?:^|\/)(?:app\/src\/(?:components|pages|layouts)|packages\/ui\/components|web\/components)\/([^/]+\.tsx)$/
+              /(?:^|\/)(?:app\/src\/(?:components|pages|layouts)|packages\/ui\/(?:components|layouts|views)|web\/components)\/([^/]+\.tsx)$/
             )
             if (!match) {
               return

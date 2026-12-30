@@ -1,6 +1,24 @@
+import { createHash } from 'node:crypto'
+import { relative, sep } from 'node:path'
+
 interface WebpackLoaderConfig {
   loader?: string
   options?: Record<string, unknown>
+}
+
+interface WebpackLoaderContext {
+  rootContext?: string
+  resourcePath?: string
+}
+
+interface CssLoaderModulesOptions {
+  getLocalIdent?: unknown
+  localIdentName?: string
+  [key: string]: unknown
+}
+
+interface CssLoaderOptions extends Record<string, unknown> {
+  modules?: CssLoaderModulesOptions | boolean
 }
 
 interface WebpackRule {
@@ -62,6 +80,62 @@ const usesIgnoreLoader = (rule: WebpackRule): boolean => {
     return rule.use.includes('ignore-loader')
   }
   return false
+}
+
+const createHashedLocalIdent = () => {
+  return (
+    loaderContext: WebpackLoaderContext,
+    _localIdentName: string,
+    exportName: string,
+    options?: { context?: string }
+  ): string => {
+    const rootContext = options?.context || loaderContext.rootContext || process.cwd()
+    const resourcePath = loaderContext.resourcePath || ''
+    const relativePath = relative(rootContext, resourcePath).split(sep).join('/')
+    const hash = createHash('sha256')
+      .update(`${relativePath}#${exportName}`)
+      .digest('base64url')
+      .slice(0, 8)
+    return `_${hash}`
+  }
+}
+
+const patchCssLoaderRule = (rule: WebpackRule): void => {
+  rule.oneOf?.forEach(patchCssLoaderRule)
+  const rules = (rule as WebpackRule & { rules?: WebpackRule[] }).rules
+  rules?.forEach(patchCssLoaderRule)
+
+  const useList = Array.isArray(rule.use) ? rule.use : rule.use ? [rule.use] : []
+  useList.forEach((use) => {
+    if (!use || typeof use === 'string') {
+      return
+    }
+    if (!use.loader?.includes('css-loader')) {
+      return
+    }
+    const options = (use.options ?? {}) as CssLoaderOptions
+    if (!options.modules || typeof options.modules !== 'object') {
+      return
+    }
+    options.modules.getLocalIdent = createHashedLocalIdent()
+    options.modules.localIdentName = '[hash:base64:8]'
+  })
+}
+
+export interface WithHashedCssModulesOptions {
+  dev?: boolean
+}
+
+export const withHashedCssModules = (
+  config: WebpackConfig,
+  options: WithHashedCssModulesOptions = {}
+): WebpackConfig => {
+  const isDev = options.dev ?? process.env.NODE_ENV !== 'production'
+  if (isDev) {
+    return config
+  }
+  config.module.rules.forEach(patchCssLoaderRule)
+  return config
 }
 
 export const withLess = (config: WebpackConfig): WebpackConfig => {

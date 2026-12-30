@@ -6,7 +6,9 @@ import {
   DEFAULT_THEME,
   THEME_STORAGE_KEY,
   isThemeMode,
+  readThemeCookie,
   resolveTheme,
+  writeThemeCookie,
   type ThemeMode,
 } from '@/lib/theme'
 
@@ -15,15 +17,39 @@ interface ThemeContextValue {
   setTheme: (theme: ThemeMode) => void
 }
 
+const THEME_SYNC_INTERVAL_MS = 1000
+
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
-const readStoredTheme = (): ThemeMode => {
+const readLocalTheme = (): ThemeMode | null => {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-    return isThemeMode(stored) ? stored : DEFAULT_THEME
+    return isThemeMode(stored) ? stored : null
   } catch {
-    return DEFAULT_THEME
+    return null
   }
+}
+
+const writeLocalTheme = (theme: ThemeMode): void => {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+  } catch {
+    // Ignore storage access errors and apply the theme for this session only.
+  }
+}
+
+const readStoredTheme = (): ThemeMode => {
+  const cookieTheme = readThemeCookie()
+  if (cookieTheme) {
+    writeLocalTheme(cookieTheme)
+    return cookieTheme
+  }
+  const localTheme = readLocalTheme()
+  if (localTheme) {
+    writeThemeCookie(localTheme)
+    return localTheme
+  }
+  return DEFAULT_THEME
 }
 
 export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
@@ -72,13 +98,38 @@ export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) =
     }
   }, [])
 
+  useEffect(() => {
+    const syncFromCookie = () => {
+      const cookieTheme = readThemeCookie()
+      if (!cookieTheme) {
+        return
+      }
+      if (readLocalTheme() !== cookieTheme) {
+        writeLocalTheme(cookieTheme)
+      }
+      setThemeState((current) => {
+        return current === cookieTheme ? current : cookieTheme
+      })
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromCookie()
+      }
+    }
+    window.addEventListener('focus', syncFromCookie)
+    document.addEventListener('visibilitychange', handleVisibility)
+    const timer = window.setInterval(syncFromCookie, THEME_SYNC_INTERVAL_MS)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', syncFromCookie)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
+
   const setTheme = useCallback((next: ThemeMode) => {
     setThemeState(next)
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next)
-    } catch {
-      // Ignore storage access errors and apply the theme for this session only.
-    }
+    writeThemeCookie(next)
+    writeLocalTheme(next)
   }, [])
 
   const value = useMemo<ThemeContextValue>(() => {

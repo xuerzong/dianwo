@@ -44,10 +44,12 @@ const COLORS = [
 
 interface ResourceCollectionSettingsProps {
   collection: AppCollectionResponseData
+  afterDeleteHref?: string
 }
 
 export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProps> = ({
   collection,
+  afterDeleteHref = '/resources',
 }) => {
   const router = useRouter()
   const [name, setName] = useState(collection.name)
@@ -150,7 +152,7 @@ export const ResourceCollectionSettings: React.FC<ResourceCollectionSettingsProp
     onSuccess: () => {
       setDeleteOpen(false)
       toast.success('集合已删除')
-      router.push('/resources')
+      router.push(afterDeleteHref)
       router.refresh()
     },
     onError: (nextError) => {

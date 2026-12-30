@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 import {
+  BrandLogo,
   Button,
   EmailOtpForm,
   Field,
@@ -39,7 +40,6 @@ import {
   type PasswordSignInResult,
 } from '@/services/auth'
 import { formatDisplayUserName } from '@/lib/utils/display'
-import BrandLogo from '../BrandLogo'
 import styles from './index.module.less'
 
 type LoginMode = 'otp' | 'password'

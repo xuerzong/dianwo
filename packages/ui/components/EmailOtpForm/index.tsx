@@ -48,7 +48,7 @@ export const EmailOtpForm: React.FC<EmailOtpFormProps> = ({
   emailPlaceholder = '请输入邮箱',
   codePlaceholder,
   sendButtonVariant = 'secondary',
-  sendButtonSize = 'lg',
+  sendButtonSize,
   inputSize = 'md',
   className,
 }) => {
@@ -97,7 +97,7 @@ export const EmailOtpForm: React.FC<EmailOtpFormProps> = ({
     <Button
       type="button"
       variant={sendButtonVariant}
-      size={sendButtonSize}
+      size={sendButtonSize ?? inputSize}
       className={s.CodeButton}
       loading={sending}
       disabled={disabled || countdown > 0}

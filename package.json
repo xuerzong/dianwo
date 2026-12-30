@@ -22,6 +22,7 @@
     "docs:dev": "npm --workspace docs run dev",
     "docs:build": "npm --workspace docs run build",
     "docs:preview": "npm --workspace docs run preview",
+    "docs:test:e2e": "npm --workspace docs run test:e2e",
     "tauri": "tauri",
     "sync:cf": "node scripts/sync2cf.mjs",
     "sync:models": "node scripts/sync-models2cf.mjs",
@@ -29,8 +30,8 @@
     "release:android": "node scripts/release-android.mjs",
     "format": "prettier --write .",
     "lint": "npm run lint:js && npm run lint:style",
-    "lint:js": "eslint app/src packages/ui/components packages/upload/src web",
-    "lint:style": "stylelint \"app/src/**/*.less\" \"packages/ui/components/**/*.{css,less}\" \"web/{app,components,layouts}/**/*.{css,less}\"",
+    "lint:js": "eslint app/src packages/ui/components packages/ui/layouts packages/ui/views packages/upload/src web",
+    "lint:style": "stylelint \"app/src/**/*.less\" \"packages/ui/components/**/*.{css,less}\" \"packages/ui/layouts/**/*.{css,less}\" \"packages/ui/views/**/*.{css,less}\" \"web/{app,components,layouts}/**/*.{css,less}\"",
     "icons:macos": "node scripts/build-macos-icon.mjs",
     "dev:stop": "node scripts/dev-stop.mjs"
   },

@@ -48,7 +48,7 @@ export const PhoneOtpForm: React.FC<PhoneOtpFormProps> = ({
   phonePlaceholder = '请输入手机号',
   codePlaceholder,
   sendButtonVariant = 'secondary',
-  sendButtonSize = 'lg',
+  sendButtonSize,
   inputSize = 'md',
   className,
 }) => {
@@ -102,7 +102,7 @@ export const PhoneOtpForm: React.FC<PhoneOtpFormProps> = ({
     <Button
       type="button"
       variant={sendButtonVariant}
-      size={sendButtonSize}
+      size={sendButtonSize ?? inputSize}
       className={s.CodeButton}
       loading={sending}
       disabled={disabled || countdown > 0}

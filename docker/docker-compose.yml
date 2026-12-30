@@ -54,8 +54,7 @@ services:
       # MCP
       SUPER_TOKEN: ${SUPER_TOKEN:-}
 
-      # Site and API origins
-      BASE_URL: ${BASE_URL:-}
+      # App and API origins
       DASH_BASE_URL: ${DASH_BASE_URL:-}
       API_BASE_URL: ${API_BASE_URL:-}
 

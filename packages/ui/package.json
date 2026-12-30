@@ -4,16 +4,21 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    ".": "./components/index.ts",
+    ".": "./index.ts",
+    "./layouts": "./layouts/index.ts",
+    "./views": "./views/index.ts",
     "./colors.css": "./components/colors.css",
     "./loader": "./components/Loader/index.tsx"
   },
   "dependencies": {
+    "@coolicons/react": "^5.5.0",
     "@dianwo.co/constants": "*",
+    "@number-flow/react": "^0.6.2",
     "boring-avatars": "^2.0.4",
     "cmdk": "^1.1.1",
     "lucide-react": "^1.61.0",
     "radix-ui": "^1.8.4",
+    "react-icons": "^5.7.0",
     "sonner": "^2.0.8",
     "vaul": "^1.1.2",
     "zod": "^4.6.7"
