@@ -46,7 +46,7 @@ export const formatReleaseVersion = (version: string): string => {
 
 export const getReleaseUrl = (
   release: LatestRelease | undefined,
-  platform: 'darwin-aarch64' | 'windows-x86_64' | 'android-arm64'
+  platform: 'darwin-aarch64' | 'windows-x86_64' | 'android-arm64' | 'chrome-extension'
 ): string => {
   if (release) {
     if (platform === 'darwin-aarch64') {
@@ -64,9 +64,16 @@ export const getReleaseUrl = (
       if (installer) {
         return installer.url
       }
-    } else {
+    } else if (platform === 'android-arm64') {
       const installer = release.assets.find((asset) => {
         return asset.name.toLowerCase().endsWith('.apk')
+      })
+      if (installer) {
+        return installer.url
+      }
+    } else {
+      const installer = release.assets.find((asset) => {
+        return asset.name.toLowerCase().endsWith('.zip')
       })
       if (installer) {
         return installer.url
@@ -230,14 +237,17 @@ const getAssetMeta = (
   if (lowerName.endsWith('.exe') || lowerName.endsWith('.msi')) {
     return { platform: 'Windows', arch: 'x64', order: 2 }
   }
+  if (lowerName.endsWith('.zip')) {
+    return { platform: 'Chrome', arch: '扩展', detail: '解压后加载', order: 3 }
+  }
   if (lowerName.endsWith('.apk')) {
-    return { platform: 'Android', arch: 'arm64', order: 3 }
+    return { platform: 'Android', arch: 'arm64', order: 4 }
   }
   if (lowerName.endsWith('.aab')) {
-    return { platform: 'Android', arch: 'arm64', detail: 'App Bundle', order: 4 }
+    return { platform: 'Android', arch: 'arm64', detail: 'App Bundle', order: 5 }
   }
   if (lowerName.endsWith('.appimage')) {
-    return { platform: 'Linux', arch: 'x64', order: 5 }
+    return { platform: 'Linux', arch: 'x64', order: 6 }
   }
   return { platform: '其他', arch: '', order: 99 }
 }
