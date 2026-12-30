@@ -151,17 +151,9 @@ const putObject = async (key, body, contentType, cacheControl) => {
     payloadHash,
   ].join('\n')
   const scope = `${dateStamp}/auto/s3/aws4_request`
-  const stringToSign = [
-    'AWS4-HMAC-SHA256',
-    amzDate,
-    scope,
-    sha256Hex(canonicalRequest),
-  ].join('\n')
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256Hex(canonicalRequest)].join('\n')
   const signingKey = hmacSha256(
-    hmacSha256(
-      hmacSha256(hmacSha256(`AWS4${secretAccessKey}`, dateStamp), 'auto'),
-      's3'
-    ),
+    hmacSha256(hmacSha256(hmacSha256(`AWS4${secretAccessKey}`, dateStamp), 'auto'), 's3'),
     'aws4_request'
   )
   const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex')
@@ -371,7 +363,16 @@ const main = async () => {
     throw new Error('latest.json 中没有可同步的资源')
   }
 
-  log(`同步版本 ${latest.version}，共 ${assets.size} 个安装包`)
+  const extraAssets = (release.assets ?? []).filter((asset) => {
+    if (asset.name === 'latest.json') {
+      return false
+    }
+    return !Array.from(assets.values()).some((item) => {
+      return item.filename === asset.name
+    })
+  })
+
+  log(`同步版本 ${latest.version}，共 ${assets.size + extraAssets.length} 个文件`)
   const tempDir = await mkdtemp(join(tmpdir(), 'dianwo-sync2cf-'))
   try {
     for (const [url, item] of assets) {
@@ -384,6 +385,21 @@ const main = async () => {
       const body = await readFile(destination)
       await putObject(
         objectKey(item.filename),
+        body,
+        'application/octet-stream',
+        'public, max-age=31536000, immutable'
+      )
+    }
+
+    for (const asset of extraAssets) {
+      if (!asset?.name) {
+        continue
+      }
+      const destination = join(tempDir, asset.name)
+      await downloadAsset(asset, destination)
+      const body = await readFile(destination)
+      await putObject(
+        objectKey(asset.name),
         body,
         'application/octet-stream',
         'public, max-age=31536000, immutable'

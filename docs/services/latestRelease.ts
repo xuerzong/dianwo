@@ -26,6 +26,11 @@ export interface LatestRelease {
 
 export const repositoryUrl = 'https://github.com/xuerzong/dianwo'
 export const releasesUrl = `${repositoryUrl}/releases/latest`
+export const releaseCdnBaseUrl = 'https://cdn.xuerzong.com/dianwo'
+
+export const getCdnAssetUrl = (name: string): string => {
+  return `${releaseCdnBaseUrl}/${encodeURIComponent(name)}`
+}
 
 const latestReleaseJsonUrl = `${repositoryUrl}/releases/latest/download/latest.json`
 const latestReleaseApiUrl = 'https://api.github.com/repos/xuerzong/dianwo/releases/latest'
@@ -41,7 +46,7 @@ export const formatReleaseVersion = (version: string): string => {
 
 export const getReleaseUrl = (
   release: LatestRelease | undefined,
-  platform: 'darwin-aarch64' | 'windows-x86_64'
+  platform: 'darwin-aarch64' | 'windows-x86_64' | 'android-arm64'
 ): string => {
   if (release) {
     if (platform === 'darwin-aarch64') {
@@ -51,10 +56,17 @@ export const getReleaseUrl = (
       if (installer) {
         return installer.url
       }
-    } else {
+    } else if (platform === 'windows-x86_64') {
       const installer = release.assets.find((asset) => {
         const name = asset.name.toLowerCase()
         return name.endsWith('.exe') || name.endsWith('.msi')
+      })
+      if (installer) {
+        return installer.url
+      }
+    } else {
+      const installer = release.assets.find((asset) => {
+        return asset.name.toLowerCase().endsWith('.apk')
       })
       if (installer) {
         return installer.url
@@ -186,7 +198,12 @@ export const fetchLatestReleaseFromGitHub = async (): Promise<LatestRelease> => 
   }
   return {
     ...manifest,
-    assets: releaseData?.assets ?? [],
+    assets: (releaseData?.assets ?? []).map((asset) => {
+      return {
+        ...asset,
+        url: getCdnAssetUrl(asset.name),
+      }
+    }),
   }
 }
 
