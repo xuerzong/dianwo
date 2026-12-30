@@ -3,7 +3,7 @@
 import type React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { FaApple, FaWindows } from 'react-icons/fa6'
+import { FaAndroid, FaApple, FaWindows } from 'react-icons/fa6'
 import { LuChevronDown, LuDownload } from 'react-icons/lu'
 import {
   Button,
@@ -35,6 +35,7 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
   const version = release ? formatReleaseVersion(release.version) : null
   const macUrl = getReleaseUrl(release, 'darwin-aarch64')
   const windowsUrl = getReleaseUrl(release, 'windows-x86_64')
+  const androidUrl = getReleaseUrl(release, 'android-arm64')
 
   return (
     <DropdownMenu>
@@ -71,6 +72,18 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
             <span className={styles.PlatformContent}>
               <span className={styles.PlatformName}>下载 Windows 版</span>
               <span className={styles.PlatformMeta}>Windows 10/11 · x64</span>
+            </span>
+          </a>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem asChild className={styles.PlatformItem}>
+          <a href={androidUrl}>
+            <span className={`${styles.PlatformIcon} ${styles.PlatformIconGreen}`}>
+              <FaAndroid />
+            </span>
+            <span className={styles.PlatformContent}>
+              <span className={styles.PlatformName}>下载 Android 版</span>
+              <span className={styles.PlatformMeta}>Android 8+ · arm64</span>
             </span>
           </a>
         </DropdownMenuItem>

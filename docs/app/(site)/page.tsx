@@ -4,7 +4,7 @@ import type React from 'react'
 import { useState } from 'react'
 import copy from 'copy-to-clipboard'
 import { LuCheck, LuChevronRight, LuCopy, LuMinus } from 'react-icons/lu'
-import { FaApple, FaBook, FaFire, FaFolder, FaWindows } from 'react-icons/fa6'
+import { FaAndroid, FaApple, FaBook, FaFire, FaFolder, FaWindows } from 'react-icons/fa6'
 import { FolderIcon, HouseIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { BrandLogo, Button, GithubIcon } from '@dianwo.co/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
@@ -84,6 +84,10 @@ const Page: React.FC = () => {
                 <span className={styles.HeroPlatform} title="Windows x64">
                   <FaWindows aria-hidden="true" />
                   <span>Windows</span>
+                </span>
+                <span className={styles.HeroPlatform} title="Android（arm64）">
+                  <FaAndroid aria-hidden="true" />
+                  <span>Android</span>
                 </span>
               </div>
             </div>

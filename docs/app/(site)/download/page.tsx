@@ -4,7 +4,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@dianwo.co/ui'
-import { FaApple, FaWindows } from 'react-icons/fa6'
+import { FaAndroid, FaApple, FaWindows } from 'react-icons/fa6'
 import { LuMonitor } from 'react-icons/lu'
 import {
   fetchLatestRelease,
@@ -15,12 +15,14 @@ import {
 } from '@/services/latestRelease'
 import styles from './page.module.less'
 
-type DevicePlatform = 'mac' | 'windows' | 'other' | null
+type DevicePlatform = 'mac' | 'windows' | 'android' | 'other' | null
 
 const detectDevicePlatform = (): DevicePlatform => {
   const userAgent = navigator.userAgent
   if (/iphone|ipad|ipod/i.test(userAgent)) {
     return 'other'
+  } else if (/android/i.test(userAgent)) {
+    return 'android'
   } else if (/windows/i.test(userAgent)) {
     return 'windows'
   } else if (/macintosh|mac os x/i.test(userAgent)) {
@@ -60,6 +62,7 @@ const Page: React.FC = () => {
   const version = release ? formatReleaseVersion(release.version) : null
   const macUrl = getReleaseUrl(release, 'darwin-aarch64')
   const windowsUrl = getReleaseUrl(release, 'windows-x86_64')
+  const androidUrl = getReleaseUrl(release, 'android-arm64')
   const releaseAssets = getDownloadableAssets(release?.assets ?? [])
 
   return (
@@ -67,7 +70,8 @@ const Page: React.FC = () => {
       <main className={styles.Main}>
         <h1 className={styles.Title}>选择你的平台</h1>
         <p className={styles.Subtitle}>
-          模型与数据保存在本机，安装后即可离线使用。支持 macOS（Apple Silicon）与 Windows x64。
+          模型与数据保存在本机，安装后即可离线使用。支持 macOS（Apple Silicon）、Windows x64 与
+          Android（arm64）。
         </p>
 
         <div className={styles.VersionBadge}>
@@ -124,6 +128,31 @@ const Page: React.FC = () => {
               <a href={windowsUrl}>
                 <FaWindows />
                 下载 Windows 版
+              </a>
+            </Button>
+          </article>
+
+          <article
+            className={styles.PlatformCard}
+            data-active={platform === 'android' ? 'true' : undefined}
+          >
+            <div className={styles.PlatformHead}>
+              <span className={`${styles.PlatformIcon} ${styles.PlatformIconGreen}`}>
+                <FaAndroid />
+              </span>
+              <div>
+                <h2 className={styles.PlatformName}>Android</h2>
+                <p className={styles.PlatformMeta}>Android 8+ · arm64</p>
+              </div>
+              {platform === 'android' && <span className={styles.RecommendBadge}>当前设备</span>}
+            </div>
+            <p className={styles.PlatformDesc}>
+              适用于 arm64 架构的 Android 设备，下载 APK 安装包，安装前需允许安装未知来源应用。
+            </p>
+            <Button asChild block className={styles.DownloadButton}>
+              <a href={androidUrl}>
+                <FaAndroid />
+                下载 Android 版
               </a>
             </Button>
           </article>
