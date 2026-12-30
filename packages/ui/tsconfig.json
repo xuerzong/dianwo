@@ -11,5 +11,13 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["components/**/*.ts", "components/**/*.tsx", "types/**/*.d.ts"]
+  "include": [
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "layouts/**/*.ts",
+    "layouts/**/*.tsx",
+    "views/**/*.ts",
+    "views/**/*.tsx",
+    "types/**/*.d.ts"
+  ]
 }

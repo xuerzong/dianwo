@@ -48,6 +48,55 @@ export const PasswordLoginFormData = z
 
 export type PasswordLoginFormData = z.infer<typeof PasswordLoginFormData>
 
+const PasswordValue = z
+  .string()
+  .min(6, '密码长度至少为 6 个字符。')
+  .max(128, '密码长度不能超过 128 个字符。')
+
+export const PasswordFormData = z
+  .object({
+    currentPassword: z.string().optional(),
+    newPassword: PasswordValue,
+    confirmPassword: z.string(),
+  })
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    message: '两次输入的密码不一致。',
+    path: ['confirmPassword'],
+  })
+
+export type PasswordFormData = z.infer<typeof PasswordFormData>
+
+export const UpdatePasswordRequestData = z.object({
+  currentPassword: z.string().optional(),
+  newPassword: PasswordValue,
+})
+
+export type UpdatePasswordRequestData = z.infer<typeof UpdatePasswordRequestData>
+
+export const PasswordStatusResponseData = z.object({
+  hasPassword: z.boolean(),
+})
+
+export type PasswordStatusResponseData = z.infer<typeof PasswordStatusResponseData>
+
+export const AuthSessionResponseData = z.object({
+  id: z.string(),
+  current: z.boolean(),
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  expiresAt: z.string(),
+})
+
+export type AuthSessionResponseData = z.infer<typeof AuthSessionResponseData>
+
+export const AuthSessionListResponseData = z.object({
+  sessions: z.array(AuthSessionResponseData),
+})
+
+export type AuthSessionListResponseData = z.infer<typeof AuthSessionListResponseData>
+
 export const ProfileFormData = z.object({
   name: DisplayName,
 })
@@ -106,57 +155,66 @@ const readRecord = (value: unknown): Record<string, unknown> => {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 }
 
-export const AuthUserResponseData = z.preprocess((value) => {
-  const record = readRecord(value)
-  const rawEmail = typeof record.email === 'string' ? record.email : null
-  const image = typeof record.image === 'string' ? record.image : null
-  const avatar = typeof record.avatar === 'string' ? record.avatar : image
-  return {
-    id: typeof record.id === 'string' ? record.id : '',
-    name: typeof record.name === 'string' ? record.name : '',
-    email: displayEmail(rawEmail),
-    phoneNumber: typeof record.phoneNumber === 'string' ? record.phoneNumber : null,
-    avatar: avatar && avatar.trim() ? avatar : null,
-  }
-}, z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.string().nullable(),
-  phoneNumber: z.string().nullable(),
-  avatar: z.string().nullable(),
-}))
+export const AuthUserResponseData = z.preprocess(
+  (value) => {
+    const record = readRecord(value)
+    const rawEmail = typeof record.email === 'string' ? record.email : null
+    const image = typeof record.image === 'string' ? record.image : null
+    const avatar = typeof record.avatar === 'string' ? record.avatar : image
+    return {
+      id: typeof record.id === 'string' ? record.id : '',
+      name: typeof record.name === 'string' ? record.name : '',
+      email: displayEmail(rawEmail),
+      phoneNumber: typeof record.phoneNumber === 'string' ? record.phoneNumber : null,
+      avatar: avatar && avatar.trim() ? avatar : null,
+    }
+  },
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string().nullable(),
+    phoneNumber: z.string().nullable(),
+    avatar: z.string().nullable(),
+  })
+)
 
 export type AuthUserResponseData = z.infer<typeof AuthUserResponseData>
 
-export const PasswordSignInResponseData = z.preprocess((value) => {
-  const record = readRecord(value)
-  return {
-    token: typeof record.token === 'string' ? record.token : '',
-    user: record.user,
-  }
-}, z.object({
-  token: z.string(),
-  user: AuthUserResponseData,
-}))
+export const PasswordSignInResponseData = z.preprocess(
+  (value) => {
+    const record = readRecord(value)
+    return {
+      token: typeof record.token === 'string' ? record.token : '',
+      user: record.user,
+    }
+  },
+  z.object({
+    token: z.string(),
+    user: AuthUserResponseData,
+  })
+)
 
 export type PasswordSignInResponseData = z.infer<typeof PasswordSignInResponseData>
 
-export const AccessTokenResponseData = z.preprocess((value) => {
-  const record = readRecord(value)
-  return {
-    id: typeof record.id === 'string' ? record.id : '',
-    name: typeof record.name === 'string' ? record.name : '',
-    token: typeof record.token === 'string' ? record.token : '',
-    createdAt: typeof record.createdAt === 'string' ? record.createdAt : '',
-    lastUsedAt: typeof record.lastUsedAt === 'string' ? record.lastUsedAt : null,
-  }
-}, z.object({
-  id: z.string(),
-  name: z.string(),
-  token: z.string(),
-  createdAt: z.string(),
-  lastUsedAt: z.string().nullable(),
-}))
+export const AccessTokenResponseData = z.preprocess(
+  (value) => {
+    const record = readRecord(value)
+    return {
+      id: typeof record.id === 'string' ? record.id : '',
+      name: typeof record.name === 'string' ? record.name : '',
+      token: typeof record.token === 'string' ? record.token : '',
+      createdAt: typeof record.createdAt === 'string' ? record.createdAt : '',
+      lastUsedAt: typeof record.lastUsedAt === 'string' ? record.lastUsedAt : null,
+    }
+  },
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    token: z.string(),
+    createdAt: z.string(),
+    lastUsedAt: z.string().nullable(),
+  })
+)
 
 export type AccessTokenResponseData = z.infer<typeof AccessTokenResponseData>
 

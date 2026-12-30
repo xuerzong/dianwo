@@ -3,12 +3,16 @@
 
 # generated content
 .source
+/public/latest.json
 
 # test & build
 /coverage
 /.next/
 /out/
 /build
+/playwright-report
+/test-results
+/playwright/.cache
 *.tsbuildinfo
 
 # misc

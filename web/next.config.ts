@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { NextConfig } from 'next'
-import { withLess } from '@dianwo.co/next-less'
+import { withHashedCssModules, withLess } from '@dianwo.co/next-less'
 
 const webRoot = path.dirname(fileURLToPath(import.meta.url))
 const configuredCdnBaseUrl = process.env.NEXT_PUBLIC_CDN_BASE_URL?.trim()
@@ -23,8 +23,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['pg', 'ali-oss'],
   agentRules: false,
   transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui', '@dianwo.co/upload'],
-  webpack: (config) => {
-    return withLess(config)
+  webpack: (config, { dev }) => {
+    return withHashedCssModules(withLess(config), { dev })
   },
   async headers() {
     const corsHeaders = [

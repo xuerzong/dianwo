@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Logo } from '@/components/Logo'
+import { Logo } from '@dianwo.co/ui'
 import { MobileLogin } from '@/components/MobileLogin'
 import { RemoteServerConfig } from '@/components/RemoteServerConfig'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'

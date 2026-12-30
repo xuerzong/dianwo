@@ -1,6 +1,15 @@
-import { createMDX } from 'fumadocs-mdx/next';
+import { createMDX } from 'fumadocs-mdx/next'
+import { withHashedCssModules, withLess } from '@dianwo.co/next-less'
 
-const withMDX = createMDX();
+const appUrl = (() => {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim()
+  if (configured) {
+    return configured.replace(/\/+$/, '')
+  }
+  return process.env.NODE_ENV === 'development' ? 'http://localhost:9898' : 'https://dash.dianwo.cc'
+})()
+
+const withMDX = createMDX()
 
 /** @type {import('next').NextConfig} */
 const config = {
@@ -10,12 +19,11 @@ const config = {
   experimental: {
     agentUpgrade: false,
   },
+  webpack: (config, { dev }) => {
+    return withHashedCssModules(withLess(config), { dev })
+  },
   async rewrites() {
     return [
-      {
-        source: '/index.md',
-        destination: '/llms.mdx/index.md',
-      },
       {
         source: '/:path((?!llms\\.mdx/).+)\\.md',
         destination: '/llms.mdx/:path.md',
@@ -24,27 +32,42 @@ const config = {
         source: '/:path((?!llms\\.txt$|llms-full\\.txt$|llms\\.mdx/).+)\\.txt',
         destination: '/llms.mdx/:path.txt',
       },
-    ];
+    ]
   },
   async redirects() {
     return [
       {
-        source: '/docs',
-        destination: '/',
+        source: '/index.md',
+        destination: '/docs.md',
         permanent: true,
       },
       {
-        source: '/docs.md',
-        destination: '/index.md',
-        permanent: true,
+        source: '/resources',
+        destination: `${appUrl}/resources`,
+        permanent: false,
       },
       {
-        source: '/docs/:path*',
-        destination: '/:path*',
-        permanent: true,
+        source: '/resources/:path*',
+        destination: `${appUrl}/resources/:path*`,
+        permanent: false,
       },
-    ];
+      {
+        source: '/users/:path*',
+        destination: `${appUrl}/users/:path*`,
+        permanent: false,
+      },
+      {
+        source: '/share/:path*',
+        destination: `${appUrl}/share/:path*`,
+        permanent: false,
+      },
+      {
+        source: '/login',
+        destination: `${appUrl}/login`,
+        permanent: false,
+      },
+    ]
   },
-};
+}
 
-export default withMDX(config);
+export default withMDX(config)

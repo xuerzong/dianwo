@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Checkbox, FolderIcon, toast, UserAvatar } from '@dianwo.co/ui'
 import { LuChevronRight, LuDownload, LuSearch } from 'react-icons/lu'
-import { Settings } from 'lucide-react'
+import { Settings, Share2 } from 'lucide-react'
 import type {
   AppCollectionResponseData,
   AppContentKind,
@@ -17,6 +17,7 @@ import {
   exportCollectionOfflinePackage,
   joinCollection,
 } from '@/services/collections'
+import { CollectionShareDialog } from '@/components/CollectionShareDialog'
 import { ContentDetailDialog } from '@/components/ContentDetailDialog'
 import { LoginDialog } from '@/components/LoginDialog'
 import { PaginationBar } from '@/components/PaginationBar'
@@ -25,11 +26,7 @@ import { useDebouncedSearchParam } from '@/hooks/useDebouncedSearchParam'
 import { usePagination } from '@/hooks/usePagination'
 import { useRouterStuff } from '@/hooks/useRouterStuff'
 import { RESOURCE_CONTENT_KINDS } from '@/lib/resource-query'
-import {
-  CONTENT_KIND_LABELS,
-  formatCount,
-  formatDateTimeMinute,
-} from '@/lib/utils/display'
+import { CONTENT_KIND_LABELS, formatCount, formatDateTimeMinute } from '@/lib/utils/display'
 import styles from './index.module.less'
 
 interface ResourceCollectionViewProps {
@@ -43,6 +40,7 @@ interface ResourceCollectionViewProps {
   pageSize: number
   total: number
   joined?: boolean
+  settingsBasePath?: string
 }
 
 export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
@@ -56,6 +54,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   pageSize,
   total,
   joined = false,
+  settingsBasePath = '/resources',
 }) => {
   const { pagination, setPagination } = usePagination(pageSize)
   const { searchInput, setSearchInput, queryParams } = useDebouncedSearchParam(query)
@@ -64,6 +63,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
   const [detailContent, setDetailContent] = useState<AppContentResponseData | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
 
   useEffect(() => {
     setIsJoined(joined)
@@ -145,9 +145,7 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
       }, 1000)
     },
     onError: (nextError) => {
-      toast.error(
-        nextError instanceof Error ? nextError.message : '下载离线包失败，请稍后重试。'
-      )
+      toast.error(nextError instanceof Error ? nextError.message : '下载离线包失败，请稍后重试。')
     },
   })
 
@@ -217,19 +215,29 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                   offlineExportMutation.mutate()
                 }}
               >
-                {!offlineExportMutation.isPending && (
-                  <LuDownload className={styles.SettingsIcon} />
-                )}
+                {!offlineExportMutation.isPending && <LuDownload className={styles.SettingsIcon} />}
                 下载离线包
               </Button>
             )}
             {collection.editable ? (
-              <Button asChild variant="secondary" size="sm" className={styles.JoinButton}>
-                <Link href={`/resources/${encodeURIComponent(collection.id)}/settings`}>
-                  <Settings className={styles.SettingsIcon} />
-                  设置
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="secondary" size="sm" className={styles.JoinButton}>
+                  <Link href={`${settingsBasePath}/${encodeURIComponent(collection.id)}/settings`}>
+                    <Settings className={styles.SettingsIcon} />
+                    设置
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className={styles.JoinButton}
+                  onClick={() => setShareOpen(true)}
+                >
+                  <Share2 className={styles.SettingsIcon} />
+                  分享
+                </Button>
+              </>
             ) : isJoined ? (
               <Button
                 type="button"
@@ -337,7 +345,9 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                     )}
                   </div>
                   <div className={styles.ContentSide}>
-                    <span className={styles.CardDate}>{formatDateTimeMinute(content.updated_at)}</span>
+                    <span className={styles.CardDate}>
+                      {formatDateTimeMinute(content.updated_at)}
+                    </span>
                     <LuChevronRight className={styles.RowArrow} />
                   </div>
                 </button>
@@ -354,6 +364,13 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
       </section>
       <ContentDetailDialog content={detailContent} open={detailOpen} onOpenChange={setDetailOpen} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
+      {collection.editable && (
+        <CollectionShareDialog
+          collection={collection}
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+        />
+      )}
     </div>
   )
 }

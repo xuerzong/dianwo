@@ -1,0 +1,145 @@
+.Page {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.Header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.Toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+
+  > button {
+    width: 12rem;
+    height: 2.5rem;
+    border-radius: 62.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+.SortLabel {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.ViewToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 62.5rem;
+  background-color: var(--surface-2);
+}
+
+.ViewButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 62.5rem;
+  background-color: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &[data-active='true'] {
+    background-color: var(--background-color);
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--border-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--color-primary-500));
+    outline-offset: 1px;
+  }
+}
+
+.ViewIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ButtonIcon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.List {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  background-color: var(--background-color);
+}
+
+.Grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  justify-items: center;
+  gap: 1.5rem 1.25rem;
+}
+
+.Empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 4rem 1rem;
+  border: var(--border-width) dashed var(--border-color);
+  border-radius: var(--border-radius-lg);
+  color: var(--text);
+  text-align: center;
+
+  h3 {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  p {
+    max-width: 24rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+}
+
+.EmptyIcon {
+  display: block;
+  width: 12rem;
+  height: 9rem;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .Toolbar {
+    > button {
+      width: 9rem;
+    }
+  }
+}

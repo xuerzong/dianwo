@@ -33,3 +33,7 @@ export const generateInviteCode = (length = 6): string => {
   }
   return value.toUpperCase()
 }
+
+export const generateAccessToken = (): string => {
+  return `dwa_${generateInviteCode(32)}`
+}

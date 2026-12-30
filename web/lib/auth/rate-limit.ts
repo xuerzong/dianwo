@@ -16,9 +16,7 @@ const readAuthPath = (pathname: string): string => {
   for (const prefix of ['/api/v1/auth/', '/api/auth/']) {
     const index = pathname.indexOf(prefix)
     if (index >= 0) {
-      return pathname
-        .slice(index + prefix.length)
-        .replace(/^\/+|\/+$/g, '')
+      return pathname.slice(index + prefix.length).replace(/^\/+|\/+$/g, '')
     }
   }
   return pathname.replace(/^\/+|\/+$/g, '')
@@ -41,6 +39,10 @@ const buildRulesForScope = (
       rules.push({ identifier: `logout:${ip}`, limit: 10 })
     } else if (root === 'profile' && method === 'PATCH') {
       rules.push({ identifier: `update-profile:${ip}`, limit: 5 })
+    } else if (root === 'password' && method === 'PATCH') {
+      rules.push({ identifier: `update-password:${ip}`, limit: 5 })
+    } else if (root === 'sessions' && (method === 'POST' || method === 'DELETE')) {
+      rules.push({ identifier: `manage-sessions:${ip}`, limit: 10 })
     } else if (root === 'tokens' && method === 'POST') {
       rules.push({ identifier: `create-access-token:${ip}`, limit: 10 })
     } else if (root === 'tokens' && method === 'DELETE') {
@@ -147,16 +149,13 @@ const applyRateLimitRules = async (rules: RateLimitRule[]): Promise<RateLimitRes
   return null
 }
 
-export const enforceAuthRateLimit = async (
-  request: NextRequest
-): Promise<NextResponse | null> => {
+export const enforceAuthRateLimit = async (request: NextRequest): Promise<NextResponse | null> => {
   const path = readAuthPath(request.nextUrl.pathname)
   const scope = readScope(request.nextUrl.pathname)
   const method = request.method.toUpperCase()
   const ip = getClientIp(request)
   const rules = buildRulesForScope(scope, path, method, ip)
-  const body =
-    method === 'GET' || method === 'HEAD' ? {} : await readJsonRecord(request.clone())
+  const body = method === 'GET' || method === 'HEAD' ? {} : await readJsonRecord(request.clone())
   appendTargetRules(rules, scope, path, body)
 
   const limited = await applyRateLimitRules(rules)

@@ -4,29 +4,39 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "next build",
-    "dev": "next dev -p 9900",
+    "predev": "node ../scripts/fetch-latest-json.mjs --dev",
+    "dev": "next dev --webpack -p 9900",
+    "prebuild": "node ../scripts/fetch-latest-json.mjs",
+    "build": "next build --webpack",
     "start": "next start -p 9900",
     "preview": "next start -p 9900",
+    "test:e2e": "playwright test",
     "types:check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@dianwo.co/constants": "*",
+    "@dianwo.co/next-less": "*",
     "@dianwo.co/ui": "*",
+    "@tanstack/react-query": "^5.108.7",
     "cn": "^0.5.2",
+    "copy-to-clipboard": "^4.0.2",
     "fumadocs-core": "17.0.3",
     "fumadocs-mdx": "16.1.6",
     "fumadocs-ui": "17.0.3",
     "next": "16.5.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.14",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "less": "^4.4.2",
+    "less-loader": "^13.1.2",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"

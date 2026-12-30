@@ -42,6 +42,10 @@
   gap: 2rem;
   align-items: start;
   width: 100%;
+
+  &[data-single='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .Menu {

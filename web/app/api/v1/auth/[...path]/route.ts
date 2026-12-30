@@ -1,18 +1,20 @@
-import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq, gt, ne } from 'drizzle-orm'
 import { auth } from '@/lib/auth/server'
 import { enforceAuthRateLimit } from '@/lib/auth/rate-limit'
 import { getAuthMethods } from '@/lib/auth/methods'
+import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { readJsonRecord } from '@/lib/http'
 import {
   CreateAccessTokenRequestData,
+  UpdatePasswordRequestData,
   UpdateProfileRequestData,
   VerifyAccessTokenRequestData,
   readSchemaMessage,
 } from '@/lib/schemas'
 import db from '@/lib/db'
 import * as dbSchema from '@/lib/db/schema'
+import { createId, generateAccessToken } from '@/lib/id'
 import {
   queryUserAccessToken,
   queryUserAccessTokens,
@@ -23,14 +25,9 @@ import { displayEmail } from '@/lib/utils/display'
 import { nowDate, toIsoString } from '@/lib/utils/date'
 
 const MAX_USER_ACCESS_TOKENS = 100
-const TOKEN_PREFIX = 'dwa_'
 
 const jsonError = (message: string, status: number, code = 'BAD_REQUEST') => {
   return NextResponse.json({ code, message }, { status })
-}
-
-const generateAccessToken = () => {
-  return `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`
 }
 
 interface BetterAuthUser {
@@ -70,6 +67,99 @@ const serializeToken = (token: typeof dbSchema.userAccessTokens.$inferSelect) =>
 
 const getSessionForRequest = async (request: NextRequest) => {
   return auth.api.getSession({ headers: request.headers })
+}
+
+const findCredentialAccount = async (userId: string) => {
+  const [account] = await db
+    .select()
+    .from(dbSchema.accounts)
+    .where(
+      and(eq(dbSchema.accounts.userId, userId), eq(dbSchema.accounts.providerId, 'credential'))
+    )
+    .limit(1)
+  return account ?? null
+}
+
+const handlePassword = async (request: NextRequest) => {
+  const session = await getSessionForRequest(request)
+  if (!session) {
+    return jsonError('未登录', 401, 'UNAUTHORIZED')
+  }
+  const account = await findCredentialAccount(session.user.id)
+
+  if (request.method === 'GET') {
+    return NextResponse.json({ hasPassword: Boolean(account?.password) })
+  }
+
+  if (request.method !== 'PATCH') {
+    return methodNotAllowed()
+  }
+
+  const parsed = UpdatePasswordRequestData.safeParse(await readJsonRecord(request))
+  if (!parsed.success) {
+    return jsonError(readSchemaMessage(parsed.error), 400)
+  }
+
+  if (account?.password) {
+    const currentPassword = parsed.data.currentPassword ?? ''
+    if (!currentPassword) {
+      return jsonError('请输入当前密码。', 400)
+    }
+    const valid = await verifyPassword(currentPassword, account.password)
+    if (!valid) {
+      return jsonError('当前密码不正确。', 400)
+    }
+  }
+
+  const password = await hashPassword(parsed.data.newPassword)
+  if (account) {
+    await db
+      .update(dbSchema.accounts)
+      .set({ password, updatedAt: nowDate() })
+      .where(eq(dbSchema.accounts.id, account.id))
+  } else {
+    await db.insert(dbSchema.accounts).values({
+      id: createId('acc'),
+      userId: session.user.id,
+      accountId: session.user.id,
+      providerId: 'credential',
+      password,
+    })
+  }
+
+  return NextResponse.json({ hasPassword: true })
+}
+
+const handleSessions = async (request: NextRequest) => {
+  const session = await getSessionForRequest(request)
+  if (!session) {
+    return jsonError('未登录', 401, 'UNAUTHORIZED')
+  }
+  if (request.method !== 'GET') {
+    return methodNotAllowed()
+  }
+
+  const rows = await db
+    .select()
+    .from(dbSchema.sessions)
+    .where(
+      and(eq(dbSchema.sessions.userId, session.user.id), gt(dbSchema.sessions.expiresAt, nowDate()))
+    )
+    .orderBy(desc(dbSchema.sessions.updatedAt))
+
+  return NextResponse.json({
+    sessions: rows.map((row) => {
+      return {
+        id: row.id,
+        current: row.id === session.session.id,
+        ipAddress: row.ipAddress,
+        userAgent: row.userAgent,
+        createdAt: toIsoString(row.createdAt),
+        updatedAt: toIsoString(row.updatedAt),
+        expiresAt: toIsoString(row.expiresAt),
+      }
+    }),
+  })
 }
 
 const handleTokens = async (request: NextRequest) => {
@@ -274,6 +364,66 @@ const handleRequest = async (request: NextRequest, props: AuthRouteProps) => {
 
   if (first === 'profile') {
     return handleProfile(request)
+  }
+
+  if (first === 'password') {
+    return handlePassword(request)
+  }
+
+  if (first === 'sessions') {
+    if (second === 'revoke-others') {
+      if (request.method !== 'POST') {
+        return methodNotAllowed()
+      }
+      const session = await getSessionForRequest(request)
+      if (!session) {
+        return jsonError('未登录', 401, 'UNAUTHORIZED')
+      }
+      await db
+        .delete(dbSchema.sessions)
+        .where(
+          and(
+            eq(dbSchema.sessions.userId, session.user.id),
+            ne(dbSchema.sessions.token, session.session.token)
+          )
+        )
+      return NextResponse.json({ ok: true })
+    }
+
+    if (second === 'revoke-all') {
+      if (request.method !== 'POST') {
+        return methodNotAllowed()
+      }
+      const session = await getSessionForRequest(request)
+      if (!session) {
+        return jsonError('未登录', 401, 'UNAUTHORIZED')
+      }
+      await db.delete(dbSchema.sessions).where(eq(dbSchema.sessions.userId, session.user.id))
+      return NextResponse.json({ ok: true })
+    }
+
+    if (second) {
+      if (request.method !== 'DELETE') {
+        return methodNotAllowed()
+      }
+      const session = await getSessionForRequest(request)
+      if (!session) {
+        return jsonError('未登录', 401, 'UNAUTHORIZED')
+      }
+      const [deleted] = await db
+        .delete(dbSchema.sessions)
+        .where(and(eq(dbSchema.sessions.id, second), eq(dbSchema.sessions.userId, session.user.id)))
+        .returning()
+      if (!deleted) {
+        return jsonError('会话不存在', 404, 'NOT_FOUND')
+      }
+      return NextResponse.json({
+        ok: true,
+        current: deleted.id === session.session.id,
+      })
+    }
+
+    return handleSessions(request)
   }
 
   if (first === 'tokens') {

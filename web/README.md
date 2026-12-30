@@ -1,6 +1,6 @@
-# Dianwo 官网
+# Dianwo 应用与 API
 
-使用 [Next.js](https://nextjs.org/) 构建的官网与服务端 API，包含应用下载入口和桌面端同步接口。
+使用 [Next.js](https://nextjs.org/) 构建的应用站点与服务端 API，包含资源页面、用户设置、登录和桌面端同步接口。官网首页、下载页与文档位于 `docs`。
 
 ## 开发
 
@@ -55,7 +55,7 @@ npm run web:test:e2e
 - `BETTER_AUTH_URL`：Better Auth 服务地址（本地为 `http://localhost:9898`）
 - `BETTER_AUTH_SECRET`：Better Auth 加密密钥
 - `BETTER_AUTH_TRUSTED_ORIGINS`：可选，逗号分隔的额外可信来源
-- `BETTER_AUTH_COOKIE_DOMAIN`：可选，跨子域 Cookie 的 Domain；未配置时根据 `BASE_URL` 自动推导（本地开发不启用）
+- `BETTER_AUTH_COOKIE_DOMAIN`：可选，跨子域 Cookie 的 Domain；未配置时根据 `BETTER_AUTH_URL` 自动推导（本地开发不启用；生产跨 `app`/`api` 子域时建议显式配置为 `dianwo.cc`）
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`：GitHub OAuth 登录配置
 - `SSO_API_BASE_URL`：第三方服务地址，手机验证码和邮件发送共用；启用时需要同时配置 `SUPER_TOKEN`，手机验证码请求使用 `SSO_API_TOKEN`（未配置时回退使用 `SUPER_TOKEN`），邮件发送使用 `SUPER_TOKEN`
 - `SSO_API_TOKEN`：SSO 接口访问令牌，作为 `x-api-token` 请求头携带
@@ -71,15 +71,12 @@ npm run web:test:e2e
 
 ## 内容
 
-- `app/(dianwo)/(site)/page.tsx`：首页布局，使用共享 UI 的下载按钮
-- `app/(dianwo)/(site)/page.module.less`：首页样式（无渐变背景）
-- `app/(dianwo)/(site)/download`：下载页
 - `app/(dianwo)/login`：登录页
 - `app/(dianwo.dash)/dash`：资源、用户和分享等应用页面
 - `app/layout.tsx`：站点标题、描述与图标
 - `app/globals.css`：全局样式与共享颜色变量
 - `app/api/v1`：桌面端同步、统计、分词与 MCP 接口
-- `proxy.ts`、`lib/middleware/proxy.ts`：将 `BASE_URL/dash/*` 重定向到 `DASH_BASE_URL/*`，并在应用站点把公开路径改写到 `/dash`；`API_BASE_URL/*` 指向 `/api/*`，`BASE_URL/api/*` 仍可直接访问
+- `proxy.ts`、`lib/middleware/proxy.ts`：将 `DASH_BASE_URL/*` 的应用页面重写到 `/dash/*`，将 `API_BASE_URL/*` 指向 `/api/*`；保留 `/login` 与 `/api/*`
 - `app/api/v1/mcp`、`app/mcp`：MCP 服务接口
 - `lib`：数据库表结构、查询、变更与服务端逻辑
 - `next.config.ts`：SSR 与共享 UI 编译配置
@@ -91,7 +88,4 @@ npm run web:test:e2e
 - `packages/ui/components`：Base UI 组件（Button、Input、Dialog 等）
 - `packages/ui/components/colors.css`：颜色令牌
 
-官网通过 `@dianwo.co/ui` 引用组件和颜色。
-
-「下载应用」按钮指向
-[GitHub Releases](https://github.com/xuerzong/dianwo/releases/latest)。
+官网与应用通过 `@dianwo.co/ui` 引用组件和颜色。

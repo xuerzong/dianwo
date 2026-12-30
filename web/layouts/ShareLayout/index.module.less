@@ -1,0 +1,24 @@
+.Page {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 1.5rem 1rem;
+  background-color: var(--page-background);
+  color: var(--ink);
+}
+
+.Main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 20rem;
+}
+
+@media (max-width: 760px) {
+  .Page {
+    padding: 1rem;
+  }
+}

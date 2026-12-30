@@ -1,0 +1,48 @@
+.Card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  width: 20rem;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background-color: var(--background-color);
+  text-align: center;
+}
+
+.Folder {
+  --folder-size: 8rem;
+  flex-shrink: 0;
+}
+
+.Text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.From {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.Name {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: bold;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.Action {
+  width: 100%;
+}
