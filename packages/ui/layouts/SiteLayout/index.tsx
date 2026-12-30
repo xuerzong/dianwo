@@ -21,11 +21,18 @@ import {
   DropdownMenuTrigger,
 } from '../../components/DropdownMenu'
 import { GithubIcon } from '../../components/GithubIcon'
+import { UserAvatar } from '../../components/UserAvatar'
 import s from './index.module.less'
 
 export type SiteLayoutActiveNav = 'resources' | 'docs'
 
 export type SiteLayoutTheme = 'light' | 'dark' | 'system'
+
+export interface SiteLayoutUser {
+  id: string
+  name: string
+  avatar?: string | null
+}
 
 export interface SiteLayoutLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string
@@ -39,10 +46,12 @@ export interface SiteLayoutProps {
   docsHref: string
   downloadHref: string
   loginHref: string
+  accountHref?: string
   repositoryUrl?: string
   activeNav?: SiteLayoutActiveNav | null
   theme?: SiteLayoutTheme
   onThemeChange?: (theme: SiteLayoutTheme) => void
+  user?: SiteLayoutUser | null
   linkComponent?: SiteLayoutLinkComponent
 }
 
@@ -146,10 +155,12 @@ export const SiteLayout: React.FC<React.PropsWithChildren<SiteLayoutProps>> = ({
   docsHref,
   downloadHref,
   loginHref,
+  accountHref,
   repositoryUrl = REPOSITORY_URL,
   activeNav = null,
   theme,
   onThemeChange,
+  user = null,
   linkComponent,
 }) => {
   const navItems: NavItem[] = [
@@ -212,11 +223,25 @@ export const SiteLayout: React.FC<React.PropsWithChildren<SiteLayoutProps>> = ({
                 下载
               </SiteLink>
             </Button>
-            <Button asChild variant="ghost" size="sm" className={s.NavLink}>
-              <SiteLink href={loginHref} linkComponent={linkComponent}>
-                登录
+            {user ? (
+              <SiteLink
+                href={accountHref ?? loginHref}
+                className={s.AccountButton}
+                aria-label={user.name}
+                title={user.name}
+                linkComponent={linkComponent}
+              >
+                <span className={s.AccountAvatar}>
+                  <UserAvatar seed={user.id} src={user.avatar ?? null} alt={user.name} />
+                </span>
               </SiteLink>
-            </Button>
+            ) : (
+              <Button asChild variant="ghost" size="sm" className={s.NavLink}>
+                <SiteLink href={loginHref} linkComponent={linkComponent}>
+                  登录
+                </SiteLink>
+              </Button>
+            )}
             <div className={s.MobileMenu}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

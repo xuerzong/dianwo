@@ -118,6 +118,29 @@
   height: 1rem;
 }
 
+.AccountButton {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 62.5rem;
+  transition: opacity 0.2s;
+
+  &:hover {
+    opacity: 0.85;
+  }
+}
+
+.AccountAvatar {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 62.5rem;
+}
+
 .ThemeTrigger {
   display: grid;
   place-items: center;

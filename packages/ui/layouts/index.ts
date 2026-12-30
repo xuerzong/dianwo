@@ -5,4 +5,5 @@ export type {
   SiteLayoutLinkProps,
   SiteLayoutProps,
   SiteLayoutTheme,
+  SiteLayoutUser,
 } from './SiteLayout'
