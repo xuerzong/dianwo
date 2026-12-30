@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from 'nextjs-toploader/app'
 import { FolderPlus, LayoutGrid, List } from 'lucide-react'
 import { Button, Select } from '@dianwo.co/ui'
 import {

@@ -2,7 +2,8 @@
 
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
+import { useRouter } from 'nextjs-toploader/app'
 import { Drawer } from 'vaul'
 import { ArrowLeft, TextAlignStart } from 'lucide-react'
 import { CircleUserIcon, KeyIcon, PaletteIcon } from '@coolicons/react/fill'

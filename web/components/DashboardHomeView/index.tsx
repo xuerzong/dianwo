@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from 'nextjs-toploader/app'
 import { toast } from '@dianwo.co/ui'
 import { DashboardHome, type DashboardHomeStats } from '@dianwo.co/ui/views'
 import { ActivityCalendarDialog } from '@/components/ActivityCalendarDialog'

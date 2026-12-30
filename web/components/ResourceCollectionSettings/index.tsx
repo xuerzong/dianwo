@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter } from 'nextjs-toploader/app'
 import { useMutation } from '@tanstack/react-query'
 import { Check, Palette, Trash2 } from 'lucide-react'
 import {
