@@ -9,6 +9,7 @@ import { LuChevronRight, LuDownload, LuSearch } from 'react-icons/lu'
 import { Settings, Share2 } from 'lucide-react'
 import type {
   AppCollectionResponseData,
+  AppContentCollectionResponseData,
   AppContentKind,
   AppContentResponseData,
 } from '@/lib/schemas/app'
@@ -28,6 +29,20 @@ import { useRouterStuff } from '@/hooks/useRouterStuff'
 import { RESOURCE_CONTENT_KINDS } from '@/lib/resource-query'
 import { CONTENT_KIND_LABELS, formatCount, formatDateTimeMinute } from '@/lib/utils/display'
 import styles from './index.module.less'
+
+const uniqueContentCollections = (
+  collections: AppContentCollectionResponseData[]
+): AppContentCollectionResponseData[] => {
+  const seen = new Set<string>()
+  return collections.filter((collection) => {
+    const key = collection.name.trim().toLowerCase()
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
+}
 
 interface ResourceCollectionViewProps {
   collection: AppCollectionResponseData
@@ -334,13 +349,15 @@ export const ResourceCollectionView: React.FC<ResourceCollectionViewProps> = ({
                     )}
                     {content.collections.length > 0 && (
                       <div className={styles.ContentCollections}>
-                        {content.collections.slice(0, 2).map((item) => {
-                          return (
-                            <span key={item.id} className={styles.CollectionTag}>
-                              {item.name}
-                            </span>
-                          )
-                        })}
+                        {uniqueContentCollections(content.collections)
+                          .slice(0, 2)
+                          .map((item) => {
+                            return (
+                              <span key={item.id} className={styles.CollectionTag}>
+                                {item.name}
+                              </span>
+                            )
+                          })}
                       </div>
                     )}
                   </div>
