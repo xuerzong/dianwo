@@ -27,7 +27,6 @@
   border: 1px solid var(--line);
   border-radius: 1rem;
   background-color: var(--nav-bg);
-  box-shadow: var(--shadow-nav);
   backdrop-filter: blur(1rem);
   -webkit-backdrop-filter: blur(1rem);
 }
@@ -102,7 +101,6 @@
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background-color: var(--background-color);
-  box-shadow: var(--shadow-badge);
 }
 
 .VersionLabel {
@@ -134,18 +132,13 @@
   border: 1px solid var(--line);
   border-radius: 1.25rem;
   background-color: var(--background-color);
-  box-shadow: var(--shadow-card);
   transition:
     border-color 0.15s,
-    box-shadow 0.15s,
     transform 0.15s;
 }
 
 .PlatformCard[data-active='true'] {
   border-color: var(--accent);
-  box-shadow:
-    var(--shadow-active),
-    0 0 0 1px var(--accent-border);
   transform: translateY(-0.125rem);
 }
 
@@ -170,8 +163,6 @@
 .PlatformIcon {
   --platform-icon-brand: rgb(var(--color-black));
   --platform-icon-top: var(--platform-icon-brand);
-  --platform-icon-highlight: rgb(var(--color-white) / 0.3);
-  --platform-icon-ring: var(--platform-icon-brand);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -186,26 +177,12 @@
     var(--platform-icon-brand)
   );
   color: rgb(var(--color-white));
-  box-shadow:
-    inset 0 1px 0 0 var(--platform-icon-highlight),
-    0 0 0 1px var(--platform-icon-ring),
-    0 1px 2px rgb(var(--color-black) / 0.08);
 
   @supports (color: color-mix(in srgb, red, white)) {
     --platform-icon-top: color-mix(
       in srgb,
       var(--platform-icon-brand),
       rgb(var(--color-white)) 15%
-    );
-    --platform-icon-highlight: color-mix(
-      in srgb,
-      var(--platform-icon-brand),
-      rgb(var(--color-white)) 30%
-    );
-    --platform-icon-ring: color-mix(
-      in srgb,
-      var(--platform-icon-brand),
-      rgb(var(--color-black)) 10%
     );
   }
 
@@ -318,7 +295,6 @@
   border: 1px solid var(--line);
   border-radius: 1rem;
   background-color: var(--background-color);
-  box-shadow: var(--shadow-card);
 }
 
 .Table {

@@ -29,7 +29,6 @@
   border: 1px solid var(--line);
   border-radius: 1rem;
   background-color: var(--nav-bg);
-  box-shadow: var(--shadow-nav);
   backdrop-filter: blur(1rem);
   -webkit-backdrop-filter: blur(1rem);
 }
@@ -175,12 +174,10 @@
   border-radius: 1.25rem;
   background-color: var(--background-color);
   color: var(--ink);
-  box-shadow: var(--window-shadow), var(--window-inset);
   text-align: left;
   transform: translate3d(0, 0, 0) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transform-style: preserve-3d;
   will-change: transform;
-  transition: box-shadow 0.3s;
 }
 
 .AppWindowSheen {
@@ -472,7 +469,6 @@
   border: 1px solid var(--line);
   border-radius: 1rem;
   background-color: var(--background-color);
-  box-shadow: var(--shadow-card);
 }
 
 .CodeBlockHead {
