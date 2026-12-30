@@ -10,6 +10,7 @@ import {
   type CreateSentencePayload,
   type RectSnapshot,
 } from '../../shared'
+import BrandMark from '../BrandMark'
 import s from './index.module.less'
 
 interface AddPanelProps {
@@ -202,21 +203,7 @@ const AddPanel: React.FC<AddPanelProps> = ({ text, anchor, onClose }) => {
         <div>
           <div className={s.PanelHead}>
             <div className={s.PanelTitle}>
-              <span className={s.TitleMark}>
-                <svg
-                  className={s.Icon}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                </svg>
-              </span>
+              <BrandMark className={s.TitleMark} />
               <span>添加到 Dianwo</span>
             </div>
             <Button

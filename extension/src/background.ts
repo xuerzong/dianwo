@@ -1,4 +1,4 @@
-import { getConfig, normalizeBaseUrl, saveConfig } from './config'
+import { CONFIG_STORAGE_KEY, getConfig, normalizeBaseUrl, saveConfig } from './config'
 import { isValidEnglishSentence, normalizeSentence } from './sentence'
 import {
   MAX_SENTENCE_LENGTH,
@@ -301,9 +301,39 @@ const registerContextMenu = () => {
   })
 }
 
+const syncActionState = async (): Promise<void> => {
+  const config = await getConfig()
+  const state = config.enabled ? 'on' : 'off'
+  await chrome.action.setIcon({
+    path: {
+      16: `icons/action-${state}-16.png`,
+      32: `icons/action-${state}-32.png`,
+      48: `icons/action-${state}-48.png`,
+      128: `icons/action-${state}-128.png`,
+    },
+  })
+  await chrome.action.setTitle({
+    title: config.enabled ? 'Dianwo' : 'Dianwo（已关闭）',
+  })
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   registerContextMenu()
+  syncActionState().catch(() => {})
 })
+
+chrome.runtime.onStartup.addListener(() => {
+  syncActionState().catch(() => {})
+})
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes[CONFIG_STORAGE_KEY]) {
+    return
+  }
+  syncActionState().catch(() => {})
+})
+
+syncActionState().catch(() => {})
 
 const sendShowPanel = async (tabId: number, text: string): Promise<void> => {
   const message = { type: 'show-panel', text } satisfies BackgroundRequest
@@ -325,10 +355,18 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     return
   }
   const text = normalizeSentence(info.selectionText ?? '')
-  if (!text) {
+  if (!text || !tab.id) {
     return
   }
-  void sendShowPanel(tab.id, text)
+  const tabId = tab.id
+  getConfig()
+    .then((config) => {
+      if (!config.enabled) {
+        return
+      }
+      return sendShowPanel(tabId, text)
+    })
+    .catch(() => {})
 })
 
 const handleRequest = async (message: BackgroundRequest): Promise<ApiResponse<unknown>> => {
@@ -348,6 +386,9 @@ const handleRequest = async (message: BackgroundRequest): Promise<ApiResponse<un
     }
     case 'create-sentence': {
       const config = await getConfig()
+      if (!config.enabled) {
+        throw new ExtensionError('disabled', '扩展已关闭，请在弹窗中重新开启')
+      }
       const result = await createSentence(config, message.payload)
       return { ok: true, data: result }
     }

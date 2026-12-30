@@ -1,6 +1,6 @@
 # Dianwo Chrome 扩展
 
-基于 React + Vite + TypeScript（Manifest V3）的 Chrome 扩展，在 Chrome 中选中英语句子，一键添加到 Dianwo 的集合中。
+基于 React + Vite + TypeScript（Manifest V3）的 Chrome 扩展，在 Chrome 中选中英语单词或句子，一键添加到 Dianwo 的集合中。
 
 ## 构建
 
@@ -26,7 +26,7 @@ npm run extension:build
 
 ## 使用
 
-- 在任意网页选中英语句子，点击浮动按钮「加入 Dianwo」，选择集合后点击「添加到集合」
+- 在任意网页选中英语单词或句子，点击浮动按钮「加入 Dianwo」，选择集合后点击「添加到集合」
 - 也可以选中句子后右键，选择「添加所选句子到 Dianwo」
 - 可额外填写中文翻译，留空则只保存句子
 

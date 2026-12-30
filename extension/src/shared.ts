@@ -6,6 +6,7 @@ export interface ExtensionConfig {
   userId: string
   accessToken: string
   defaultCollectionId: string
+  enabled: boolean
 }
 
 export interface Collection {
