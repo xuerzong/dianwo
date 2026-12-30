@@ -34,10 +34,10 @@ const notoSans = Noto_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Dianwo 英语 — 拆开句子，逐段开口练',
+    default: 'Dianwo 英语 — Dianwo一下，英语轻松拿下',
     template: '%s | Dianwo 英语',
   },
-  description: '本地运行的英语句子拆块练习桌面应用，自动按语法拆句，用本地语音逐段朗读。',
+  description: 'Dianwo 英语是一款开源的、由 AI 驱动的英语学习软件，拆开句子，逐段开口练。',
   icons: {
     icon: '/favicon.svg',
   },
