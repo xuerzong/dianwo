@@ -4,7 +4,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@dianwo.co/ui'
-import { FaAndroid, FaApple, FaWindows } from 'react-icons/fa6'
+import { FaAndroid, FaApple, FaChrome, FaWindows } from 'react-icons/fa6'
 import { LuMonitor } from 'react-icons/lu'
 import {
   fetchLatestRelease,
@@ -63,6 +63,7 @@ const Page: React.FC = () => {
   const macUrl = getReleaseUrl(release, 'darwin-aarch64')
   const windowsUrl = getReleaseUrl(release, 'windows-x86_64')
   const androidUrl = getReleaseUrl(release, 'android-arm64')
+  const chromeUrl = getReleaseUrl(release, 'chrome-extension')
   const releaseAssets = getDownloadableAssets(release?.assets ?? [])
 
   return (
@@ -70,8 +71,8 @@ const Page: React.FC = () => {
       <main className={styles.Main}>
         <h1 className={styles.Title}>选择你的平台</h1>
         <p className={styles.Subtitle}>
-          模型与数据保存在本机，安装后即可离线使用。支持 macOS（Apple Silicon）、Windows x64 与
-          Android（arm64）。
+          模型与数据保存在本机，安装后即可离线使用。支持 macOS（Apple Silicon）、Windows x64、
+          Android（arm64）与 Chrome 扩展。
         </p>
 
         <div className={styles.VersionBadge}>
@@ -153,6 +154,28 @@ const Page: React.FC = () => {
               <a href={androidUrl}>
                 <FaAndroid />
                 下载 Android 版
+              </a>
+            </Button>
+          </article>
+
+          <article className={styles.PlatformCard}>
+            <div className={styles.PlatformHead}>
+              <span className={`${styles.PlatformIcon} ${styles.PlatformIconChrome}`}>
+                <FaChrome />
+              </span>
+              <div>
+                <h2 className={styles.PlatformName}>Chrome 扩展</h2>
+                <p className={styles.PlatformMeta}>Chrome / Edge · Manifest V3</p>
+              </div>
+            </div>
+            <p className={styles.PlatformDesc}>
+              下载扩展压缩包，解压后在 chrome://extensions
+              开启开发者模式，点击「加载已解压的扩展程序」选择解压目录。
+            </p>
+            <Button asChild block className={styles.DownloadButton}>
+              <a href={chromeUrl}>
+                <FaChrome />
+                下载 Chrome 扩展
               </a>
             </Button>
           </article>
