@@ -11,7 +11,7 @@ import {
   type SiteLayoutUser,
 } from '@dianwo.co/ui/layouts'
 import { useTheme } from '@/context/ThemeContext'
-import { APP_URL, docsUrl, repositoryUrl, SITE_URL } from '@/lib/site'
+import { APP_URL, docsUrl, repositoryUrl } from '@/lib/site'
 
 interface CurrentUserResponse {
   user: SiteLayoutUser | null
@@ -46,7 +46,7 @@ const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
 
   return (
     <UISiteLayout
-      brandHref={SITE_URL}
+      brandHref="/"
       resourcesHref={`${APP_URL}/resources`}
       docsHref={docsUrl}
       downloadHref="/download"
