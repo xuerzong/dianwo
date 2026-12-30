@@ -1,7 +1,8 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { CONFIG_STORAGE_KEY, getConfig } from '../../config'
 import { isValidEnglishSentence, normalizeSentence } from '../../sentence'
-import { MAX_SENTENCE_LENGTH, type RectSnapshot } from '../../shared'
+import { MAX_SENTENCE_LENGTH, type ExtensionConfig, type RectSnapshot } from '../../shared'
 import AddPanel from '../AddPanel'
 import Trigger from '../Trigger'
 
@@ -50,8 +51,41 @@ const isPortalUiEvent = (event: Event): boolean => {
 const SelectionApp: React.FC<SelectionAppProps> = ({ host }) => {
   const [selection, setSelection] = useState<SelectionState | null>(null)
   const [panel, setPanel] = useState<PanelState | null>(null)
+  const [enabled, setEnabled] = useState(true)
   const panelOpenRef = useRef(false)
   const panelKeyRef = useRef(0)
+
+  useEffect(() => {
+    let active = true
+    const loadEnabled = async () => {
+      const config = await getConfig()
+      if (active) {
+        setEnabled(config.enabled)
+      }
+    }
+    loadEnabled()
+    const handleStorageChange = (
+      changes: Record<string, chrome.storage.StorageChange>,
+      areaName: string
+    ) => {
+      if (areaName !== 'local') {
+        return
+      }
+      const change = changes[CONFIG_STORAGE_KEY]
+      if (!change) {
+        return
+      }
+      const next = change.newValue as Partial<ExtensionConfig> | undefined
+      if (next && typeof next.enabled === 'boolean') {
+        setEnabled(next.enabled)
+      }
+    }
+    chrome.storage.onChanged.addListener(handleStorageChange)
+    return () => {
+      active = false
+      chrome.storage.onChanged.removeListener(handleStorageChange)
+    }
+  }, [])
 
   const openPanel = useCallback((text: string, anchor: RectSnapshot | null) => {
     panelKeyRef.current += 1
@@ -66,6 +100,14 @@ const SelectionApp: React.FC<SelectionAppProps> = ({ host }) => {
   }, [])
 
   useEffect(() => {
+    if (enabled) {
+      return
+    }
+    closePanel()
+    setSelection(null)
+  }, [enabled, closePanel])
+
+  useEffect(() => {
     let selectionTimer: number | undefined
 
     const hideSelection = () => {
@@ -73,7 +115,7 @@ const SelectionApp: React.FC<SelectionAppProps> = ({ host }) => {
     }
 
     const checkSelection = () => {
-      if (panelOpenRef.current) {
+      if (!enabled || panelOpenRef.current) {
         return
       }
       const currentSelection = window.getSelection()
@@ -160,7 +202,7 @@ const SelectionApp: React.FC<SelectionAppProps> = ({ host }) => {
     }
 
     const handleMessage = (message: unknown) => {
-      if (!message || typeof message !== 'object' || !('type' in message)) {
+      if (!enabled || !message || typeof message !== 'object' || !('type' in message)) {
         return
       }
       if (message.type !== 'show-panel' || !('text' in message)) {
@@ -193,7 +235,7 @@ const SelectionApp: React.FC<SelectionAppProps> = ({ host }) => {
       window.removeEventListener('resize', handleResize)
       chrome.runtime.onMessage.removeListener(handleMessage)
     }
-  }, [host, openPanel, closePanel])
+  }, [host, openPanel, closePanel, enabled])
 
   return (
     <>

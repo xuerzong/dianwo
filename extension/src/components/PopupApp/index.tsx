@@ -1,4 +1,4 @@
-import { Button, Field, Input, PasswordInput, Select } from '@dianwo.co/ui'
+import { Button, Field, Input, PasswordInput, Select, Switch } from '@dianwo.co/ui'
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isValidBaseUrl } from '../../config'
@@ -21,6 +21,8 @@ const PopupApp: React.FC = () => {
   const [accessToken, setAccessToken] = useState('')
   const [saving, setSaving] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [enabled, setEnabled] = useState(true)
+  const [togglingEnabled, setTogglingEnabled] = useState(false)
   const [status, setStatus] = useState<StatusState | null>(null)
   const [collections, setCollections] = useState<Collection[]>([])
   const [defaultCollectionId, setDefaultCollectionId] = useState('')
@@ -79,6 +81,7 @@ const PopupApp: React.FC = () => {
       setUserId(config.userId)
       setAccessToken(config.accessToken)
       setDefaultCollectionId(config.defaultCollectionId)
+      setEnabled(config.enabled)
       if (config.userId && config.accessToken) {
         await loadCollections(false)
       }
@@ -132,6 +135,7 @@ const PopupApp: React.FC = () => {
     setUserId(saved.data.userId)
     setAccessToken(saved.data.accessToken)
     setDefaultCollectionId(saved.data.defaultCollectionId)
+    setEnabled(saved.data.enabled)
 
     const payload = await loadCollections(false)
     if (!mountedRef.current) {
@@ -149,6 +153,33 @@ const PopupApp: React.FC = () => {
         type: 'error',
       })
     }
+  }
+
+  const handleToggleEnabled = async () => {
+    if (togglingEnabled) {
+      return
+    }
+    const next = !enabled
+    setEnabled(next)
+    setTogglingEnabled(true)
+    const response = await sendMessage<ExtensionConfig>({
+      type: 'save-config',
+      config: { enabled: next },
+    })
+    if (!mountedRef.current) {
+      return
+    }
+    setTogglingEnabled(false)
+    if (!response.ok) {
+      setEnabled(!next)
+      setStatus({ message: response.error.message, type: 'error' })
+      return
+    }
+    setEnabled(response.data.enabled)
+    setStatus({
+      message: response.data.enabled ? '已开启' : '已关闭',
+      type: 'success',
+    })
   }
 
   const handleRefresh = async () => {
@@ -208,6 +239,18 @@ const PopupApp: React.FC = () => {
     <div className={s.Page}>
       <header className={s.Header}>
         <BrandLogo />
+        <div className={s.SwitchGroup}>
+          <span className={s.SwitchLabel}>{enabled ? '已开启' : '已关闭'}</span>
+          <Switch
+            variant="gradient"
+            checked={enabled}
+            disabled={togglingEnabled}
+            aria-label={enabled ? '关闭 Dianwo' : '开启 Dianwo'}
+            onCheckedChange={() => {
+              handleToggleEnabled()
+            }}
+          />
+        </div>
       </header>
 
       <main className={s.Main}>

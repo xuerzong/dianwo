@@ -1,6 +1,6 @@
 import { DEFAULT_BASE_URL, type ExtensionConfig } from './shared'
 
-const CONFIG_STORAGE_KEY = 'dianwo.extension.config.v1'
+export const CONFIG_STORAGE_KEY = 'dianwo.extension.config.v1'
 
 export const normalizeBaseUrl = (value: string): string => {
   let base = value.trim().replace(/\/+$/, '')
@@ -26,10 +26,15 @@ const createDefaultConfig = (): ExtensionConfig => ({
   userId: '',
   accessToken: '',
   defaultCollectionId: '',
+  enabled: true,
 })
 
 const readString = (value: unknown): string => {
   return typeof value === 'string' ? value.trim() : ''
+}
+
+const readBoolean = (value: unknown, fallback: boolean): boolean => {
+  return typeof value === 'boolean' ? value : fallback
 }
 
 export const getConfig = async (): Promise<ExtensionConfig> => {
@@ -43,6 +48,7 @@ export const getConfig = async (): Promise<ExtensionConfig> => {
     userId: readString(data.userId),
     accessToken: readString(data.accessToken),
     defaultCollectionId: readString(data.defaultCollectionId),
+    enabled: readBoolean(data.enabled, defaults.enabled),
   }
 }
 
@@ -56,6 +62,7 @@ export const saveConfig = async (patch: Partial<ExtensionConfig>): Promise<Exten
       patch.defaultCollectionId === undefined
         ? current.defaultCollectionId
         : patch.defaultCollectionId.trim(),
+    enabled: patch.enabled === undefined ? current.enabled : patch.enabled,
   }
   await chrome.storage.local.set({ [CONFIG_STORAGE_KEY]: next })
   return next

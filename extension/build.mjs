@@ -93,6 +93,7 @@ const backgroundConfig = {
 
 const copyStatic = async () => {
   await cp(resolve(root, 'manifest.json'), resolve(dist, 'manifest.json'))
+  await cp(resolve(root, 'icons'), resolve(dist, 'icons'), { recursive: true })
 }
 
 const main = async () => {
