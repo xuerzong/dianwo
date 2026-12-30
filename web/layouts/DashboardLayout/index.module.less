@@ -1,13 +1,14 @@
 .Shell {
   --sidebar-width: 18rem;
   --sider-collapsed-width: 5.5rem;
+  --content-max-width: 80rem;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   gap: 0;
   align-items: start;
   flex: 1;
   width: 100%;
-  max-width: 60rem;
+  max-width: var(--content-max-width);
   margin: 0 auto;
   padding: 0.5rem 0;
   background-color: var(--page-background);
