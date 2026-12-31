@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useTranslate } from '@/services/i18n'
 import { addSyncLog } from '@/services/sync-log'
 import type { SyncProgressPayload, SyncReport } from '@/types'
+import { useEmbed } from '@/context/EmbedContext'
 import { appendIosNetworkHint, isTauri } from '@/utils'
 
 export type SyncTrigger = 'manual' | 'auto'
@@ -38,6 +39,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   const t = useTranslate()
   const queryClient = useQueryClient()
   const { isAuthenticated, session } = useAuth()
+  const { embedded } = useEmbed()
   const [syncing, setSyncing] = useState(false)
   const [showProgress, setShowProgress] = useState(false)
   const [progress, setProgress] = useState<SyncProgressPayload | null>(null)
@@ -80,7 +82,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
 
   const scheduleAutoSync = useCallback(
     (delay: number) => {
-      if (!isAuthenticated || !isTauri()) {
+      if (!isAuthenticated || !isTauri() || embedded) {
         return
       }
       if (autoTimerRef.current !== null) {
@@ -91,7 +93,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         runSyncRef.current('auto')
       }, delay)
     },
-    [isAuthenticated]
+    [embedded, isAuthenticated]
   )
 
   const runSync = useCallback(
@@ -193,7 +195,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   }, [runSync])
 
   useEffect(() => {
-    if (!isAuthenticated || !isTauri()) {
+    if (!isAuthenticated || !isTauri() || embedded) {
       return
     }
     scheduleAutoSync(600)
@@ -203,10 +205,10 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
         autoTimerRef.current = null
       }
     }
-  }, [isAuthenticated, scheduleAutoSync, session?.token])
+  }, [embedded, isAuthenticated, scheduleAutoSync, session?.token])
 
   useEffect(() => {
-    if (!isAuthenticated || !isTauri()) {
+    if (!isAuthenticated || !isTauri() || embedded) {
       return
     }
     const triggerDelayed = (delay: number, minInterval: number) => {
@@ -246,7 +248,7 @@ export const SyncProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       window.removeEventListener('dianwo:local-mutation', handleLocalMutation)
       window.clearInterval(interval)
     }
-  }, [isAuthenticated, scheduleAutoSync])
+  }, [embedded, isAuthenticated, scheduleAutoSync])
 
   const value = useMemo<SyncContextValue>(
     () => ({

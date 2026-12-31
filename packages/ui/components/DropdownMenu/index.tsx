@@ -1,13 +1,15 @@
 import type React from 'react'
 import { DropdownMenu as RadixDropdownMenu } from 'radix-ui'
 import { cx } from '../lib/cx'
+import { usePortalContainer } from '../lib/portal-container'
 import s from './index.module.less'
 
 export type DropdownMenuProps = React.ComponentProps<typeof RadixDropdownMenu.Root>
 
-export const DropdownMenu: React.FC<DropdownMenuProps> = (props) => (
-  <RadixDropdownMenu.Root {...props} />
-)
+export const DropdownMenu: React.FC<DropdownMenuProps> = ({ modal, ...props }) => {
+  const portalContainer = usePortalContainer()
+  return <RadixDropdownMenu.Root modal={portalContainer ? false : modal} {...props} />
+}
 
 export type DropdownMenuTriggerProps = React.ComponentPropsWithoutRef<
   typeof RadixDropdownMenu.Trigger
@@ -28,19 +30,30 @@ export const DropdownMenuContent: React.FC<DropdownMenuContentProps> = ({
   collisionPadding = 12,
   children,
   ...props
-}) => (
-  <RadixDropdownMenu.Portal>
-    <RadixDropdownMenu.Content
-      className={cx(s.Content, className)}
-      align={align}
-      sideOffset={sideOffset}
-      collisionPadding={collisionPadding}
-      {...props}
-    >
-      {children}
-    </RadixDropdownMenu.Content>
-  </RadixDropdownMenu.Portal>
-)
+}) => {
+  const portalContainer = usePortalContainer()
+  const keepPreviewOpen = (event: Event) => {
+    if (portalContainer) {
+      event.preventDefault()
+    }
+  }
+  return (
+    <RadixDropdownMenu.Portal container={portalContainer}>
+      <RadixDropdownMenu.Content
+        className={cx(s.Content, className)}
+        align={align}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        {...props}
+        onPointerDownOutside={keepPreviewOpen}
+        onFocusOutside={keepPreviewOpen}
+        onInteractOutside={keepPreviewOpen}
+      >
+        {children}
+      </RadixDropdownMenu.Content>
+    </RadixDropdownMenu.Portal>
+  )
+}
 
 export type DropdownMenuItemProps = React.ComponentPropsWithoutRef<
   typeof RadixDropdownMenu.Item

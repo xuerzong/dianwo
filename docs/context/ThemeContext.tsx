@@ -86,11 +86,19 @@ export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) =
   }, [hydrated, theme])
 
   useEffect(() => {
+    const applyStoredTheme = (next: ThemeMode) => {
+      writeThemeCookie(next)
+      writeLocalTheme(next)
+      setThemeState((current) => {
+        return current === next ? current : next
+      })
+    }
+
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== THEME_STORAGE_KEY) {
         return
       }
-      setThemeState(isThemeMode(event.newValue) ? event.newValue : DEFAULT_THEME)
+      applyStoredTheme(isThemeMode(event.newValue) ? event.newValue : DEFAULT_THEME)
     }
     window.addEventListener('storage', handleStorage)
     return () => {
@@ -99,29 +107,56 @@ export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) =
   }, [])
 
   useEffect(() => {
-    const syncFromCookie = () => {
+    let lastLocalTheme = readLocalTheme()
+    let lastCookieTheme = readThemeCookie()
+
+    const syncThemeStores = () => {
+      const localTheme = readLocalTheme()
       const cookieTheme = readThemeCookie()
-      if (!cookieTheme) {
+
+      if (localTheme && localTheme !== lastLocalTheme) {
+        lastLocalTheme = localTheme
+        if (cookieTheme !== localTheme) {
+          writeThemeCookie(localTheme)
+        }
+        lastCookieTheme = localTheme
+        setThemeState((current) => {
+          return current === localTheme ? current : localTheme
+        })
         return
       }
-      if (readLocalTheme() !== cookieTheme) {
-        writeLocalTheme(cookieTheme)
+
+      if (cookieTheme && cookieTheme !== lastCookieTheme) {
+        lastCookieTheme = cookieTheme
+        if (localTheme !== cookieTheme) {
+          writeLocalTheme(cookieTheme)
+        }
+        lastLocalTheme = cookieTheme
+        setThemeState((current) => {
+          return current === cookieTheme ? current : cookieTheme
+        })
       }
-      setThemeState((current) => {
-        return current === cookieTheme ? current : cookieTheme
-      })
     }
+
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        syncFromCookie()
+        syncThemeStores()
       }
     }
-    window.addEventListener('focus', syncFromCookie)
+    const observer = new MutationObserver(() => {
+      syncThemeStores()
+    })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    })
+    window.addEventListener('focus', syncThemeStores)
     document.addEventListener('visibilitychange', handleVisibility)
-    const timer = window.setInterval(syncFromCookie, THEME_SYNC_INTERVAL_MS)
+    const timer = window.setInterval(syncThemeStores, THEME_SYNC_INTERVAL_MS)
     return () => {
+      observer.disconnect()
       window.clearInterval(timer)
-      window.removeEventListener('focus', syncFromCookie)
+      window.removeEventListener('focus', syncThemeStores)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [])

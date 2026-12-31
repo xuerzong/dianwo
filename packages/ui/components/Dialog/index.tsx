@@ -13,6 +13,7 @@ import { Drawer } from 'vaul'
 import { cx } from '../lib/cx'
 import { useUiTranslate } from '../lib/i18n'
 import { useDialogZIndex } from '../lib/z-index'
+import { usePortalContainer } from '../lib/portal-container'
 import s from './index.module.less'
 
 const MOBILE_DIALOG_QUERY = '(max-width: 640px)'
@@ -26,6 +27,9 @@ const subscribeMobileDialog = (onChange: () => void): (() => void) => {
 }
 
 const getMobileDialogSnapshot = (): boolean => {
+  if (document.querySelector('[data-guide-preview]')) {
+    return false
+  }
   return window.matchMedia(MOBILE_DIALOG_QUERY).matches
 }
 
@@ -62,9 +66,12 @@ export const Dialog: React.FC<React.PropsWithChildren<DialogProps>> = ({
   open,
   children,
   mobilePresentation = 'sheet',
+  modal,
   ...props
 }) => {
   const mobile = useMobileDialog()
+  const portalContainer = usePortalContainer()
+  const resolvedModal = portalContainer ? false : modal
   const contextValue = useMemo<DialogOpenContextValue>(() => {
     return { open, mobile, mobilePresentation }
   }, [mobile, mobilePresentation, open])
@@ -73,11 +80,15 @@ export const Dialog: React.FC<React.PropsWithChildren<DialogProps>> = ({
   return (
     <DialogOpenContext.Provider value={contextValue}>
       {useSheet ? (
-        <Drawer.Root open={open} {...(props as React.ComponentProps<typeof Drawer.Root>)}>
+        <Drawer.Root
+          open={open}
+          modal={resolvedModal}
+          {...(props as React.ComponentProps<typeof Drawer.Root>)}
+        >
           {children}
         </Drawer.Root>
       ) : (
-        <RadixDialog.Root open={open} {...props}>
+        <RadixDialog.Root open={open} modal={resolvedModal} {...props}>
           {children}
         </RadixDialog.Root>
       )}
@@ -107,10 +118,11 @@ export const DialogContent: React.FC<DialogContentProps> = ({
 }) => {
   const { open, mobile, mobilePresentation } = useContext(DialogOpenContext)
   const zIndex = useDialogZIndex(open)
+  const portalContainer = usePortalContainer()
   const contentRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open || portalContainer) {
       return
     }
     const content = contentRef.current
@@ -123,17 +135,33 @@ export const DialogContent: React.FC<DialogContentProps> = ({
     if (input) {
       input.focus()
     }
-  }, [open])
+  }, [open, portalContainer])
+
+  const keepPreviewOpen = (event: Event) => {
+    if (portalContainer) {
+      event.preventDefault()
+    }
+  }
+
+  const previewOverlay = (className: string) => {
+    if (portalContainer) {
+      return <div className={className} style={{ zIndex }} aria-hidden="true" />
+    }
+    return null
+  }
 
   if (mobile && mobilePresentation === 'page') {
     return (
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className={s.PageOverlay} style={{ zIndex }} />
+      <RadixDialog.Portal container={portalContainer}>
+        {previewOverlay(s.PageOverlay) ?? <RadixDialog.Overlay className={s.PageOverlay} style={{ zIndex }} />}
         <RadixDialog.Content
           ref={contentRef}
           className={cx(s.PageContent, className)}
           style={{ ...style, zIndex: zIndex + 1 }}
           {...props}
+          onPointerDownOutside={keepPreviewOpen}
+          onFocusOutside={keepPreviewOpen}
+          onInteractOutside={keepPreviewOpen}
         >
           {children}
         </RadixDialog.Content>
@@ -143,8 +171,8 @@ export const DialogContent: React.FC<DialogContentProps> = ({
 
   if (mobile && mobilePresentation === 'sheet') {
     return (
-      <Drawer.Portal>
-        <Drawer.Overlay className={s.DrawerOverlay} style={{ zIndex }} />
+      <Drawer.Portal container={portalContainer}>
+        {previewOverlay(s.DrawerOverlay) ?? <Drawer.Overlay className={s.DrawerOverlay} style={{ zIndex }} />}
         <Drawer.Content
           ref={contentRef}
           className={s.DrawerContent}
@@ -161,13 +189,16 @@ export const DialogContent: React.FC<DialogContentProps> = ({
   }
 
   return (
-    <RadixDialog.Portal>
-      <RadixDialog.Overlay className={s.Overlay} style={{ zIndex }} />
+    <RadixDialog.Portal container={portalContainer}>
+      {previewOverlay(s.Overlay) ?? <RadixDialog.Overlay className={s.Overlay} style={{ zIndex }} />}
       <RadixDialog.Content
         ref={contentRef}
         className={cx(s.Content, SIZE_CLASS[size], className)}
         style={{ ...style, zIndex: zIndex + 1 }}
         {...props}
+        onPointerDownOutside={keepPreviewOpen}
+        onFocusOutside={keepPreviewOpen}
+        onInteractOutside={keepPreviewOpen}
       >
         {children}
       </RadixDialog.Content>

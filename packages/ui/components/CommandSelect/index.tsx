@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '../Dialog'
 import { useUiTranslate } from '../lib/i18n'
 import type { ComponentSize } from '../lib/size'
 import { useDialogZIndex } from '../lib/z-index'
+import { usePortalContainer } from '../lib/portal-container'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { cx } from '../lib/cx'
 import s from './index.module.less'
@@ -76,6 +77,7 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
   const [open, setOpen] = useState(false)
   const isMobile = useMediaQuery('(max-width: 640px)')
   const zIndex = useDialogZIndex(open)
+  const portalContainer = usePortalContainer()
   const selectedValues = props.multiple ? props.value : props.value ? [props.value] : []
   const selectedOptions = options.filter((option) => selectedValues.includes(option.value))
 
@@ -242,8 +244,8 @@ export const CommandSelect: React.FC<CommandSelectProps> = (props) => {
     return (
       <>
         {trigger}
-        <RadixDialog.Root open={open} onOpenChange={setOpen}>
-          <RadixDialog.Portal>
+        <RadixDialog.Root open={open} onOpenChange={setOpen} modal={portalContainer ? false : undefined}>
+          <RadixDialog.Portal container={portalContainer}>
             <RadixDialog.Overlay className={s.MobileOverlay} style={{ zIndex }} />
             <RadixDialog.Content
               className={s.MobilePage}

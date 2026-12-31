@@ -17,6 +17,7 @@ import {
 } from '@/api/remote'
 import { translate } from '@/services/i18n'
 import type { AuthSession, AuthUser } from '@/types'
+import { useEmbed } from '@/context/EmbedContext'
 import { isTauri } from '@/utils'
 
 interface AuthContextValue {
@@ -30,7 +31,10 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-const resetRoute = () => {
+const resetRoute = (embedded: boolean) => {
+  if (embedded) {
+    return
+  }
   if (window.location.hash !== '#/') {
     window.location.hash = '#/'
   }
@@ -73,6 +77,7 @@ const getLoginUrl = (): string => {
 }
 
 export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
+  const { embedded } = useEmbed()
   const queryClient = useQueryClient()
   const [session, setSession] = useState<AuthSession | null>(() => getAuthSession())
   const processedTokensRef = useRef(new Set<string>())
@@ -139,12 +144,12 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       })
       await switchStorageAccount(user.id)
       lastStorageAccountRef.current = user.id
-      resetRoute()
+      resetRoute(embedded)
       queryClient.clear()
       setAuthSession({ token, user })
       return user
     },
-    [queryClient]
+    [embedded, queryClient]
   )
 
   useEffect(() => {
@@ -221,10 +226,10 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     processedTokensRef.current.clear()
     await switchStorageAccount(null)
     lastStorageAccountRef.current = null
-    resetRoute()
+    resetRoute(embedded)
     queryClient.clear()
     clearAuthSession()
-  }, [queryClient])
+  }, [embedded, queryClient])
 
   useEffect(() => {
     const accountId = session?.user.id ?? null

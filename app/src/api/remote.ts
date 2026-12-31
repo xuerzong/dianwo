@@ -98,12 +98,33 @@ export const setRemoteBaseUrl = (value: string): string => {
   return normalized
 }
 
-let sessionLoaded = false
-let session: AuthSession | null = null
-const listeners = new Set<() => void>()
+export interface AuthSessionStore {
+  session: AuthSession | null
+  sessionLoaded: boolean
+  listeners: Set<() => void>
+}
+
+export const createAuthSessionStore = (): AuthSessionStore => {
+  return {
+    session: null,
+    sessionLoaded: false,
+    listeners: new Set(),
+  }
+}
+
+const defaultAuthStore = createAuthSessionStore()
+let resolveAuthStore: () => AuthSessionStore = () => defaultAuthStore
+
+export const setAuthStoreResolver = (resolver: (() => AuthSessionStore) | null): void => {
+  resolveAuthStore = resolver ?? (() => defaultAuthStore)
+}
+
+const currentAuthStore = (): AuthSessionStore => {
+  return resolveAuthStore()
+}
 
 const emitAuthChange = () => {
-  listeners.forEach((listener) => listener())
+  currentAuthStore().listeners.forEach((listener) => listener())
 }
 
 type RawAuthUser = Partial<AuthUser> & {
@@ -141,29 +162,30 @@ const isAuthUser = (value: unknown): value is AuthUser => {
 }
 
 const loadAuthSession = (): AuthSession | null => {
-  if (sessionLoaded) {
-    return session
+  const store = currentAuthStore()
+  if (store.sessionLoaded) {
+    return store.session
   }
-  sessionLoaded = true
+  store.sessionLoaded = true
   try {
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY)
     if (!raw) {
-      session = null
-      return session
+      store.session = null
+      return store.session
     }
     const parsed = JSON.parse(raw) as Partial<AuthSession>
     if (typeof parsed.token !== 'string' || !parsed.token || !isAuthUser(parsed.user)) {
-      session = null
-      return session
+      store.session = null
+      return store.session
     }
-    session = {
+    store.session = {
       token: parsed.token,
       user: normalizeUser(parsed.user),
     }
   } catch {
-    session = null
+    store.session = null
   }
-  return session
+  return store.session
 }
 
 export const getAuthSession = (): AuthSession | null => {
@@ -171,15 +193,17 @@ export const getAuthSession = (): AuthSession | null => {
 }
 
 export const subscribeAuthSession = (listener: () => void): (() => void) => {
-  listeners.add(listener)
+  const store = currentAuthStore()
+  store.listeners.add(listener)
   return () => {
-    listeners.delete(listener)
+    store.listeners.delete(listener)
   }
 }
 
 export const setAuthSession = (next: AuthSession): void => {
-  session = next
-  sessionLoaded = true
+  const store = currentAuthStore()
+  store.session = next
+  store.sessionLoaded = true
   try {
     window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next))
   } catch {
@@ -189,8 +213,9 @@ export const setAuthSession = (next: AuthSession): void => {
 }
 
 export const clearAuthSession = (): void => {
-  session = null
-  sessionLoaded = true
+  const store = currentAuthStore()
+  store.session = null
+  store.sessionLoaded = true
   try {
     window.localStorage.removeItem(AUTH_STORAGE_KEY)
   } catch {
