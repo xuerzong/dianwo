@@ -18,7 +18,7 @@ import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import { useTranslate } from '@/services/i18n'
-import { isTauri } from '@/utils'
+import { isIosDevice, isTauri } from '@/utils'
 import s from './index.module.less'
 
 const GITHUB_URL = 'https://github.com/xuerzong/dianwo'
@@ -41,7 +41,7 @@ export const AppShell: React.FC = () => {
   useWindowDragRegion(!mobile)
 
   useEffect(() => {
-    if (!isTauri() || !models) {
+    if (!isTauri() || !models || isIosDevice()) {
       return
     }
     let handled = false
