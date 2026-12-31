@@ -1,5 +1,6 @@
 import type React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PortalContainerProvider } from '@dianwo.co/ui'
 import { runWithGuidePreview, type GuidePreviewRuntime } from './preview-runtime'
 
 export const bootGuideLogin = async (preview: GuidePreviewRuntime): Promise<React.ReactNode> => {
@@ -31,8 +32,10 @@ export const bootGuideLogin = async (preview: GuidePreviewRuntime): Promise<Reac
     preview.queryClient = client
   }
   return (
-    <QueryClientProvider client={preview.queryClient}>
-      <LoginForm desktop />
-    </QueryClientProvider>
+    <PortalContainerProvider container={preview.root}>
+      <QueryClientProvider client={preview.queryClient}>
+        <LoginForm desktop />
+      </QueryClientProvider>
+    </PortalContainerProvider>
   )
 }
