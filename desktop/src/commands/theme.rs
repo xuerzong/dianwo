@@ -20,41 +20,6 @@ pub fn set_native_app_theme(
 }
 
 #[cfg(target_os = "ios")]
-pub(crate) fn apply_saved_ios_theme(app: &AppHandle) {
-    use objc2::MainThreadMarker;
-    use objc2_foundation::{NSUserDefaults, ns_string};
-
-    if MainThreadMarker::new().is_none() {
-        return;
-    }
-    let defaults = unsafe { NSUserDefaults::standardUserDefaults() };
-    if defaults
-        .objectForKey(ns_string!("dianwo.theme.dark"))
-        .is_none()
-    {
-        return;
-    }
-    let dark = defaults.boolForKey(ns_string!("dianwo.theme.dark"));
-    let background = if defaults.boolForKey(ns_string!("dianwo.theme.hasColor")) {
-        Some([
-            clamp_channel(defaults.integerForKey(ns_string!("dianwo.theme.r"))),
-            clamp_channel(defaults.integerForKey(ns_string!("dianwo.theme.g"))),
-            clamp_channel(defaults.integerForKey(ns_string!("dianwo.theme.b"))),
-            clamp_channel(defaults.integerForKey(ns_string!("dianwo.theme.a"))),
-        ])
-    } else {
-        None
-    };
-    apply_ios_theme(dark, background);
-    apply_ios_background(app, background);
-}
-
-#[cfg(target_os = "ios")]
-fn clamp_channel(value: isize) -> u8 {
-    value.clamp(0, 255) as u8
-}
-
-#[cfg(target_os = "ios")]
 #[allow(deprecated)]
 fn apply_ios_theme(dark: bool, background: Option<[u8; 4]>) {
     use objc2::MainThreadMarker;

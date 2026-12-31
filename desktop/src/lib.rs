@@ -228,10 +228,7 @@ pub fn run() {
                 data_root.join("models"),
             ));
             #[cfg(target_os = "ios")]
-            {
-                request_network_permission(config.clone());
-                commands::theme::apply_saved_ios_theme(&app.handle());
-            }
+            request_network_permission(config.clone());
             let storage = Arc::new(storage::Storage::new(config.database_path.clone()));
             if let Err(error) = storage.initialize() {
                 eprintln!("[storage] failed to initialise database: {error}");
