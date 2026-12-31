@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEmbed } from '@/context/EmbedContext'
 
 export const DIALOG_PARAM = 'dialog'
 
@@ -14,16 +15,9 @@ const readHistoryIndex = (): number => {
   return (window.history.state as { idx?: number } | null)?.idx ?? 0
 }
 
-const readDialogNameFromWindow = (): string | null => {
-  const hash = window.location.hash
-  const queryStart = hash.indexOf('?')
-  if (queryStart < 0) {
-    return null
-  }
-  const query = hash.slice(queryStart + 1)
-  const innerHash = query.indexOf('#')
-  const search = innerHash >= 0 ? query.slice(0, innerHash) : query
-  return new URLSearchParams(search).get(DIALOG_PARAM)
+const readDialogName = (search: string): string | null => {
+  const query = search.startsWith('?') ? search.slice(1) : search
+  return new URLSearchParams(query).get(DIALOG_PARAM)
 }
 
 /**
@@ -35,6 +29,7 @@ const readDialogNameFromWindow = (): string | null => {
 export const useDialogRoute = (name: string): DialogRouteController => {
   const location = useLocation()
   const navigate = useNavigate()
+  const { embedded } = useEmbed()
   const [searchParams] = useSearchParams()
   const open = searchParams.get(DIALOG_PARAM) === name
   const closingRef = useRef(false)
@@ -59,40 +54,40 @@ export const useDialogRoute = (name: string): DialogRouteController => {
   )
 
   const openDialog = useCallback(() => {
-    if (readDialogNameFromWindow() === name) {
+    if (readDialogName(location.search) === name) {
       return
     }
     const next = new URLSearchParams(searchParams)
     next.set(DIALOG_PARAM, name)
     closingRef.current = false
     goToSearch(next, false, true)
-  }, [goToSearch, name, searchParams])
+  }, [goToSearch, location.search, name, searchParams])
 
   const clearDialog = useCallback(() => {
-    if (readDialogNameFromWindow() !== name) {
+    if (readDialogName(location.search) !== name) {
       return
     }
     const next = new URLSearchParams(searchParams)
     next.delete(DIALOG_PARAM)
     goToSearch(next, true)
-  }, [goToSearch, name, searchParams])
+  }, [goToSearch, location.search, name, searchParams])
 
   const closeDialog = useCallback(() => {
-    if (readDialogNameFromWindow() !== name) {
+    if (readDialogName(location.search) !== name) {
       return
     }
     if (closingRef.current) {
       return
     }
     closingRef.current = true
-    if (readHistoryIndex() > 0) {
+    if (!embedded && readHistoryIndex() > 0) {
       navigate(-1)
       return
     }
     const next = new URLSearchParams(searchParams)
     next.delete(DIALOG_PARAM)
     goToSearch(next, true)
-  }, [goToSearch, name, navigate, searchParams])
+  }, [embedded, goToSearch, location.search, name, navigate, searchParams])
 
   return useMemo<DialogRouteController>(
     () => ({ open, openDialog, closeDialog, clearDialog }),

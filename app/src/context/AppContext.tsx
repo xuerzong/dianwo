@@ -9,6 +9,7 @@ import {
   type KeyboardThemeName,
   type KeyboardThemeSelection,
 } from '@/lib/keyboard-types'
+import { useEmbed } from '@/context/EmbedContext'
 import { applyDesktopWindowTheme } from '@/lib/window'
 import { translate } from '@/services/i18n'
 import { resolveFontStack } from '@/services/fonts'
@@ -133,16 +134,26 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
   const [modelsLoading, setModelsLoading] = useState(true)
   const [modelsError, setModelsError] = useState<string | null>(null)
+  const { embedded, themeRoot } = useEmbed()
 
   useEffect(() => {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
   }, [settings])
 
   useEffect(() => {
-    const root = document.documentElement
+    const root = embedded && themeRoot ? themeRoot : document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
 
     const apply = () => {
+      if (embedded) {
+        const host = document.documentElement
+        const dark = host.classList.contains('dark')
+        root.classList.toggle('dark', dark)
+        root.dataset.theme = host.dataset.theme ?? (dark ? 'dark' : 'light')
+        root.style.colorScheme = dark ? 'dark' : 'light'
+        return
+      }
+
       const dark = settings.theme === 'dark' || (settings.theme === 'system' && media.matches)
       root.classList.toggle('dark', dark)
       root.dataset.theme = settings.theme
@@ -151,34 +162,45 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
     }
 
     apply()
+    if (embedded) {
+      const observer = new MutationObserver(apply)
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'data-theme'],
+      })
+      return () => {
+        observer.disconnect()
+      }
+    }
+
     if (settings.theme !== 'system') {
       return
     }
 
     media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
-  }, [settings.theme])
+    return () => {
+      media.removeEventListener('change', apply)
+    }
+  }, [embedded, settings.theme, themeRoot])
 
   useEffect(() => {
     let cancelled = false
 
     const applyFont = async () => {
+      const root = embedded && themeRoot ? themeRoot : document.documentElement
       if (!settings.fontFamily) {
-        document.documentElement.style.removeProperty('--font-sans')
+        root.style.removeProperty('--font-sans')
         return
       }
 
       try {
         const stack = await resolveFontStack(settings.fontFamily)
         if (!cancelled) {
-          document.documentElement.style.setProperty('--font-sans', stack)
+          root.style.setProperty('--font-sans', stack)
         }
       } catch {
         if (!cancelled) {
-          document.documentElement.style.setProperty(
-            '--font-sans',
-            JSON.stringify(settings.fontFamily)
-          )
+          root.style.setProperty('--font-sans', JSON.stringify(settings.fontFamily))
         }
       }
     }
@@ -188,7 +210,7 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
     return () => {
       cancelled = true
     }
-  }, [settings.fontFamily])
+  }, [embedded, settings.fontFamily, themeRoot])
 
   const refreshModels = useCallback(async () => {
     if (!isTauri()) {

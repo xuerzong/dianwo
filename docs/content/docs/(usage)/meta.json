@@ -1,0 +1,19 @@
+{
+  "title": "使用文档",
+  "root": true,
+  "pages": [
+    "index",
+    "install",
+    "login",
+    "home",
+    "collections",
+    "sentences",
+    "words",
+    "practice",
+    "review",
+    "spelling",
+    "sync",
+    "offline",
+    "settings"
+  ]
+}

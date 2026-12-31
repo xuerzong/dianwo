@@ -1,5 +1,6 @@
 import type React from 'react'
 import { Tooltip as RadixTooltip } from 'radix-ui'
+import { usePortalContainer } from '../lib/portal-container'
 import s from './index.module.less'
 
 export const TooltipProvider = RadixTooltip.Provider
@@ -15,19 +16,22 @@ export const Tooltip: React.FC<React.PropsWithChildren<TooltipProps>> = ({
   side = 'right',
   sideOffset = 8,
   children,
-}) => (
-  <RadixTooltip.Root>
-    <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-    <RadixTooltip.Portal>
-      <RadixTooltip.Content
-        className={s.Content}
-        side={side}
-        sideOffset={sideOffset}
-        collisionPadding={8}
-      >
-        {content}
-        <RadixTooltip.Arrow className={s.Arrow} width={10} height={5} />
-      </RadixTooltip.Content>
-    </RadixTooltip.Portal>
-  </RadixTooltip.Root>
-)
+}) => {
+  const portalContainer = usePortalContainer()
+  return (
+    <RadixTooltip.Root>
+      <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+      <RadixTooltip.Portal container={portalContainer}>
+        <RadixTooltip.Content
+          className={s.Content}
+          side={side}
+          sideOffset={sideOffset}
+          collisionPadding={8}
+        >
+          {content}
+          <RadixTooltip.Arrow className={s.Arrow} width={10} height={5} />
+        </RadixTooltip.Content>
+      </RadixTooltip.Portal>
+    </RadixTooltip.Root>
+  )
+}

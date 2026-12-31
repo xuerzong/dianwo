@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import type React from 'react'
 import { NotFoundView } from '@/components/NotFoundView'
-import SiteLayout from '@/layouts/SiteLayout'
 
 export const metadata: Metadata = {
   title: '页面不存在 — Dianwo 英语',
@@ -9,11 +8,7 @@ export const metadata: Metadata = {
 }
 
 const NotFound: React.FC = () => {
-  return (
-    <SiteLayout>
-      <NotFoundView />
-    </SiteLayout>
-  )
+  return <NotFoundView />
 }
 
 export default NotFound

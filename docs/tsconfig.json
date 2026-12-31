@@ -15,7 +15,7 @@
     "jsx": "react-jsx",
     "incremental": true,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*", "../app/src/*", "../web/*"]
     },
     "plugins": [
       {

@@ -14,6 +14,7 @@ import {
 } from '@dianwo.co/ui/views'
 import { SyncProgressToast } from '@/components/SyncProgressToast'
 import { useApp } from '@/context/AppContext'
+import { useEmbed } from '@/context/EmbedContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
@@ -30,6 +31,7 @@ export const AppShell: React.FC = () => {
   const { pathname } = useLocation()
   const { openSettings } = useSettingsModal()
   const { models } = useApp()
+  const { embedded } = useEmbed()
   const [collapsed, setCollapsed] = useLocalStorageState('dianwo.sidebar.collapsed', {
     defaultValue: false,
   })
@@ -66,9 +68,11 @@ export const AppShell: React.FC = () => {
 
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'auto' })
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    if (!embedded) {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
     setMobileMenuOpen(false)
-  }, [pathname])
+  }, [embedded, pathname])
 
   useEffect(() => {
     if (!mobile) {
