@@ -2,6 +2,19 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isIosDevice, isMobile, isTauri } from '@/utils'
 
+export const SETTINGS_WINDOW_LABEL = 'settings'
+
+export const isSettingsWindow = (): boolean => {
+  if (!isTauri() || isMobile()) {
+    return false
+  }
+  try {
+    return getCurrentWindow().label === SETTINGS_WINDOW_LABEL
+  } catch {
+    return false
+  }
+}
+
 type WindowColor = [number, number, number, number]
 
 const WINDOW_BACKGROUNDS: Record<'light' | 'dark', WindowColor> = {

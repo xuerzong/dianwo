@@ -23,6 +23,28 @@ const SETTINGS_TAB_GROUPS: SettingsTab[][] = [
   ['cloudSync', 'updates'],
 ]
 
+const SETTINGS_TABS: SettingsTab[] = [
+  'account',
+  'appearance',
+  'sound',
+  'models',
+  'keyboard',
+  'cloudSync',
+  'updates',
+]
+
+export const isSettingsTab = (value: string | null | undefined): value is SettingsTab => {
+  return SETTINGS_TABS.includes(value as SettingsTab)
+}
+
+export const readSettingsTabParam = (): SettingsTab => {
+  const value = new URLSearchParams(window.location.search).get('settingsTab')
+  if (isSettingsTab(value)) {
+    return value
+  }
+  return 'appearance'
+}
+
 export const getSettingsTabs = (): SettingsTabItem[] => {
   return [
     { key: 'account', label: translate('settings.tabAccount'), icon: UserRound },

@@ -202,6 +202,7 @@ pub fn run() {
             commands::storage::switch_storage_account,
             commands::sync::sync_now,
             commands::theme::set_native_app_theme,
+            commands::window::open_settings_window,
             commands::models::start_download,
             commands::models::download_status,
             commands::models::cancel_download,
@@ -249,6 +250,15 @@ pub fn run() {
             };
             state.chunker.warm_up_in_background();
             app.manage(state);
+            #[cfg(not(any(target_os = "ios", target_os = "android")))]
+            if let Some(main) = app.get_webview_window("main") {
+                let handle = app.handle().clone();
+                main.on_window_event(move |event| {
+                    if matches!(event, tauri::WindowEvent::Destroyed) {
+                        commands::window::close_settings_window(&handle);
+                    }
+                });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

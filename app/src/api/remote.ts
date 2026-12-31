@@ -177,6 +177,17 @@ export const subscribeAuthSession = (listener: () => void): (() => void) => {
   }
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== AUTH_STORAGE_KEY && event.key !== null) {
+      return
+    }
+    sessionLoaded = false
+    loadAuthSession()
+    emitAuthChange()
+  })
+}
+
 export const setAuthSession = (next: AuthSession): void => {
   session = next
   sessionLoaded = true

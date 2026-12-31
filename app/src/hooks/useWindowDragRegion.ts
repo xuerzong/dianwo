@@ -40,15 +40,9 @@ export const useWindowDragRegion = (enabled = true): void => {
         return
       }
       event.preventDefault()
-      if (event.detail === 2) {
-        appWindow.toggleMaximize().catch((error) => {
-          console.error('[window] toggle maximize failed', error)
-        })
-      } else {
-        appWindow.startDragging().catch((error) => {
-          console.error('[window] start dragging failed', error)
-        })
-      }
+      appWindow.startDragging().catch((error) => {
+        console.error('[window] start dragging failed', error)
+      })
     }
     document.addEventListener('mousedown', handleMouseDown)
     return () => {

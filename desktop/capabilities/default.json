@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
-  "windows": ["main"],
+  "description": "Capability for the main window and settings window",
+  "windows": ["main", "settings"],
   "permissions": [
     "core:default",
     "dialog:allow-save",
@@ -14,7 +14,7 @@
     "core:window:allow-set-theme",
     "core:window:allow-set-background-color",
     "core:window:allow-start-dragging",
-    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
     "deep-link:default"
   ]
 }

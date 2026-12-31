@@ -6,9 +6,11 @@ import { BootScreen } from '@/components/BootScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
 import { AppProvider } from '@/context/AppContext'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
+import { SettingsModalProvider } from '@/context/SettingsModalContext'
 import { SyncProvider } from '@/context/SyncContext'
 import { useBackend } from '@/hooks/useBackend'
 import zh from '@/i18n/zh'
+import { isSettingsWindow } from '@/lib/window'
 import { loginRouter, router } from '@/router'
 import { useZIndexStore } from '@/stores/zIndex'
 import { isTauri } from '@/utils'
@@ -22,6 +24,13 @@ const ReadyContent: React.FC = () => {
   const { isAuthenticated } = useAuth()
   if (!isTauri() && !isAuthenticated) {
     return <RouterProvider router={loginRouter} />
+  }
+  if (isSettingsWindow()) {
+    return (
+      <SyncProvider>
+        <SettingsModalProvider />
+      </SyncProvider>
+    )
   }
   return (
     <SyncProvider>

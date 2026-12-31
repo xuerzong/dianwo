@@ -9,6 +9,34 @@
   overflow: hidden;
 }
 
+.Window {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: var(--app-height);
+  overflow: hidden;
+  background-color: var(--background-color);
+}
+
+.Close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  padding: 0.25rem;
+  border-radius: 0.625rem;
+  color: var(--muted);
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover {
+    background-color: rgb(var(--color-neutral-100));
+    color: var(--text);
+  }
+}
+
 .Header {
   flex-shrink: 0;
   display: flex;
@@ -84,6 +112,10 @@
 }
 
 :global(html.dark) {
+  .Close:hover {
+    background-color: rgb(var(--color-neutral-800));
+  }
+
   .Sider {
     background-color: rgb(var(--color-neutral-900));
   }

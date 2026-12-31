@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useEffect } from 'react'
+import { X } from 'lucide-react'
 import {
   Dialog,
   DialogClose,
@@ -26,6 +27,43 @@ interface SettingsModalProps {
   tab: SettingsTab
   onTabChange: (tab: SettingsTab) => void
   onClose: () => void
+  variant?: 'dialog' | 'window'
+}
+
+const SettingsBody: React.FC<{
+  tab: SettingsTab
+  onTabChange: (tab: SettingsTab) => void
+}> = ({ tab, onTabChange }) => {
+  const t = useTranslate()
+  const tabs = getSettingsTabs()
+
+  return (
+    <div className={s.Body}>
+      <nav className={s.Sider} aria-label={t('settings.title')}>
+        {tabs.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            className={cx(s.Tab, tab === key && s.TabActive)}
+            onClick={() => onTabChange(key)}
+          >
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <div className={s.Content}>
+        {tab === 'appearance' && <AppearanceSettings />}
+        {tab === 'sound' && <SoundSettings />}
+        {tab === 'models' && <ModelsSettings />}
+        {tab === 'keyboard' && <KeyboardSettings />}
+        {tab === 'updates' && <UpdateSettings />}
+        {tab === 'cloudSync' && <CloudSyncSettings />}
+        {tab === 'account' && <AccountSettings />}
+      </div>
+    </div>
+  )
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -33,19 +71,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   tab,
   onTabChange,
   onClose,
+  variant = 'dialog',
 }) => {
   const t = useTranslate()
-  const tabs = getSettingsTabs()
+  const windowed = variant === 'window'
 
   useEffect(() => {
-    if (!open) {
+    if (!open || windowed) {
       return
     }
     document.body.dataset.modalOpen = 'true'
     return () => {
       delete document.body.dataset.modalOpen
     }
-  }, [open])
+  }, [open, windowed])
+
+  if (windowed) {
+    return (
+      <div className={s.Window}>
+        <div className={s.Header}>
+          <h1 className={s.Title}>{t('settings.title')}</h1>
+          <button
+            type="button"
+            className={s.Close}
+            aria-label={t('settings.close')}
+            onClick={() => onClose()}
+          >
+            <X />
+          </button>
+        </div>
+        <SettingsBody tab={tab} onTabChange={onTabChange} />
+      </div>
+    )
+  }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -55,32 +113,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <DialogTitle className={s.Title}>{t('settings.title')}</DialogTitle>
           <DialogClose aria-label={t('settings.close')} />
         </DialogHeader>
-
-        <div className={s.Body}>
-          <nav className={s.Sider} aria-label={t('settings.title')}>
-            {tabs.map(({ key, label, icon: Icon }) => (
-              <button
-                key={key}
-                type="button"
-                className={cx(s.Tab, tab === key && s.TabActive)}
-                onClick={() => onTabChange(key)}
-              >
-                <Icon />
-                {label}
-              </button>
-            ))}
-          </nav>
-
-          <div className={s.Content}>
-            {tab === 'appearance' && <AppearanceSettings />}
-            {tab === 'sound' && <SoundSettings />}
-            {tab === 'models' && <ModelsSettings />}
-            {tab === 'keyboard' && <KeyboardSettings />}
-            {tab === 'updates' && <UpdateSettings />}
-            {tab === 'cloudSync' && <CloudSyncSettings />}
-            {tab === 'account' && <AccountSettings />}
-          </div>
-        </div>
+        <SettingsBody tab={tab} onTabChange={onTabChange} />
       </DialogContent>
     </Dialog>
   )

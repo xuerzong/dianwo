@@ -139,6 +139,19 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   }, [settings])
 
   useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== SETTINGS_KEY) {
+        return
+      }
+      setSettings(loadSettings())
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [])
+
+  useEffect(() => {
     const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -234,6 +247,16 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
 
   useEffect(() => {
     refreshAll()
+  }, [refreshAll])
+
+  useEffect(() => {
+    const handleFocus = () => {
+      refreshAll()
+    }
+    window.addEventListener('focus', handleFocus)
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+    }
   }, [refreshAll])
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
