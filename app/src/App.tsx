@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
-import { Toaster, UiMessagesProvider, ZIndexProvider } from '@dianwo.co/ui'
+import { PortalContainerProvider, Toaster, UiMessagesProvider, ZIndexProvider } from '@dianwo.co/ui'
 import { BootScreen } from '@/components/BootScreen'
 import { FullscreenLoader } from '@/components/FullscreenLoader'
 import { AppProvider } from '@/context/AppContext'
@@ -87,12 +87,14 @@ const App: React.FC = () => {
   }
 
   return (
-    <UiMessagesProvider value={zh}>
-      <ZIndexProvider value={nextZIndex}>
-        {content}
-        <FullscreenLoader />
-      </ZIndexProvider>
-    </UiMessagesProvider>
+    <PortalContainerProvider container={null}>
+      <UiMessagesProvider value={zh}>
+        <ZIndexProvider value={nextZIndex}>
+          {content}
+          <FullscreenLoader />
+        </ZIndexProvider>
+      </UiMessagesProvider>
+    </PortalContainerProvider>
   )
 }
 
