@@ -6,9 +6,8 @@ import { AlertCircle } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, contentsApi } from '@/api/client'
 import { Audio } from '@/components/Audio'
-import { Button, Loader } from '@dianwo.co/ui'
+import { Button } from '@dianwo.co/ui'
 import { Combo } from '@/components/Combo'
-import { fullscreenLoader } from '@/components/FullscreenLoader'
 import { Keyboard } from '@/components/Keyboard'
 import { THEMES, createKeyboardTheme } from '@/components/MechanicalKeyboard/constants'
 import { MechanicalKeyboard } from '@/components/MechanicalKeyboard'
@@ -152,10 +151,6 @@ const PracticePage: React.FC = () => {
 
   useEffect(() => {
     setAudioPrepared(false)
-    fullscreenLoader.show()
-    return () => {
-      fullscreenLoader.hidden()
-    }
   }, [sentenceId])
 
   useEffect(() => {
@@ -169,7 +164,6 @@ const PracticePage: React.FC = () => {
       return
     }
     setAudioPrepared(true)
-    fullscreenLoader.hidden()
   }, [audioPrepared, loading, modelsLoading, sentence, sentenceId, ttsReady])
 
   useEffect(() => {
@@ -474,15 +468,8 @@ const PracticePage: React.FC = () => {
     { key: 'ENTER', label: t('practice.commandCheck') },
   ]
 
-  if (loading) {
-    return (
-      <div className={s.Page}>
-        <div className={s.EmptyWrapper}>
-          <Loader className={s.LoadingLogo} />
-          <div className={s.EmptyDesc}>{t('practice.loading')}</div>
-        </div>
-      </div>
-    )
+  if (loading || !audioPrepared) {
+    return <div className={s.Page} />
   }
 
   if (loadError || !sentence) {

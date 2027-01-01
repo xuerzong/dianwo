@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import type React from 'react'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import { Loader } from '@dianwo.co/ui/loader'
 import { ShareCollectionView } from '@/components/ShareCollectionView'
 import { getCurrentSession } from '@/lib/auth/session'
 import { queryAppCollectionByShareId, queryHasJoinedCollection } from '@/lib/db/queries/app'
@@ -42,7 +41,7 @@ const SharePageContent: React.FC<SharePageProps> = async ({ params }) => {
 
 const Page: React.FC<SharePageProps> = (props) => {
   return (
-    <Suspense fallback={<Loader />}>
+    <Suspense fallback={null}>
       <SharePageContent {...props} />
     </Suspense>
   )
