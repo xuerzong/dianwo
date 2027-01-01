@@ -427,6 +427,19 @@ const main = async () => {
       log(`更新 ${platformName} 下载地址 -> ${platform.url}`)
     }
 
+    const latestAssets = (release.assets ?? [])
+      .filter((asset) => {
+        return typeof asset?.name === 'string' && asset.name !== 'latest.json'
+      })
+      .map((asset) => {
+        return {
+          name: asset.name,
+          size: typeof asset.size === 'number' ? asset.size : 0,
+          url: `${publicBase}/${encodeURIComponent(asset.name)}`,
+        }
+      })
+    latest.assets = latestAssets
+
     const latestBody = Buffer.from(`${JSON.stringify(latest, null, 2)}\n`)
     await putObject(
       objectKey('latest.json'),
