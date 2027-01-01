@@ -1,4 +1,4 @@
-import { Button } from '@dianwo.co/ui'
+import { Button } from '@dianwo.co/ui/components'
 import type React from 'react'
 import { useMemo } from 'react'
 import type { RectSnapshot } from '../../shared'

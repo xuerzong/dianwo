@@ -1,4 +1,4 @@
-import { PortalContainerProvider } from '@dianwo.co/ui'
+import { PortalContainerProvider } from '@dianwo.co/ui/components'
 import { createRoot } from 'react-dom/client'
 import PopupApp from './components/PopupApp'
 import { BASE_CSS, getThemeTokenCss } from './theme'

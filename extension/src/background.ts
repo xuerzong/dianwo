@@ -251,10 +251,16 @@ const listCollections = async (config: ExtensionConfig): Promise<CollectionsPayl
   const result = await callTool<{ collections?: Collection[] }>(config, 'list_collections', {
     limit: 100,
   })
-  const collections = Array.isArray(result.collections) ? result.collections : []
+  const collections = (Array.isArray(result.collections) ? result.collections : []).filter(
+    (collection) => collection.role === 'owner'
+  )
   return {
     collections,
-    defaultCollectionId: config.defaultCollectionId,
+    defaultCollectionId: collections.some(
+      (collection) => collection.id === config.defaultCollectionId
+    )
+      ? config.defaultCollectionId
+      : '',
   }
 }
 

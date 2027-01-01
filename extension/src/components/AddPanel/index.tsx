@@ -1,4 +1,4 @@
-import { Button, Field, Input, Select, Textarea } from '@dianwo.co/ui'
+import { Button, Field, Input, Select, Textarea } from '@dianwo.co/ui/components'
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sendMessage } from '../../messaging'

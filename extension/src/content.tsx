@@ -1,4 +1,4 @@
-import { PortalContainerProvider, ZIndexProvider } from '@dianwo.co/ui'
+import { PortalContainerProvider, ZIndexProvider } from '@dianwo.co/ui/components'
 import { createRoot } from 'react-dom/client'
 import SelectionApp from './components/SelectionApp'
 import { BASE_CSS, getThemeTokenCss } from './theme'

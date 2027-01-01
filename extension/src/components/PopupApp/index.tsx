@@ -1,4 +1,4 @@
-import { Button, Field, Input, PasswordInput, Select, Switch } from '@dianwo.co/ui'
+import { Button, Field, Input, PasswordInput, Select, Switch } from '@dianwo.co/ui/components'
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isValidBaseUrl } from '../../config'

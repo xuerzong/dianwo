@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./components": "./components/index.ts",
     "./layouts": "./layouts/index.ts",
     "./views": "./views/index.ts",
     "./colors.css": "./components/colors.css",
