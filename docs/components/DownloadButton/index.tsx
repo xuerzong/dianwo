@@ -2,7 +2,6 @@
 
 import type React from 'react'
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
 import { FaAndroid, FaApple, FaChrome, FaWindows } from 'react-icons/fa6'
 import { LuChevronDown, LuDownload } from 'react-icons/lu'
 import {
@@ -13,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@dianwo.co/ui'
-import { fetchLatestRelease, formatReleaseVersion, getReleaseUrl } from '@/services/latestRelease'
+import { formatReleaseVersion, getReleaseUrl, latestRelease } from '@/services/latestRelease'
 import styles from './index.module.less'
 
 interface DownloadButtonProps {
@@ -27,16 +26,11 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
   label = '下载应用',
   menuAlign = 'center',
 }) => {
-  const releaseQuery = useQuery({
-    queryKey: ['latest-release'],
-    queryFn: fetchLatestRelease,
-  })
-  const release = releaseQuery.data
-  const version = release ? formatReleaseVersion(release.version) : null
-  const macUrl = getReleaseUrl(release, 'darwin-aarch64')
-  const windowsUrl = getReleaseUrl(release, 'windows-x86_64')
-  const androidUrl = getReleaseUrl(release, 'android-arm64')
-  const chromeUrl = getReleaseUrl(release, 'chrome-extension')
+  const version = formatReleaseVersion(latestRelease.version)
+  const macUrl = getReleaseUrl(latestRelease, 'darwin-aarch64')
+  const windowsUrl = getReleaseUrl(latestRelease, 'windows-x86_64')
+  const androidUrl = getReleaseUrl(latestRelease, 'android-arm64')
+  const chromeUrl = getReleaseUrl(latestRelease, 'chrome-extension')
 
   return (
     <DropdownMenu>
@@ -50,7 +44,7 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
       <DropdownMenuContent align={menuAlign} className={styles.Menu}>
         <div className={styles.MenuHeader}>
           <span className={styles.MenuTitle}>选择下载平台</span>
-          {version && <span className={styles.Version}>{version}</span>}
+          <span className={styles.Version}>{version}</span>
         </div>
 
         <DropdownMenuItem asChild className={styles.PlatformItem}>

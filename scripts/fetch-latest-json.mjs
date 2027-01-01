@@ -1,13 +1,12 @@
 import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEFAULT_LATEST_JSON_URL, DEFAULT_RELEASE_API_URL } from '../packages/constants/src/site.ts'
+import { DEFAULT_RELEASE_CDN_URL } from '../packages/constants/src/site.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'docs/public/latest.json')
-const defaultSource = DEFAULT_LATEST_JSON_URL
+const defaultSource = `${DEFAULT_RELEASE_CDN_URL}/latest.json`
 const source = process.env.LATEST_JSON_URL?.trim() || defaultSource
-const releaseApiUrl = DEFAULT_RELEASE_API_URL
 
 const main = async () => {
   const isDev = process.argv.includes('--dev') || process.env.NODE_ENV === 'development'
@@ -22,10 +21,10 @@ const main = async () => {
   }
 
   await rm(output, { force: true })
-  const fetchJson = async (url, accept) => {
+  const fetchJson = async (url) => {
     const response = await fetch(url, {
       headers: {
-        Accept: accept,
+        Accept: 'application/json',
         'User-Agent': 'dianwo-web-build',
       },
       signal: AbortSignal.timeout(10000),
@@ -36,22 +35,7 @@ const main = async () => {
     return response.json()
   }
   try {
-    let data
-    try {
-      data = await fetchJson(source, 'application/json')
-    } catch (error) {
-      if (source !== defaultSource) {
-        throw error
-      }
-      const release = await fetchJson(releaseApiUrl, 'application/vnd.github+json')
-      const asset = Array.isArray(release.assets)
-        ? release.assets.find((item) => item?.name === 'latest.json')
-        : null
-      if (!asset?.url) {
-        throw error
-      }
-      data = await fetchJson(asset.url, 'application/octet-stream')
-    }
+    const data = await fetchJson(source)
     if (
       !data ||
       typeof data !== 'object' ||

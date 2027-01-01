@@ -1,8 +1,5 @@
-import {
-  DEFAULT_RELEASE_API_URL,
-  DEFAULT_RELEASE_CDN_URL,
-  DEFAULT_REPOSITORY_URL,
-} from '@dianwo.co/constants'
+import latestReleaseJson from '@/public/latest.json'
+import { DEFAULT_RELEASE_CDN_URL, DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 
 export interface LatestReleasePlatform {
   signature: string
@@ -37,10 +34,6 @@ export const releaseCdnBaseUrl = DEFAULT_RELEASE_CDN_URL
 export const getCdnAssetUrl = (name: string): string => {
   return `${releaseCdnBaseUrl}/${encodeURIComponent(name)}`
 }
-
-const latestReleaseJsonUrl = `${repositoryUrl}/releases/latest/download/latest.json`
-const latestReleaseApiUrl = DEFAULT_RELEASE_API_URL
-const latestReleaseProxyUrl = '/api/latest-release'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null
@@ -134,100 +127,33 @@ const parseLatestRelease = (data: unknown): LatestRelease => {
   }
 }
 
-const fetchLatestJson = async (url: string, accept: string): Promise<LatestRelease> => {
-  const response = await fetch(url, {
-    headers: {
-      Accept: accept,
-      'User-Agent': 'dianwo-web',
-    },
-    next: { revalidate: 300 },
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!response.ok) {
-    throw new Error(`读取版本信息失败：${response.status}`)
-  }
-  return parseLatestRelease(await response.json())
-}
-
-interface GitHubReleaseData {
-  assets: LatestReleaseAsset[]
-  latestJsonAssetUrl: string | null
-}
-
-const fetchGitHubReleaseData = async (): Promise<GitHubReleaseData> => {
-  const response = await fetch(latestReleaseApiUrl, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'dianwo-web',
-    },
-    next: { revalidate: 300 },
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!response.ok) {
-    throw new Error(`读取发布文件失败：${response.status}`)
-  }
-  const data: unknown = await response.json()
-  if (!isRecord(data) || !Array.isArray(data.assets)) {
-    return { assets: [], latestJsonAssetUrl: null }
-  }
-  const assets: LatestReleaseAsset[] = []
-  let latestJsonAssetUrl: string | null = null
-  data.assets.forEach((item) => {
-    if (!isRecord(item)) {
-      return
+const createFallbackAssets = (version: string): LatestReleaseAsset[] => {
+  const normalized = version.replace(/^v/, '')
+  const names = [
+    `Dianwo_${normalized}_aarch64.dmg`,
+    `Dianwo_${normalized}_aarch64.app.tar.gz`,
+    `Dianwo_${normalized}_x64-setup.exe`,
+    `Dianwo_${normalized}_chrome.zip`,
+    `Dianwo_${normalized}_arm64.apk`,
+    `Dianwo_${normalized}_arm64.aab`,
+  ]
+  return names.map((name) => {
+    return {
+      name,
+      size: 0,
+      url: getCdnAssetUrl(name),
     }
-    if (item.name === 'latest.json' && typeof item.url === 'string') {
-      latestJsonAssetUrl = item.url
-    }
-    if (
-      typeof item.name !== 'string' ||
-      typeof item.size !== 'number' ||
-      typeof item.browser_download_url !== 'string'
-    ) {
-      return
-    }
-    assets.push({
-      name: item.name,
-      size: item.size,
-      url: item.browser_download_url,
-    })
   })
-  return { assets, latestJsonAssetUrl }
 }
 
-export const fetchLatestReleaseFromGitHub = async (): Promise<LatestRelease> => {
-  const [manifestResult, releaseResult] = await Promise.allSettled([
-    fetchLatestJson(latestReleaseJsonUrl, 'application/json'),
-    fetchGitHubReleaseData(),
-  ])
-  const releaseData = releaseResult.status === 'fulfilled' ? releaseResult.value : null
-  let manifest: LatestRelease
-  if (manifestResult.status === 'fulfilled') {
-    manifest = manifestResult.value
-  } else if (releaseData?.latestJsonAssetUrl) {
-    manifest = await fetchLatestJson(releaseData.latestJsonAssetUrl, 'application/octet-stream')
-  } else {
-    throw manifestResult.reason
-  }
-  return {
-    ...manifest,
-    assets: (releaseData?.assets ?? []).map((asset) => {
-      return {
-        ...asset,
-        url: getCdnAssetUrl(asset.name),
-      }
-    }),
-  }
-}
+const parsedLatestRelease = parseLatestRelease(latestReleaseJson)
 
-export const fetchLatestRelease = async (): Promise<LatestRelease> => {
-  const response = await fetch(latestReleaseProxyUrl, {
-    headers: { Accept: 'application/json' },
-  })
-  if (!response.ok) {
-    throw new Error(`读取版本信息失败：${response.status}`)
-  }
-  return parseLatestRelease(await response.json())
+export const latestRelease: LatestRelease = {
+  ...parsedLatestRelease,
+  assets:
+    parsedLatestRelease.assets.length > 0
+      ? parsedLatestRelease.assets
+      : createFallbackAssets(parsedLatestRelease.version),
 }
 
 const getAssetMeta = (

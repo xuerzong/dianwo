@@ -2,15 +2,14 @@
 
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Button } from '@dianwo.co/ui'
 import { FaAndroid, FaApple, FaChrome, FaWindows } from 'react-icons/fa6'
 import { LuMonitor } from 'react-icons/lu'
 import {
-  fetchLatestRelease,
   formatReleaseVersion,
   getDownloadableAssets,
   getReleaseUrl,
+  latestRelease,
   releasesUrl,
 } from '@/services/latestRelease'
 import styles from './page.module.less'
@@ -50,21 +49,16 @@ const formatFileSize = (bytes: number): string => {
 
 const Page: React.FC = () => {
   const [platform, setPlatform] = useState<DevicePlatform>(null)
-  const releaseQuery = useQuery({
-    queryKey: ['latest-release'],
-    queryFn: fetchLatestRelease,
-  })
 
   useEffect(() => {
     setPlatform(detectDevicePlatform())
   }, [])
-  const release = releaseQuery.data
-  const version = release ? formatReleaseVersion(release.version) : null
-  const macUrl = getReleaseUrl(release, 'darwin-aarch64')
-  const windowsUrl = getReleaseUrl(release, 'windows-x86_64')
-  const androidUrl = getReleaseUrl(release, 'android-arm64')
-  const chromeUrl = getReleaseUrl(release, 'chrome-extension')
-  const releaseAssets = getDownloadableAssets(release?.assets ?? [])
+  const version = formatReleaseVersion(latestRelease.version)
+  const macUrl = getReleaseUrl(latestRelease, 'darwin-aarch64')
+  const windowsUrl = getReleaseUrl(latestRelease, 'windows-x86_64')
+  const androidUrl = getReleaseUrl(latestRelease, 'android-arm64')
+  const chromeUrl = getReleaseUrl(latestRelease, 'chrome-extension')
+  const releaseAssets = getDownloadableAssets(latestRelease.assets)
 
   return (
     <div className={styles.Page}>
@@ -77,9 +71,7 @@ const Page: React.FC = () => {
 
         <div className={styles.VersionBadge}>
           <span className={styles.VersionLabel}>当前版本</span>
-          <strong className={styles.VersionValue}>
-            {version ? version : releaseQuery.isPending ? '读取中…' : '暂不可用'}
-          </strong>
+          <strong className={styles.VersionValue}>{version}</strong>
         </div>
 
         <section className={styles.DownloadGrid} aria-label="下载安装包">
@@ -182,35 +174,12 @@ const Page: React.FC = () => {
         </section>
 
         <p className={styles.Footnote}>
-          {releaseQuery.isError ? (
-            <>
-              版本信息读取失败，按钮将跳转到 GitHub Releases。
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  releaseQuery.refetch()
-                }}
-              >
-                重试
-              </Button>
-            </>
-          ) : (
-            <>
-              <LuMonitor />
-              其他平台或历史版本请前往{' '}
-              <a
-                href={releasesUrl}
-                className={styles.FootnoteLink}
-                target="_blank"
-                rel="noreferrer"
-              >
-                GitHub Releases
-              </a>{' '}
-              查看。
-            </>
-          )}
+          <LuMonitor />
+          其他平台或历史版本请前往{' '}
+          <a href={releasesUrl} className={styles.FootnoteLink} target="_blank" rel="noreferrer">
+            GitHub Releases
+          </a>{' '}
+          查看。
         </p>
 
         {releaseAssets.length > 0 && (
@@ -221,8 +190,7 @@ const Page: React.FC = () => {
                   全部文件
                 </h2>
                 <p className={styles.AllFilesDesc}>
-                  {version ? `当前版本 ${version}` : '最新版本'} · 所有安装包均托管在 GitHub
-                  Releases
+                  当前版本 {version} · 所有安装包均托管在 GitHub Releases
                 </p>
               </div>
               <a
@@ -257,7 +225,7 @@ const Page: React.FC = () => {
                             {archLabel && <span className={styles.SystemArch}>{archLabel}</span>}
                           </div>
                         </td>
-                        <td className={styles.VersionCell}>{version ?? '—'}</td>
+                        <td className={styles.VersionCell}>{version}</td>
                         <td className={styles.FileCell}>
                           <code>{asset.name}</code>
                         </td>

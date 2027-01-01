@@ -7,7 +7,6 @@ export const DEFAULT_GITHUB_REPO = 'dianwo'
 export const DEFAULT_GITHUB_REPO_SLUG = `${DEFAULT_GITHUB_OWNER}/${DEFAULT_GITHUB_REPO}`
 export const DEFAULT_GITHUB_API_URL = 'https://api.github.com'
 export const DEFAULT_REPOSITORY_URL = `https://github.com/${DEFAULT_GITHUB_REPO_SLUG}`
-export const DEFAULT_RELEASE_API_URL = `${DEFAULT_GITHUB_API_URL}/repos/${DEFAULT_GITHUB_REPO_SLUG}/releases/latest`
 export const DEFAULT_LATEST_JSON_URL = `${DEFAULT_REPOSITORY_URL}/releases/latest/download/latest.json`
 export const DEFAULT_RELEASE_CDN_URL = 'https://cdn.xuerzong.com/dianwo'
 
