@@ -41,7 +41,7 @@ export const ProgressTopBar: React.FC<ProgressTopBarProps> = ({
         type="button"
         className={s.IconButton}
         aria-label={t('nav.settings')}
-        onClick={() => openSettings('appearance')}
+        onClick={() => openSettings()}
       >
         <Settings2Icon className={s.Icon} />
       </button>
