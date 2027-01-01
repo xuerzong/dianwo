@@ -18,6 +18,7 @@ import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePronunciation } from '@/hooks/usePronunciation'
+import { useTtsMissingToast } from '@/hooks/useTtsMissingToast'
 import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import dayjs from '@/lib/dayjs'
 import { getCdnUrl } from '@/lib/cdn'
@@ -54,6 +55,7 @@ const PracticePage: React.FC = () => {
   const { openSettings } = useSettingsModal()
   const mobile = useIsMobileViewport()
   useWindowDragRegion(!mobile)
+  useTtsMissingToast()
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
     () =>
@@ -530,16 +532,6 @@ const PracticePage: React.FC = () => {
             showAnswer={hint}
             disableKeyEvent={resultOpen || leaveOpen}
           />
-        )}
-
-        {!ttsReady && (
-          <div className={s.Notice}>
-            <AlertCircle />
-            <span>{t('practice.ttsMissing')}</span>
-            <Button variant="soft" size="sm" onClick={() => openSettings('models')}>
-              {t('library.goModels')}
-            </Button>
-          </div>
         )}
       </div>
 

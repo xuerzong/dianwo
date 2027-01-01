@@ -175,30 +175,6 @@
   font-size: 0.875rem;
 }
 
-.Notice {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: var(--border-width) solid rgb(var(--color-orange-200));
-  border-radius: var(--border-radius-sm);
-  background-color: rgb(var(--color-orange-50));
-  color: rgb(var(--color-orange-800));
-  font-size: 0.75rem;
-  line-height: 1.5;
-  margin-top: 0.75rem;
-
-  svg {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  span {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
 .NoticeError {
   display: flex;
   align-items: center;
@@ -216,12 +192,6 @@
     flex: 1;
     min-width: 0;
   }
-}
-
-:global(html.dark) .Notice {
-  border-color: rgb(var(--color-orange-800));
-  background-color: rgb(var(--color-orange-950));
-  color: rgb(var(--color-orange-200));
 }
 
 :global(html.dark) .NoticeError {

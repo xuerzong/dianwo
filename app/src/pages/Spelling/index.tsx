@@ -19,6 +19,7 @@ import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePronunciation } from '@/hooks/usePronunciation'
+import { useTtsMissingToast } from '@/hooks/useTtsMissingToast'
 import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import { getCdnUrl } from '@/lib/cdn'
 import { parseContent } from '@/utils/content'
@@ -64,6 +65,7 @@ const SpellingPage: React.FC = () => {
   const { openSettings } = useSettingsModal()
   const mobile = useIsMobileViewport()
   useWindowDragRegion(!mobile)
+  useTtsMissingToast()
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
     () =>
@@ -457,16 +459,6 @@ const SpellingPage: React.FC = () => {
             showAnswer={hint}
             disableKeyEvent={resultOpen || leaveOpen}
           />
-        )}
-
-        {ttsReady ? null : (
-          <div className={s.Notice}>
-            <AlertCircle />
-            <span>{t('practice.ttsMissing')}</span>
-            <Button variant="soft" size="sm" onClick={() => openSettings('models')}>
-              {t('library.goModels')}
-            </Button>
-          </div>
         )}
 
         {submitError && <div className={s.NoticeError}>{submitError}</div>}
