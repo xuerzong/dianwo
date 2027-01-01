@@ -119,7 +119,7 @@ const resolveExtensionVersion = () => {
   ) {
     throw new Error(`Invalid extension version: ${raw}`)
   }
-  return version
+  return parts.map((part) => String(Number(part))).join('.')
 }
 
 const copyStatic = async () => {

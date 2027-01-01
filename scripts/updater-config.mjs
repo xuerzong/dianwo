@@ -23,11 +23,22 @@ if (!pubkey) {
 }
 
 const tag = process.env.RELEASE_TAG?.trim().replace(/^refs\/tags\//, '')
-const version = tag?.replace(/^v/, '')
-if (version && !/^\d{4}\.\d{2}\.\d{2}$/.test(version)) {
-  console.error(`RELEASE_TAG must be a date version like v2026.12.08, got: ${tag}`)
+const rawVersion = tag?.replace(/^v/, '')
+const dateVersionMatch = rawVersion ? /^(\d{4})\.(\d{1,2})\.(\d{1,2})$/.exec(rawVersion) : null
+if (
+  rawVersion &&
+  (!dateVersionMatch ||
+    Number(dateVersionMatch[2]) < 1 ||
+    Number(dateVersionMatch[2]) > 12 ||
+    Number(dateVersionMatch[3]) < 1 ||
+    Number(dateVersionMatch[3]) > 31)
+) {
+  console.error(`RELEASE_TAG must be a date version like v2026.12.08 or v2027.1.1, got: ${tag}`)
   process.exit(1)
 }
+const version = dateVersionMatch
+  ? `${Number(dateVersionMatch[1])}.${Number(dateVersionMatch[2])}.${Number(dateVersionMatch[3])}`
+  : undefined
 
 const configuredSiteUrl = process.env.NEXT_PUBLIC_BASE_URL?.trim()
 const siteUrl = (configuredSiteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '')
