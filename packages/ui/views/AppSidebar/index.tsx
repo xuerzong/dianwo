@@ -1,4 +1,5 @@
 import type React from 'react'
+import { DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 import { PanelLeftClose, X } from 'lucide-react'
 import { FolderIcon, HouseIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { GithubIcon } from '../../components/GithubIcon'
@@ -74,7 +75,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       onGithubClick()
       return
     }
-    window.open('https://github.com/xuerzong/dianwo', '_blank', 'noopener,noreferrer')
+    window.open(DEFAULT_REPOSITORY_URL, '_blank', 'noopener,noreferrer')
   }
 
   return (

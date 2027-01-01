@@ -1,3 +1,4 @@
+import { resolveSiteUrl } from '@dianwo.co/utils'
 import { renderOtpEmail } from '@dianwo.co/email'
 import { getSsoApiBaseUrl, isSsoApiConfigured } from '@/lib/sso'
 
@@ -17,6 +18,13 @@ const getEmailApiConfig = (): EmailApiConfig | null => {
     baseUrl: getSsoApiBaseUrl(),
     token,
   }
+}
+
+const getEmailLogoUrl = (): string => {
+  const baseUrl = resolveSiteUrl(
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.NEXT_PUBLIC_BASE_URL
+  )
+  return `${baseUrl}/logo.png`
 }
 
 const getSubject = (type: OtpEmailType): string => {
@@ -47,7 +55,7 @@ export const sendOtpEmail = async (
     return
   }
 
-  const html = await renderOtpEmail(code)
+  const html = await renderOtpEmail(code, { logoUrl: getEmailLogoUrl() })
   let response: Response
   try {
     response = await fetch(`${config.baseUrl}/api/v0/email/send`, {

@@ -2,6 +2,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  DEFAULT_LATEST_JSON_URL,
+  DEFAULT_RELEASE_CDN_URL,
+  DEFAULT_SITE_URL,
+} from '../packages/constants/src/site.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const fallback = join(homedir(), '.tauri', 'dianwo.key.pub')
@@ -24,13 +29,28 @@ if (version && !/^\d{4}\.\d{2}\.\d{2}$/.test(version)) {
   process.exit(1)
 }
 
+const configuredSiteUrl = process.env.NEXT_PUBLIC_BASE_URL?.trim()
+const siteUrl = (configuredSiteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '')
+const configuredEndpoints = process.env.TAURI_UPDATER_ENDPOINTS?.split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+const endpoints =
+  configuredEndpoints && configuredEndpoints.length > 0
+    ? configuredEndpoints
+    : [
+        `${siteUrl}/latest.json`,
+        ...(configuredSiteUrl
+          ? []
+          : [`${DEFAULT_RELEASE_CDN_URL}/latest.json`, DEFAULT_LATEST_JSON_URL]),
+      ]
+
 const output = join(root, 'desktop', 'tauri.updater.conf.json')
 writeFileSync(
   output,
   `${JSON.stringify(
     {
       ...(version ? { version } : {}),
-      plugins: { updater: { pubkey } },
+      plugins: { updater: { pubkey, endpoints } },
     },
     null,
     2

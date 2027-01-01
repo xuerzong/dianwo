@@ -19,6 +19,11 @@ npm run web:start
 
 也可以使用 `npm run web:preview` 启动构建后的服务。
 
+站点地址可选环境变量：
+
+- `NEXT_PUBLIC_BASE_URL`：站点公开地址，用于登录协议链接、导航和文档站点，默认使用 `https://dianwo.cc`
+- `NEXT_PUBLIC_APP_URL`：应用站点地址，用于邮件模板等公开资源，未配置时回退到 `NEXT_PUBLIC_BASE_URL`
+
 使用 `web/Dockerfile` 以 Next.js standalone 模式构建并启动官网镜像。构建上下文需要是仓库根目录，因为官网依赖 workspace 包：
 
 ```bash

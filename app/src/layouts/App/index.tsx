@@ -5,6 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { TextAlignStart } from 'lucide-react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Drawer } from 'vaul'
+import { DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 import { Logo, LogoIcon } from '@dianwo.co/ui'
 import {
   AppSidebar,
@@ -22,7 +23,6 @@ import { useTranslate } from '@/services/i18n'
 import { isIosDevice, isTauri } from '@/utils'
 import s from './index.module.less'
 
-const GITHUB_URL = 'https://github.com/xuerzong/dianwo'
 const FIRST_ENTRY_KEY = 'dianwo.models.first-entry.v1'
 
 export const AppShell: React.FC = () => {
@@ -148,8 +148,8 @@ export const AppShell: React.FC = () => {
         if (mobile) {
           closeMobileMenu()
         }
-        openUrl(GITHUB_URL).catch(() => {
-          window.open(GITHUB_URL, '_blank', 'noopener,noreferrer')
+        openUrl(DEFAULT_REPOSITORY_URL).catch(() => {
+          window.open(DEFAULT_REPOSITORY_URL, '_blank', 'noopener,noreferrer')
         })
       }}
       settingsLabel={t('nav.settings')}

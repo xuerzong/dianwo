@@ -1,3 +1,4 @@
+import { DEFAULT_GITHUB_OWNER, DEFAULT_GITHUB_REPO } from '@dianwo.co/constants'
 import { createGetUrl } from 'fumadocs-core/source'
 
 export const appName = 'Dianwo 英语'
@@ -5,8 +6,8 @@ export const docsRoute = '/docs'
 export const docsImageRoute = '/og/docs'
 
 export const gitConfig = {
-  user: 'xuerzong',
-  repo: 'dianwo',
+  user: DEFAULT_GITHUB_OWNER,
+  repo: DEFAULT_GITHUB_REPO,
   branch: 'main',
 }
 

@@ -1,7 +1,8 @@
 import type React from 'react'
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared'
+import { DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 import { SITE_URL } from './site'
-import { appName, gitConfig } from './shared'
+import { appName } from './shared'
 
 const BrandTitle: React.FC = () => {
   return (
@@ -18,6 +19,6 @@ export const baseOptions = (): BaseLayoutProps => {
       title: <BrandTitle />,
       url: SITE_URL,
     },
-    githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    githubUrl: DEFAULT_REPOSITORY_URL,
   }
 }

@@ -1,12 +1,13 @@
 import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DEFAULT_LATEST_JSON_URL, DEFAULT_RELEASE_API_URL } from '../packages/constants/src/site.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'docs/public/latest.json')
-const defaultSource = 'https://github.com/xuerzong/dianwo/releases/latest/download/latest.json'
+const defaultSource = DEFAULT_LATEST_JSON_URL
 const source = process.env.LATEST_JSON_URL?.trim() || defaultSource
-const releaseApiUrl = 'https://api.github.com/repos/xuerzong/dianwo/releases/latest'
+const releaseApiUrl = DEFAULT_RELEASE_API_URL
 
 const main = async () => {
   const isDev = process.argv.includes('--dev') || process.env.NODE_ENV === 'development'

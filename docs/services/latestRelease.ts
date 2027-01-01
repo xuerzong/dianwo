@@ -1,3 +1,9 @@
+import {
+  DEFAULT_RELEASE_API_URL,
+  DEFAULT_RELEASE_CDN_URL,
+  DEFAULT_REPOSITORY_URL,
+} from '@dianwo.co/constants'
+
 export interface LatestReleasePlatform {
   signature: string
   url: string
@@ -24,16 +30,16 @@ export interface LatestRelease {
   assets: LatestReleaseAsset[]
 }
 
-export const repositoryUrl = 'https://github.com/xuerzong/dianwo'
+export const repositoryUrl = DEFAULT_REPOSITORY_URL
 export const releasesUrl = `${repositoryUrl}/releases/latest`
-export const releaseCdnBaseUrl = 'https://cdn.xuerzong.com/dianwo'
+export const releaseCdnBaseUrl = DEFAULT_RELEASE_CDN_URL
 
 export const getCdnAssetUrl = (name: string): string => {
   return `${releaseCdnBaseUrl}/${encodeURIComponent(name)}`
 }
 
 const latestReleaseJsonUrl = `${repositoryUrl}/releases/latest/download/latest.json`
-const latestReleaseApiUrl = 'https://api.github.com/repos/xuerzong/dianwo/releases/latest'
+const latestReleaseApiUrl = DEFAULT_RELEASE_API_URL
 const latestReleaseProxyUrl = '/api/latest-release'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {

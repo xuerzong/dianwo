@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc.js'
+import { DEFAULT_RELEASE_CDN_URL } from '../packages/constants/src/site.ts'
 
 dayjs.extend(utc)
 
@@ -25,7 +26,7 @@ const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim()
 const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim()
 const bucket = process.env.R2_BUCKET?.trim()
 const keyPrefix = 'dianwo/models'
-const publicBase = 'https://cdn.xuerzong.com/dianwo/models'
+const publicBase = `${DEFAULT_RELEASE_CDN_URL}/models`
 const endpoint =
   process.env.R2_ENDPOINT?.trim() ||
   (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : '')
@@ -48,9 +49,7 @@ const missing = [
 })
 
 if (missing.length > 0) {
-  console.error(
-    `[sync-models2cf] 缺少环境变量：${missing.map(([name]) => name).join(', ')}`
-  )
+  console.error(`[sync-models2cf] 缺少环境变量：${missing.map(([name]) => name).join(', ')}`)
   process.exit(1)
 }
 
@@ -117,17 +116,9 @@ const putObject = async (key, body, contentType, cacheControl) => {
     payloadHash,
   ].join('\n')
   const scope = `${dateStamp}/auto/s3/aws4_request`
-  const stringToSign = [
-    'AWS4-HMAC-SHA256',
-    amzDate,
-    scope,
-    sha256Hex(canonicalRequest),
-  ].join('\n')
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256Hex(canonicalRequest)].join('\n')
   const signingKey = hmacSha256(
-    hmacSha256(
-      hmacSha256(hmacSha256(`AWS4${secretAccessKey}`, dateStamp), 'auto'),
-      's3'
-    ),
+    hmacSha256(hmacSha256(hmacSha256(`AWS4${secretAccessKey}`, dateStamp), 'auto'), 's3'),
     'aws4_request'
   )
   const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex')
@@ -225,9 +216,7 @@ const main = async () => {
       })
       if (!sourcePath) {
         if (!file.downloadUrl) {
-          throw new Error(
-            `找不到本地文件 ${file.name}，请检查 desktop/resources 或 models/ 目录`
-          )
+          throw new Error(`找不到本地文件 ${file.name}，请检查 desktop/resources 或 models/ 目录`)
         }
         sourcePath = join(tempDir, file.name)
         await downloadFile(file.downloadUrl, sourcePath)
@@ -252,8 +241,6 @@ const main = async () => {
 }
 
 main().catch((error) => {
-  console.error(
-    `[sync-models2cf] ${error instanceof Error ? error.message : String(error)}`
-  )
+  console.error(`[sync-models2cf] ${error instanceof Error ? error.message : String(error)}`)
   process.exit(1)
 })

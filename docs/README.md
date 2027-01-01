@@ -25,4 +25,5 @@ npm run docs:preview
 
 可选环境变量：
 
+- `NEXT_PUBLIC_BASE_URL`：站点公开地址，默认使用 `https://dianwo.cc`
 - `NEXT_PUBLIC_APP_URL`：应用站点地址，默认开发环境为 `http://localhost:9898`，生产环境为 `https://dash.dianwo.cc`

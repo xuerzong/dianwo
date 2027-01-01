@@ -19,6 +19,7 @@
     "@dianwo.co/next-less": "*",
     "@dianwo.co/ui": "*",
     "@dianwo.co/upload": "*",
+    "@dianwo.co/utils": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tanstack/react-query": "^5.108.7",
     "better-auth": "^1.7.31",

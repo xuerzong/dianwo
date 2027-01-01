@@ -3,11 +3,10 @@ import { Body, Container, Head, Heading, Hr, Html, Img, Preview, Section, Text }
 
 interface OtpTemplateProps {
   code: string
+  logoUrl?: string
 }
 
 const SLUG = 'Dianwo'
-
-const LOGO_IMAGE_URL = 'https://app.dianwo.cc/logo.png'
 
 export const OtpTemplate: React.FC<OtpTemplateProps> = (props) => {
   const code = props.code || '{{.Code}}'
@@ -18,17 +17,19 @@ export const OtpTemplate: React.FC<OtpTemplateProps> = (props) => {
       <Body>
         <Preview>邮箱验证码</Preview>
         <Container>
-          <Section
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginTop: 32,
-              marginBottom: 32,
-            }}
-          >
-            <Img src={LOGO_IMAGE_URL} width="240" alt="Logo" />
-          </Section>
+          {props.logoUrl ? (
+            <Section
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 32,
+                marginBottom: 32,
+              }}
+            >
+              <Img src={props.logoUrl} width="240" alt="Logo" />
+            </Section>
+          ) : null}
           <Heading
             style={{
               fontSize: 24,

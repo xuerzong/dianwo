@@ -5,6 +5,10 @@ import { OtpTemplate } from './templates/OtpTemplate'
 export { OtpTemplate } from './templates/OtpTemplate'
 export { default } from './templates/OtpTemplate'
 
-export const renderOtpEmail = (code: string) => {
-  return render(createElement(OtpTemplate, { code }))
+export interface RenderOtpEmailOptions {
+  logoUrl?: string
+}
+
+export const renderOtpEmail = (code: string, options: RenderOtpEmailOptions = {}) => {
+  return render(createElement(OtpTemplate, { code, logoUrl: options.logoUrl }))
 }

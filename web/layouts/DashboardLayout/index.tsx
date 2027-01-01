@@ -7,6 +7,7 @@ import { useRouter } from 'nextjs-toploader/app'
 import { Drawer } from 'vaul'
 import { ArrowLeft, TextAlignStart } from 'lucide-react'
 import { CircleUserIcon, KeyIcon, PaletteIcon } from '@coolicons/react/fill'
+import { DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 import { Logo, LogoIcon } from '@dianwo.co/ui'
 import {
   AppSidebar,
@@ -137,7 +138,7 @@ const DashboardLayout: React.FC<React.PropsWithChildren<DashboardLayoutProps>> =
     navItems,
     onNavigate: handleNavigate,
     onGithubClick: () => {
-      window.open('https://github.com/xuerzong/dianwo', '_blank', 'noopener,noreferrer')
+      window.open(DEFAULT_REPOSITORY_URL, '_blank', 'noopener,noreferrer')
     },
     settingsLabel: '设置',
     onSettingsClick: settingsHref

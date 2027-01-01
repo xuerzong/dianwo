@@ -1,4 +1,5 @@
 import type React from 'react'
+import { DEFAULT_ANALYTICS_SCRIPT_URL, DEFAULT_ANALYTICS_WEBSITE_ID } from '@dianwo.co/constants'
 import { Figtree, Inter, JetBrains_Mono, Noto_Sans } from 'next/font/google'
 import Script from 'next/script'
 import { RootProvider } from 'fumadocs-ui/provider/next'
@@ -37,8 +38,8 @@ const DocsChrome: React.FC<React.PropsWithChildren> = ({ children }) => {
     >
       <Script
         defer
-        src="https://cloud.umami.is/script.js"
-        data-website-id="30256d56-a513-49e0-b5ed-f5a3768fd56e"
+        src={DEFAULT_ANALYTICS_SCRIPT_URL}
+        data-website-id={DEFAULT_ANALYTICS_WEBSITE_ID}
         strategy="afterInteractive"
       />
       <Providers>

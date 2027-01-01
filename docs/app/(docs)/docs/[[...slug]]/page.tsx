@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 import { source } from '@/lib/source'
 import {
   DocsBody,
@@ -38,7 +39,7 @@ const Page: React.FC<PageProps<'/docs/[[...slug]]'>> = async (props) => {
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
-          githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/content/docs/${encodeURI(page.path)}`}
+          githubUrl={`${DEFAULT_REPOSITORY_URL}/blob/${gitConfig.branch}/content/docs/${encodeURI(page.path)}`}
         />
       </div>
       <DocsBody>

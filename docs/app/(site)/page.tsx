@@ -9,10 +9,10 @@ import { FolderIcon, HouseIcon, SettingsAltIcon } from '@coolicons/react/fill'
 import { BrandLogo, Button, GithubIcon } from '@dianwo.co/ui'
 import { useReflectiveCard } from '@/hooks/useReflectiveCard'
 import DownloadButton from '@/components/DownloadButton'
+import { SITE_URL, repositoryUrl } from '@/lib/site'
 import styles from './page.module.less'
 
-const repositoryUrl = 'https://github.com/xuerzong/dianwo'
-const skillUrl = 'https://dianwo.cc/SKILL.md'
+const skillUrl = `${SITE_URL}/SKILL.md`
 
 const Page: React.FC = () => {
   const windowRef = useReflectiveCard<HTMLDivElement>()

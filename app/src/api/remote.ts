@@ -1,4 +1,5 @@
 import { deepCamelKeys } from 'string-ts'
+import { DEFAULT_API_URL } from '@dianwo.co/constants'
 import type { AuthAccessToken, AuthSession, AuthUser } from '@/types'
 import { translate } from '@/services/i18n'
 import { appendIosNetworkHint } from '@/utils'
@@ -12,7 +13,7 @@ export const DEFAULT_REMOTE_BASE_URL = (() => {
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim().replace(/\/+$/, '')
   }
-  return import.meta.env.DEV ? 'http://localhost:9898' : 'https://api.dianwo.cc'
+  return import.meta.env.DEV ? 'http://localhost:9898' : DEFAULT_API_URL
 })()
 
 export const normalizeRemoteBaseUrl = (value: string): string => {

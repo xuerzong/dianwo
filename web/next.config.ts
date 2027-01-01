@@ -22,7 +22,12 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ['pg', 'ali-oss'],
   agentRules: false,
-  transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui', '@dianwo.co/upload'],
+  transpilePackages: [
+    '@dianwo.co/constants',
+    '@dianwo.co/ui',
+    '@dianwo.co/upload',
+    '@dianwo.co/utils',
+  ],
   webpack: (config, { dev }) => {
     return withHashedCssModules(withLess(config), { dev })
   },

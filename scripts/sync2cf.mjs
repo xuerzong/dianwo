@@ -8,6 +8,12 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc.js'
+import {
+  DEFAULT_GITHUB_API_URL,
+  DEFAULT_GITHUB_OWNER,
+  DEFAULT_GITHUB_REPO,
+  DEFAULT_RELEASE_CDN_URL,
+} from '../packages/constants/src/site.ts'
 
 dayjs.extend(utc)
 
@@ -20,14 +26,14 @@ if (existsSync(envFile)) {
   envFileLoaded = true
 }
 
-const repo = process.env.GITHUB_REPO?.trim() || 'xuerzong/dianwo'
+const repo = process.env.GITHUB_REPO?.trim() || `${DEFAULT_GITHUB_OWNER}/${DEFAULT_GITHUB_REPO}`
 const tag = process.env.RELEASE_TAG?.trim()
 const githubToken = process.env.GITHUB_TOKEN?.trim()
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
 const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim()
 const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim()
 const bucket = process.env.R2_BUCKET?.trim()
-const publicBase = 'https://cdn.xuerzong.com/dianwo'
+const publicBase = DEFAULT_RELEASE_CDN_URL
 const keyPrefix = 'dianwo'
 const endpoint =
   process.env.R2_ENDPOINT?.trim() ||
@@ -62,7 +68,7 @@ const objectKey = (name) => {
 
 const endpointUrl = new URL(endpoint)
 const host = endpointUrl.host
-const githubApi = `https://api.github.com/repos/${repo}`
+const githubApi = `${DEFAULT_GITHUB_API_URL}/repos/${repo}`
 
 const githubHeaders = (accept = 'application/vnd.github+json') => {
   const headers = {

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createMDX } from 'fumadocs-mdx/next'
 import { withHashedCssModules, withLess } from '@dianwo.co/next-less'
+import { DEFAULT_APP_URL } from '../packages/constants/src/site.ts'
 
 const docsRoot = path.dirname(fileURLToPath(import.meta.url))
 const appSrc = path.join(docsRoot, '../app/src')
@@ -13,7 +14,7 @@ const appUrl = (() => {
   if (configured) {
     return configured.replace(/\/+$/, '')
   }
-  return process.env.NODE_ENV === 'development' ? 'http://localhost:9898' : 'https://dash.dianwo.cc'
+  return process.env.NODE_ENV === 'development' ? 'http://localhost:9898' : DEFAULT_APP_URL
 })()
 
 const withMDX = createMDX()
@@ -68,7 +69,7 @@ const withGuideRuntime = (config) => {
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
-  transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui'],
+  transpilePackages: ['@dianwo.co/constants', '@dianwo.co/ui', '@dianwo.co/utils'],
   agentRules: false,
   experimental: {
     agentUpgrade: false,

@@ -2,7 +2,12 @@ import type React from 'react'
 import { Inter, JetBrains_Mono, Noto_Sans } from 'next/font/google'
 import Script from 'next/script'
 import NextTopLoader from 'nextjs-toploader'
-import { getColorCssVars, themeColors } from '@dianwo.co/constants'
+import {
+  DEFAULT_ANALYTICS_SCRIPT_URL,
+  DEFAULT_ANALYTICS_WEBSITE_ID,
+  getColorCssVars,
+  themeColors,
+} from '@dianwo.co/constants'
 import { themeInitScript } from '@/lib/theme'
 import Providers from '@/app/providers'
 
@@ -45,8 +50,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <body>
         <Script
           defer
-          src="https://cloud.umami.is/script.js"
-          data-website-id="30256d56-a513-49e0-b5ed-f5a3768fd56e"
+          src={DEFAULT_ANALYTICS_SCRIPT_URL}
+          data-website-id={DEFAULT_ANALYTICS_WEBSITE_ID}
           strategy="afterInteractive"
         />
         <NextTopLoader

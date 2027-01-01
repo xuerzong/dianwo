@@ -13,6 +13,7 @@
     "@coolicons/react": "^5.5.0",
     "@dianwo.co/constants": "*",
     "@dianwo.co/ui": "*",
+    "@dianwo.co/utils": "*",
     "@number-flow/react": "^0.6.2",
     "@tanstack/react-query": "^5.108.7",
     "@tauri-apps/api": "^2.12.5",

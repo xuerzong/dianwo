@@ -1,6 +1,7 @@
 'use client'
 
 import type React from 'react'
+import { DEFAULT_REPOSITORY_URL } from '@dianwo.co/constants'
 import type { IconType } from 'react-icons'
 import {
   LuBookOpen,
@@ -76,8 +77,6 @@ interface ThemeOption {
   label: string
   Icon: IconType
 }
-
-const REPOSITORY_URL = 'https://github.com/xuerzong/dianwo'
 
 const THEME_OPTIONS: ThemeOption[] = [
   { value: 'light', label: '浅色', Icon: LuSun },
@@ -156,7 +155,7 @@ export const SiteLayout: React.FC<React.PropsWithChildren<SiteLayoutProps>> = ({
   downloadHref,
   loginHref,
   accountHref,
-  repositoryUrl = REPOSITORY_URL,
+  repositoryUrl = DEFAULT_REPOSITORY_URL,
   activeNav = null,
   theme,
   onThemeChange,
