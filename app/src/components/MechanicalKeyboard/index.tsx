@@ -67,6 +67,7 @@ export interface MechanicalKeyboardProps {
   physicalKeysEnabled?: boolean
   disabled?: boolean
   emitKeyEvents?: boolean
+  showVisual?: boolean
   onKeyEvent?: (event: MechanicalKeyboardKeyEvent) => void
 }
 
@@ -292,6 +293,7 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
   physicalKeysEnabled = true,
   disabled = false,
   emitKeyEvents = false,
+  showVisual = true,
   onKeyEvent,
 }) => {
   const [store] = useState(createKeyStore)
@@ -536,6 +538,10 @@ export const MechanicalKeyboard: React.FC<MechanicalKeyboardProps> = ({
     }),
     [disabled, ids, press, release, store, themeConfig]
   )
+
+  if (!showVisual) {
+    return null
+  }
 
   return (
     <MechanicalKeyboardContext.Provider value={contextValue}>

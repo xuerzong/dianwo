@@ -13,7 +13,7 @@ import { useEmbed } from '@/context/EmbedContext'
 import { applyDesktopWindowTheme } from '@/lib/window'
 import { translate } from '@/services/i18n'
 import { resolveFontStack } from '@/services/fonts'
-import { isTauri } from '@/utils'
+import { isMobile, isTauri } from '@/utils'
 import type { AppSettings, BackendInfo, ModelStatus, ThemeMode, VoicesResponse } from '@/types'
 
 const SETTINGS_KEY = 'dianwo.settings.v1'
@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   keyboardColors: DEFAULT_KEYBOARD_COLORS,
   keyboardSwitch: 'linear',
   keyboardVolume: 0.5,
+  showKeyboard: !isMobile(),
   successVolume: 0.8,
   failureVolume: 0.8,
   completeVolume: 1,
@@ -89,6 +90,10 @@ const loadSettings = (): AppSettings => {
         ? parsed.keyboardSwitch
         : DEFAULT_SETTINGS.keyboardSwitch,
       keyboardVolume: normalizeVolume(parsed.keyboardVolume, DEFAULT_SETTINGS.keyboardVolume),
+      showKeyboard:
+        typeof parsed.showKeyboard === 'boolean'
+          ? parsed.showKeyboard
+          : DEFAULT_SETTINGS.showKeyboard,
       successVolume: normalizeVolume(parsed.successVolume, DEFAULT_SETTINGS.successVolume),
       failureVolume: normalizeVolume(parsed.failureVolume, DEFAULT_SETTINGS.failureVolume),
       completeVolume: normalizeVolume(parsed.completeVolume, DEFAULT_SETTINGS.completeVolume),

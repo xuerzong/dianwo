@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useMemo, useState } from 'react'
 import { Check, Palette } from 'lucide-react'
-import { Button, Select } from '@dianwo.co/ui'
+import { Button, Select, Switch } from '@dianwo.co/ui'
 import {
   DEFAULT_KEYBOARD_COLORS,
   PRESET_KEYBOARD_COLORS,
@@ -111,6 +111,18 @@ export const KeyboardSettings: React.FC = () => {
       <div className={s.SectionHead}>
         <h3>{t('settings.tabKeyboard')}</h3>
         <p>{t('settings.keyboardDesc')}</p>
+      </div>
+
+      <div className={s.KeyboardToggleRow}>
+        <div className={s.KeyboardToggleText}>
+          <h4>{t('settings.keyboardShow')}</h4>
+          <p>{t('settings.keyboardShowDesc')}</p>
+        </div>
+        <Switch
+          checked={settings.showKeyboard}
+          aria-label={t('settings.keyboardShow')}
+          onCheckedChange={(checked) => updateSettings({ showKeyboard: checked })}
+        />
       </div>
 
       <div className={s.KeyboardPreview}>

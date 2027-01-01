@@ -394,6 +394,8 @@ const zh = {
   'cloudSync.duration': '耗时 {duration}',
   'cloudSync.details': '查看日志（{count}）',
   'settings.keyboardDesc': '调整机械键盘的配色和轴体声音。',
+  'settings.keyboardShow': '展示键盘',
+  'settings.keyboardShowDesc': '关闭后在句子练习和拼写练习中隐藏屏幕键盘',
   'settings.keyboardPresets': '预设配色',
   'settings.keyboardPresetsDesc': '选择一套配色，或自由调整每一种颜色',
   'settings.keyboardCustom': '自定义配色',

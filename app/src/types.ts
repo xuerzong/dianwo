@@ -176,6 +176,7 @@ export interface AppSettings {
   keyboardColors: KeyboardColors
   keyboardSwitch: KeyboardSwitchType
   keyboardVolume: number
+  showKeyboard: boolean
   successVolume: number
   failureVolume: number
   completeVolume: number

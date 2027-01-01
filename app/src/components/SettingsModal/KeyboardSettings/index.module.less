@@ -32,6 +32,35 @@
   }
 }
 
+.KeyboardToggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color);
+}
+
+.KeyboardToggleText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+
+  h4 {
+    font-size: 0.875rem;
+    font-weight: bold;
+  }
+
+  p {
+    color: rgb(var(--color-neutral-500));
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+}
+
 .KeyboardPreview {
   pointer-events: none;
   padding: 0.5rem;
@@ -189,6 +218,7 @@
 :global(html.dark) {
   .SectionHead p,
   .SubHead p,
+  .KeyboardToggleText p,
   .KeyboardColorDescription,
   .KeyboardColorValue {
     color: rgb(var(--color-neutral-400));

@@ -489,6 +489,7 @@ const SpellingPage: React.FC = () => {
           enableSound={settings.soundEnabled}
           disabled={resultOpen || leaveOpen}
           emitKeyEvents
+          showVisual={settings.showKeyboard}
         />
       </div>
 
