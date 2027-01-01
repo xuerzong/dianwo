@@ -3,7 +3,12 @@ import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isValidBaseUrl } from '../../config'
 import { sendMessage } from '../../messaging'
-import type { Collection, CollectionsPayload, ExtensionConfig } from '../../shared'
+import {
+  DEFAULT_BASE_URL,
+  type Collection,
+  type CollectionsPayload,
+  type ExtensionConfig,
+} from '../../shared'
 import BrandLogo from '../BrandLogo'
 import s from './index.module.less'
 
@@ -99,7 +104,7 @@ const PopupApp: React.FC = () => {
     const trimmedToken = accessToken.trim()
     if (!isValidBaseUrl(trimmedBaseUrl)) {
       setStatus({
-        message: '请输入有效的服务器地址，例如 https://api.dianwo.cc',
+        message: `请输入有效的服务器地址，例如 ${DEFAULT_BASE_URL}`,
         type: 'error',
       })
       return
@@ -260,7 +265,7 @@ const PopupApp: React.FC = () => {
               id="baseUrl"
               type="url"
               value={baseUrl}
-              placeholder="https://api.dianwo.cc"
+              placeholder={DEFAULT_BASE_URL}
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setBaseUrl(event.target.value)}

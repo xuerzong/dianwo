@@ -2,11 +2,22 @@ import react from '@vitejs/plugin-react'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'vite'
+import { build, loadEnv } from 'vite'
+import { DEFAULT_API_URL } from '../packages/constants/src/site.ts'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const dist = resolve(root, 'dist')
 const watch = process.argv.includes('--watch')
+const fileEnv = loadEnv(
+  process.env.NODE_ENV === 'development' ? 'development' : 'production',
+  root,
+  ''
+)
+const readEnv = (name) => process.env[name]?.trim() || fileEnv[name]?.trim() || ''
+const defaultBaseUrl = (readEnv('VITE_REMOTE_API_BASE_URL') || DEFAULT_API_URL).replace(/\/+$/, '')
+const extensionDefine = {
+  __DIANWO_DEFAULT_BASE_URL__: JSON.stringify(defaultBaseUrl),
+}
 
 const inlineContentCssPlugin = () => ({
   name: 'dianwo-inline-content-css',
@@ -42,6 +53,7 @@ const popupConfig = {
   publicDir: false,
   base: './',
   plugins: [react()],
+  define: extensionDefine,
   build: {
     outDir: dist,
     emptyOutDir: false,
@@ -57,6 +69,7 @@ const contentConfig = {
   publicDir: false,
   plugins: [react(), inlineContentCssPlugin()],
   define: {
+    ...extensionDefine,
     'process.env.NODE_ENV': JSON.stringify('production'),
   },
   build: {
@@ -78,6 +91,7 @@ const backgroundConfig = {
   root,
   configFile: false,
   publicDir: false,
+  define: extensionDefine,
   build: {
     outDir: dist,
     emptyOutDir: false,
@@ -92,7 +106,7 @@ const backgroundConfig = {
 }
 
 const resolveExtensionVersion = () => {
-  const raw = (process.env.EXTENSION_VERSION ?? '').trim()
+  const raw = readEnv('EXTENSION_VERSION') || readEnv('RELEASE_TAG')
   if (!raw) {
     return null
   }

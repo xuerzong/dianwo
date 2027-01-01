@@ -11,11 +11,13 @@ npm run extension:build
 
 产物输出到 `extension/dist/`。开发时可以运行 `npm run extension:watch` 监听文件变化。
 
-发布构建可通过 `EXTENSION_VERSION` 指定扩展版本，例如：
+发布构建可通过 `EXTENSION_VERSION` 指定扩展版本，并通过 `VITE_REMOTE_API_BASE_URL` 指定默认服务器地址（未配置时使用 `https://api.dianwo.cc`），例如：
 
 ```bash
-EXTENSION_VERSION=2026.12.31 npm run extension:build
+EXTENSION_VERSION=2026.12.31 VITE_REMOTE_API_BASE_URL=https://api.example.com npm run extension:build
 ```
+
+也可以参考 `extension/.env.example` 在 `extension/.env` 中配置这些变量。
 
 ## 安装到 Chrome
 

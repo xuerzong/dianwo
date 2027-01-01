@@ -1,4 +1,4 @@
-export const DEFAULT_BASE_URL = 'https://api.dianwo.cc'
+export const DEFAULT_BASE_URL = __DIANWO_DEFAULT_BASE_URL__.replace(/\/+$/, '')
 export const MAX_SENTENCE_LENGTH = 500
 
 export interface ExtensionConfig {
