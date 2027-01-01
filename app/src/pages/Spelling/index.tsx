@@ -17,7 +17,9 @@ import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePronunciation } from '@/hooks/usePronunciation'
+import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import { getCdnUrl } from '@/lib/cdn'
 import { parseContent } from '@/utils/content'
 import { LeaveDialog } from '@/pages/Practice/components/LeaveDialog'
@@ -60,6 +62,8 @@ const SpellingPage: React.FC = () => {
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 20
   const { models, refreshModels, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
+  const mobile = useIsMobileViewport()
+  useWindowDragRegion(!mobile)
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
     () =>

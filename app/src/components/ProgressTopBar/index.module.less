@@ -12,7 +12,6 @@
   margin: 0 auto;
   padding: 0 calc(1rem + var(--safe-area-right)) 0 calc(1rem + var(--safe-area-left));
   box-sizing: border-box;
-  background-color: var(--background-color);
 }
 
 .ProgressBarWrapper {
@@ -22,9 +21,16 @@
   flex: 1;
 }
 
+.IconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
 .Icon {
   width: 1.5rem;
   height: 1.5rem;
-  cursor: pointer;
   flex-shrink: 0;
 }

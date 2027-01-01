@@ -16,7 +16,9 @@ import { WordInput } from '@/components/Word'
 import { useApp } from '@/context/AppContext'
 import { useSettingsModal } from '@/context/SettingsModalContext'
 import { useGoBack } from '@/hooks/useGoBack'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePronunciation } from '@/hooks/usePronunciation'
+import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import dayjs from '@/lib/dayjs'
 import { getCdnUrl } from '@/lib/cdn'
 import { useTranslate } from '@/services/i18n'
@@ -50,6 +52,8 @@ const PracticePage: React.FC = () => {
   const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
   const { models, modelsLoading, refreshModels, settings, updateSettings } = useApp()
   const { openSettings } = useSettingsModal()
+  const mobile = useIsMobileViewport()
+  useWindowDragRegion(!mobile)
   const ttsReady = models?.kokoro.available ?? false
   const keyboardTheme = useMemo(
     () =>

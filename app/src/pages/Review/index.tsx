@@ -9,7 +9,9 @@ import { LabeledPill } from '@/components/LabeledPill'
 import { PronunciationButton } from '@/components/PronunciationButton'
 import { ProgressTopBar } from '@/components/ProgressTopBar'
 import { useGoBack } from '@/hooks/useGoBack'
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport'
 import { usePlayText } from '@/hooks/usePlayText'
+import { useWindowDragRegion } from '@/hooks/useWindowDragRegion'
 import { useTranslate } from '@/services/i18n'
 import type { Content, WordCollocation, WordExample } from '@/types'
 import { cx } from '@/utils'
@@ -36,6 +38,8 @@ const collocationExamples = (collocation: WordCollocation): WordExample[] => {
 const ReviewPage: React.FC = () => {
   const t = useTranslate()
   const { play, loadingText, playingText } = usePlayText()
+  const mobile = useIsMobileViewport()
+  useWindowDragRegion(!mobile)
   const [searchParams] = useSearchParams()
   const collectionParam = searchParams.get('collection')
   const collectionId = collectionParam && collectionParam.trim() ? collectionParam : null
