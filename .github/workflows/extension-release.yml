@@ -38,6 +38,8 @@ jobs:
         run: npm ci
 
       - name: Build extension
+        env:
+          EXTENSION_VERSION: ${{ env.RELEASE_TAG }}
         run: npm run extension:build
 
       - name: Package and upload extension

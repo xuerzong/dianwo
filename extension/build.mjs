@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { cp, mkdir, rm } from 'node:fs/promises'
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
@@ -91,8 +91,30 @@ const backgroundConfig = {
   },
 }
 
+const resolveExtensionVersion = () => {
+  const raw = (process.env.EXTENSION_VERSION ?? '').trim()
+  if (!raw) {
+    return null
+  }
+  const version = raw.replace(/^v/i, '')
+  const parts = version.split('.')
+  if (
+    parts.length < 1 ||
+    parts.length > 4 ||
+    parts.some((part) => !/^\d+$/.test(part) || Number(part) > 65535)
+  ) {
+    throw new Error(`Invalid extension version: ${raw}`)
+  }
+  return version
+}
+
 const copyStatic = async () => {
-  await cp(resolve(root, 'manifest.json'), resolve(dist, 'manifest.json'))
+  const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'))
+  const version = resolveExtensionVersion()
+  if (version) {
+    manifest.version = version
+  }
+  await writeFile(resolve(dist, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   await cp(resolve(root, 'icons'), resolve(dist, 'icons'), { recursive: true })
 }
 

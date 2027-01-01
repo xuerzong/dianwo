@@ -11,6 +11,12 @@ npm run extension:build
 
 产物输出到 `extension/dist/`。开发时可以运行 `npm run extension:watch` 监听文件变化。
 
+发布构建可通过 `EXTENSION_VERSION` 指定扩展版本，例如：
+
+```bash
+EXTENSION_VERSION=2026.12.31 npm run extension:build
+```
+
 ## 安装到 Chrome
 
 1. 打开 `chrome://extensions`

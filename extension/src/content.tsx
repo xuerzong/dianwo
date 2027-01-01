@@ -1,4 +1,4 @@
-import { ZIndexProvider } from '@dianwo.co/ui'
+import { PortalContainerProvider, ZIndexProvider } from '@dianwo.co/ui'
 import { createRoot } from 'react-dom/client'
 import SelectionApp from './components/SelectionApp'
 import { BASE_CSS, getThemeTokenCss } from './theme'
@@ -64,7 +64,9 @@ const nextDialogZIndex = (): number => {
 }
 
 createRoot(mount).render(
-  <ZIndexProvider value={nextDialogZIndex}>
-    <SelectionApp host={host} />
-  </ZIndexProvider>
+  <PortalContainerProvider container={null}>
+    <ZIndexProvider value={nextDialogZIndex}>
+      <SelectionApp host={host} />
+    </ZIndexProvider>
+  </PortalContainerProvider>
 )
