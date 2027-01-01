@@ -1,11 +1,16 @@
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const OSS = require('ali-oss')
 
-const [, , sourceDir, prefix, cacheMode] = process.argv
+const args = process.argv.slice(2)
+const sourceDir = args[0]
+const prefix = args[1]
+const cacheMode = args.includes('immutable') ? 'immutable' : undefined
+const shouldPrune = args.includes('prune')
 
 if (!sourceDir || !prefix) {
-  throw new Error('Usage: node upload-oss.cjs <source-dir> <prefix> [immutable]')
+  throw new Error('Usage: node upload-oss.cjs <source-dir> <prefix> [immutable] [prune]')
 }
 
 const accessKeyId = process.env.ALI_OSS_ACCESS_KEY_ID
@@ -74,30 +79,57 @@ const withRetry = async (task, attempts = 3) => {
 
 const rootDir = path.resolve(sourceDir)
 const files = walk(rootDir)
+const normalizedPrefix = prefix.replace(/^\/+|\/+$/g, '')
+const objectPrefix = `${normalizedPrefix}/`
+const normalizeEtag = (value) =>
+  String(value ?? '')
+    .replace(/"/g, '')
+    .toLowerCase()
+const md5File = (file) => {
+  const content = fs.readFileSync(file)
+  return {
+    content,
+    md5: crypto.createHash('md5').update(content).digest('hex'),
+  }
+}
 
-const uploadFile = async (file) => {
-  const relativePath = path.relative(rootDir, file).split(path.sep).join('/')
-  const key = `${prefix.replace(/^\/+|\/+$/g, '')}/${relativePath}`
-  const cacheControl =
-    cacheMode === 'immutable'
-      ? 'public, max-age=31536000, immutable'
-      : relativePath === 'latest.json'
-        ? 'no-store, no-cache, must-revalidate'
-        : 'public, max-age=3600, must-revalidate'
+const listExistingObjects = async () => {
+  const existing = new Map()
+  let marker
+  do {
+    const result = await withRetry(() =>
+      client.list({
+        prefix: objectPrefix,
+        'max-keys': 1000,
+        marker,
+      })
+    )
+    for (const object of result.objects ?? []) {
+      existing.set(object.name, normalizeEtag(object.etag))
+    }
+    marker = result.isTruncated ? result.nextMarker : undefined
+  } while (marker)
+  return existing
+}
 
-  await withRetry(() =>
-    client.put(key, fs.readFileSync(file), {
-      mime: mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      headers: {
-        'Cache-Control': cacheControl,
-      },
-    })
-  )
-
-  console.log(`Uploaded ${key}`)
+const deleteObject = async (key) => {
+  await withRetry(() => client.delete(key))
+  console.log(`Deleted ${key}`)
 }
 
 const run = async () => {
+  let existing = new Map()
+  try {
+    existing = await listExistingObjects()
+  } catch (error) {
+    console.warn(
+      `Failed to list existing OSS objects, uploading all files: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+
+  const localKeys = new Set()
+  let uploaded = 0
+  let skipped = 0
   const concurrency = 8
   let cursor = 0
 
@@ -105,12 +137,54 @@ const run = async () => {
     Array.from({ length: Math.min(concurrency, files.length) }, async () => {
       while (cursor < files.length) {
         const file = files[cursor++]
-        await uploadFile(file)
+        const relativePath = path.relative(rootDir, file).split(path.sep).join('/')
+        const key = `${normalizedPrefix}/${relativePath}`
+        localKeys.add(key)
+        const { content, md5 } = md5File(file)
+        if (existing.get(key) === md5) {
+          skipped += 1
+          continue
+        }
+        const cacheControl =
+          cacheMode === 'immutable'
+            ? 'public, max-age=31536000, immutable'
+            : relativePath === 'latest.json'
+              ? 'no-store, no-cache, must-revalidate'
+              : 'public, max-age=3600, must-revalidate'
+
+        await withRetry(() =>
+          client.put(key, content, {
+            mime: mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream',
+            headers: {
+              'Cache-Control': cacheControl,
+            },
+          })
+        )
+        uploaded += 1
+        console.log(`Uploaded ${key}`)
       }
     })
   )
 
-  console.log(`Uploaded ${files.length} files to oss://${bucket}/${prefix}`)
+  if (shouldPrune) {
+    const staleKeys = [...existing.keys()].filter((key) => !localKeys.has(key))
+    let staleCursor = 0
+    let deleted = 0
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, staleKeys.length) }, async () => {
+        while (staleCursor < staleKeys.length) {
+          const key = staleKeys[staleCursor++]
+          await deleteObject(key)
+          deleted += 1
+        }
+      })
+    )
+    console.log(`Deleted ${deleted} stale files from oss://${bucket}/${normalizedPrefix}`)
+  }
+
+  console.log(
+    `Synced ${files.length} files to oss://${bucket}/${normalizedPrefix} (uploaded ${uploaded}, skipped ${skipped})`
+  )
 }
 
 run().catch((error) => {
