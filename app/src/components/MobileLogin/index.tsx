@@ -1,6 +1,8 @@
 import type React from 'react'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { getLegalDocUrl } from '@dianwo.co/utils'
 import { z } from 'zod'
 import {
   Button,
@@ -11,7 +13,7 @@ import {
   PhoneOtpForm,
   toast,
 } from '@dianwo.co/ui'
-import { remoteAuth } from '@/api/remote'
+import { getRemoteWebBaseUrl, remoteAuth } from '@/api/remote'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslate } from '@/services/i18n'
 import s from './index.module.less'
@@ -24,6 +26,13 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const normalizeAsciiInput = (value: string): string => {
   return value.normalize('NFKC').replace(/[^\x21-\x7e]/g, '')
+}
+
+const openLegalUrl = (event: React.MouseEvent<HTMLAnchorElement>, url: string) => {
+  event.preventDefault()
+  openUrl(url).catch(() => {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  })
 }
 
 export const MobileLogin: React.FC = () => {
@@ -129,6 +138,9 @@ export const MobileLogin: React.FC = () => {
   }
 
   const isSubmitting = passwordMutation.isPending || otpLoginMutation.isPending
+  const docsBaseUrl = getRemoteWebBaseUrl()
+  const termsUrl = getLegalDocUrl(docsBaseUrl, 'terms')
+  const privacyUrl = getLegalDocUrl(docsBaseUrl, 'privacy')
 
   return (
     <div className={s.Wrap}>
@@ -243,6 +255,27 @@ export const MobileLogin: React.FC = () => {
       >
         {mode === 'otp' ? t('account.switchPassword') : t('account.switchOtp')}
       </Button>
+      <p className={s.Agreement}>
+        {t('account.agreementPrefix')}
+        <a
+          href={termsUrl}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => openLegalUrl(event, termsUrl)}
+        >
+          {t('account.agreementTerms')}
+        </a>
+        {t('account.agreementAnd')}
+        <a
+          href={privacyUrl}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => openLegalUrl(event, privacyUrl)}
+        >
+          {t('account.agreementPrivacy')}
+        </a>
+        {t('account.agreementSuffix')}
+      </p>
     </div>
   )
 }

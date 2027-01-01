@@ -4,6 +4,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
+import { getLegalDocUrl } from '@dianwo.co/utils'
 import {
   BrandLogo,
   Button,
@@ -51,6 +52,9 @@ interface LoginFormProps {
   variant?: 'page' | 'dialog'
   onSuccess?: () => void
 }
+
+const TERMS_URL = getLegalDocUrl(process.env.NEXT_PUBLIC_BASE_URL, 'terms')
+const PRIVACY_URL = getLegalDocUrl(process.env.NEXT_PUBLIC_BASE_URL, 'privacy')
 
 const getDesktopProtocolUrl = (token: string): string => {
   return `dianwo://auth?token=${encodeURIComponent(token)}`
@@ -530,6 +534,18 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           {isCurrentAccountView ? '切换其他账号登录' : '使用当前账号登录'}
         </Button>
       )}
+
+      <p className={styles.Agreement}>
+        注册登录即代表已阅读并同意我们的
+        <a href={TERMS_URL} target="_blank" rel="noreferrer">
+          服务条款
+        </a>
+        和
+        <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
+          隐私服务
+        </a>
+        。
+      </p>
     </>
   )
 }
