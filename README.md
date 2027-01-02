@@ -41,8 +41,6 @@
   </a>
 </p>
 
-https://github.com/user-attachments/assets/6b6c1e63-8d2a-4835-8249-a2dd91779fa8
-
 <p align="center">
   <a href="./README.en.md">English</a> ·
   <a href="https://dianwo.cc">官网</a> ·
@@ -50,6 +48,8 @@ https://github.com/user-attachments/assets/6b6c1e63-8d2a-4835-8249-a2dd91779fa8
   <a href="https://dianwo.cc/download">下载</a> ·
   <a href="https://github.com/xuerzong/dianwo/issues">问题反馈</a>
 </p>
+
+https://github.com/user-attachments/assets/6b6c1e63-8d2a-4835-8249-a2dd91779fa8
 
 ## 下载使用
 
