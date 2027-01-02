@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { DEFAULT_KEYBOARD_COLORS } from '@/components/MechanicalKeyboard/constants'
 import {
@@ -134,12 +135,54 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   backendInfo,
   children,
 }) => {
-  const [models, setModels] = useState<ModelStatus | null>(null)
-  const [voices, setVoices] = useState<VoicesResponse | null>(null)
+  const queryClient = useQueryClient()
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
-  const [modelsLoading, setModelsLoading] = useState(true)
-  const [modelsError, setModelsError] = useState<string | null>(null)
   const { embedded, themeRoot } = useEmbed()
+  const modelsQuery = useQuery({
+    queryKey: ['models-status'],
+    queryFn: () => {
+      if (!isTauri()) {
+        return Promise.resolve(null)
+      }
+      return api.modelsStatus()
+    },
+    retry: false,
+  })
+  const voicesQuery = useQuery({
+    queryKey: ['voices'],
+    queryFn: () => {
+      if (!isTauri()) {
+        return Promise.resolve(null)
+      }
+      return api.voices()
+    },
+    retry: false,
+  })
+  const models = modelsQuery.data ?? null
+  const voices = voicesQuery.data ?? null
+  const modelsLoading = modelsQuery.isPending
+  let modelsError: string | null = null
+  if (modelsQuery.isError) {
+    modelsError =
+      modelsQuery.error instanceof Error
+        ? modelsQuery.error.message
+        : translate('error.modelsStatus')
+  } else if (voicesQuery.isError) {
+    modelsError =
+      voicesQuery.error instanceof Error ? voicesQuery.error.message : translate('error.voices')
+  }
+
+  useEffect(() => {
+    if (!voices) {
+      return
+    }
+    setSettings((previous) => {
+      if (!voices.voices.length || voices.voices.includes(previous.voice)) {
+        return previous
+      }
+      return { ...previous, voice: voices.defaultVoice }
+    })
+  }, [voices])
 
   useEffect(() => {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
@@ -218,50 +261,16 @@ export const AppProvider: React.FC<React.PropsWithChildren<AppProviderProps>> = 
   }, [embedded, settings.fontFamily, themeRoot])
 
   const refreshModels = useCallback(async () => {
-    if (!isTauri()) {
-      setModels(null)
-      setModelsError(null)
-      setModelsLoading(false)
-      return
-    }
-    setModelsLoading(true)
-    try {
-      const next = await api.modelsStatus()
-      setModels(next)
-      setModelsError(null)
-    } catch (error) {
-      setModelsError(error instanceof Error ? error.message : translate('error.modelsStatus'))
-    } finally {
-      setModelsLoading(false)
-    }
-  }, [])
+    await queryClient.refetchQueries({ queryKey: ['models-status'] })
+  }, [queryClient])
 
   const refreshVoices = useCallback(async () => {
-    if (!isTauri()) {
-      setVoices(null)
-      return
-    }
-    try {
-      const next = await api.voices()
-      setVoices(next)
-      setSettings((previous) => {
-        if (!next.voices.length || next.voices.includes(previous.voice)) {
-          return previous
-        }
-        return { ...previous, voice: next.defaultVoice }
-      })
-    } catch (error) {
-      setModelsError(error instanceof Error ? error.message : translate('error.voices'))
-    }
-  }, [])
+    await queryClient.refetchQueries({ queryKey: ['voices'] })
+  }, [queryClient])
 
   const refreshAll = useCallback(async () => {
     await Promise.all([refreshModels(), refreshVoices()])
   }, [refreshModels, refreshVoices])
-
-  useEffect(() => {
-    refreshAll()
-  }, [refreshAll])
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((previous) => {

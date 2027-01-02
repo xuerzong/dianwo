@@ -1,5 +1,6 @@
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FolderPlus, LayoutGrid, List, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,7 +12,6 @@ import { CollectionDialog } from '@/components/CollectionDialog'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/context/SyncContext'
-import { useSyncRefresh } from '@/hooks/useSyncRefresh'
 import type { CollectionDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
 import type { Collection } from '@/types'
@@ -26,8 +26,7 @@ const CollectionsPage: React.FC = () => {
   const { isAuthenticated } = useAuth()
   const { sync } = useSync()
   const navigate = useNavigate()
-  const [collections, setCollections] = useState<Collection[]>([])
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
   const [importing, setImporting] = useState(false)
   const [sortBy, setSortBy] = useState<CollectionSort>('name')
   const [viewMode, setViewMode] = useLocalStorageState<CollectionViewMode>(
@@ -36,41 +35,26 @@ const CollectionsPage: React.FC = () => {
   )
   const createDialog = useDialogRoute('collection.create')
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const loadCollections = useCallback(
-    async (silent = false) => {
-      if (!silent) {
-        setLoading(true)
-      }
-      try {
-        const nextCollections = await api.listCollections()
-        setCollections(nextCollections)
-      } catch (error) {
-        toast.error(
-          error instanceof ApiError
-            ? error.message
-            : t('collections.loadFailed', {
-                message: error instanceof Error ? error.message : t('common.unknown'),
-              })
-        )
-      } finally {
-        if (!silent) {
-          setLoading(false)
-        }
-      }
-    },
-    [t]
-  )
-
-  const refreshCollections = useCallback(() => {
-    loadCollections(true)
-  }, [loadCollections])
+  const collectionsQuery = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => api.listCollections(),
+  })
+  const collections = collectionsQuery.data ?? []
+  const loading = collectionsQuery.isPending
 
   useEffect(() => {
-    loadCollections()
-  }, [loadCollections])
-
-  useSyncRefresh(refreshCollections)
+    const error = collectionsQuery.error
+    if (!error) {
+      return
+    }
+    toast.error(
+      error instanceof ApiError
+        ? error.message
+        : t('collections.loadFailed', {
+            message: error instanceof Error ? error.message : t('common.unknown'),
+          })
+    )
+  }, [collectionsQuery.error, t])
 
   const sortedCollections = useMemo(() => {
     const items = [...collections]
@@ -94,7 +78,7 @@ const CollectionsPage: React.FC = () => {
 
   const handleCreated = (collection: Collection) => {
     toast.success(t('collections.created'), { description: collection.name })
-    loadCollections()
+    queryClient.invalidateQueries({ queryKey: ['collections'] })
   }
 
   const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -112,7 +96,7 @@ const CollectionsPage: React.FC = () => {
       const content = await file.text()
       const imported = await api.importCollection(content)
       toast.success(t('collections.imported'), { description: imported.name })
-      await loadCollections()
+      await queryClient.invalidateQueries({ queryKey: ['collections'] })
       if (isAuthenticated) {
         await sync('manual')
       }

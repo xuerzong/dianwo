@@ -1,5 +1,6 @@
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen,
   ChevronRight,
@@ -39,12 +40,11 @@ import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/context/SyncContext'
 import { useDialogRoute } from '@/hooks/useDialogRoute'
 import { useGoBack } from '@/hooks/useGoBack'
-import { useSyncRefresh } from '@/hooks/useSyncRefresh'
 import { formatDateTimeMinute } from '@/lib/date'
 import { contentNewPath } from '@/lib/navigation'
 import type { CollectionDetailState, ContentDetailState } from '@/lib/navigation'
 import { useTranslate } from '@/services/i18n'
-import type { Collection, Content, WordState } from '@/types'
+import type { Content, WordState } from '@/types'
 import { cx, toDpkgFileName } from '@/utils'
 import { parseContent } from '@/utils/content'
 import s from './index.module.less'
@@ -124,6 +124,7 @@ const CollectionDetailPage: React.FC = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const goBack = useGoBack('/collections')
+  const queryClient = useQueryClient()
   const { id } = useParams<{ id: string }>()
   const collectionId = id ?? ''
 
@@ -133,14 +134,10 @@ const CollectionDetailPage: React.FC = () => {
     return next && next.id === collectionId ? next : null
   }, [collectionId, location.state])
 
-  const [collection, setCollection] = useState<Collection | null>(null)
-  const [contents, setContents] = useState<Content[]>([])
   const [filter, setFilter] = useState<CardFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const editDialog = useDialogRoute('collection.edit')
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -149,50 +146,34 @@ const CollectionDetailPage: React.FC = () => {
   const [exporting, setExporting] = useState(false)
   const [enablingSync, setEnablingSync] = useState(false)
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false)
-
-  const load = useCallback(
-    async (silent = false) => {
-      if (!collectionId) {
-        setLoading(false)
-        setError(t('collections.loadFailed', { message: t('common.unknown') }))
-        return
-      }
-      if (!silent) {
-        setLoading(true)
-        setVisibleCount(PAGE_SIZE)
-      }
-      try {
-        const [nextCollection, nextContents] = await Promise.all([
-          api.getCollection(collectionId),
-          contentsApi.list({ collectionId: collectionId }),
-        ])
-        setCollection(nextCollection)
-        setContents(nextContents)
-        setError(null)
-      } catch (nextError) {
-        setError(
-          t('collections.loadFailed', {
-            message: nextError instanceof Error ? nextError.message : t('common.unknown'),
-          })
-        )
-      } finally {
-        if (!silent) {
-          setLoading(false)
-        }
-      }
-    },
-    [collectionId, t]
-  )
-
-  const refreshCollection = useCallback(() => {
-    load(true)
-  }, [load])
+  const collectionQuery = useQuery({
+    queryKey: ['collection', collectionId],
+    queryFn: () => api.getCollection(collectionId),
+    enabled: Boolean(collectionId),
+    retry: false,
+  })
+  const contentsQuery = useQuery({
+    queryKey: ['contents', collectionId],
+    queryFn: () => contentsApi.list({ collectionId: collectionId }),
+    enabled: Boolean(collectionId),
+    retry: false,
+  })
+  const collection = collectionQuery.data ?? null
+  const contents = contentsQuery.data ?? []
+  const loading = Boolean(collectionId) && (collectionQuery.isPending || contentsQuery.isPending)
+  let error: string | null = null
+  if (!collectionId) {
+    error = t('collections.loadFailed', { message: t('common.unknown') })
+  } else if (collectionQuery.isError || contentsQuery.isError) {
+    const queryError = collectionQuery.error ?? contentsQuery.error
+    error = t('collections.loadFailed', {
+      message: queryError instanceof Error ? queryError.message : t('common.unknown'),
+    })
+  }
 
   useEffect(() => {
-    load()
-  }, [load])
-
-  useSyncRefresh(refreshCollection)
+    setVisibleCount(PAGE_SIZE)
+  }, [collectionId])
 
   useEffect(() => {
     if (editDialog.open && !loading && !collection) {
@@ -293,6 +274,7 @@ const CollectionDetailPage: React.FC = () => {
     try {
       const copied = await api.copyCollection(target.id)
       toast.success(t('collections.copySuccess'), { description: copied.name })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
       navigate(`/collections/${copied.id}`, {
         state: { collection: copied } satisfies CollectionDetailState,
       })
@@ -361,7 +343,8 @@ const CollectionDetailPage: React.FC = () => {
     setEnablingSync(true)
     try {
       const updated = await api.enableCollectionSync(target.id)
-      setCollection(updated)
+      queryClient.setQueryData(['collection', target.id], updated)
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
       setSyncConfirmOpen(false)
       if (isAuthenticated) {
         await sync('manual')
@@ -388,6 +371,8 @@ const CollectionDetailPage: React.FC = () => {
     setDeleting(true)
     try {
       await api.deleteCollection(collection.id)
+      queryClient.removeQueries({ queryKey: ['collection', collection.id] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
       toast.success(t('collections.deleted'))
       setDeleteOpen(false)
       navigate('/collections')
@@ -814,7 +799,8 @@ const CollectionDetailPage: React.FC = () => {
         }}
         collection={collection}
         onSaved={(saved) => {
-          setCollection(saved)
+          queryClient.setQueryData(['collection', saved.id], saved)
+          queryClient.invalidateQueries({ queryKey: ['collections'] })
           toast.success(t('common.saveSuccess'))
         }}
       />
