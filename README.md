@@ -14,6 +14,9 @@
   <img src="https://img.shields.io/badge/iOS-coming%20soon-000000?style=flat-square&logo=apple&logoColor=white" alt="iOS (coming soon)" />
 </p>
 
+https://github.com/user-attachments/assets/6b6c1e63-8d2a-4835-8249-a2dd91779fa8
+
+
 ## ✨ 功能特性
 
 - 🧩 **语法拆块**：通过 Rust 原生运行的 spaCy 模型分析句子结构，把长句拆成主谓宾、从句和修饰成分等更容易理解的片段。
