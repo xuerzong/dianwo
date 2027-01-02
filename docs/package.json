@@ -19,6 +19,7 @@
     "@dianwo.co/next-less": "*",
     "@dianwo.co/ui": "*",
     "@dianwo.co/utils": "*",
+    "@lobehub/icons": "^6.21.0",
     "@tanstack/react-query": "^5.108.7",
     "cn": "^0.5.2",
     "copy-to-clipboard": "^4.0.2",

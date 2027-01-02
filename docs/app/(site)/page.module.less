@@ -69,7 +69,7 @@
 
 .Hero {
   position: relative;
-  padding: 5rem 1.5rem 4rem;
+  padding: 5rem 1.5rem 0;
 }
 
 .HeroGrid {
@@ -155,6 +155,10 @@
     width: 0.875rem;
     height: 0.875rem;
   }
+}
+
+.HeroStageSection {
+  padding: 2rem 1.5rem 2rem;
 }
 
 .HeroStage {
@@ -532,6 +536,117 @@
   flex-shrink: 0;
 }
 
+.AgentMarquee {
+  margin: 1.5rem 0 0;
+  padding: 0.25rem 0 0.5rem;
+}
+
+.AgentViewport {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+.AgentTrack {
+  display: flex;
+  width: max-content;
+  animation: agent-marquee 44s linear infinite;
+}
+
+.AgentMarquee:hover .AgentTrack {
+  animation-play-state: paused;
+}
+
+.AgentGroup {
+  display: flex;
+  gap: 1rem;
+  padding-right: 1rem;
+}
+
+.AgentItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.375rem 1rem 1rem;
+  border-radius: 1.25rem;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.AgentIcon {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 1rem;
+  background-color: var(--background-color);
+  color: var(--ink);
+
+  svg,
+  img {
+    display: block;
+  }
+
+  img {
+    width: 3rem;
+    height: 3rem;
+    object-fit: contain;
+  }
+}
+
+@keyframes agent-marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.Closing {
+  padding: 0 1.5rem 4rem;
+}
+
+.ClosingInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background-color: var(--paper);
+  text-align: center;
+}
+
+.ClosingFree {
+  margin: 0;
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+.ClosingTitle {
+  margin: 0.75rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: bold;
+  letter-spacing: -0.03em;
+}
+
+.ClosingActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
 .Footer {
   padding: 0 1.5rem 2rem;
   color: var(--muted);
@@ -588,8 +703,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .HeroStage {
+  .HeroStage,
+  .AgentTrack {
     animation: none;
+  }
+
+  .AgentViewport {
+    overflow-x: auto;
+    mask-image: none;
   }
 }
 
@@ -599,7 +720,11 @@
   }
 
   .Hero {
-    padding: 3rem 1.25rem;
+    padding: 3rem 1.25rem 0;
+  }
+
+  .HeroStageSection {
+    padding: 1.5rem 1.25rem 1.5rem;
   }
 
   .HeroGrid {
@@ -633,6 +758,18 @@
 
   .CodeBlockUrl {
     font-size: 0.75rem;
+  }
+
+  .AgentMarquee {
+    margin-top: 1.25rem;
+  }
+
+  .Closing {
+    padding: 0 1.25rem 3rem;
+  }
+
+  .ClosingInner {
+    padding: 2rem 1.25rem;
   }
 
   .FooterInner {
